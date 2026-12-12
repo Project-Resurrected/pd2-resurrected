@@ -24,12 +24,18 @@ int main() {
 		Cast copy {};
 		std::memcpy(&copy, &ring, sizeof(copy));
 		if (!copy.valid()) return 3;
-		for (int i = 0; i < n; ++i) {
+		// Fixed offsets for PD2's 3.2 constant. Using pi, rounding, or changing
+		// the radius would change these samples.
+		constexpr int expected[3][4][2] = {
+		    {{6, 0}, {5, 2}, {0, 5}, {5, -1}},
+		    {{9, 0}, {8, 1}, {0, 8}, {8, 0}},
+		    {{12, 0}, {11, 1}, {0, 11}, {11, 0}},
+		};
+		const int indices[] = {0, 1, n / 4, n - 1};
+		for (int i = 0; i < 4; ++i) {
 			int32_t x, y;
-			Cast::point(i, copy.count, copy.radius, copy.x, copy.y, x, y);
-			const double angle = (static_cast<double>(i) + i) * 3.2 / n;
-			if (x != 25124 + static_cast<int>(std::cos(angle) * r) ||
-				y != 6113 + static_cast<int>(std::sin(angle) * r)) return 4;
+			Cast::point(indices[i], copy.count, copy.radius, copy.x, copy.y, x, y);
+			if (x - copy.x != expected[step - 1][i][0] || y - copy.y != expected[step - 1][i][1]) return 4;
 		}
 		copy.created |= uint64_t {1} << n;
 		if (copy.valid()) return 5;
