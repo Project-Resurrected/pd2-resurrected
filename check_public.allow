@@ -66,3 +66,6 @@ files/data/hd/character/enemy/pd2r_cistern_bloater/animation/combined.animations
 files/data/hd/character/enemy/pd2r_cistern_bloater/torso_lod0.model :: @P\.O|@m\.0
 files/data/hd/character/enemy/pd2r_cistern_bloater/torso_lod1.model :: @I0IKI\.I|@m\.0
 files/data/hd/character/enemy/pd2r_cistern_bloater/torso_lod2.model :: @m\.0
+# Na-Krul (#3265), email-like runs in binary mesh indices.
+files/data/hd/character/enemy/nakrul/torso_lod0.model :: @92959\.9A|@FGFIF\.FM|@M8M\.MEM|@Z\.Z|@j\.j|@j0j\.jA
+files/data/hd/character/enemy/nakrul/torso_lod1.model :: @0Q\.J0|@0M\.F0|@838\.8H
