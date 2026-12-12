@@ -69,3 +69,10 @@ files/data/hd/character/enemy/pd2r_cistern_bloater/torso_lod2.model :: @m\.0
 # Na-Krul (#3265), email-like runs in binary mesh indices.
 files/data/hd/character/enemy/nakrul/torso_lod0.model :: @92959\.9A|@FGFIF\.FM|@M8M\.MEM|@Z\.Z|@j\.j|@j0j\.jA
 files/data/hd/character/enemy/nakrul/torso_lod1.model :: @0Q\.J0|@0M\.F0|@838\.8H
+
+# #3267. Authored PBR textures and approved concept. Binary bytes resemble addresses.
+art/monsters/writhing_deceiver/maps/*/normal.png :: ^screenshot$|@
+art/monsters/writhing_deceiver/maps/r2/*/*.png :: ^screenshot$|@
+art/monsters/writhing_deceiver/ref/B.png :: ^screenshot$
+art/monsters/writhing_deceiver/master.blend :: @
+files/data/hd/character/enemy/writhing_deceiver/torso_lod0.model :: @

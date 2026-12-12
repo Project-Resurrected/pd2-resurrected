@@ -1,0 +1,357 @@
+{
+ "monster": "clawviper3ImperialPalaceBoss",
+ "unit": "writhing_deceiver",
+ "token": "VI",
+ "donor": "clawviper1",
+ "toolkit": {
+  "commit": "92b296d7e71b19ea0b096c6838d1132adec5a643",
+  "dirty": false
+ },
+ "blender": "4.5.17 LTS",
+ "inputs": {
+  "monster.json": "d586fe1396f0794706ef5bbe3ff8cb46c2b28f6e2be78a40dc3a3327797b6427",
+  "master.blend": "e5643123ee0038aaca5ba128a68e1f372ce6470db0514d0705f9bd8d05474ff0",
+  "export.json": "c49a5a7166fb65cda8780f082978453fbff30ef8142f5f8f164cae3a31ca3813"
+ },
+ "outputs": [
+  {
+   "path": "hd/character/enemy/writhing_deceiver/animation/combined.animations",
+   "root": "overlay",
+   "bytes": 554516,
+   "sha256": "235a5eb4ef19c0c64ae862b4d795f106b20d62faa9f93fa3c3da6745e20f81ee"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_alb.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "ec924a48366da1ac7ab0bddc368bf897be5d9a1411f7540fda6d1b8b916052c0"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_msk.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "8baed84b9b47e4add0e60f566fc6f31edaa0c3efe42286acbb8c47988f1b811f"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_nrm.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "88f9264a5ddaf81ef62d00b0c0b272abbd0beb8d28dd1c6323787542e9ec44df"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_orm.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "a4c47ed924a7ae4389ca24483dc1b6835035061ffd8e47f362fb164b7e719c0d"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_s1_alb.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "040c50962f54046e12852853842e2bc0a0ea3112a079d09051d15de35a5d80ca"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_s1_msk.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "8baed84b9b47e4add0e60f566fc6f31edaa0c3efe42286acbb8c47988f1b811f"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_s1_nrm.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "89cdeb990d64ccac78bf95e3520db093c55a10c4f326bda518729d5ab6913b25"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_s1_orm.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "1d107feaa77feab12618a1be5c1f3f0284c4f4db047f965512a9e2ee6e43190f"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_s2_alb.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "39c5f02c59c40053028c5fcde62231bd32850d787fea65ffb659fb35b2ca2954"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_s2_msk.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "8baed84b9b47e4add0e60f566fc6f31edaa0c3efe42286acbb8c47988f1b811f"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_s2_nrm.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "22ba99b5b01d3d1f5e345e96b300d5c08e815d267200e74d0343dd3adb48db5c"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_s2_orm.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "d90ee6910f9aaef48e2664fa3234ac445637b430ddad6dbe14bda03c6cecd89c"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_s3_alb.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "d96fed65d36f99d01a4648a95ffb62705e63e267abb3b534e362ee0c327fa725"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_s3_msk.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "8baed84b9b47e4add0e60f566fc6f31edaa0c3efe42286acbb8c47988f1b811f"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_s3_nrm.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "3e2694e73dbcea04231459ea138bfc6008b4a0f2e3cc8c998c2d513dca0ac226"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_s3_orm.texture",
+   "root": "overlay",
+   "bytes": 5592564,
+   "sha256": "b77468d359108984926b45bc14c6882b8e65aa83f50bb3e3798631b76c82f1dc"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/clawviper3ImperialPalaceBoss_state_machine.json",
+   "root": "overlay",
+   "bytes": 18256,
+   "sha256": "6ee0cbcbd7793e081fed4bb980f660767d2804f68b0fbd47461909cc8e7f4bd4"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/skeleton/clawviper3ImperialPalaceBoss.skeleton",
+   "root": "overlay",
+   "bytes": 382376,
+   "sha256": "2a90f60d57507e85b0a32740fa3354bf972ffd15a0fe6c2157cf15fcd8a23606"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/torso_lod0.model",
+   "root": "overlay",
+   "bytes": 1674216,
+   "sha256": "b0fc9b0d7ecd5b4aa8880aeda27647eb369c5497666197d531e3b9b9a2793245"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/torso_lod1.model",
+   "root": "overlay",
+   "bytes": 988460,
+   "sha256": "bf17295de810a300187266362fb439a6c7ce0d57e1e2a671a9af92e9cd969633"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/torso_lod2.model",
+   "root": "overlay",
+   "bytes": 625592,
+   "sha256": "11627616cb19d33acb928fe2685f53ecf3a1f661ab3b1080a25adbb0b091c9ee"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/torso_lod3.model",
+   "root": "overlay",
+   "bytes": 456080,
+   "sha256": "44c6df154c617e0e422076b7137f4f8da6ec82a3286ec8684e647acc361ced67"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver/torso_lod4.model",
+   "root": "overlay",
+   "bytes": 347476,
+   "sha256": "8f007a9679297980de61f4f5463a89ad368b8774776a58f2f252876db7d21c08"
+  },
+  {
+   "path": "hd/character/enemy/writhing_deceiver.json",
+   "root": "overlay",
+   "bytes": 4283,
+   "sha256": "083ea0d3a3aead142ff41770cf93aa5592db75d9e246a37d3499d7043c995982"
+  },
+  {
+   "path": "global/monsters/VI/cof/palshift.dat",
+   "root": "data",
+   "bytes": 2048,
+   "sha256": "10fc3c51a152e90e5b90319b601d92ccf37290ef53c35ff92507687d8a911a08"
+  },
+  {
+   "path": "global/monsters/VI/cof/VIa1hth.cof",
+   "root": "data",
+   "bytes": 145,
+   "sha256": "5896c8deb269a919a8dc5df680296304322c0e18860112386a4515264e8c589d"
+  },
+  {
+   "path": "global/monsters/VI/cof/VIa2hth.cof",
+   "root": "data",
+   "bytes": 199,
+   "sha256": "9d6d76a730c4458fab65883f9f08f57ab3c97acb1985813e2895181059acb673"
+  },
+  {
+   "path": "global/monsters/VI/cof/VIddhth.cof",
+   "root": "data",
+   "bytes": 46,
+   "sha256": "34410e9eb9d73bd430d8efc040f3f86a56ddbb013a92a12b962d6bfa829b7776"
+  },
+  {
+   "path": "global/monsters/VI/cof/VIdthth.cof",
+   "root": "data",
+   "bytes": 199,
+   "sha256": "1d19ca0a82a2ebbd9b494a1575074bf0db106d5bff5fb1703ab379988eb9226d"
+  },
+  {
+   "path": "global/monsters/VI/cof/VIghhth.cof",
+   "root": "data",
+   "bytes": 91,
+   "sha256": "8e73b3635c5e3c19c79b129108f90430aad9b6942d364b4f0c967eca630958f3"
+  },
+  {
+   "path": "global/monsters/VI/cof/VInuhth.cof",
+   "root": "data",
+   "bytes": 109,
+   "sha256": "7a2c4377ce66160abfd8b714261b2c50bab310e9d82d3e55d3166353d6dc3a82"
+  },
+  {
+   "path": "global/monsters/VI/cof/VIwlhth.cof",
+   "root": "data",
+   "bytes": 145,
+   "sha256": "286581333b57fb29b761b97f2f535dca94af03727a429801adc1d9891e0e7d2a"
+  },
+  {
+   "path": "global/monsters/VI/tr/VItrlita1hth.dcc",
+   "root": "data",
+   "bytes": 114636,
+   "sha256": "a8f44e93a72f013646ef7c027f4971732209fdb6008e23c34afffd14a92c3179"
+  },
+  {
+   "path": "global/monsters/VI/tr/VItrlita2hth.dcc",
+   "root": "data",
+   "bytes": 170885,
+   "sha256": "54985b75109eb29ee5130bf06eb98aabbad82bb53190319fbe13aa4eca932821"
+  },
+  {
+   "path": "global/monsters/VI/tr/VItrlitddhth.dcc",
+   "root": "data",
+   "bytes": 8007,
+   "sha256": "0fd42d4ef6ef66f08c920a88508639c323b205d52585fb66f7f386742edde7a1"
+  },
+  {
+   "path": "global/monsters/VI/tr/VItrlitdthth.dcc",
+   "root": "data",
+   "bytes": 124981,
+   "sha256": "d922e6db62afc84c8da51b2af1ba5ce7aaddaf63afc6a050d39735637d942d93"
+  },
+  {
+   "path": "global/monsters/VI/tr/VItrlitghhth.dcc",
+   "root": "data",
+   "bytes": 59420,
+   "sha256": "590bf969c9496a43a5de8b024f6368ce550598cfc2b83aa3511806efda1b3ec0"
+  },
+  {
+   "path": "global/monsters/VI/tr/VItrlitnuhth.dcc",
+   "root": "data",
+   "bytes": 73927,
+   "sha256": "bbb81cad2bc0f18264f7f92e4e13550f22d3179f325eb0c2de1ecdada9c83ffe"
+  },
+  {
+   "path": "global/monsters/VI/tr/VItrlitwlhth.dcc",
+   "root": "data",
+   "bytes": 116625,
+   "sha256": "fb5c5f20b07c77412f87c22be355cecc272e0b4ef57f45a1d7854f15a9e6e8ab"
+  },
+  {
+   "path": "legacy_clawviper3ImperialPalaceBoss.json",
+   "root": "data",
+   "bytes": 1018,
+   "sha256": "2ededcf4328366d715e79e2ec33d348e9834d0c679aaa4614d282f5e8f74a0e2"
+  }
+ ],
+ "game_check": {
+  "check.json": "83b8964b683884550d6050debd10d5961948c78e6aabcdc41a87d2a0ae6811c0",
+  "missing": {
+   "hd": [],
+   "legacy": []
+  },
+  "crops": [
+   {
+    "path": "hd/cleanNU.png",
+    "mode": "NU",
+    "sha256": "8b91869db68f74fdf7cdb8fc09e1acea3e3324c54a3a58cc655e12259463979f",
+    "matches_check": true
+   },
+   {
+    "path": "hd/step1.png",
+    "mode": "WL",
+    "sha256": "794a38f36951f613002c1b4496458997cbe62363cdedc4338d9e9c8ad5a2387b",
+    "matches_check": true
+   },
+   {
+    "path": "hd/cleanGH.png",
+    "mode": "GH",
+    "sha256": "c884898b3a52a0a6d58e17c49846ea02bbdf32e3cfbce011bcd89e24e68f794b",
+    "matches_check": true
+   },
+   {
+    "path": "hd/bA1.png",
+    "mode": "A1",
+    "sha256": "987d744f172bcaaba874878653e7370ff8d10c05311cda1a46876654dd2e42cf",
+    "matches_check": true
+   },
+   {
+    "path": "hd/bA2.png",
+    "mode": "A2",
+    "sha256": "68b8f61b97392f30343c05515ca1e86432b9cfd72ecbcd75ae25dbb6552d8724",
+    "matches_check": true
+   },
+   {
+    "path": "hd/watchDT.png",
+    "mode": "DT",
+    "sha256": "6f2efd6dbea5d2b98bd44b11ed3e14bc1b89ef30e7cfd87f9ef196c3c059b274",
+    "matches_check": true
+   },
+   {
+    "path": "hd/lastDD.png",
+    "mode": "DD",
+    "sha256": "313456ac05bcf2281ac862d9fb58832cc5637ba7c03659620e86d245b6153746",
+    "matches_check": true
+   },
+   {
+    "path": "legacy/cleanNU.png",
+    "mode": "NU",
+    "sha256": "8e65a4efee90fbf4a2e7ae3ef7a6983c46361ae7f003a35e46a9b431c5e438da",
+    "matches_check": true
+   },
+   {
+    "path": "legacy/cleanWL.png",
+    "mode": "WL",
+    "sha256": "bee72fc3feb80f5b4429029e968bceff71aa11e8800427280a073b53dd0e3891",
+    "matches_check": true
+   },
+   {
+    "path": "legacy/bGH.png",
+    "mode": "GH",
+    "sha256": "46158cc43e8aac9c44e5aa9e41f7a4ef9a5f7d70a44b2d80f9141904a89bc108",
+    "matches_check": true
+   },
+   {
+    "path": "legacy/bA1.png",
+    "mode": "A1",
+    "sha256": "309ce1bc03c2c595c5f39fa3c8b5ac3892763a375c59d4d44e0db4a0497c2264",
+    "matches_check": true
+   },
+   {
+    "path": "legacy/bA2.png",
+    "mode": "A2",
+    "sha256": "2bfc433d4279e1541c2f8a0bd069d1641d2f61ab0dfc772d8308720f289ebff2",
+    "matches_check": true
+   },
+   {
+    "path": "legacy/cleanDT.png",
+    "mode": "DT",
+    "sha256": "840bf3bf6524348159905678d740c0406cb2878553f9ff9f0d8e75254c341dd8",
+    "matches_check": true
+   },
+   {
+    "path": "legacy/cleanDD.png",
+    "mode": "DD",
+    "sha256": "c9c46f0170cc4f8131298103055ba51774a2adffccab22ce7f514799fb274579",
+    "matches_check": true
+   }
+  ]
+ }
+}
