@@ -1,5 +1,6 @@
 // lucion_kit
 #include "common.h"
+#include "lucion_fx.h"
 #include "registry.h"
 
 #include "ai_registry.h"
@@ -113,14 +114,16 @@ auto SrvDoLucionNova(Game* game, Unit* unit, int32_t skillId, int32_t level) noe
 	const auto* dx = reinterpret_cast<const int32_t*>(d2r::imageBase + DirectionX);
 	const auto* dy = reinterpret_cast<const int32_t*>(d2r::imageBase + DirectionY);
 	d2r::MissileParams params = SkillMissileParams(unit, MissileAtXY | MissileAimOffset, missile, x, y, skillId, level);
-	int32_t created = 0;
+	pd2::lucion::Cast cast {0, At<uint32_t>(unit, UnitIdField), x, y, level,
+	                        second ? pd2::lucion::Wave::Fast : pd2::lucion::Wave::Slow, 64, 0};
 	for (int32_t dir = 0; dir < 64; ++dir) {
 		if ((fired >> dir & 1) != 0) {
 			params.targetX = dx[dir];
 			params.targetY = dy[dir];
-			created += d2r::api.createMissile(game, &params) != nullptr ? 1 : 0;
+			if (d2r::api.createMissile(game, &params)) cast.created |= uint64_t {1} << dir;
 		}
 	}
+	pd2::lucion::deliver(cast);
 	return 1;
 }
 
@@ -149,13 +152,14 @@ auto SrvDoLucionPunish(Game* game, Unit* unit, int32_t skillId, int32_t level) n
 		radius += 3 * (sub - 1);
 	}
 	d2r::MissileParams params = SkillMissileParams(unit, MissileAtXY | MissileAimOffset, missile, 0, 0, skillId, level);
-	int32_t created = 0;
+	pd2::lucion::Cast cast {0, At<uint32_t>(unit, UnitIdField), tx, ty, level,
+	                        pd2::lucion::Wave::Punish,
+	                        static_cast<int16_t>(count), static_cast<int16_t>(radius)};
 	for (int32_t i = 0; i < count; ++i) {
-		const double angle = (static_cast<double>(i) + i) * 3.2 / count;
-		params.x = static_cast<int32_t>(std::cos(angle) * radius) + tx;
-		params.y = static_cast<int32_t>(std::sin(angle) * radius) + ty;
-		created += d2r::api.createMissile(game, &params) != nullptr ? 1 : 0;
+		pd2::lucion::Cast::point(i, count, radius, tx, ty, params.x, params.y);
+		if (d2r::api.createMissile(game, &params) && i < 64) cast.created |= uint64_t {1} << i;
 	}
+	pd2::lucion::deliver(cast);
 	return 1;
 }
 

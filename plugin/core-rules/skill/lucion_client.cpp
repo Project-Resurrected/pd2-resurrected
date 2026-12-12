@@ -1,5 +1,6 @@
 // lucion_client
 #include "common.h"
+#include "lucion_fx.h"
 #include "registry.h"
 
 #include "ai_registry.h"
@@ -163,3 +164,31 @@ auto CltDoLucionDash(Unit* unit, int32_t skillId, int32_t level) noexcept -> int
 
 PD2R_SLOT(46, CltDo, 113, static_cast<CltDoFn>(CltDoLucionBlink), "lucion blink")
 PD2R_SLOT(47, CltDo, 114, static_cast<CltDoFn>(CltDoLucionDash), "lucion dash")
+
+// The server skill is the only producer. Reuse the original carriers so their client
+// sub-missiles and hit delays run normally in both renderers.
+void pd2::lucion::draw(const Cast& cast) noexcept {
+	using namespace d2r::rva;
+	Unit* owner = d2r::Engine<Unit* (*)(uint32_t, int32_t) noexcept>(ClientFindUnit)(cast.owner, UnitMonster);
+	if (!owner || At<int32_t>(owner, UnitClassId) != 1129) return;
+	const bool punish = cast.wave == Wave::Punish;
+	const int skillId = punish ? 645 : 640;
+	const auto bank = d2r::api.unitDataFlag(owner);
+	const auto* skill = d2r::api.getSkillRecord(bank, skillId);
+	if (!skill) return;
+	const int missile = At<int16_t>(skill, SkSrvMissileA + (cast.wave == Wave::Fast ? 2 : 0));
+	if (!d2r::ValidMissile(bank, missile)) return;
+	const auto* dx = reinterpret_cast<const int32_t*>(d2r::imageBase + DirectionX);
+	const auto* dy = reinterpret_cast<const int32_t*>(d2r::imageBase + DirectionY);
+	for (int i = 0; i < cast.count; ++i) {
+		if (!cast.includes(i)) continue;
+		auto params = SkillMissileParams(owner, MissileAtXY | MissileAimOffset, missile, cast.x, cast.y, skillId, cast.level);
+		if (punish) {
+			Cast::point(i, cast.count, cast.radius, cast.x, cast.y, params.x, params.y);
+		} else {
+			params.targetX = dx[i];
+			params.targetY = dy[i];
+		}
+		d2r::api.clientCreateMissile(&params, 0);
+	}
+}

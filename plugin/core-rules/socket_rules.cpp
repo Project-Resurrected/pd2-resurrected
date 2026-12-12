@@ -20,6 +20,7 @@
 // later game update splits it to one on the cursor, the rest made in the inventory first (socket_stack.h SplitOff). The
 // next click inserts that one through D2R's unchanged path. No SDK service sees socketing.
 #include "socket_rules.h"
+#include "skill/lucion_fx.h"
 #include "part_registry.h"
 #include "combat_stats.h"
 
@@ -166,7 +167,39 @@ const D2RL::ThreadService* g_threads = nullptr;
 void Reconnect(const D2RL::PluginContext* context) noexcept;
 std::atomic<D2RL::PlayerHandle> g_localPlayer {D2RL::InvalidPlayerHandle};
 
-void KeepLocalPlayer(const D2RL::PluginContext* context, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
+// One queued UI task per cast. Keep only values across threads and clear them on a new game.
+std::atomic<uint32_t> g_localId {0xffffffffu};
+std::mutex g_castLock;
+pd2::lucion::Cast g_casts[8] {};
+
+void DrawCast(const D2RL::PluginContext*, void* data) noexcept {
+	pd2::lucion::Cast cast;
+	{
+		std::lock_guard<std::mutex> lock(g_castLock);
+		auto& slot = *static_cast<pd2::lucion::Cast*>(data);
+		cast = slot;
+		slot = {};
+	}
+	if (cast.valid()) pd2::lucion::draw(cast);
+}
+
+void QueueCast(const pd2::lucion::Cast& cast) noexcept {
+	if (!g_threads || !cast.valid()) return;
+	std::lock_guard<std::mutex> lock(g_castLock);
+	for (auto& slot : g_casts) {
+		if (slot.created) continue;
+		slot = cast;
+		if (g_threads->runOnUiThread(g_context, DrawCast, &slot) != D2RL::Threads::Result::Success) slot = {};
+		break;
+	}
+}
+
+void KeepLocalPlayer(const D2RL::PluginContext* context, const D2RL::Lifecycle::GameplayEvent* event, void*) noexcept {
+	g_localId = event->playerId;
+	{
+		std::lock_guard<std::mutex> lock(g_castLock);
+		for (auto& slot : g_casts) slot = {};
+	}
 	{
 		std::lock_guard<std::mutex> lock(g_pendingLock);
 		g_pendingCount = 0;  // a new game: work queued in the old one was discarded
@@ -262,6 +295,12 @@ void OnHostMessage(const D2RL::PluginContext* context, net::ChannelHandle channe
 
 void OnClientMessage(const D2RL::PluginContext*, net::ChannelHandle, uint16_t type, const void* data,
                      uint32_t size, void*) noexcept {
+	if (type == pd2::lucion::Message && size == sizeof(pd2::lucion::Cast) && data) {
+		pd2::lucion::Cast cast;
+		std::memcpy(&cast, data, sizeof(cast));
+		QueueCast(cast);
+		return;
+	}
 	if (type != pd2::lan::TimeBindingMessage || size != sizeof(pd2::lan::TimeBinding) || !data) return;
 	pd2::lan::TimeBinding binding {};
 	std::memcpy(&binding, data, sizeof(binding));
@@ -508,6 +547,25 @@ auto InstallHeldStackSplit(const D2RL::PluginContext* context) noexcept -> bool 
 }
 
 }  // namespace
+
+// The host also has an in-process channel connection. Draw there directly once,
+// and send only to joined peers, without holding the peer lock during SDK calls.
+void pd2::lucion::deliver(const Cast& cast) noexcept {
+	if (!cast.valid()) return;
+	QueueCast(cast);
+	if (!SocketChatAvailable()) return;
+	net::PeerHandle peers[MaxPeers];
+	int count = 0;
+	{
+		std::lock_guard<std::mutex> lock(g_peerLock);
+		for (const auto& e : g_peers) {
+			if (e.peer != net::InvalidPeerHandle && e.unitId != g_localId) peers[count++] = e.peer;
+		}
+	}
+	for (int i = 0; i < count; ++i) {
+		g_network->sendToClient(g_context, g_channel, peers[i], Message, &cast, sizeof(cast));
+	}
+}
 
 auto QueueStackSplit(uint32_t owner, uint32_t item, int32_t keep) noexcept -> bool {
 	return Defer({owner, item, keep, owner == LocalPlayerId()});
