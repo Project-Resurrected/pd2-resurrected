@@ -170,27 +170,50 @@ std::atomic<D2RL::PlayerHandle> g_localPlayer {D2RL::InvalidPlayerHandle};
 // One queued UI task per cast. Keep only values across threads and clear them on a new game.
 std::atomic<uint32_t> g_localId {0xffffffffu};
 std::mutex g_castLock;
-pd2::lucion::Cast g_casts[8] {};
+struct PendingCast {
+	uintptr_t ticket;
+	pd2::lucion::Cast cast;
+};
+PendingCast g_casts[8] {};
+uintptr_t g_nextTicket = 0;
+std::atomic<uint32_t> g_castDrops {0};
+
+// The SDK may retain UI callbacks over a session change. A stale task (or a
+// failed submission) must never take a new cast that reused the same slot.
+auto TakeCast(uintptr_t ticket) noexcept -> pd2::lucion::Cast {
+	std::lock_guard<std::mutex> lock(g_castLock);
+	for (auto& slot : g_casts) {
+		if (slot.ticket == ticket) {
+			const auto cast = slot.cast;
+			slot = {};
+			return cast;
+		}
+	}
+	return {};
+}
 
 void DrawCast(const D2RL::PluginContext*, void* data) noexcept {
-	pd2::lucion::Cast cast;
-	{
-		std::lock_guard<std::mutex> lock(g_castLock);
-		auto& slot = *static_cast<pd2::lucion::Cast*>(data);
-		cast = slot;
-		slot = {};
-	}
+	const auto cast = TakeCast(reinterpret_cast<uintptr_t>(data));
 	if (cast.valid()) pd2::lucion::draw(cast);
 }
 
 void QueueCast(const pd2::lucion::Cast& cast) noexcept {
 	if (!g_threads || !cast.valid()) return;
-	std::lock_guard<std::mutex> lock(g_castLock);
-	for (auto& slot : g_casts) {
-		if (slot.created) continue;
-		slot = cast;
-		if (g_threads->runOnUiThread(g_context, DrawCast, &slot) != D2RL::Threads::Result::Success) slot = {};
-		break;
+	uintptr_t ticket = 0;
+	{
+		std::lock_guard<std::mutex> lock(g_castLock);
+		for (auto& slot : g_casts) {
+			if (slot.ticket) continue;
+			ticket = ++g_nextTicket;
+			slot = {ticket, cast};
+			break;
+		}
+	}
+	if (!ticket) {
+		++g_castDrops;
+	} else if (g_threads->runOnUiThread(g_context, DrawCast, reinterpret_cast<void*>(ticket)) != D2RL::Threads::Result::Success) {
+		TakeCast(ticket);
+		++g_castDrops;
 	}
 }
 
@@ -553,7 +576,7 @@ auto InstallHeldStackSplit(const D2RL::PluginContext* context) noexcept -> bool 
 void pd2::lucion::deliver(const Cast& cast) noexcept {
 	if (!cast.valid()) return;
 	QueueCast(cast);
-	if (!SocketChatAvailable()) return;
+	if (!SocketChatAvailable() || g_localId == 0xffffffffu) return;
 	net::PeerHandle peers[MaxPeers];
 	int count = 0;
 	{
@@ -637,8 +660,8 @@ auto SocketRuleCount() noexcept -> int {
 auto SocketRuleCounters(char* out, size_t size) noexcept -> void {
 	std::snprintf(out, size,
 	              "socketed fillers marked compact %u, stackables let roll sockets %u, stacks split %u, held stacks refused for a split %u "
-	              "(not queued %u)",
-	              g_marked.load(), g_stackRolls.load(), g_split.load(), g_held.load(), g_unqueued.load());
+	              "(not queued %u), Lucion casts not queued %u",
+	              g_marked.load(), g_stackRolls.load(), g_split.load(), g_held.load(), g_unqueued.load(), g_castDrops.load());
 }
 
 namespace {
