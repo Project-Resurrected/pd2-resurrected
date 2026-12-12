@@ -1,5 +1,25 @@
 # Zhar the Mad's missiles in HD (#3107)
 
+## Barrage and Strike follow-up (2026-12-12)
+
+On Loader and Core 1.4.0-beta, Zhar's actual casts resolved `ZharBolts` through `zhar_bolts` and
+`ZharFireball` through `zhar_fireball`. The earlier lookup check missed the word separators.
+Changing the models under the existing spellings left both projectiles invisible. Adding just those
+two keys with the original models restored the spreading fan of 14 firebolts and the short fireball
+flight before the explosion. Paired Legacy captures retained the yellow bolts and fireball.
+The earlier row-bisection proposal below is superseded.
+
+## Ring and Armageddon follow-up (2026-12-12)
+
+The chained ring uses the default electric Nova layer without a source-skill filter, isolated to
+ZharNovaOrbHitMissile. The impact uses the stock Armageddon layer filtered on ZharArmageddon.
+In isolated casts the Legacy rock and trail were pale blue before impact, and the central plume
+was blue-white. HD showed orange in both phases. The HD rock carries the trail itself, so the
+empty tail definition stays untouched. The Zhar-only variants reuse the existing blue flame gradient.
+Rebuild them with [armageddon.py](../../../art/monsters/zhar/src/armageddon.py) and AssetKit.
+
+## Original investigation
+
 Investigation of 2026-12-07/08, on loader 1.4.0 (game image stamp 0x69a774a9) and `next` at 155d7680. Zhar is
 `ZharTheMad`: monstats code `$4`, HD model `summoner`. The owner saw this in game, in HD:
 

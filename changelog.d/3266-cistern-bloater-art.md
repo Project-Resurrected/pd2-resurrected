@@ -1,0 +1,1 @@
+- The Cistern Bloater now has its own green, ribbed body in HD and Legacy graphics.

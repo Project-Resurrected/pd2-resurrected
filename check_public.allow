@@ -61,3 +61,8 @@ files/data/hd/character/enemy/rathmabone/glow_s0_lod0.model :: \[email\]|@
 files/data/hd/character/enemy/rathmabone/glow_s0_lod1.model :: \[email\]|@
 files/data/hd/character/enemy/rathmabone/glow_s1_lod0.model :: \[email\]|@
 files/data/hd/character/enemy/rathmabone/glow_s1_lod1.model :: \[email\]|@
+# Cistern Bloater (#3266), six binary runs in animation and mesh data.
+files/data/hd/character/enemy/pd2r_cistern_bloater/animation/combined.animations :: @5\.-1
+files/data/hd/character/enemy/pd2r_cistern_bloater/torso_lod0.model :: @P\.O|@m\.0
+files/data/hd/character/enemy/pd2r_cistern_bloater/torso_lod1.model :: @I0IKI\.I|@m\.0
+files/data/hd/character/enemy/pd2r_cistern_bloater/torso_lod2.model :: @m\.0

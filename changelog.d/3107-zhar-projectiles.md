@@ -1,0 +1,1 @@
+- Zhar's HD spells now show Barrage bolts, Strike fireballs, lightning rings and blue meteors.
