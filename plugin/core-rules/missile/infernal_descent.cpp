@@ -1,4 +1,4 @@
-// Infernal Descent PROTOTYPE (Demon Warlock; local only, not for merge): skill 683, the Demon tree's level 24 skill
+// Infernal Descent (Demon Warlock, #3360): skill 683, the Demon tree's level 24 skill
 // under Summon Defiler, casts a meteor, and where it lands its calc3 Demon Imps appear for the caster (the raven
 // creator: petmax, the oldest replaced as new ones spawn). The imps run D2R's own Imp AI (monai 122: its targeting,
 // line of sight, teleport and pace) with one attack skill, Infernal Imp Missile (a piercing copy of the imps' fire
@@ -72,8 +72,8 @@ void WatchImp(const D2RL::PluginContext*, void* user) noexcept {
 	Game* game = nullptr;
 	Unit* imp = pd2::phasing::KeyedUnit(reinterpret_cast<uintptr_t>(user), &game);
 	if (imp == nullptr || At<int32_t>(imp, d2r::rva::UnitClassId) != g_impClass.load(std::memory_order_relaxed) ||
-	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::UnitDead)(imp) != 0) {
-		return;  // gone or dying (killed, replaced by the cap: its corpse stays a unit), or its game ended
+	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::UnitDead)(imp) != 0 || g_aiOwner(imp) == nullptr) {
+		return;  // gone or dying (killed, replaced by the cap: its corpse stays a unit), ownerless, or its game ended
 	}
 	int32_t& end = Counter(game, EndTag, imp);
 	if (end == 0 || EndIfDue(game, imp, end, Counter(game, AttacksTag, imp))) {
@@ -174,7 +174,7 @@ auto InstallInfernalDescent(const D2RL::PluginContext* context, char* report, si
 	                Swap(context, thinkSlot, &think, reinterpret_cast<uint64_t>(&ImpThink)) &&
 	                Swap(context, d2r::rva::MissileSrvHitTable + StockSlot * 8, &hit,
 	                     reinterpret_cast<uint64_t>(&SrvHitDescent));
-	plog::Info("infernal descent prototype%s", ok ? "" : " FAILED");
+	plog::Info("infernal descent%s", ok ? "" : " FAILED");
 	const size_t used = std::strlen(report);
 	if (used < reportSize) {
 		std::snprintf(report + used, reportSize - used, "; infernal descent%s", ok ? "" : " FAILED");
@@ -182,4 +182,4 @@ auto InstallInfernalDescent(const D2RL::PluginContext* context, char* report, si
 	return ok;
 }
 
-PD2R_RULE(InstallInfernalDescent, 560)
+PD2R_RULE(InstallInfernalDescent, 610)

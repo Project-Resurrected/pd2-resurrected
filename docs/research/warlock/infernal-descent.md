@@ -1,12 +1,12 @@
-# Infernal Descent prototype (local only)
+# Infernal Descent
 
-A playtest build for a more active Demon Warlock. It is not for merge or release, and its numbers are not balanced.
+A Demon Warlock skill for a more active Demon build (#3360).
 
 ## The skill
 
 - **Infernal Descent** is a new Warlock skill, `skills.txt` id 683 (appended after Mon Bloodwarp). It sits in the
   Demon tree at row 5, column 3 (`skilldesc.txt` `infernal descent`): required level 24, prerequisite Summon Defiler.
-  Bind Demon now requires it in place of Summon Defiler. The icon is a placeholder (cel 42 of the Warlock sheet).
+  Bind Demon now requires it in place of Summon Defiler. Its icon is cels 60 (normal) and 61 (pressed) of the HD Warlock sheet; the Legacy sheet repeats cels 42/43 there.
   The Demon tab's tree art is D2R's with a box added there and the arrows Summon Defiler -> Infernal Descent -> Bind
   Demon (`tools/pd2_skilltrees.py` `INSERTED`, HD, lowend and controller sprites); the other tabs stay D2R's.
   Blood Boil is back to its `origin/next` row, tooltip and strings.

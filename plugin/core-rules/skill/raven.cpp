@@ -66,7 +66,7 @@ d2r::SummonPetFn g_ravenSummon = nullptr;
 struct RavenCast {
 	int32_t index, x, y, hits;
 	uint32_t* seed;
-	void (*onPet)(Game*, Unit*) noexcept = nullptr;  // Infernal Descent prototype: each pet made
+	void (*onPet)(Game*, Unit*) noexcept = nullptr;  // Infernal Descent: each pet made
 	Game* game = nullptr;
 };
 
@@ -176,7 +176,7 @@ auto PatchRavenCount(const D2RL::PluginContext* context) noexcept -> bool {
 
 }  // namespace
 
-// Infernal Descent prototype: the skill's calc3 summons (Raven AI: gone after Param5 attacks) at x/y for the caster,
+// Infernal Descent: the skill's calc3 summons (Raven AI: gone after Param5 attacks) at x/y for the caster,
 // each handed to onPet. 0 when the raven rule is off or the creator refused.
 auto SummonRavensAt(Game* game, Unit* caster, int32_t skillId, int32_t level, int32_t x, int32_t y,
                     void (*onPet)(Game*, Unit*) noexcept) noexcept -> int64_t {
