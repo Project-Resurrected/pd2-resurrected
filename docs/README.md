@@ -171,6 +171,7 @@ Generic D2RLoader, D2R engine and agent-workflow knowledge lives in the d2rAI-to
 
 ## Research: multiplayer
 
+- [Native hooks in TCP/IP games](research/multiplayer/native-hooks-2143.md) — execution roles, ownership and game lifetime (#2143)
 - [research/multiplayer/multiplayer-options.md](research/multiplayer/multiplayer-options.md) — TCP/IP over D2RLoader, hosted servers, and how Reimagined runs its ladder
 - [research/multiplayer/hosted-leagues.md](research/multiplayer/hosted-leagues.md) — hosted leagues end to end: headless servers, saves, accounts, server needs, providers and monthly cost
 

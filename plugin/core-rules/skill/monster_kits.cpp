@@ -1,6 +1,7 @@
 // monster_kits
 #include "common.h"
 #include "registry.h"
+#include "torajan_nest.h"
 
 #include "ai_registry.h"
 #include "../item_rules.h"
@@ -25,7 +26,6 @@
 #include <cstring>
 #include <initializer_list>
 #include <iterator>
-#include <map>
 #include <mutex>
 #include <span>
 
@@ -90,28 +90,7 @@ auto CltDoPoisonEggSpawn(Unit* unit, int32_t skillId, int32_t level) noexcept ->
 	return VanillaSlot<CltDoFn>(CltDoTable, CltDoMaggotEgg)(unit, MaggotEgg, level);
 }
 
-// How many monsters each nest has spawned (PD2 keeps it in the nest's 1.13c AI data, +0x28 then +0x1c), by game and
-// unit id. A game's frame only grows, so an entry seen at a later frame than now belongs to an earlier game at the same
-// address and starts over.
-// shortcut: entries are never removed, and a later game at the same address whose nest gets the same id and first
-// casts at a later frame keeps the old count; move the count onto the unit if a D2R field for it turns up.
-
-// How many monsters each nest has spawned (PD2 keeps it in the nest's 1.13c AI data, +0x28 then +0x1c), by game and
-// unit id. A game's frame only grows, so an entry seen at a later frame than now belongs to an earlier game at the same
-// address and starts over.
-// shortcut: entries are never removed, and a later game at the same address whose nest gets the same id and first
-// casts at a later frame keeps the old count; move the count onto the unit if a D2R field for it turns up.
-struct NestCount {
-	uint32_t count;
-	int32_t frame;  // the game frame of the last cast
-};
-
-std::mutex g_nestMutex;
-
-std::map<std::pair<const void*, uint32_t>, NestCount> g_nestCounts;
-
-// TorajanBossNest (PD2 srvdofunc 181 -> router 190): D2R's Nest (srvdo 91) spawning one monster per cast, at most
-// Param1 over the nest's life, each with no treasure class and no experience and sumoverlay.
+TorajanNests g_nests;
 
 // TorajanBossNest (PD2 srvdofunc 181 -> router 190): D2R's Nest (srvdo 91) spawning one monster per cast, at most
 // Param1 over the nest's life, each with no treasure class and no experience and sumoverlay.
@@ -127,14 +106,8 @@ auto SrvDoTorajanNest(Game* game, Unit* unit, int32_t skillId, int32_t) noexcept
 		return 0;
 	}
 	const auto cap = At<uint32_t>(skill, SkParam1);
-	std::lock_guard lock(g_nestMutex);
-	NestCount& nest = g_nestCounts[{game, At<uint32_t>(unit, UnitIdField)}];
-	const int32_t frame = At<int32_t>(game, GameFrame);
-	if (frame < nest.frame) {
-		nest.count = 0;  // another game at the same address
-	}
-	nest.frame = frame;
-	uint32_t& count = nest.count;
+	std::lock_guard lock(g_nests.mutex);
+	auto& count = g_nests.Count(game, At<uint32_t>(unit, UnitIdField), At<int32_t>(game, GameFrame));
 	if (count >= cap) {
 		++g_nestFull;
 		return 0;
@@ -479,3 +452,16 @@ PD2R_SLOT(61, SrvSt, 83, static_cast<SrvDoFn>(SrvStCycler), "cycler start")
 PD2R_SLOT(64, SrvDo, 177, static_cast<SrvDoFn>(SrvDoUberDiabSummon), "uber diablo summon")
 PD2R_SLOT(65, SrvDo, 179, static_cast<SrvDoFn>(SrvDoRathmaSummon), "rathma summon")
 PD2R_ROUTE(49, TorajanBossNest, SrvDoTorajanNest)
+
+auto InstallTorajanNests(const D2RL::PluginContext* context, char*, size_t) noexcept -> bool {
+	const D2RL::LifecycleService* lifecycle = nullptr;
+	if (context->QueryService(&lifecycle) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize)) {
+		return false;
+	}
+	const auto listener = g_nests.Listener();
+	D2RL::Lifecycle::ListenerHandle handle = D2RL::Lifecycle::InvalidHandle;
+	return lifecycle->registerGameplayEventListener(context, &listener, &handle) == D2RL::Lifecycle::Result::Success;
+}
+
+PD2R_RULE(InstallTorajanNests, 580)

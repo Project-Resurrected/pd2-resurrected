@@ -15,10 +15,9 @@
 // not see the pad's quick-move. Why not a hook: the SDK's moves, edits and inventory reads cover it; only the stack
 // count is read natively, through the SDK's editNativeItem.
 //
-// A TCP/IP client has no game thread, so routing and the base swap run in single player and on the host only. The one
-// remote part is the quick-move withdraw (#2186): a client tells the host when its Maps or Bossing tab opens or closes
-// (a private channel), and with it open the host watches that peer's own inventory (getPeerPlayer) for a new stack past
-// WithdrawMax and cuts it as for its own player (QuickWithdraw); counts are read on the server, never sent by the client.
+// A TCP/IP client has no game thread, so routing and the base swap run in single player and on the host only. Guest commands are handled in
+// inventory_lock.cpp (#2191). Keep the tab-open channel and inventory watcher
+// as a backstop for alternate withdrawals (#2186).
 // shortcut: a remote player's deposits are not routed home and its Maps tab shows no base (its maps go to their storage
 // row); upgrade by sending the shown base to the host.
 // shortcut: no chat line when a page is full (the item just comes back to the inventory, and the log says why); add

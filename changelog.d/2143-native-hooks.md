@@ -1,0 +1,1 @@
+- Documented which TCP/IP displays can differ between hosts and guests.

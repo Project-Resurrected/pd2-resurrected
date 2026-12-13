@@ -23,18 +23,17 @@ void ResetPass() noexcept {
 	}
 }
 
-// Host, game thread (#2186): a remote player with its tab open has its new stacks past WithdrawMax cut by QuickWithdraw
-// (the cursor split of Withdraw is a hand take, which a remote player does not report). The host's Maps view is not
-// theirs: g_shown is 0 for the pass, so a map goes to its storage row.
+// Keep the #2186 inventory backstop for alternate moves. Intercepted guest
+// takes finish on the game thread before this pass and leave at most 50.
 void UpdatePeers() noexcept {
 	if (g_network == nullptr) {
 		return;
 	}
 	D2RL::PlayerHandle local = D2RL::InvalidPlayerHandle;
-	g_inventory->getLocalPlayer(g_context, &local);
+	if (g_inventory->getLocalPlayer(g_context, &local) != D2RL::Inventory::Result::Success) return;
 	for (Peer& peer : g_peers) {
 		const net::PeerHandle handle = peer.handle.load();
-		if (handle != peer.seen) {  // a new peer, or a slot reused: runtime ids of the last one mean nothing here
+		if (peer.reset.exchange(false) || handle != peer.seen) {
 			peer.seen = handle;
 			peer.noted.count = peer.kept.count = 0;
 		}
@@ -44,7 +43,8 @@ void UpdatePeers() noexcept {
 		}
 		D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 		if (handle == net::InvalidPeerHandle ||
-		    g_network->getPeerPlayer(g_context, g_channel, handle, &player) != net::Result::Success || player == local) {
+		    g_network->getPeerPlayer(g_context, g_channel, handle, &player) != net::Result::Success ||
+		    player == D2RL::InvalidPlayerHandle || player == local) {
 			continue;  // the host's own in-process connection is the local player, handled by Update
 		}
 		NotedList now;
@@ -76,6 +76,7 @@ void UpdatePeers() noexcept {
 		const uint32_t shown = g_shown;
 		g_shown = 0;
 		for (uint32_t i = 0; i < big.count; ++i) {
+			if (peer.reset.load() || peer.handle.load() != handle || !peer.open.load()) break;
 			items::ItemInfo item {.structSize = items::ItemInfoSize};
 			if (g_items->getItemInfo(g_context, big.item[i].handle, &item) == items::Result::Success &&
 			    !QuickWithdraw(player, item, Quantity(item.handle)) && peer.kept.count < MaxNoted) {
@@ -238,6 +239,7 @@ void OnConnection(const D2RL::PluginContext* context, const net::ConnectionEvent
 		for (Peer& p : g_peers) {
 			if (p.handle.load() == event->peer) {
 				p.open = false;
+				p.reset = true;
 				p.handle = net::InvalidPeerHandle;
 			}
 		}
@@ -259,6 +261,7 @@ void __cdecl StartWatch(const D2RL::PluginContext* context, const D2RL::Lifecycl
 		std::lock_guard<std::mutex> lock(g_peerLock);  // a new game: the host makes it before any client joins
 		for (Peer& p : g_peers) {
 			p.open = false;
+			p.reset = true;
 			p.handle = net::InvalidPeerHandle;
 		}
 	}

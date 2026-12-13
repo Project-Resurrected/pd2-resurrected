@@ -1,6 +1,7 @@
 // vengeance
 #include "common.h"
 #include "registry.h"
+#include "vengeance_links.h"
 
 #include "ai_registry.h"
 #include "../item_rules.h"
@@ -14,6 +15,8 @@
 #include "skill_router.h"
 #include "../skill_functions.h"
 
+#include <D2RLPlugin/lifecycle.h>
+#include <D2RLPlugin/lifecycle_events.h>
 #include <D2RLPlugin/mutations.h>
 
 #include <algorithm>
@@ -186,66 +189,66 @@ struct VengeanceBurst {
 	int64_t hit, linked;
 };
 
-// A link waiting on its justhit marker: the marker's expiry (VengeanceLinkDue) runs the next burst around the unit.
-// PD2 schedules a game timer instead (0x103164f0, event 7). Keyed by the unit with its id: D2R's expiry callback gets
-// (game, unit, state), not the list (SkillStateExpired 0x5551f0 never reads its first argument).
-// shortcut: a record whose marker went without expiring (replaced, the unit gone) fires on that unit's next marker
-// expiry; upgrade if the log shows links from units no burst marked.
-
-// A link waiting on its justhit marker: the marker's expiry (VengeanceLinkDue) runs the next burst around the unit.
-// PD2 schedules a game timer instead (0x103164f0, event 7). Keyed by the unit with its id: D2R's expiry callback gets
-// (game, unit, state), not the list (SkillStateExpired 0x5551f0 never reads its first argument).
-// shortcut: a record whose marker went without expiring (replaced, the unit gone) fires on that unit's next marker
-// expiry; upgrade if the log shows links from units no burst marked.
-struct VengeanceLink {
-	Unit* unit;
-	uint32_t unitId;
-	Game* game;
-	int32_t casterType;
-	uint32_t casterId;
-	int32_t skillId, level, link;
-};
-// shortcut: a full ring overwrites its oldest waiting link (it never fires); upgrade if the log shows lost links.
-
-// shortcut: a full ring overwrites its oldest waiting link (it never fires); upgrade if the log shows lost links.
-VengeanceLink g_links[256] {};
-
-size_t g_nextLink = 0;
-
+// The UI thread reports session boundaries. The game thread queues and consumes justhit markers.
+VengeanceLinks g_links;
 std::mutex g_linksLock;
 
+void OnVengeanceSession(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent* event, void*) noexcept {
+	const std::lock_guard<std::mutex> lock(g_linksLock);
+	g_links.Reset(event->kind == D2RL::Lifecycle::GameplayEventKind::GameJoined);
+}
+
+auto InstallVengeanceSession(const D2RL::PluginContext* context, char* report, size_t size) noexcept -> bool {
+	using namespace D2RL::Lifecycle;
+	const D2RL::LifecycleService* lifecycle = nullptr;
+	if (context->QueryService(&lifecycle) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize)) {
+		std::snprintf(report, size, "Vengeance links disabled (no lifecycle service)");
+		return false;
+	}
+	// Register leave first so a partial install can never enable links without cleanup.
+	for (auto kind : {GameplayEventKind::GameLeft, GameplayEventKind::GameJoined}) {
+		const GameplayEventListener listener {
+			.structSize = GameplayEventListenerSize, .kind = kind, .callback = OnVengeanceSession};
+		ListenerHandle handle = InvalidHandle;
+		if (lifecycle->registerGameplayEventListener(context, &listener, &handle) != Result::Success) {
+			std::snprintf(report, size, "Vengeance links disabled (session listener refused)");
+			return false;
+		}
+	}
+	std::snprintf(report, size, "Vengeance links cleared on game change");
+	return true;
+}
 
 auto Burst(Game* game, Unit* caster, Unit* center, Unit* origin, const uint8_t* skill, int32_t skillId, int32_t level,
            int32_t link) noexcept -> VengeanceBurst;
 
 
-void VengeanceLinkDue(void* game, Unit* unit, int32_t state) noexcept {
+void VengeanceLinkDue(void* context, Unit* unit, int32_t state) noexcept {
 	using namespace d2r::rva;
+	// StateListRequest leaves the expiry context opaque. Forward it unchanged and
+	// match against the game on the expiring server unit, as in Holy Bolt.
+	Game* game = unit != nullptr ? At<Game*>(unit, UnitGame) : nullptr;
 	VengeanceLink due {};
-	{
+	if (game != nullptr) {
 		const std::lock_guard<std::mutex> lock(g_linksLock);
-		for (VengeanceLink& l : g_links) {
-			if (l.unit == unit) {
-				due = l;
-				l = {};
-			}
-		}
+		due = g_links.Take(game, unit, At<uint32_t>(unit, UnitIdField));
 	}
 	// the burst runs before the marker goes, so the unit can't link to itself.
 	// shortcut: the marker lasts Param5 frames, PD2's Param5 + 1 (its timer fires at Param5); upgrade if a unit marked
 	// in that last frame links in game where PD2's would not.
-	if (due.unit != nullptr && due.unitId == At<uint32_t>(unit, UnitIdField)) {
-		Unit* caster = d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(FindUnit)(due.game, due.casterType,
+	if (due.unit != nullptr) {
+		Unit* caster = d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(FindUnit)(game, due.casterType,
 		                                                                                   static_cast<int32_t>(due.casterId));
-		const uint8_t* skill = d2r::api.getSkillRecord(d2r::DataFlag(due.game), due.skillId);
+		const uint8_t* skill = d2r::api.getSkillRecord(d2r::DataFlag(game), due.skillId);
 		void* path = caster != nullptr ? At<void*>(caster, UnitPath) : nullptr;
 		if (skill != nullptr && path != nullptr) {
-			const VengeanceBurst b = Burst(due.game, caster, unit, At<Unit*>(path, PathTargetUnit), skill, due.skillId,
+			const VengeanceBurst b = Burst(game, caster, unit, At<Unit*>(path, PathTargetUnit), skill, due.skillId,
 			                               due.level, due.link);
 			++g_vengeanceLinks;
 		}
 	}
-	d2r::Engine<void (*)(void*, Unit*, int32_t) noexcept>(SkillStateExpired)(game, unit, state);
+	d2r::Engine<void (*)(void*, Unit*, int32_t) noexcept>(SkillStateExpired)(context, unit, state);
 }
 
 // One unit in range (PD2's 0x103041f0): it takes the burst; then, unless already marked, within reach of the caster,
@@ -287,10 +290,10 @@ auto VengeanceOne(d2r::AreaContext* area, Unit* victim) noexcept -> int32_t {
 	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(victim);
 	if (victim != b->origin && static_cast<int32_t>(d2r::RandomBelow(seed, 100)) < b->chance && b->link < MaxLinks) {
 		const std::lock_guard<std::mutex> lock(g_linksLock);
-		g_links[g_nextLink++ % std::size(g_links)] = {victim, At<uint32_t>(victim, UnitIdField), game,
-		                                              At<int32_t>(caster, UnitType), At<uint32_t>(caster, UnitIdField),
-		                                              b->skillId, b->level, b->link + 1};
-		++b->linked;
+		if (g_links.Add({victim, At<uint32_t>(victim, UnitIdField), game, At<int32_t>(caster, UnitType),
+		                 At<uint32_t>(caster, UnitIdField), b->skillId, b->level, b->link + 1})) {
+			++b->linked;
+		}
 	}
 	return 1;
 }
@@ -408,3 +411,4 @@ auto SrvDoJoust(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept
 
 PD2R_SLOT(29, SrvDo, 174, static_cast<SrvDoFn>(SrvDoVengeance), "vengeance")
 PD2R_ROUTE(10, Joust, SrvDoJoust)
+PD2R_RULE(InstallVengeanceSession, 560)

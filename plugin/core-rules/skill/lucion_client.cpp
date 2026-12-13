@@ -1,5 +1,6 @@
 // lucion_client
 #include "common.h"
+#include "lucion_dash.h"
 #include "lucion_fx.h"
 #include "registry.h"
 
@@ -15,6 +16,7 @@
 #include "skill_router.h"
 #include "../skill_functions.h"
 
+#include <D2RLPlugin/lifecycle.h>
 #include <D2RLPlugin/mutations.h>
 
 #include <algorithm>
@@ -66,29 +68,7 @@ auto CltDoLucionBlink(Unit* unit, int32_t skillId, int32_t level) noexcept -> in
 	return 1;
 }
 
-// The dashing units whose landing ring is still due: each start arms one landing, which fires when the unit reaches
-// the path's target. The entry holds that target: a call with another target is a new dash (the last was cut short, or
-// the unit died and its address came back), and with no free slot the oldest entry is taken over.
-// shortcut: 8 dashers at once; upgrade if more than 8 dash on one screen.
-
-// The dashing units whose landing ring is still due: each start arms one landing, which fires when the unit reaches
-// the path's target. The entry holds that target: a call with another target is a new dash (the last was cut short, or
-// the unit died and its address came back), and with no free slot the oldest entry is taken over.
-// shortcut: 8 dashers at once; upgrade if more than 8 dash on one screen.
-struct Dasher {
-	Unit* unit;
-	uint16_t targetX, targetY;
-};
-
-Dasher g_dashers[8] {};
-
-size_t g_dasherOldest = 0;
-
-// PD2 cltdo 114 (LucionDash): PD2's flat dash client (not D2R's CltDoLeap, whose jump arc lifts the unit) at PD2's
-// speed (monstats Run << 9, a player's 0xb00 + calc2 * 0x50), a ring of cltcalc1 cltmissilea on the start frame, and a
-// ring of cltcalc2 cltmissileb within 2 subtiles of the path's target.
-// shortcut: PD2's in-flight cltmissilec trail (a D2Client call, 0x103a1530) is not ported; the server's srvmissilec
-// trail shows in its place. Upgrade if luciondashtrail looks missing in play.
+pd2::lucion::ClientDashes g_dashes;
 
 // PD2 cltdo 114 (LucionDash): PD2's flat dash client (not D2R's CltDoLeap, whose jump arc lifts the unit) at PD2's
 // speed (monstats Run << 9, a player's 0xb00 + calc2 * 0x50), a ring of cltcalc1 cltmissilea on the start frame, and a
@@ -113,9 +93,8 @@ auto CltDoLucionDash(Unit* unit, int32_t skillId, int32_t level) noexcept -> int
 	}
 	void* path = At<void*>(unit, UnitPath);
 	const uint16_t targetX = path != nullptr ? At<uint16_t>(path, 0x10) : 0, targetY = path != nullptr ? At<uint16_t>(path, 0x12) : 0;
-	Dasher* const armed = std::find_if(std::begin(g_dashers), std::end(g_dashers), [&](const Dasher& d) { return d.unit == unit; });
-	// The leap client set flag 0x100 after its first call; without it the start frame is the first call per dash.
-	if ((flags & 0x80) != 0 && (armed == std::end(g_dashers) || armed->targetX != targetX || armed->targetY != targetY)) {
+	const int64_t dx = int64_t{x} - targetX, dy = int64_t{y} - targetY;
+	auto setVelocity = [&] {
 		int32_t velocity = 0;
 		if (At<int32_t>(unit, UnitType) == UnitMonster) {
 			const uint8_t* mon =
@@ -126,25 +105,10 @@ auto CltDoLucionDash(Unit* unit, int32_t skillId, int32_t level) noexcept -> int
 			velocity = velocity > 0xb00 ? velocity : 0xb00;
 		}
 		SetSkillVelocity(unit, uskill, velocity);
-		const int32_t created = ClientRing(unit, skill, SkCltMissileA, SkCltCalc1, x, y, skillId, level);
-		Dasher* slot = armed;
-		if (slot == std::end(g_dashers)) {
-			slot = std::find_if(std::begin(g_dashers), std::end(g_dashers), [](const Dasher& d) { return d.unit == nullptr; });
-		}
-		if (slot == std::end(g_dashers)) {
-			slot = &g_dashers[g_dasherOldest++ % std::size(g_dashers)];
-		}
-		*slot = {unit, targetX, targetY};
-		return ran;
-	}
-	if (armed == std::end(g_dashers) || path == nullptr) {
-		return ran;
-	}
-	const int32_t dx = x - targetX, dy = y - targetY;  // the path's target point
-	if (dx * dx + dy * dy <= 4) {
-		*armed = {};
-		const int32_t created = ClientRing(unit, skill, SkCltMissileA + 2, SkCltCalc2, x, y, skillId, level);
-	}
+	};
+	g_dashes.frame(unit, targetX, targetY, (flags & 0x80) != 0, path && dx * dx + dy * dy <= 4, setVelocity,
+	               [&] { ClientRing(unit, skill, SkCltMissileA, SkCltCalc1, x, y, skillId, level); },
+	               [&] { ClientRing(unit, skill, SkCltMissileA + 2, SkCltCalc2, x, y, skillId, level); });
 	return ran;
 }
 
@@ -192,3 +156,17 @@ void pd2::lucion::draw(const Cast& cast) noexcept {
 		d2r::api.clientCreateMissile(&params, 0);
 	}
 }
+
+auto InstallLucionDashReset(const D2RL::PluginContext* context, char*, size_t) noexcept -> bool {
+	using namespace D2RL::Lifecycle;
+	const D2RL::LifecycleService* lifecycle = nullptr;
+	if (context->QueryService(&lifecycle) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize)) return false;
+	const GameplayEventListener listener {
+	    .structSize = GameplayEventListenerSize, .kind = GameplayEventKind::GameLeft,
+	    .callback = [](const D2RL::PluginContext*, const GameplayEvent*, void*) noexcept { g_dashes.gameLeft(); }};
+	ListenerHandle handle = InvalidHandle;
+	return lifecycle->registerGameplayEventListener(context, &listener, &handle) == Result::Success;
+}
+
+PD2R_RULE(InstallLucionDashReset, 590)
