@@ -21,6 +21,12 @@ PORTALS = DATA / "hd/vfx/particles/objects/vfx_only/town_portal"
 SOURCE = PORTALS / "vfx_invader_portal_black.particles"
 OUTPUT = PORTALS / "solar_eclipse.particles"
 MASK = "data/hd/vfx/textures/solar_eclipse/"
+# Center-to-center rim height at 1080p in the same Blood Moor view.
+PORTAL_SCALE = 182 / 140
+RIM_RADIUS = 5.65 * .61
+GROUND_DROP = 3.65
+RIPPLE_MIN = .5
+RIPPLE_GROWTH = 4.24
 
 
 def masks():
@@ -88,8 +94,15 @@ def masks():
     yield "diamond", sparkle
     rr = np.hypot(x, y * 4.6)
     wave = rr + .006 * turbulence(np.arctan2(y*4.6, x), 14, 5)
-    yield "ripple", (bell(wave - .72, .012) + .5 * bell(wave - .67, .019)
-                     + .24 * bell(rr - .72, .083)) * (.75 + .25 * np.sin(x * 77 + rr * 14))
+    # The two rings grow through the same range. For each texel find the point on
+    # its path (s*x, s*y - drop) nearest the aperture. Fade out the part of the
+    # rear arc that could cross it, including a margin for mip filtering. The
+    # foreground half stays intact. Ignition and close scale both paths together.
+    nearest = np.clip(GROUND_DROP * y / (x*x + y*y), RIPPLE_MIN, RIPPLE_MIN + RIPPLE_GROWTH)
+    clearance = np.hypot(nearest*x, nearest*y - GROUND_DROP) - RIM_RADIUS
+    visible = np.clip((clearance - .055) / .09, 0, 1)
+    yield "ripple", visible * (bell(wave - .72, .012) + .5 * bell(wave - .67, .019)
+                               + .24 * bell(rr - .72, .083)) * (.75 + .25 * np.sin(x * 77 + rr * 14))
 
 
 def write_masks():
@@ -138,10 +151,11 @@ def layers():
                    f"0.08*sin(t*{speed*3})+0.24*{phase}", f"sin(3.14159*{phase})*0.86", "0.0", "0.0")
     for i in range(2):
         phase = f"frac(t*0.72+{i*.5})"
-        yield ("ripple", (1.7, 1.06, .41), f"0.5+4.24*{phase}", "0.0",
-               f"sin(3.14159*{phase})*0.87", "0.0", "-3.65")
+        yield ("ripple", (1.7, 1.06, .41), f"{RIPPLE_MIN}+{RIPPLE_GROWTH}*{phase}", "0.0",
+               f"sin(3.14159*{phase})*0.87", "0.0", f"-{GROUND_DROP}")
+    # The game's view.axisSide points right. AssetKit's offline camera mirrors this axis.
     yield ("diamond", (5.2, 4.1, 2.14), "2.68+0.19*sin(3.2*t)", "0.13*sin(1.31*t)",
-           "(1.0+0.27*cos(t*4.13))*(1.0+1.5*close)", "-3.4465*cos(angle)", "3.4465*sin(angle)")
+           "(1.0+0.27*cos(t*4.13))*(1.0+1.5*close)", "3.4465*cos(angle)", "3.4465*sin(angle)")
 
 
 def evolve(kind, spec):
@@ -170,7 +184,7 @@ float close = min(1.0, self._5 + ((ObjectState >= 3 || !effect.isRunning()) ? ef
 self._5 = close;
 float rise = ObjectState == 2 ? 1.0 : saturate(t * 1.78);
 float opening = rise*rise*(3.0-2.0*rise);
-float scale = (0.055+0.945*opening)*(1.0-close*close);
+float scale = {PORTAL_SCALE}*(0.055+0.945*opening)*(1.0-close*close);
 float angle = 3.61 - (1.0-opening)*4.88 + 0.04*sin(1.54*t) + close*2.5;
 float3 offset = view.axisSide(0)*({x}) + view.axisUp(0)*({y});
 self._9 = xform_l2w_f_masked(self._4, 17) + offset*scale;
@@ -222,8 +236,10 @@ def particles():
     for i, layer in enumerate(effect.layers[3:]):
         props = layer.renderers[0].props
         pf.set_str(pf.obj(props["Blend.TextureBase"]["obj"]), 3, MASK + specs[i][0] + ".texture")
+        # Draw the ripples behind the opaque limb, even at coarse mip levels.
+        order = {"ripple": -1.0, "shadow": -.6, "vault": -.3}
         for key, value in [("Transparent.Type", 2 if i < 2 else 0), ("SoftParticles", False),
-                           ("Transparent.CameraSortOffset", -0.6 if i == 0 else -0.3 if i == 1 else 0.0)]:
+                           ("Transparent.CameraSortOffset", order.get(specs[i][0], 0.0))]:
             prop = props[key]
             pf.obj(prop["obj"]).set(2, graph.prop_bytes(prop["type_id"], value))
     # The source's removed mesh layers leave stale file names in the PopcornFX string table.
@@ -253,7 +269,10 @@ def bind():
     variants.append(dict(variants[0], name="entity_root_VfxVariant_vfx_2", filename=path))
     dependencies = definition["dependencies"]
     dependencies["particles"].append({"path": path})
-    dependencies["textures"].extend({"path": MASK + name + ".texture"} for name in sorted({s[0] for s in layers()}))
+    textures = {p["string"] for r in graph.load(OUTPUT).renderers for p in r.props.values()
+                if p["type"] == "texture" and p["string"]}
+    existing = {d["path"] for d in dependencies["textures"]}
+    dependencies["textures"].extend({"path": name} for name in sorted(textures - existing))
     (DATA / logical).write_text(json.dumps(definition, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
 
 

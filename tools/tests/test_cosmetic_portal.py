@@ -34,6 +34,18 @@ class CosmeticPortal(unittest.TestCase):
         pf = PFile.read(data)
         scripts = {s.obj + 1: s for s in cbvm.scripts(ParticleFile(data))}
         effect = graph.load(data)
+        definition = json.loads((ROOT / "files/data/hd/objects/vfx_only/town_portal.json").read_bytes())
+        dependencies = {d["path"] for d in definition["dependencies"]["textures"]}
+        textures = {p["string"] for r in effect.renderers for p in r.props.values()
+                    if p["type"] == "texture" and p["string"]}
+        self.assertFalse(textures - dependencies)
+        # Both ground waves must sort behind the dark disk, including their rear arcs.
+        order = [(layer.name, layer.renderers[0].props["Transparent.CameraSortOffset"]["value"])
+                 for layer in effect.layers if layer.name.startswith("Eclipse ")]
+        shadow, = [offset for name, offset in order if name.endswith(" shadow")]
+        ripples = [offset for name, offset in order if name.endswith(" ripple")]
+        self.assertEqual(len(ripples), 2)
+        self.assertLess(max(ripples), shadow)
         self.assertEqual([(a.name, a.type) for a in effect.attributes], [("ObjectState", "int")])
         for layer in effect.layers:
             bound = {pf.str_field(pf.obj(ref), 0): pf.obj(ref).u32(2)
