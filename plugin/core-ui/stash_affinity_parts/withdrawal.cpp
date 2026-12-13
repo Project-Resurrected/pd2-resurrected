@@ -73,7 +73,8 @@ auto CutToStorage(D2RL::PlayerHandle player, const items::ItemInfo& item, int32_
 	if (const items::Result created = g_items->createItem(g_context, player, &spec, &made); created != items::Result::Success) {
 		return created;  // nothing changed (full destination)
 	}
-	if (Quantity(made) == take && SetQuantity(player, item.handle, had - take) == items::Result::Success) {
+	if (Quantity(made) == take && SetQuantity(player, item.handle, had - take) == items::Result::Success &&
+	    Quantity(item.handle) == had - take) {
 		// publish the cut count: a native write reaches the client on the item's next move (#1763)
 		const auto sent = Move(player, item.handle, {.structSize = items::ItemDestinationSize, .container = item.container,
 		                       .placement = items::Placement::Exact, .x = static_cast<uint32_t>(item.x),
@@ -82,7 +83,8 @@ auto CutToStorage(D2RL::PlayerHandle player, const items::ItemInfo& item, int32_
 		if (destination == C::Cube || sent == items::Result::Success) return items::Result::Success;
 	}
 	// Put back without making or losing items, as QuickWithdraw's undo: the source first, then the new stack goes
-	const bool source = Quantity(item.handle) == had || SetQuantity(player, item.handle, had) == items::Result::Success;
+	const bool source = Quantity(item.handle) == had ||
+	                    (SetQuantity(player, item.handle, had) == items::Result::Success && Quantity(item.handle) == had);
 	if (source && g_items->destroyItem(g_context, player, made, items::SocketedItemPolicy::RejectIfNotEmpty) == items::Result::Success) {
 		return items::Result::Conflict;
 	}
@@ -95,20 +97,50 @@ auto CutToStorage(D2RL::PlayerHandle player, const items::ItemInfo& item, int32_
 	return items::Result::Conflict;
 }
 
+void PublishHeld(D2RL::PlayerHandle player) noexcept {
+	D2RL::ItemHandle held = D2RL::InvalidItemHandle;
+	items::ItemInfo info {.structSize = items::ItemInfoSize};
+	if (g_inventory->getCursorItem(g_context, player, &held) == D2RL::Inventory::Result::Success &&
+	    g_items->getItemInfo(g_context, held, &info) == items::Result::Success) {
+		ResendCursor(player, info.runtimeId);
+	}
+}
+
+auto GuestSource(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexcept -> items::ItemInfo {
+	Find found {.id = take.id};
+	if (g_inventory->forEachInventoryItem(g_context, player, &StashOnly, FindStored, &found) != D2RL::Inventory::Result::Success)
+		return {};
+	const auto& item = found.info;
+	if (item.handle == D2RL::InvalidItemHandle || item.runtimeId != take.id || item.code != take.code ||
+	    item.container != C::SharedStash || item.sharedStashPage != take.page || !InCell(item.x, item.y)) return {};
+	return item;
+}
+
+auto OriginalCell(const items::ItemInfo& item) noexcept -> items::ItemDestination {
+	return {.structSize = items::ItemDestinationSize, .container = C::SharedStash, .placement = items::Placement::Exact,
+	        .x = static_cast<uint32_t>(item.x), .y = static_cast<uint32_t>(item.y), .sharedStashPage = item.sharedStashPage};
+}
+
 }  // namespace detail
+
+void RefreshGuest(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexcept {
+	if (!g_inventory || !g_items || player == D2RL::InvalidPlayerHandle) return;
+	const auto item = GuestSource(player, take);
+	if (item.handle != D2RL::InvalidItemHandle) Move(player, item.handle, OriginalCell(item));
+	// The shared-page move changes what the client draws on the cursor. Refresh
+	// the sender's real held item last, never an arbitrary ID from the packet.
+	PublishHeld(player);
+}
 
 void WithdrawGuest(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexcept {
 	if (!g_inventory || !g_items || player == D2RL::InvalidPlayerHandle) return;
-	Find found {.id = take.id};
-	if (g_inventory->forEachInventoryItem(g_context, player, &StashOnly, FindStored, &found) != D2RL::Inventory::Result::Success)
+	const auto item = GuestSource(player, take);
+	if (item.handle == D2RL::InvalidItemHandle) {
+		PublishHeld(player);
 		return;
-	const auto& item = found.info;
-	if (item.handle == D2RL::InvalidItemHandle || item.runtimeId != take.id || item.code != take.code ||
-	    item.container != C::SharedStash || item.sharedStashPage != take.page || !InCell(item.x, item.y)) return;
+	}
 
-	items::ItemDestination home {.structSize = items::ItemDestinationSize, .container = C::SharedStash,
-	                             .placement = items::Placement::Exact, .x = static_cast<uint32_t>(item.x),
-	                             .y = static_cast<uint32_t>(item.y), .sharedStashPage = take.page};
+	auto home = OriginalCell(item);
 	bool borrowed = false;
 	const auto had = Quantity(item.handle);
 	D2RL::ItemHandle held = D2RL::InvalidItemHandle;
@@ -135,11 +167,7 @@ void WithdrawGuest(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexc
 		if (Move(player, item.handle, home) != items::Result::Success)
 			plog::Warn("affinity: guest stack %08x could not return to page %u", item.code, take.page);
 	}
-	items::ItemInfo info {.structSize = items::ItemInfoSize};
-	if (g_inventory->getCursorItem(g_context, player, &held) == D2RL::Inventory::Result::Success &&
-	    g_items->getItemInfo(g_context, held, &info) == items::Result::Success) {
-		ResendCursor(player, info.runtimeId);
-	}
+	PublishHeld(player);
 }
 
 }  // namespace stash_affinity

@@ -15,11 +15,13 @@
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/item.h>
 #include <D2RLPlugin/lifecycle_events.h>
+#include <D2RLPlugin/network.h>
 #include <D2RLPlugin/threads.h>
 
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <mutex>
 
 namespace stash_affinity {
 
@@ -69,6 +71,27 @@ struct Pass {
 };
 inline Pass g_pass;
 
+// Remote players (host only; #2186): each client's peer, whether its Maps or Bossing tab is open, and the inventory
+// stacks last seen. handle and open are set by network callbacks; the lists are the game thread's.
+namespace net = D2RL::Network;
+constexpr uint16_t ChannelId = 1, MessageTabOpen = 1;
+constexpr uint64_t ChannelToken = 0x5044325232313836ull;  // "PD2R2186"; client and host must match
+constexpr int MaxPeers = 16;
+struct Peer {
+	std::atomic<net::PeerHandle> handle {net::InvalidPeerHandle};
+	std::atomic<bool> open {false};
+	std::atomic<bool> reset {false};  // disconnect and reconnect may reuse the same numeric handle between passes
+	net::PeerHandle seen = net::InvalidPeerHandle;  // the handle the lists belong to (game thread only)
+	NotedList noted, kept;
+};
+inline Peer g_peers[MaxPeers];
+inline std::mutex g_peerLock;  // slot claims and releases
+inline const D2RL::NetworkService* g_network = nullptr;
+inline net::ChannelHandle g_channel = net::InvalidChannelHandle;
+inline std::atomic<bool> g_connected {false};
+inline std::atomic<bool> g_tabDirty {false}, g_sendLogged {false};  // the last tab state did not reach the host
+inline std::atomic<int> g_connectTries {0};
+
 inline std::atomic<uintptr_t> g_generation {0};
 inline uintptr_t g_seen = 0;  // the watch generation g_noted belongs to (game thread only)
 inline uint32_t g_shown = 0;  // the base whose maps are on the Maps page (game thread only)
@@ -116,6 +139,11 @@ void Withdraw(D2RL::PlayerHandle player, const Noted& noted) noexcept;
 auto Listed(const NotedList& list, uint32_t runtimeId) noexcept -> bool;
 void Swap(D2RL::PlayerHandle player, uint32_t want) noexcept;
 void Tidy(D2RL::PlayerHandle player) noexcept;
+void OnHostMessage(const D2RL::PluginContext*, net::ChannelHandle, net::PeerHandle peer, uint16_t id, const void* data,
+                   uint32_t size, void*) noexcept;
+void OnClientMessage(const D2RL::PluginContext*, net::ChannelHandle, uint16_t, const void*, uint32_t, void*) noexcept;
+void SendTabOpen(bool open) noexcept;
+void OnConnection(const D2RL::PluginContext* context, const net::ConnectionEvent* event, void*) noexcept;
 void __cdecl StartWatch(const D2RL::PluginContext* context, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept;
 
 }  // namespace detail

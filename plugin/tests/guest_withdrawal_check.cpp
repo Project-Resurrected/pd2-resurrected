@@ -12,6 +12,7 @@ constexpr ItemHandle Source = 7, Piece = 8;
 items::ItemInfo stack;
 int32_t source, piece;
 bool full, busy, failSplit, failDebit, failPublish, held, resent, wrongPlayer;
+bool missedDebit, published, busyRefreshed;
 
 auto Each(const PluginContext* ctx, PlayerHandle player, const Inventory::ItemFilter*, Inventory::ItemCallback callback,
           void* user) noexcept -> Inv {
@@ -61,6 +62,7 @@ auto Quantity(ItemHandle item) noexcept -> int32_t { return item == Source ? sou
 auto SetQuantity(PlayerHandle player, ItemHandle item, int32_t count) noexcept -> Result {
 	wrongPlayer |= player != Guest;
 	if (failDebit && count == 200) return Result::Conflict;
+	if (missedDebit && count == 200) return Result::Success;  // SDK success without a native change
 	(item == Source ? source : piece) = count;
 	return Result::Success;
 }
@@ -70,11 +72,16 @@ auto Move(PlayerHandle player, ItemHandle item, const items::ItemDestination& to
 	if (to.container == C::SharedStash) {
 		wrongPlayer |= to.sharedStashPage != stack.sharedStashPage || to.x != 2 || to.y != 3;
 		if (std::exchange(failPublish, false)) return Result::Conflict;
+		published = true;
 	}
 	stack.container = to.container;
 	return Result::Success;
 }
-void ResendCursor(PlayerHandle player, uint32_t id) noexcept { resent = player == Guest && id == Piece; }
+void ResendCursor(PlayerHandle player, uint32_t id) noexcept {
+	wrongPlayer |= player != Guest;
+	resent = id == Piece;
+	busyRefreshed = busy && id == 9 && published;
+}
 }  // namespace stash_affinity::detail
 
 int main() {
@@ -86,21 +93,31 @@ int main() {
 	for (auto code : {aff::Code("irra"), aff::Code("dcbl")}) {
 		const auto page = aff::HomeOf(code).page;
 		for (bool hand : {false, true}) {
-			enum Scenario { Normal, Full, Busy, WrongPage, ChangedCount, FailedWrite, MissingItem, FailedPublish, End };
+			enum Scenario { Normal, Full, Busy, WrongPage, ChangedCount, FailedWrite, MissingItem, FailedPublish, Swap, MissedDebit, End };
 			for (int mode = Normal; mode < End; ++mode) {
+				if (hand && mode == MissedDebit) continue;
 				full = mode == Full;
-				busy = mode == Busy;
+				busy = mode == Busy || mode == Swap;
+				missedDebit = mode == MissedDebit;
 				failSplit = hand && mode == FailedWrite;
 				failDebit = !hand && mode == FailedWrite;
 				failPublish = mode == FailedPublish;
-				held = resent = false;
+				held = resent = published = busyRefreshed = false;
 				source = 250;
 				piece = 0;
 				stack = {.handle = Source, .code = code, .runtimeId = 7, .container = C::SharedStash,
 				         .sharedStashPage = page, .x = 2, .y = 3, .quality = items::Quality::Normal};
-				WithdrawGuest(Guest, {mode == MissingItem ? 9u : 7u, mode == WrongPage ? page + 1 : page,
-				                      code, mode == ChangedCount ? 249 : 250, hand});
+				const GuestWithdrawal take {7, page, code, 250, hand};
+				RefreshGuest(InvalidPlayerHandle, take);
+				if (published || busyRefreshed || wrongPlayer) return 1;
+				if (mode == Swap) {
+					RefreshGuest(Guest, take);
+				} else {
+					WithdrawGuest(Guest, {mode == MissingItem ? 9u : 7u, mode == WrongPage ? page + 1 : page,
+					                      code, mode == ChangedCount ? 249 : 250, hand});
+				}
 				const bool success = mode == Normal || (mode == FailedPublish && hand);
+				if (published != (mode != MissingItem && mode != WrongPage) || busyRefreshed != busy) return 1;
 				if (wrongPlayer || source + piece != 250 || piece != (success ? 50 : 0) ||
 				    stack.container != C::SharedStash || held != (success && hand) || resent != held) return 1;
 			}

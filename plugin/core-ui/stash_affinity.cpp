@@ -15,8 +15,9 @@
 // not see the pad's quick-move. Why not a hook: the SDK's moves, edits and inventory reads cover it; only the stack
 // count is read natively, through the SDK's editNativeItem.
 //
-// A TCP/IP client has no game thread, so routing and the base swap run in single player and on the host only. Guest takes use the sender of 0x46 or 0x55
-// and the host reads the stack on that peer's own page (#2191).
+// A TCP/IP client has no game thread, so routing and the base swap run in single player and on the host only. Guest commands are handled in
+// inventory_lock.cpp (#2191). Keep the tab-open channel and inventory watcher
+// as a backstop for alternate withdrawals (#2186).
 // shortcut: a remote player's deposits are not routed home and its Maps tab shows no base (its maps go to their storage
 // row); upgrade by sending the shown base to the host.
 // shortcut: no chat line when a page is full (the item just comes back to the inventory, and the log says why); add
@@ -50,7 +51,9 @@ std::atomic<uint32_t> g_tabPage {0};
 // A reserved tab counts as open only while the stash shows it (#2620): a closed stash keeps its tab, so it opens again with it
 void ApplyOpen() noexcept {
 	const bool open = g_tabOpen.load() && g_stashShown.load();
-	g_open.store(open);
+	if (g_open.exchange(open) != open || g_tabDirty.load()) {
+		SendTabOpen(open);
+	}
 	g_viewPage.store(open ? g_tabPage.load() : 0);
 }
 
@@ -161,6 +164,18 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	if (!D2RL::HasItemServiceCapability(g_items, items::ItemServiceCapability::SharedStashWrite)) {
 		std::snprintf(report, size, "FAILED (the item service cannot write the shared stash)");
 		return;
+	}
+	const net::ChannelRegistration channel {.structSize = net::ChannelRegistrationSize,
+	                                        .localChannelId = ChannelId,
+	                                        .compatibilityToken = ChannelToken,
+	                                        .hostMessage = OnHostMessage,
+	                                        .clientMessage = OnClientMessage,
+	                                        .connectionState = OnConnection};
+	if (context->QueryService(&g_network) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasNetworkServiceField(g_network, D2RL::NetworkServiceRequiredSize) ||
+	    g_network->registerChannel(context, &channel, &g_channel) != net::Result::Success) {
+		g_network = nullptr;
+		plog::Info("affinity: no network channel; a remote player's quick-move is not cut to 50");
 	}
 	const D2RL::Lifecycle::GameplayEventListener listener {.structSize = D2RL::Lifecycle::GameplayEventListenerSize,
 	                                                       .kind = D2RL::Lifecycle::GameplayEventKind::LocalPlayerReady,

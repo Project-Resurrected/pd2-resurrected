@@ -60,6 +60,8 @@ struct GuestWithdrawal {
 	int32_t count;
 	bool hand;
 };
+// Re-publish the source and actual cursor before the command's sender handle expires.
+void RefreshGuest(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexcept;
 void WithdrawGuest(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexcept;
 
 // Any thread (#2116): the tabs (GlowMaps, GlowBossing) a quick-moved item went home to since the last call; clears them.
