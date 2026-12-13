@@ -20,6 +20,7 @@
 #include "log.h"
 #include "lucion.h"
 #include "sig.h"
+#include "ubers/altar_cursor.h"
 
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/item.h>
@@ -187,6 +188,9 @@ auto SlotAmulet(D2RL::PlayerHandle player) noexcept -> D2RL::ItemHandle {
 
 // Game thread: the amulet back into the inventory, same handle and identity
 auto MoveToInventory(D2RL::PlayerHandle player, D2RL::ItemHandle item) noexcept -> bool {
+	// Automatic placement can hide a held item on the client while the server still holds it.
+	if (!altar::CursorEmpty(g_context, *g_inventory, player)) return false;
+
 	items::ExistingItemOperation op {};
 	op.structSize = items::ExistingItemOperationSize;
 	op.kind = items::ExistingItemOperationKind::Move;

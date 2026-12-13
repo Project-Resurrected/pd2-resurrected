@@ -47,6 +47,10 @@ Out:
 - **Ingredients from other features** are built with those features: Pure Demonic Essence from [eligible map bosses and the Outer Void step pool](../pd2/map-system-dll.md#pure-demonic-essence-and-outer-void-rewards) and the Splinter of the Void from the Shadow of Mendeln event ([MS8](https://github.com/synpoox/pd2-resurrected/issues/222)). They do not block a fight: a fight's
   game check spawns its ingredients from the console.
 
+The Sacrifice Altar checks that the player's cursor is empty before returning or rolling an amulet.
+If you're holding an item, the amulet stays in the altar slot and you keep your attempt.
+Put the item down and reopen the altar to confirm again.
+
 ## Work items
 
 | # | Work item | Plugin | Blocked by |
