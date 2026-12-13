@@ -648,6 +648,7 @@ void BindPeer(uint64_t peer, bool fresh) noexcept;
 void HostMessage(uint64_t peer, uint16_t message, const void* data, uint32_t size) noexcept;
 void ClientMessage(const void* data, uint32_t size) noexcept;
 void Reset(uint64_t peer) noexcept;
+bool Departed(D2RL::PlayerHandle player) noexcept;
 }
 
 void ApplyGuestState(const D2RL::PluginContext* context, void* token) noexcept {
@@ -674,10 +675,14 @@ void ApplyGuestState(const D2RL::PluginContext* context, void* token) noexcept {
 	RefreshGuestSession();
 	g_guests.Prune([context, peer, player](net::PeerHandle candidate, D2RL::PlayerHandle saved) noexcept {
 		if (candidate == peer) return saved == player; // already resolved above, including handle reuse
+		if (saved == player) return false;             // the native player now belongs to this peer
 		D2RL::PlayerHandle current = D2RL::InvalidPlayerHandle;
 		const auto result = g_network->getPeerPlayer(context, g_channel, candidate, &current);
-		return result != net::Result::NotFound && result != net::Result::StaleHandle &&
-		       (result != net::Result::Success || current == D2RL::InvalidPlayerHandle || current == saved);
+		if (result == net::Result::NotFound || result == net::Result::StaleHandle ||
+		    (result == net::Result::Success && current != D2RL::InvalidPlayerHandle && current != saved)) return false;
+		// #2191: a departed TCP/IP guest can keep resolving (or stay inconclusive) with no disconnect
+		// event, filling all eight slots by the ninth join. Its saved player then has no unit.
+		return !stock_impl::Departed(saved);
 	});
 	const bool fresh = !g_guests.Version(peer);
 	const uint64_t applied = g_guests.Set(peer, player, update);
@@ -1054,9 +1059,9 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	const bool guests = d2r::BoundCoreStamp() == image_gate::CacheCoreStamp &&
 	                    Query(g_threads, D2RL::HasThreadServiceField, D2RL::ThreadServiceRequiredSize) &&
 	                    g_network->registerChannel(context, &channel, &g_channel) == net::Result::Success;
+	Query(stock_impl::inventoryService, D2RL::HasInventoryServiceField, D2RL::InventoryServiceRequiredSize);
 	if (guests && d2r::sig::InventoryFirstItem.state == sigscan::State::Ok &&
-	    d2r::sig::InventoryNextItem.state == sigscan::State::Ok &&
-	    Query(stock_impl::inventoryService, D2RL::HasInventoryServiceField, D2RL::InventoryServiceRequiredSize) &&
+	    d2r::sig::InventoryNextItem.state == sigscan::State::Ok && stock_impl::inventoryService &&
 	    Query(stock_impl::itemService, D2RL::HasItemServiceField, D2RL::ItemServiceDetailsFieldEnd) &&
 	    stock_impl::itemService->getItemDetails) {
 		const net::ClientCommandWrapperRegistration wrap {

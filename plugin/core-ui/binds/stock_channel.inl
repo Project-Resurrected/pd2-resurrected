@@ -41,6 +41,16 @@ void BindPeer(uint64_t peer, bool fresh) noexcept {
 	if (!bound && free) *free = {.peer = peer, .session = g_guestSession};
 }
 
+// Game thread. Item calls re-check the handle's runtime unit, so only a
+// definitive miss proves departure. Busy or no service keeps the guest.
+bool Departed(D2RL::PlayerHandle player) noexcept {
+	if (!inventoryService) return false;
+	const auto result = inventoryService->forEachInventoryItem(
+	    g_context, player, &Backpack,
+	    [](const D2RL::PluginContext*, const Info*, void*) noexcept { return inv::IterationAction::Stop; }, nullptr);
+	return result == inv::Result::NotFound || result == inv::Result::StaleHandle;
+}
+
 void Reset(uint64_t peer = 0) noexcept {
 	std::lock_guard lock(guard);
 	for (auto& p : pending) if (!peer || p.peer == peer) p = {};

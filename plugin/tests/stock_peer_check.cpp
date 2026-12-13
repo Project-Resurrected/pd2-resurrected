@@ -32,6 +32,7 @@ Work queued;
 std::array<Player, 32> players {};
 std::array<Result, 32> errors {};
 Peer unresolved {};
+std::array<bool, 512> gone {}; // player handles whose unit has left the host game
 Peer acknowledged {};
 unsigned lookups {};
 
@@ -42,6 +43,7 @@ void Start() {
 	players = {};
 	errors = {};
 	unresolved = 0;
+	gone = {};
 	queued = {};
 }
 
@@ -69,17 +71,27 @@ bool ArmPeer(Peer peer, uint64_t serial) {
 	return p && p->gate.phase == Phase::Armed && p->gate.click.serial == serial;
 }
 
-bool Sequential() {
+// One host game, a fresh guest per join and no disconnect event. The loader
+// may forget the departed peer, or keep answering for it. The unit is gone.
+enum class Leave { Forgotten, Cached, Unresolved, Busy, NotConnected };
+bool Sequential(Leave leave) {
 	Start();
 	unsigned admitted = 0, firstFailure = 0, pruned = 0;
 	for (unsigned i = 1; i <= 20; ++i) {
-		if (i > 1) players[i - 1] = 0; // no disconnect event
-		if (!Sync(i, 100 + i)) return false;
+		if (i > 1) {
+			gone[100 + i - 1] = true;
+			if (leave == Leave::Forgotten) players[i - 1] = 0;
+			else if (leave == Leave::Unresolved) unresolved = i - 1;
+			else if (leave == Leave::Busy) errors[i - 1] = Result::Busy;
+			else if (leave == Leave::NotConnected) errors[i - 1] = Result::NotConnected;
+		}
+		if (!Sync(i, 100 + i)) break;
 		if (i > 1 && !g_guests.Version(i - 1)) ++pruned;
 		if (ArmPeer(i, 1)) ++admitted;
 		else if (!firstFailure) firstFailure = i;
 	}
-	std::printf("20 acknowledged, %u pruned, %u armed, first rejection %u\n", pruned, admitted, firstFailure);
+	std::printf("leave %d: %u pruned, %u armed, first rejection %u\n", static_cast<int>(leave), pruned, admitted,
+	            firstFailure);
 	return admitted == 20 && pruned == 19;
 }
 
@@ -186,10 +198,17 @@ int main() {
 		if (id == AckGuestLock) acknowledged = peer;
 		return Result::Success;
 	};
+	D2RL::InventoryService inventory {};
+	inventory.forEachInventoryItem = [](const D2RL::PluginContext*, Player player, const D2RL::Inventory::ItemFilter*,
+	                                    D2RL::Inventory::ItemCallback, void*) noexcept {
+		return player < gone.size() && gone[player] ? D2RL::Inventory::Result::NotFound : D2RL::Inventory::Result::Success;
+	};
+	impl::inventoryService = &inventory;
 	g_network = &network;
 	g_threads = &threads;
 	impl::enabled = true;
-	if (!Sequential()) return 1;
+	for (auto leave : {Leave::Forgotten, Leave::Cached, Leave::Unresolved, Leave::Busy, Leave::NotConnected})
+		if (!Sequential(leave)) return 1;
 	if (!Concurrent()) return 2;
 	if (!Reuse()) return 3;
 	if (!Disconnect()) return 4;
