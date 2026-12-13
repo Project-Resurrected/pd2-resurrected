@@ -21,11 +21,11 @@ int main() {
 	now.Leave(2);
 	now.Join(2);
 	if (before.Same(now, 0) || !before.Same(now, 1)) return 5;
-	Grant grant {7, 11, 12, 13, 2, 20, 42, before.connections[0]};
-	if (grant.Take(8, 1, 2, 20, 42) || grant.Take(7, 1, 3, 20, 42) ||
-	    grant.Take(7, 1, 2, 30, 42) || grant.Take(7, 1, 2, 20, 41) ||
-	    grant.Take(7, now.connections[0], 2, 20, 42)) return 6;
-	if (!grant.Take(7, 1, 2, 20, 42) || grant.Take(7, 1, 2, 20, 42)) return 7;
+	Grant grant {7, 11, 12, 13, 2, 42, before.connections[0]};
+	if (grant.Take(8, 1, 2, 42) || grant.Take(7, 1, 3, 42) ||
+	    grant.Take(7, 0, 2, 42) || grant.Take(7, 1, 2, 41) ||
+	    grant.Take(7, now.connections[0], 2, 42)) return 6;
+	if (!grant.Take(7, 1, 2, 42) || grant.Take(7, 1, 2, 42)) return 7;
 
 	int moves = 0, rolls = 0;
 	auto move = [&] { return ++moves == 2; };
@@ -33,10 +33,56 @@ int main() {
 	if (ConfirmItem(123, 456, move, roll) || moves || rolls) return 8;
 	if (ConfirmItem(123, 123, move, roll) || rolls) return 9;
 	if (!ConfirmItem(123, 123, move, roll) || rolls != 1) return 10;
-	Attempts attempts;
-	if (attempts.Spend(nullptr) || attempts.Spend("") || !attempts.Spend("Guest") ||
-	    !attempts.Spend("Host") || attempts.Spend("Guest") || !attempts.Spend("Other")) return 11;
-	attempts = {};
-	if (!attempts.Spend("Guest")) return 12;
+	// Both SP and a connected listen host can queue the local return. A busy
+	// queue must never redirect an item to the network.
+	using Result = D2RL::Threads::Result;
+	if (Remote(Result::Success) || Remote(Result::Busy) || Remote(Result::OwnerInactive) ||
+	    !Remote(Result::Unavailable)) return 11;
+	for (auto result : {Result::Success, Result::Unavailable}) {
+		int item = 123, transfers = 0;
+		bool full = true;
+		auto recover = [&] {
+			return ReturnItem(123, item, [&] {
+				if (full) return false;
+				item = 0;
+				++transfers;
+				return true;
+			});
+		};
+		if (Remote(result) != (result == Result::Unavailable) || recover() || item != 123) return 17;
+		full = false;
+		if (!recover() || recover() || transfers != 1) return 18;
+	}
+
+	// Both panels were granted before either player confirmed. The game thread
+	// returns each original before trying to take the shared roll. Test both
+	// orders and both legitimate outcomes, including a reconnect after the roll.
+	for (bool guestFirst : {false, true}) {
+		for (bool wins : {false, true}) {
+			int32_t stage = 8;
+			int returned[2] {}, successes[2] {}, bricks[2] {};
+			auto confirm = [&](int who, bool space) {
+				return ConfirmItem(123, 123, [&] {
+					if (!space) return false;
+					++returned[who];
+					return true;
+				}, [&] {
+					if (!ClaimAttempt(stage, 8, 9)) return;
+					if (wins) ++successes[who];
+					else ++bricks[who];
+				});
+			};
+			const int first = guestFirst ? 1 : 0, second = 1 - first;
+			if (confirm(first, false) || stage != 8 || returned[first]) return 12;
+			if (!confirm(first, true) || !confirm(second, true) || stage != 9) return 13;
+			if (returned[first] != 1 || returned[second] != 1 || successes[first] != int(wins) ||
+			    bricks[first] != int(!wins) || successes[second] || bricks[second]) return 14;
+			now.Leave(2);
+			now.Join(2);
+			if (ClaimAttempt(stage, 8, 9)) return 15;
+			stage = 8;  // next kill
+			if (!ClaimAttempt(stage, 8, 9)) return 16;
+		}
+	}
 	return 0;
 }

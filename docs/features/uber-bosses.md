@@ -40,10 +40,11 @@ Out:
   active Terror Zone, at PD2's `lucc` and `Corrupted Zone` odds. That is an approximated row.
 - **Desecration:** click the Sacrifice Altar in the Temple of the Triune after killing Lucion. It opens a panel with
   one amulet slot (a corrupted amulet, not desecrated or mirrored), confirm and cancel, as PD2's altar does
-  (`altar_panel.cpp`, [#1192](https://github.com/synpoox/pd2-resurrected/issues/1192)); one attempt per character per Lucion kill.
+  (`altar_panel.cpp`, [#1192](https://github.com/synpoox/pd2-resurrected/issues/1192)); one shared attempt per Lucion kill.
   The roll stays Exact: 50% at tier 0 and 60% at tiers 1 and 2, PD2's eight-mod pool, and on failure a new rare
   item level 99 amulet with one Corruption and one Desecration mod. The panel uses the Horadric Cube's art. In TCP/IP games the host checks
-  the guest's altar use and amulet ownership. Rejoining does not reset a spent attempt. Cancel returns the amulet
+  the guest's altar use and amulet ownership. The first valid roll uses the attempt for everyone, even on failure. Rejoining cannot reset it.
+  Cancel or a second confirmation returns the unchanged amulet
   to inventory. If the inventory is full, make room for the return or retrieve it from the altar slot.
   A transmute in the cube does nothing special.
 - **Ingredients from other features** are built with those features: Pure Demonic Essence from [eligible map bosses and the Outer Void step pool](../pd2/map-system-dll.md#pure-demonic-essence-and-outer-void-rewards) and the Splinter of the Void from the Shadow of Mendeln event ([MS8](https://github.com/synpoox/pd2-resurrected/issues/222)). They do not block a fight: a fight's

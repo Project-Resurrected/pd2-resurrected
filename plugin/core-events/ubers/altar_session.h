@@ -2,6 +2,7 @@
 
 #include "maps/event_players.h"
 
+#include <D2RLPlugin/threads.h>
 #include <cstring>
 
 namespace altar {
@@ -32,42 +33,40 @@ struct Grant {
 	uint16_t gameId;
 	uint32_t playerId;
 	Peer peer;
-	D2RL::PlayerHandle owner;
 	uint64_t ticket;
 	uint64_t connection;
 
-	auto Take(uint64_t generation, uint64_t live, Peer sender, D2RL::PlayerHandle player, uint64_t token) noexcept -> bool {
-		if (!live || connection != live || !generation || session != generation || !sender || sender != peer || !player || player != owner ||
+	auto Take(uint64_t generation, uint64_t live, Peer sender, uint64_t token) noexcept -> bool {
+		if (!live || connection != live || !generation || session != generation || !sender || sender != peer ||
 		    !token || token != ticket) return false;
 		ticket = 0;
 		return true;
 	}
 };
 
-// Server character names survive reconnects. Never evict a spent attempt to
-// admit another character. A fresh kill resets stage to 8 before the first roll.
-struct Attempts {
-	using Name = std::array<char, 16>;
-	std::array<Name, 64> spent {};
-	size_t count {};
+// A listen host can have a connected loopback channel. Only a remote client
+// lacks a game thread. Busy and other scheduling failures retry locally.
+inline auto Remote(D2RL::Threads::Result queued) noexcept -> bool {
+	return queued == D2RL::Threads::Result::Unavailable;
+}
 
-	auto Available(const char* name) const noexcept -> bool {
-		if (!name || !*name || count == spent.size()) return false;
-		for (size_t i = 0; i < count; ++i)
-			if (std::strncmp(name, spent[i].data(), spent[i].size()) == 0) return false;
-		return true;
-	}
-	auto Spend(const char* name) noexcept -> bool {
-		if (!Available(name)) return false;
-		auto& key = spent[count++];
-		for (size_t i = 0; i < key.size() && name[i]; ++i) key[i] = name[i];
-		return true;
-	}
-};
+// Local recovery compares SDK handles, remote recovery compares runtime IDs.
+template<class Id, class Move>
+auto ReturnItem(Id expected, Id current, Move move) noexcept -> bool {
+	return expected == current && move();
+}
+
+// Both local and guest confirms run serially on the authoritative game thread.
+// Claim the game's stage after item validation and before drawing any random number.
+inline auto ClaimAttempt(int32_t& stage, int32_t ready, int32_t spent) noexcept -> bool {
+	if (stage != ready) return false;
+	stage = spent;
+	return true;
+}
 
 template<class Move, class Roll>
 auto ConfirmItem(uint32_t requested, uint32_t current, Move move, Roll roll) noexcept -> bool {
-	if (requested != current || !move()) return false;
+	if (!ReturnItem(requested, current, move)) return false;
 	roll();
 	return true;
 }

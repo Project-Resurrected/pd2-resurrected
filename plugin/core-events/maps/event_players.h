@@ -55,7 +55,6 @@ struct Session {
 };
 
 auto Send(D2RL::Network::PeerHandle peer, uint16_t message, const void* data, uint32_t size) noexcept -> bool;
-auto Guest() noexcept -> bool;
 auto Current() noexcept -> Session;
 auto Resolve(D2RL::Network::PeerHandle peer) noexcept -> D2RL::PlayerHandle;
 auto Install(const D2RL::PluginContext*, const D2RL::InventoryService*, const D2RL::ThreadService*) noexcept -> bool;

@@ -72,12 +72,6 @@ void OnSession(const D2RL::PluginContext* context, const life::GameplayEvent* ev
 }
 }  // namespace
 
-auto Guest() noexcept -> bool {
-	net::ChannelInfo info {.structSize = net::ChannelInfoSize};
-	return g_network && g_network->getChannelInfo(g_context, g_channel, &info) == net::Result::Success &&
-	       info.connectionState == net::ConnectionState::Connected;
-}
-
 auto Send(net::PeerHandle peer, uint16_t message, const void* data, uint32_t size) noexcept -> bool {
 	if (!g_network) return false;
 	return (peer ? g_network->sendToClient(g_context, g_channel, peer, message, data, size)

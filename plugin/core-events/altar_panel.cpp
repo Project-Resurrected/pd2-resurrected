@@ -141,7 +141,6 @@ std::mutex g_requestMutex;
 uintptr_t g_nextSerial = 0;
 Selection g_selection {};
 ReturnRequest g_return {};
-D2RL::PlayerHandle g_returnFailed = D2RL::InvalidPlayerHandle;
 std::atomic<uint64_t> g_session {0};
 uint32_t g_localPlayerId = life::InvalidUnitId;  // UI thread only
 uint32_t g_frames = 0;
@@ -179,7 +178,6 @@ void OnSession(const D2RL::PluginContext*, const life::GameplayEvent* event, voi
 	g_selection = {};
 	g_jobs = {};
 	g_return = {};
-	g_returnFailed = D2RL::InvalidPlayerHandle;
 }
 
 // The amulet on a custom page. charm-inv's page holds charms only, so the amulet code finds ours.
@@ -354,7 +352,6 @@ void RemoteOperate(const Job& job, const event_players::Session& now) noexcept {
 		if (!player || player == now.local || !Holding(game, unit, player)) continue;
 		use.peer = peer;
 		use.connection = now.connections[i];
-		use.owner = player;
 		use.ticket = ++g_ticket;
 		g_grants[i] = use;
 		if (!event_players::Send(peer, altar::Open, &use.ticket, sizeof use.ticket)) g_grants[i] = {};
@@ -385,10 +382,11 @@ void RunJob(const D2RL::PluginContext*, void* token) noexcept {
 		const auto slot = SlotInfo(player);
 		if (job.message == altar::Recover) {
 			// Saved custom pages belong to the player. Recovery never rolls an item.
-			if (slot.handle && slot.runtimeId == job.cmd.runtimeId && MoveToInventory(player, slot.handle)) ++g_returned;
+			if (slot.handle && altar::ReturnItem(job.cmd.runtimeId, slot.runtimeId,
+			    [&] { return MoveToInventory(player, slot.handle); })) ++g_returned;
 			return;
 		}
-		if (!grant.Take(now.generation, now.connections[i], job.peer, player, job.cmd.ticket) || !slot.handle) return;
+		if (!grant.Take(now.generation, now.connections[i], job.peer, job.cmd.ticket) || !slot.handle) return;
 		if (job.message == altar::Cancel) {
 			if (MoveToInventory(player, slot.handle)) ++g_returned;
 			return;
@@ -459,29 +457,23 @@ void ReturnAltarItem(const D2RL::PluginContext*, void* user) noexcept {
 		}
 		request = g_return;
 	}
-	const bool sameAmulet = SlotAmulet(request.player) == request.amulet;
+	const auto current = SlotAmulet(request.player);
 	{
 		const std::lock_guard lock {g_requestMutex};
 		if (g_return.serial != serial) {
 			return;
 		}
 	}
-	const bool moved = sameAmulet && MoveToInventory(request.player, request.amulet);
-	const bool failed = sameAmulet && !moved;
+	const bool moved = altar::ReturnItem(request.amulet, current,
+	    [&] { return MoveToInventory(request.player, request.amulet); });
 	{
 		const std::lock_guard lock {g_requestMutex};
 		if (g_return.serial == serial) {
 			g_return = {};
-			if (failed) {
-				g_returnFailed = request.player;
-			}
 		}
 	}
-	if (moved) {
-		++g_returned;
-	} else if (failed) {
-		plog::Warn("altar: the amulet did not move back to the inventory");
-	}
+	// With a full inventory the item stays on the saved page. Retry on the next watch.
+	if (moved) ++g_returned;
 }
 
 auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessageEvent* event, void*) noexcept
@@ -686,24 +678,26 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 	if (amulet == D2RL::InvalidItemHandle) {
 		return;
 	}
-	if (event_players::Guest()) {
-		const altar::Command cmd {0, slot.runtimeId};
-		event_players::Send(0, altar::Recover, &cmd, sizeof cmd);
-		return;
-	}
 	uintptr_t serial;
 	{
 		const std::lock_guard lock {g_requestMutex};
 		// The loader can discard game work on session change. A stale handle cannot suppress a new return.
-		if (g_return.player == player || g_returnFailed == player) {
+		if (g_return.player == player) {
 			return;
 		}
 		serial = ++g_nextSerial;
 		g_return = {player, amulet, serial};
 	}
-	if (g_threads->runOnGameThread(g_context, ReturnAltarItem, reinterpret_cast<void*>(serial)) != D2RL::Threads::Result::Success) {
+	const auto queued = g_threads->runOnGameThread(g_context, ReturnAltarItem, reinterpret_cast<void*>(serial));
+	if (queued == D2RL::Threads::Result::Success) return;
+	{
 		const std::lock_guard lock {g_requestMutex};
+		if (g_return.serial != serial) return;
 		g_return = {};
+	}
+	if (altar::Remote(queued)) {
+		const altar::Command cmd {0, slot.runtimeId};
+		event_players::Send(0, altar::Recover, &cmd, sizeof cmd);
 	}
 }
 
@@ -711,16 +705,17 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 void PickPlayer(const D2RL::PluginContext*, void* user) noexcept {
 	const std::unique_ptr<Use> use {static_cast<Use*>(user)};
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
-	if (use->session != g_session.load() || (use->ticket ? !event_players::Guest() :
-	    (use->playerId != g_localPlayerId || ReadGameKey(use->gameId) != use->gameKey)) ||
-	    g_inventory->getLocalPlayer(g_context, &player) != inv::Result::Success) {
+	if (use->session != g_session.load() || g_inventory->getLocalPlayer(g_context, &player) != inv::Result::Success) return;
+	if (use->ticket) {
+		const auto probe = g_threads->runOnGameThread(g_context, [](const D2RL::PluginContext*, void*) noexcept {}, nullptr);
+		if (!altar::Remote(probe)) return;
+	} else if (use->playerId != g_localPlayerId || ReadGameKey(use->gameId) != use->gameKey) {
 		return;
 	}
 	{
 		const std::lock_guard lock {g_requestMutex};
 		g_selection = {*use, player, ++g_nextSerial};
 		g_return = {};
-		g_returnFailed = D2RL::InvalidPlayerHandle;
 	}
 	g_padClose.store(false);
 	const auto status = g_panels->openPanel(g_context, g_panel);
