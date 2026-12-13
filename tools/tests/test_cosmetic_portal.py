@@ -2,11 +2,15 @@
 import json
 from pathlib import Path
 import re
+import sys
 import unittest
 
 import data_tables
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import pd2_table  # noqa: E402
+
 HEADER = (ROOT / "plugin/core-rules/cosmetic_portal.h").read_text(encoding="utf-8")
 
 
@@ -15,6 +19,31 @@ def constant(name):
 
 
 class CosmeticPortal(unittest.TestCase):
+    def test_particle_attributes_are_bound_on_each_reading_layer(self):
+        # The simulator resolves effect-wide names. D2R's CBVM reads the layer's own
+        # attribute table, and a missing ObjectState leaves a null stream on first cast.
+        sys.path.insert(0, str(pd2_table.toolkit(ROOT)))
+        try:
+            from assetkit.formats.hd_particles import ParticleFile
+            from assetkit.fx import cbvm, graph
+            from assetkit.fx.pfile import PFile
+        finally:
+            sys.path.pop(0)
+        path = ROOT / "files/data/hd/vfx/particles/objects/vfx_only/town_portal/solar_eclipse.particles"
+        data = path.read_bytes()
+        pf = PFile.read(data)
+        scripts = {s.obj + 1: s for s in cbvm.scripts(ParticleFile(data))}
+        effect = graph.load(data)
+        self.assertEqual([(a.name, a.type) for a in effect.attributes], [("ObjectState", "int")])
+        for layer in effect.layers:
+            bound = {pf.str_field(pf.obj(ref), 0): pf.obj(ref).u32(2)
+                     for ref in pf.obj(layer.obj).arr(3)}
+            for ref in layer.scripts:
+                script = scripts[ref]
+                for name, desc in zip(script.ext_names, script.ext_desc):
+                    if name and name.startswith("__a_"):
+                        self.assertEqual(bound.get(name), desc[1], (layer.name, ref, name))
+
     def test_native_state_stat_pair(self):
         state = data_tables.committed_rows("states")[constant("State")]
         stat = data_tables.committed_rows("itemstatcost")[constant("Stat")]

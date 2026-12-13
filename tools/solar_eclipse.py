@@ -189,12 +189,19 @@ def particles():
     original = SOURCE.read_bytes()
     donor = PFile.read(original)
     pf = PFile.read(original)
-    template = graph.load(original).layer("Starburst")
+    source = graph.load(original)
+    template = source.layer("Starburst")
+    # D2R resolves __a_ObjectState through the layer's CLayerCompileCacheAttrib
+    # before evaluating its scripts. The Starburst template has no state input.
+    state, = donor.obj(source.layer("light").obj).arr(3)
+    assert donor.str_field(donor.obj(state), 0) == "__a_ObjectState"
     specs = list(layers())
     cards = []
     for i, spec in enumerate(specs):
-        layer = pf.copy_from(donor, [template.obj])[template.obj]
+        copied = pf.copy_from(donor, [template.obj, state])
+        layer = copied[template.obj]
         node = pf.obj(layer)
+        node.set_arr(3, [copied[state]])
         pf.set_str(node, 20, f"Eclipse {i} {spec[0]}")
         node.set(0, bytes(32) + node.get(0)[32:], 4)  # invLife = 0 until the closing transition
         cards.append(pf.add(pf.new("CLayerGraphCompileCache_LayerSlot", layer=layer, inputs=[2])))
