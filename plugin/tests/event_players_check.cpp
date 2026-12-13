@@ -1,4 +1,4 @@
-#include "generic/event_players.h"
+#include "maps/event_players.h"
 
 int main() {
 	event_players::Session start {77, 1, 10};
