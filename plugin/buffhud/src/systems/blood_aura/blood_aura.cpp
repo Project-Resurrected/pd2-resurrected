@@ -71,7 +71,6 @@ struct CallbackScope final {
     }
 };
 
-std::array<net::ClientCommandWrapperHandle, 2> Bindings{};
 struct HostEntry final {
     std::uint32_t unitId{}; // always read from the server roster
     bool bound{};
@@ -153,7 +152,9 @@ void RefreshHostFlags() noexcept {
 // command supplies the authoritative client id for that same plugin-owned handle.
 // Never retain the request, its borrowed handle, or a native pointer.
 net::ClientCommandOutcome __cdecl BindClient(const D2RL::PluginContext*, const net::ClientCommandRequest* r, void*) noexcept {
-    if (r && r->structSize >= net::ClientCommandRequestSize && r->player != D2RL::InvalidPlayerHandle
+    if (!r || r->structSize < net::ClientCommandRequestRequiredSize || !r->callNext)
+        return net::ClientCommandOutcome::PassThrough;
+    if (r->player != D2RL::InvalidPlayerHandle
         && r->clientId && r->clientId != net::InvalidClientCommandClientId && HostAnyWantsBuffs.load()) {
         std::unique_lock lock(HostMutex, std::try_to_lock);
         if (lock) {
@@ -164,8 +165,17 @@ net::ClientCommandOutcome __cdecl BindClient(const D2RL::PluginContext*, const n
                 }
         }
     }
+    // PassThrough forwards the result only. Without callNext the SDK treats
+    // this as Done, swallowing movement. Release HostMutex before dispatch.
+    (void)r->callNext(r);
     return net::ClientCommandOutcome::PassThrough;
 }
+
+constexpr net::ClientCommandWrapperRegistration Movement[] = {
+    {net::ClientCommandWrapperRegistrationSize, 0x01, BindClient, nullptr}, // walk
+    {net::ClientCommandWrapperRegistrationSize, 0x03, BindClient, nullptr}, // run
+};
+std::array<net::ClientCommandWrapperHandle, std::size(Movement)> Bindings{};
 
 void __cdecl FlushLan(const D2RL::PluginContext*, void*) noexcept {
     CallbackScope callback;
@@ -691,10 +701,8 @@ void Initialize(const D2RL::PluginContext* context) noexcept {
             else Inventory = nullptr;
             if (D2RL::HasNetworkServiceField(Network, D2RL::NetworkServiceUnwrapClientCommandFieldEnd)
                 && Network->wrapClientCommand && Network->unwrapClientCommand) {
-                constexpr unsigned opcodes[] = {0x01, 0x03}; // walk and run, as in lan_identity.cpp
                 for (unsigned i = 0; i < Bindings.size(); ++i) {
-                    const net::ClientCommandWrapperRegistration reg{net::ClientCommandWrapperRegistrationSize, opcodes[i], BindClient, nullptr};
-                    if (Network->wrapClientCommand(context, &reg, &Bindings[i]) == net::Result::Success) ReadReady = true;
+                    if (Network->wrapClientCommand(context, &Movement[i], &Bindings[i]) == net::Result::Success) ReadReady = true;
                 }
             }
         }

@@ -27,6 +27,49 @@ void BuffPanel::Systems::BuffTracker::CollectRemoteBuffs(void *u, Core::RemoteBu
         list.buffs[list.count++] = {14, 68, 10, 12};
 }
 template <class T> T &Field(void *p, int off) { return *reinterpret_cast<T *>(static_cast<char *>(p) + off); }
+
+// Exercise the registrations passed to the SDK. Its PassThrough outcome only
+// preserves a lower layer's result if that layer actually ran.
+void CheckMovement(uint32_t client, D2RL::PlayerHandle player, bool busy = false) {
+    static_assert(std::size(Movement) == 2 && Movement[0].opcode == 1 && Movement[1].opcode == 3);
+    struct Dispatch {
+        const net::ClientCommandRequest *request;
+        bool busy;
+        unsigned calls{};
+        int64_t result{};
+    };
+    static thread_local Dispatch *current;
+    for (const auto &registration : Movement) {
+        const uint8_t bytes[] = {static_cast<uint8_t>(registration.opcode), 1, 0, 2, 0};
+        net::ClientCommandRequest req{};
+        req.structSize = net::ClientCommandRequestRequiredSize;
+        req.opcode = registration.opcode;
+        req.bytes = bytes;
+        req.size = sizeof(bytes);
+        req.clientId = client;
+        req.player = player;
+        req.callNextToken = 42;
+        req.callNext = [](const net::ClientCommandRequest *r) noexcept -> int64_t {
+            assert(current && current->request == r && r->callNextToken == 42);
+            assert(++current->calls == 1);
+            if (!current->busy) {
+                // Probe from another thread so a regression never recursively locks a mutex.
+                const auto unlocked = std::async(std::launch::async, [] {
+                    std::unique_lock lock(HostMutex, std::try_to_lock);
+                    return lock.owns_lock();
+                }).get();
+                assert(unlocked);
+            }
+            return current->result = 4; // SDK native movement retry
+        };
+        Dispatch dispatch{&req, busy};
+        current = &dispatch;
+        const auto outcome = registration.callback(nullptr, &req, registration.userData);
+        current = nullptr;
+        assert(dispatch.calls == 1 && outcome == net::ClientCommandOutcome::PassThrough && dispatch.result == 4);
+    }
+}
+
 int main() {
     assert(Policy::VerifiedBuild("3.4.0") && !Policy::VerifiedBuild(nullptr));
     for (auto x : {"", "3.4", "3.4.foo", "3.3.0", "3.4.1", "3.40", "3.4.0-beta"})
@@ -142,13 +185,7 @@ int main() {
         Policy::Preference pref{.subscribe = 1};
         OnHostMessage(nullptr, 9, i, 1, &pref, sizeof(pref), nullptr);
     };
-    auto move = [](unsigned i) {
-        net::ClientCommandRequest req{};
-        req.structSize = sizeof(req);
-        req.clientId = i;
-        req.player = 100 + i;
-        assert(BindClient(nullptr, &req, nullptr) == net::ClientCommandOutcome::PassThrough);
-    };
+    CheckMovement(1, 101); // no subscribers
     unsigned char legacy[24]{1, 1, 1};
     OnHostMessage(nullptr, 9, 1, 1, legacy, sizeof(legacy), nullptr);
     assert(HostEntries.empty());
@@ -157,6 +194,12 @@ int main() {
     subscribe(2);
     subscribe(3);
     assert(Bound == 2 && checks >= 3);
+    CheckMovement(1, 101); // already bound
+    CheckMovement(2, 999); // no matching peer
+    CheckMovement(0, 103);
+    CheckMovement(net::InvalidClientCommandClientId, 103);
+    CheckMovement(3, D2RL::InvalidPlayerHandle);
+    assert(!HostEntries[2].clientId);
     std::cout << "PASS both idle, inventory/equipment, host excluded, legacy claims rejected\n";
     ScanLan();
     assert(queued == 1);
@@ -197,11 +240,13 @@ int main() {
     assert(Bound == 1);
     {
         std::unique_lock lock(HostMutex);
-        std::thread attempt([&] { move(2); });
+        std::thread attempt([] { CheckMovement(2, 102, true); });
         attempt.join();
         assert(!HostEntries[1].clientId);
     }
-    move(2);
+    CheckMovement(2, 102); // empty guest, including the native retry
+    CheckMovement(2, 102);
+    assert(HostEntries[1].clientId == 2);
     ScanLan();
     assert(Bound == 2);
     FlushLan(nullptr, nullptr);

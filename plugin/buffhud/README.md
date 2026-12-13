@@ -32,7 +32,12 @@ The plugin stays disabled outside D2R 3.4.0, image 0x69a774a9 and the supported 
 
 The guest sends only version and subscription bytes. The new compatibility token rejects stock packets.
 On scheduled game work the host checks the SDK peer and matches a carried or equipped item to one guest inventory.
-An empty guest may need to walk or run before timers appear. The pass-through wrappers skip contention.
+An empty guest may need to walk or run before timers appear. For walk (0x01) and run (0x03), contention
+skips only the identity lookup. Both wrappers release the roster lock and call `callNext` exactly once,
+even with no subscribers or no usable identity. Returning `PassThrough` then preserves the native result,
+including retry (4). Without that call the loader treats movement as handled and the host never sees it.
+For live verification, compare guest and host positions after walking and running away from spawn,
+then cast Teleport and confirm the guest stays at the destination.
 The host rechecks the peer, client and unit on every scan. A UI flush sends at most one current snapshot per peer.
 On unload the loader drops queued work. The plugin closes callback admission, joins the worker and drains
 in-flight scans, sends and lifecycle callbacks before releasing the channel and tracker.
