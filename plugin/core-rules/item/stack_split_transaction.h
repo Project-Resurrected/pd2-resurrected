@@ -11,6 +11,7 @@ struct Request {
 	uint32_t id, code;
 	int32_t quantity;
 	uint32_t target;  // zero for an empty cell
+	bool operator==(const Request&) const = default;
 };
 
 template <class Port>
@@ -21,28 +22,38 @@ Result TransferOne(const Request& request, Port& port) noexcept {
 	const int32_t after = before - 1;
 	int32_t expected = 1;
 	if (!request.target) {
-		if (!port.ExchangeOne()) return Result::Rejected;
+		// SDK exchanges are atomic. A failed call with a changed or unreadable
+		// input is not a known rollback. Never issue a compensating creation.
+		if (!port.ExchangeOne())
+			return port.Held(request.id, request.code, before) ? Result::Rejected : Result::IntegrityFailure;
 	} else {
 		const int32_t count = port.TargetCount();
 		if (count < 1 || count >= 511 || count >= port.Limit()) return Result::Rejected;
 		expected = count + 1;
 		port.SetHeld(after);
 		if (!port.Held(request.id, request.code, after)) {
-			return port.Held(request.id, request.code, before) ? Result::Rejected : Result::IntegrityFailure;
+			if (port.Held(request.id, request.code, before)) return Result::Rejected;
+			if (!port.Held(request.id, request.code, after)) return Result::IntegrityFailure;
 		}
 		port.SetTarget(expected);
-		const int32_t observed = port.TargetCount();
+		int32_t observed = port.TargetCount();
+		if (observed < 0) observed = port.TargetCount(); // retry inspection, never a blind credit
 		if (observed != expected) {
-			if (observed != count || !port.Held(request.id, request.code, after)) return Result::IntegrityFailure;
-			port.SetHeld(before);
-			return port.Held(request.id, request.code, before) ? Result::Rejected : Result::IntegrityFailure;
+			// Retry a refused refund once, only while both counts still prove the debit.
+			for (int attempt = 0; attempt < 2; ++attempt) {
+				if (observed != count || !port.Held(request.id, request.code, after)) break;
+				port.SetHeld(before);
+				observed = port.TargetCount();
+				if (observed == count && port.Held(request.id, request.code, before)) return Result::Rejected;
+			}
+			return Result::IntegrityFailure;
 		}
 	}
 	// Never refund a committed placement. Native placement can clear the client
 	// cursor even though the server still holds the same unit. Publish it last.
 	if (!port.Held(request.id, request.code, after)) return Result::IntegrityFailure;
 	const bool visible = port.SetHeld(after);
-	if (port.TargetCount() != expected) return Result::IntegrityFailure;
+	if (port.TargetCount() != expected || !port.Held(request.id, request.code, after)) return Result::IntegrityFailure;
 	return visible ? Result::Committed : Result::RefreshFailed;
 }
 }  // namespace pd2::directsplit

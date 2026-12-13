@@ -4,7 +4,7 @@
 // The SDK handles local/host authority. No custom wire commands or save formats.
 #include "shared.h"
 #include "../buy_stacks.h"
-#include "stack_split_transaction.h"
+#include "stack_split_network.h"
 #include "stash_home.h"
 #include "../../core-ui/stack_split.h"
 
@@ -114,6 +114,58 @@ struct Port {
 	}
 };
 
+// The SDK exposes neither type ancestry nor the engine's stack equality
+// predicate. Keep both native pointers inside their game-thread callbacks.
+struct Inspect {
+	Port& port;
+	Unit* held {};
+	int32_t limit {};
+	static void Target(const D2RL::PluginContext*, void* raw, void* data) noexcept {
+		auto& check = *static_cast<Inspect*>(data);
+		auto* other = static_cast<Unit*>(raw);
+		if (other && g_stackEqualOriginal && g_stackEqualOriginal(check.held, other))
+			check.limit = ItemMaxStack(other);
+	}
+	static void Source(const D2RL::PluginContext*, void* raw, void* data) noexcept {
+		auto& check = *static_cast<Inspect*>(data);
+		auto* unit = static_cast<Unit*>(raw);
+		const auto isType = [unit](int32_t type) {
+			return d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType)(unit, type) != 0;
+		};
+		if (!unit || stack_split::RefusedByType(isType) || isType(d2r::rva::ItemTypeMap) ||
+		    check.port.source.quantity > ItemMaxStack(unit)) return;
+		if (!check.port.job.request.target) {
+			check.limit = ItemMaxStack(unit);
+			return;
+		}
+		check.held = unit;
+		if (items->editNativeItem(ctx, check.port.target.handle, Target, data) != it::Result::Success) check.limit = 0;
+		check.held = nullptr;
+	}
+};
+
+Result GuestTransfer(D2RL::PlayerHandle player, const Intent& intent) noexcept {
+	if (intent.grid == C::SharedStash && !D2RL::HasItemServiceCapability(items, it::ItemServiceCapability::SharedStashWrite))
+		return Result::Rejected;
+	Job job {.player = player, .request = intent.seen,
+	         .cell = {.structSize = it::ItemDestinationSize, .container = intent.grid, .placement = it::Placement::Exact,
+	                  .x = intent.x, .y = intent.y, .sharedStashPage = intent.page}};
+	Port port {job};
+	if (!port.Held(intent.seen.id, intent.seen.code, intent.seen.quantity) ||
+	    !stack_split::Splittable(port.source.code, port.source.quantity) ||
+	    (intent.seen.target && port.TargetCount() != intent.targetCount)) return Result::Rejected;
+	Inspect check {port};
+	if (items->editNativeItem(ctx, port.source.handle, Inspect::Source, &check) != it::Result::Success ||
+	    check.limit < 2) return Result::Rejected;
+	job.limit = check.limit;
+	job.request.quantity = port.source.quantity;
+	const auto result = TransferOne(job.request, port);
+	if (result == Result::IntegrityFailure || result == Result::RefreshFailed)
+		plog::Warn("guest stack split suspended for this peer: %s",
+		           result == Result::RefreshFailed ? "cursor refresh failed after commit" : "could not verify item counts");
+	return result;
+}
+
 void Apply(const D2RL::PluginContext*, void* data) noexcept {
 	const std::unique_ptr<Job> job(static_cast<Job*>(data));
 	if (suspended.load()) return;
@@ -176,7 +228,8 @@ bool TryPlace(void* grid, const int32_t* xy) noexcept {
 	            .x = static_cast<uint32_t>(xy[0]), .y = static_cast<uint32_t>(xy[1])};
 	if (!Destination(player, bag, widgetOwner(grid), At<uint8_t>(grid, 0x630), job.cell)) return false;
 	job.request = {held.runtimeId, held.code, held.quantity, 0};
-	if (auto* target = atCell(grid, xy)) {
+	auto* target = atCell(grid, xy);
+	if (target) {
 		// Shared counts can be reported as zero by the SDK. Do not guess or debit against an unread count.
 		if (job.cell.container == C::SharedStash || !g_stackEqualOriginal || !g_stackEqualOriginal(source, target)) return false;
 		job.limit = ItemMaxStack(target);
@@ -189,7 +242,11 @@ bool TryPlace(void* grid, const int32_t* xy) noexcept {
 	const auto queued = threads->runOnGameThread(ctx, Apply, pending);
 	if (queued == D2RL::Threads::Result::Success) return true;
 	delete pending;
-	return queued != D2RL::Threads::Result::Unavailable;
+	if (queued != D2RL::Threads::Result::Unavailable) return true;
+	Intent intent {.seen = job.request, .grid = job.cell.container, .page = job.cell.sharedStashPage,
+	               .x = job.cell.x, .y = job.cell.y};
+	if (target) Port::ReadQuantity(ctx, target, &intent.targetCount);
+	return SendSplit(intent);
 }
 
 void GridClick(void* grid, const int32_t* xy) noexcept {
@@ -216,9 +273,11 @@ bool Install(const D2RL::PluginContext* context) noexcept {
 	    !Resolve("40 53 48 83 ec 20 48 8b d9 48 85 c9 75 1b 88 4c 24 30 48 8d 4c 24 30 e8 ?? ?? ?? ?? 84 c0 74 2d cc 33 c0 48 83 c4 20 5b c3 "
 	             "81 39 04 03 02 01 74 24 48 8d 4c 24 30 c6 44 24 30 00 e8 ?? ?? ?? ?? 84 c0 74 01 cc 81 3b 04 03 02 01 74 08 33 c0 48 83 c4 20 5b c3 48 8b 43 40", cursorOf)) return false;
 	constexpr uint8_t entry[] = {0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57};
-	return sigscan::HookBySignature(ctx, "DirectStackGridClick",
+	const bool installed = sigscan::HookBySignature(ctx, "DirectStackGridClick",
 	    "48 89 5c 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8d 6c 24 f0 48 81 ec 10 01 00 00 48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 45 08 48 8b f2 48 8b f9 e8",
 	    0, entry, sizeof(entry), GridClick, &original);
+	if (installed) InstallChannel(ctx, threads, GuestTransfer);
+	return installed;
 }
 }  // namespace
 }  // namespace pd2::directsplit
