@@ -91,6 +91,7 @@ size_t g_completedCount = 0;
 uint64_t g_generation = 0;
 uint32_t g_localUnit = InvalidUnit;
 Game* g_localGame = nullptr;
+bool g_recreating = false;
 Unit* g_localPlayer = nullptr;
 store::HomeIdentity g_localIdentity {};
 
@@ -485,6 +486,11 @@ void OnSession(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*
 		++g_generation;
 		g_pendingCount = g_completedCount = g_statRequestCount = g_statReplyCount = 0;
 		g_localUnit = ready ? event->playerId : InvalidUnit;
+		// Recreate Game on 1.4.0-beta sends the old GameLeft *after* the replacement SaveRead.
+		// Its old clock has already been settled and BeforeSave has reset the LAN admissions.
+		const bool lateLeave = !ready && g_recreating;
+		g_recreating = false;
+		if (lateLeave) return;
 		if (!ready) {
 			g_localGame = nullptr;
 			g_localPlayer = nullptr;
@@ -656,6 +662,14 @@ void QueueBoundHostChat(const D2RL::PluginContext* context, uint32_t clientId, u
 
 void RememberLocalHome(Game* game, Unit* player, const store::HomeIdentity* identity) noexcept {
 	std::lock_guard lock(g_mail);
+	if (g_localGame && g_localUnit != InvalidUnit) {
+		g_recreating = true;
+		g_localUnit = InvalidUnit;
+		++g_generation;
+		g_pendingCount = g_completedCount = g_statRequestCount = g_statReplyCount = 0;
+		characterTime::GameLeft();
+		store::CheckpointPlayerPersistence();
+	}
 	g_localGame = game;
 	g_localPlayer = player;
 	g_localIdentity = identity ? *identity : store::HomeIdentity{};

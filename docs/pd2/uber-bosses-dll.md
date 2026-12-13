@@ -340,7 +340,7 @@ multipliers for mesh stream 11 and billboard stream A, retaining alpha.
 |---|---|---|
 | Diablo Clone | 1.9, .32, .15 | 1.8, .32, .38 |
 | Rathma | .32, .91, 2.4 | .24, 1.12, 5.2 |
-| Lucion | .86, 1.09, 1.8 | .72, 1.12, 3.65 |
+| Lucion | 1.05, 1.11, 1.38 | .94, 1.12, 2.12 |
 
 ## 7. Key drop rule (`0x103799d0`)
 
