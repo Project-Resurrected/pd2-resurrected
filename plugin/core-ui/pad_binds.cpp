@@ -3,6 +3,7 @@
 // Its stack-tab Activate hook also tops up an inventory stack after a mouse Ctrl+click out of a stack tab (#1775).
 // shortcut: the SDK emits no shop, merc or "Move 5" event, so those three PD2 binds are not here (docs/controller.md).
 #include "pad_binds.h"
+#include "binds/stock_take.h"
 #include "part_registry.h"
 
 #include "controller_split.h"
@@ -357,6 +358,10 @@ bool TakeStack(void* widget, void* slotItem, D2RL::PlayerHandle player) noexcept
 		return false;
 	}
 	const uint32_t wanted = count < 50 ? count : 50;
+	if (inventory_lock::GuestStock(player, slotItem, wanted)) {
+		g_bulk(widget, nullptr, 0, static_cast<uint8_t>(wanted));
+		return true;
+	}
 	AcquireSRWLockExclusive(&g_topUpLock);
 	g_refill = {.active = true, .widget = widget, .wanted = wanted, .got = 0, .rounds = 1,
 	             .classId = static_cast<uint32_t>(d2r::Engine<int32_t (*)(void*, const char*, int32_t) noexcept>(d2r::sig::UnitClassOf)(
@@ -368,6 +373,7 @@ bool TakeStack(void* widget, void* slotItem, D2RL::PlayerHandle player) noexcept
 }
 
 void OnActivateCell(void* widget, uint64_t focus) noexcept {
+	inventory_lock::CancelStock();
 	void* const slotItem = *reinterpret_cast<void**>(static_cast<char*>(widget) + WidgetItem);
 	if (g_key != nullptr && slotItem != nullptr && d2r::sig::UnitClassOf.rva != 0 && d2r::sig::UnitStat.rva != 0 && g_key(0x11) != 0 &&
 	    g_key(0x10) == 0) {
@@ -407,6 +413,7 @@ constexpr uint8_t SlotRightEntry[] = {0x48, 0x89, 0x5c, 0x24, 0x18, 0x55, 0x56, 
 constexpr size_t SlotTake = 0xd8;
 
 void OnSlotRightClick(void* widget) noexcept {
+	inventory_lock::CancelStock();
 	void* const slotItem = *reinterpret_cast<void**>(static_cast<char*>(widget) + WidgetItem);
 	if (g_key != nullptr && slotItem != nullptr && hotkeys::StashBindIsShiftRight() && g_key(0x10) != 0 && g_key(0x11) == 0 &&
 	    g_key(0x12) == 0) {

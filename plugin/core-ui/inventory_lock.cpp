@@ -17,6 +17,8 @@
 // A TCP/IP guest sends its lock preference to the host over a private SDK channel.
 // shortcut: no "I can't" sound on a refused move. The charm rows (#1727) are locked by the 0x19 take and 0x18 put messages.
 #include "inventory_lock.h"
+#include "binds/stock_exchange.h"
+#include "stash_tabs.h"
 #include "part_registry.h"
 
 #include "image_gate.h"
@@ -689,8 +691,15 @@ auto LockUpdate(const void* data, uint32_t size) noexcept -> uint64_t {
 	return update;
 }
 
+namespace stock_impl {
+void HostMessage(uint64_t peer, uint16_t message, const void* data, uint32_t size) noexcept;
+void ClientMessage(const void* data, uint32_t size) noexcept;
+void Reset(uint64_t peer) noexcept;
+}
+
 void OnHostMessage(const D2RL::PluginContext* context, net::ChannelHandle, net::PeerHandle peer, uint16_t message,
                    const void* data, uint32_t size, void*) noexcept {
+	if (message != SetGuestLock) return stock_impl::HostMessage(peer, message, data, size);
 	const uint64_t update = LockUpdate(data, size);
 	if (peer == net::InvalidPeerHandle || message != SetGuestLock || update < 2) {
 		return;
@@ -717,6 +726,7 @@ void OnHostMessage(const D2RL::PluginContext* context, net::ChannelHandle, net::
 
 void OnClientMessage(const D2RL::PluginContext*, net::ChannelHandle, uint16_t message, const void* data, uint32_t size,
                      void*) noexcept {
+	if (message == stock::Offer) return stock_impl::ClientMessage(data, size);
 	if (message != AckGuestLock) {
 		return;
 	}
@@ -728,6 +738,7 @@ void OnClientMessage(const D2RL::PluginContext*, net::ChannelHandle, uint16_t me
 
 void OnConnection(const D2RL::PluginContext* context, const net::ConnectionEvent* event, void*) noexcept {
 	if (event->state == net::ConnectionState::Disconnected) {
+		stock_impl::Reset(event->peer);
 		g_acknowledged.store(0);
 		if (event->peer != net::InvalidPeerHandle) {
 			g_threads->runOnGameThread(context, ForgetGuest, reinterpret_cast<void*>(static_cast<uintptr_t>(event->peer)));
@@ -796,6 +807,8 @@ auto Sender(void* game, uint32_t id) noexcept -> void* {
 	}
 	return nullptr;
 }
+
+#include "binds/stock_channel.inl"
 
 void RunTake(const D2RL::PluginContext* context, void* token) noexcept {
 	RefreshGuestSession();
@@ -896,6 +909,7 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 
 // UI thread: only the button that matches the lock is shown
 void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noexcept {
+	stock_impl::Tick();
 	if (++g_frames % WatchFrames != 0) {
 		return;
 	}
@@ -939,6 +953,7 @@ void OnPlayerReady(const D2RL::PluginContext* context, const D2RL::Lifecycle::Ga
 void OnGameLeft(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
 	g_localId.store(D2RL::Lifecycle::InvalidUnitId);
 	g_session.store(0);
+	stock_impl::Reset();
 	g_acknowledged.store(0);
 	g_name.clear();
 	g_remote = false;
@@ -1034,8 +1049,26 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	const bool guests = d2r::BoundCoreStamp() == image_gate::CacheCoreStamp &&
 	                    Query(g_threads, D2RL::HasThreadServiceField, D2RL::ThreadServiceRequiredSize) &&
 	                    g_network->registerChannel(context, &channel, &g_channel) == net::Result::Success;
+	if (guests && d2r::sig::InventoryFirstItem.state == sigscan::State::Ok &&
+	    d2r::sig::InventoryNextItem.state == sigscan::State::Ok &&
+	    Query(stock_impl::inventoryService, D2RL::HasInventoryServiceField, D2RL::InventoryServiceRequiredSize) &&
+	    Query(stock_impl::itemService, D2RL::HasItemServiceField, D2RL::ItemServiceDetailsFieldEnd) &&
+	    stock_impl::itemService->getItemDetails) {
+		const net::ClientCommandWrapperRegistration wrap {
+		    .structSize = net::ClientCommandWrapperRegistrationSize, .opcode = 0x63, .callback = stock_impl::Command};
+		net::ClientCommandWrapperHandle handle {};
+		stock_impl::enabled = g_network->wrapClientCommand(context, &wrap, &handle) == net::Result::Success;
+	}
 	std::snprintf(report, size, "the inventory padlock locks the player's and the mercenary's body slots and the charm rows 5-8%s%s",
 	              cells ? "" : " (Maps and Bossing red cells are off)", guests ? "" : " (TCP/IP guest sync is off)");
+}
+
+void CancelStock() noexcept { stock_impl::Interrupt(); }
+
+bool GuestStock(D2RL::PlayerHandle player, void* slot, uint32_t wanted) noexcept {
+	if (!g_remote) return false;
+	stock_impl::Begin(player, slot, wanted);
+	return true;
 }
 
 auto IsLocked() noexcept -> bool {

@@ -14,6 +14,8 @@ unsigned scheduled {}, lookups {}, moves {};
 }
 
 bool controller_split::ModifierAndRbHeld() noexcept { return true; }
+void inventory_lock::CancelStock() noexcept {}
+bool inventory_lock::GuestStock(D2RL::PlayerHandle, void*, uint32_t) noexcept { return false; }
 bool controller_split::RbAloneHeld() noexcept { return false; }
 void stash_tabs::CancelBaseStep() noexcept {}
 bool hotkeys::StashBindIsShiftRight() noexcept { return false; }

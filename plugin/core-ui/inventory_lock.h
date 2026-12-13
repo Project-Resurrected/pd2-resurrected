@@ -22,6 +22,10 @@ class GuestLocks {
 	std::array<Entry, 8> entries {};
 
 public:
+	constexpr uint64_t Version(uint64_t peer) const noexcept {
+		for (const auto& entry : entries) if (peer && entry.peer == peer) return entry.update;
+		return 0;
+	}
 	// Includes unlocked guests. Only compare a command handle during its callback.
 	constexpr auto PeerFor(D2RL::PlayerHandle player) const noexcept -> uint64_t {
 		for (const auto& entry : entries) {

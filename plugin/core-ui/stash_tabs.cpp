@@ -1010,6 +1010,10 @@ auto Query(const Service*& service, bool (*has)(const Service*, uint32_t), uint3
 
 void CancelBaseStep() noexcept { g_basePress = {}; }
 
+uint64_t StockView() noexcept {
+	return g_stashOpen && g_view == View::None && !g_pending && !g_wantShared && !g_act && !g_request ? g_viewRevision : 0;
+}
+
 uint64_t OrdinaryView(bool shared, uint32_t page) noexcept {
 	if (!g_select || BankIndex.state != sigscan::State::Ok || !g_stashOpen || g_view != View::None || g_pending || g_wantShared ||
 	    g_act || g_request || (shared && (page != g_page || page >= aff::FirstReservedPage))) return 0;

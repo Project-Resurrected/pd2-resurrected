@@ -112,6 +112,19 @@ The stock Ctrl + Shift branch at `0x2c7540` gates destination 3 on a carried Cub
 (`0x23bac0`). Personal and Shared use indices 0 and 1. The shortcut checks the selected index (`0x23af50`),
 owner (`0x15eec0`) and available Cube space (`0x15a170`), then asks the grid only for destination 0.
 
+## Guest stock withdrawals (#2191, #2130, #2131)
+
+With the cursor empty, Ctrl + left click or the configured Shift + right click on Gems, Materials or Runes
+asks D2R for up to 50. Leave the tab open while the backpack updates. Each guest click makes one native
+withdrawal. If only four cells are free, at most four singles arrive. Click again after consolidation to take more.
+RB + A keeps D2R's five singles.
+
+The host checks the sender's backpack and the stock count byte around command 0x63. The guest must confirm
+the same new item IDs after replication. The host checks the peer, backpack, bank and padlock again on the
+game thread. A second activation, changed tab, conflicting inventory update or timeout cancels pending work.
+Only ordinary, unmodified items with readable matching counts qualify. One SDK exchange replaces affected
+stacks in their original backpack cells, giving them new runtime IDs. If it refuses, the singles stay in place.
+
 ## Regression check (#2123)
 
 | Setup | Action | Expected |
