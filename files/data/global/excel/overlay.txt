@@ -334,7 +334,7 @@ korliccoldpierce	330	Conviction	0	17	monster	0	1	0	0	0	0	0	0	16	0	3	8	8	255	255	
 colossal_lightning	331	ShockHitSm	0	20	common	0	1	0	0	0	0	0	0	16	0	3	11	11	255	255	255	1	0			
 warlock_shadow_cast_2	332	warlock_shadow_cast_1	100	15	warlock	1	1	0	0	0	0	0	0	16	0	3	0	0	0	0	0	1	0			
 herald	333	expansion\succcurseoverlay2	100	10	common	0	1	0	0	14	0	-14	-60	16	0	3	0	0	0	0	0	1	0			
-teleport_debuff		teleport_debuff	100		sorceress	1	1	0	0	0	0	0	0	12	0	3	0	0	0	0	0	1	0			
+teleport_debuff		Teleport	100		sorceress	1	1	0	0	0	0	0	0	12	0	3	0	0	0	0	0	1	0			
 blood_warp		Teleport	100		sorceress	0	1	0	0	0	0	0	0	16	0	3	0	0	0	0	0	1	0			
 grimward_bottom		grim_ward_bottom	100		common	1	1	0	0	0	0	0	0	21	0	3	0	0	0	0	0	1	0			
 bash_buff		BattleCry	100		common	0	1	0	0	14	0	-14	-60	8	0	3	0	0	0	0	0	1	0			
