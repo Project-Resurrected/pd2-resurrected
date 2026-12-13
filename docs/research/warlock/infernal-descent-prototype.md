@@ -25,7 +25,12 @@ A playtest build for a more active Demon Warlock. It is not for merge or release
 - On landing, core-rules (`plugin/core-rules/missile/infernal_descent.cpp`, a wrap of srvhit 14) calls the Raven
   creator (`SummonRavensAt` in `skill/raven.cpp`) at the impact point, empty ground included: `calc3` = 3 imps,
   `petmax` = 9 per player, the oldest replaced only as new ones spawn.
-- Pet type `demonimp` (a copy of `raven`) gives the party frame label "Demon Imp".
+- Pet type `demonimp` (a copy of `raven`) gives the party frame label "Demon Imp" and its own portrait
+  (`hd/global/ui/hireables/demonimp.sprite`).
+- HD look: `monsters.json` keys `wildimp` to its own unit, `enemy/wildimp.json` (imp1's models and textures) with its own
+  colour table, as D2R's Warlock Goatman and Tainted: level0 (TransLvl 0) shifts the imp's KTINT skin (R, G) to hue 321
+  and its cloth (B) to 350, at the brightness of Tainted (rendered median value 0.29 against 0.30). Stock Imps keep their
+  look. Legacy keeps the stock imp colours.
 - `monstats.txt` `wildimp` runs D2R's own Imp AI (monai 122) at the imps' walk speed, with no teleport: its only skill
   is Skill4, **Infernal Imp Missile** (id 684, a copy of Imp Fire Missile that fires `infernalimpbolt`). `aip1-2` 0,
   `aip3` 15, `aip4` 100.
