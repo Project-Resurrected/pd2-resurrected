@@ -138,6 +138,7 @@ void Observe(const D2RL::PluginContext*, void* token) noexcept {
 	inventory_lock::stock::Inventory now {.info = info.data()};
 	D2RL::PlayerHandle player {};
 	const int at = hotkeys::binds::CurrentGuest() == g_stage.connection && GetTickCount64() < g_stage.deadline &&
+	               hotkeys::StashPanelsOpen() &&
 	               g_inventory->getLocalPlayer(g_context, &player) == D2RL::Inventory::Result::Success &&
 	               player == g_stage.player && now.Read(g_context, g_inventory, player)
 	    ? stage::Arrival(g_stage.before, now.bag, g_stage.cls) : stage::Reject;
@@ -442,6 +443,7 @@ bool TakeStack(void* widget, void* slotItem, D2RL::PlayerHandle player, uint32_t
 }
 
 void OnActivateCell(void* widget, uint64_t focus) noexcept {
+	g_chord = {};  // a stack-tab activation is never the guest chord's grid activation
 	inventory_lock::CancelStock();
 	void* const slotItem = *reinterpret_cast<void**>(static_cast<char*>(widget) + WidgetItem);
 	if (g_key != nullptr && slotItem != nullptr && d2r::sig::UnitClassOf.rva != 0 && d2r::sig::UnitStat.rva != 0 && g_key(0x11) != 0 &&

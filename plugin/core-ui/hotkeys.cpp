@@ -243,7 +243,7 @@ auto CubeSplit(D2RL::PlayerHandle player, const items::ItemInfo& item, items::Re
 		*status = items::Result::Unsupported;
 		return true;
 	}
-	if (item.quantity == had) {
+	*status = TakeToCube(item.quantity == had, [&]() noexcept {
 		// the SDK reads the count right: one transaction debits the take in place and makes it in the Cube, or does nothing
 		const items::TransactionInput input {.item = item.handle, .quantity = static_cast<uint32_t>(take)};
 		const items::ItemCreateSpec spec {.structSize = items::ItemCreateSpecSize,
@@ -261,10 +261,8 @@ auto CubeSplit(D2RL::PlayerHandle player, const items::ItemInfo& item, items::Re
 		const items::Transaction transaction {.structSize = items::TransactionSize, .player = player, .inputCount = 1, .outputCount = 1,
 		                                      .inputs = &input, .outputs = &spec, .outputItems = &made, .outputCapacity = 1};
 		items::TransactionResult result {.structSize = items::TransactionResultSize};
-		*status = g_items->executeTransaction(g_context, &transaction, &result);
-	} else {
-		*status = stash_affinity::CutToCube(player, item, had, take);  // the SDK cannot debit a count it misreads
-	}
+		return g_items->executeTransaction(g_context, &transaction, &result);
+	}, [&]() noexcept { return stash_affinity::CutToCube(player, item, had, take); });  // a misread count or a host's stash input
 	plog::Info("cube take: %08x x%d: %d to the Cube, %d stay (result %u)", item.code, had, take,
 	           *status == items::Result::Success ? had - take : had, static_cast<uint32_t>(*status));
 	return true;
@@ -477,6 +475,13 @@ constexpr int PanelCount = 32;  // D2R's own loop over the table is < 0x20; the 
 constexpr int PanelInventory = 1;
 constexpr int AlwaysOpen[] = {0, 20, 28, 29};  // open with only the inventory up (read in game; 28 only in town): HUD panels, no NPC, stash or Cube panel
 auto PanelOpen(int id) noexcept -> bool { return g_panel != nullptr && g_panel(id) != 0; }
+}  // namespace
+
+auto StashPanelsOpen() noexcept -> bool {
+	return PanelOpen(PanelStash) && PanelOpen(PanelInventory) && !PanelOpen(0xb) && !PanelOpen(0x16) && !PanelOpen(0xd);
+}
+
+namespace {
 uint8_t* g_panelTable = nullptr;  // the byte-per-panel "is open" table behind g_panel
 constexpr uint8_t RightEntry[] = {0x48, 0x89, 0x54, 0x24, 0x10, 0x53, 0x48, 0x83, 0xec, 0x20};
 // #1774: an inventory item of the RotW stash tabs (Gems, Materials, Runes: misc.txt AdvancedStashStackable) goes to its tab

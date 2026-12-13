@@ -27,6 +27,8 @@ unsigned withdrawals {}, natives {}, backpackCount {};
 Threads::Callback ui {};
 void* uiToken {};
 }
+bool panels = true;
+bool hotkeys::StashPanelsOpen() noexcept { return panels; }
 hotkeys::binds::ConnectionId hotkeys::binds::CurrentGuest() noexcept { return guest; }
 bool hotkeys::binds::Send(const Items::ItemInfo& item, ConnectionId expected) noexcept {
 	if (expected != guest) return false;
@@ -77,10 +79,24 @@ int Guest() {
 	if (sent.runtimeId || !g_stage.deadline) return 23;
 	backpack[1] = {.classId = 640, .runtimeId = 11, .container = C::Inventory, .x = 1, .quantity = 50};
 	backpackCount = 2;
+	panels = false;  // the stash closed before the send: nothing goes to the Cube
+	ui(nullptr, uiToken);
+	if (sent.runtimeId || g_stage.deadline) return 26;
+	panels = true;
+	backpackCount = 1;
+	if (OnActivate(nullptr, &event, nullptr) != Decision::Continue) return 27;
+	OnGrid(&widget, 0x600000001);
+	ui(nullptr, uiToken);
+	backpackCount = 2;
 	ui(nullptr, uiToken);
 	if (sent.runtimeId != 11 || sent.quantity != 50 || g_stage.deadline) return 24;
+	if (OnActivate(nullptr, &event, nullptr) != Decision::Continue) return 28;
+	alignas(8) static uint8_t cell[0x700] {};  // an empty stack-tab cell
+	g_activate = [](void*, uint64_t) noexcept {};
+	OnActivateCell(cell, 0);  // a stack-tab cell clears the chord
+	if (g_chord.runtimeId) return 29;
 	OnGrid(&widget, 0x600000001);  // a later plain A is D2R's
-	return natives == 1 && withdrawals == 1 ? 0 : 25;
+	return natives == 1 && withdrawals == 2 ? 0 : 25;
 }
 
 int main() {
