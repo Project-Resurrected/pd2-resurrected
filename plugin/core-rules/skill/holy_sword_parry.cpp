@@ -14,6 +14,7 @@
 #include "skill_router.h"
 #include "../skill_functions.h"
 
+#include <D2RLPlugin/lifecycle_events.h>
 #include <D2RLPlugin/mutations.h>
 
 #include <algorithm>
@@ -66,7 +67,29 @@ AvoidFn g_avoidOriginal = nullptr;
 auto AvoidRolled(Unit* attacker, Unit* defender, int32_t ranged) noexcept -> uint32_t;
 
 
-pd2::parry::AvoidWindow g_avoidWindow;  // server game thread only, like the roll
+pd2::parry::AvoidWindow g_avoidWindow;
+
+void OnSessionChanged(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
+	g_avoidWindow.SessionChanged();
+}
+
+auto RegisterAvoidSession(const D2RL::PluginContext* context) noexcept -> bool {
+	const D2RL::LifecycleService* lifecycle = nullptr;
+	if (context->QueryService(&lifecycle) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize)) {
+		return false;
+	}
+	using namespace D2RL::Lifecycle;
+	for (const auto kind : {GameplayEventKind::GameLeft, GameplayEventKind::GameJoined}) {
+		const GameplayEventListener listener {
+		    .structSize = GameplayEventListenerSize, .kind = kind, .callback = OnSessionChanged};
+		ListenerHandle handle = InvalidHandle;
+		if (lifecycle->registerGameplayEventListener(context, &listener, &handle) != Result::Success) {
+			return false;
+		}
+	}
+	return true;
+}
 
 
 auto AvoidWithParry(Unit* attacker, Unit* defender, int32_t ranged) noexcept -> uint32_t {
@@ -225,11 +248,16 @@ auto SrvDoSmite(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept
 }  // namespace pd2r::skills
 
 auto InstallHolySwordParry(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> bool {
-	size_t used = std::strlen(report);
+	const size_t used = std::strlen(report);
+	if (!RegisterAvoidSession(context)) {
+		if (used < reportSize) {
+			std::snprintf(report + used, reportSize - used, "; holy sword parry FAILED (lifecycle)");
+		}
+		return false;
+	}
 	const bool parry = sigscan::HookBySignature(context, "AvoidRoll", AvoidPattern, 0, AvoidD2REntry, sizeof(AvoidD2REntry),
 	                                               reinterpret_cast<void*>(&AvoidWithParry),
 	                                               reinterpret_cast<void**>(&g_avoidOriginal));
-	used = std::strlen(report);
 	if (used < reportSize) {
 		std::snprintf(report + used, reportSize - used, "; holy sword parry%s", parry ? "" : " FAILED (signature)");
 	}

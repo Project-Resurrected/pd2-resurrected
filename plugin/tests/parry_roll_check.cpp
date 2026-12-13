@@ -40,6 +40,13 @@ int main() {
 	CHECK("a new avoid moves the window", w.Blocked(a, 106) && !w.Blocked(a, 107));
 	for (uint32_t i = 1; i <= 40; ++i) w.Set({1, 10, i}, 500);  // more players than slots: still bounded, newest kept
 	CHECK("full table keeps the newest", w.Blocked({1, 10, 40}, 501));
+	pp::AvoidWindow sequential;
+	sequential.Set(a, 100);
+	CHECK("same session refuses the repeat at 101", sequential.Blocked(a, 101));
+	sequential.SessionChanged();
+	CHECK("a fresh session can reuse the entire player key at 101", !sequential.Blocked(a, 101));
+	sequential.Set(a, 101);
+	CHECK("the new session has its own four frames", sequential.Blocked(a, 104) && !sequential.Blocked(a, 105));
 	std::printf("%d passed, %d failed\n", g_pass, g_fail);
 	return g_fail == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

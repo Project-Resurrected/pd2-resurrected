@@ -4,6 +4,7 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 
 namespace pd2::parry {
@@ -49,7 +50,20 @@ public:
 		uint32_t unitId;
 		constexpr bool operator==(const Player&) const noexcept = default;
 	};
-	constexpr auto Blocked(Player player, int32_t frame) const noexcept -> bool {
+	// Only this notification runs on the UI thread. The game thread owns the slots,
+	// including any Set still in flight when the session changes (#3304).
+	void SessionChanged() noexcept {
+		generation_.fetch_add(1, std::memory_order_relaxed);
+	}
+	auto Blocked(Player player, int32_t frame) noexcept -> bool {
+		const auto generation = generation_.load(std::memory_order_relaxed);
+		if (generation != seen_) {
+			for (auto& e : slots_) {
+				e = {};
+			}
+			next_ = 0;
+			seen_ = generation;
+		}
 		for (const auto& e : slots_) {
 			if (e.player == player && Live(e.until, frame)) {
 				return true;
@@ -84,6 +98,8 @@ private:
 	}
 	Entry slots_[Slots] {};
 	uint32_t next_ = 0;
+	std::atomic<uint64_t> generation_ {0};
+	uint64_t seen_ = 0;
 };
 
 }  // namespace pd2::parry
