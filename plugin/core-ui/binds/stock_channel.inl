@@ -25,6 +25,22 @@ struct Mouse {
 Mouse mouse {};
 Inbox inbox {};
 
+// Game thread, after authoritative lock pruning and before acknowledging the
+// peer. A guest can leave without a disconnect callback. Keep slots whose
+// resolution was inconclusive, and retire a recycled handle's old tickets.
+void BindPeer(uint64_t peer, bool fresh) noexcept {
+	std::lock_guard lock(guard);
+	if (!g_guestSession || g_guestSession != g_session.load()) return;
+	Pending* free = nullptr;
+	bool bound = false;
+	for (auto& p : pending) {
+		if (p.peer && (p.session != g_guestSession || !g_guests.Version(p.peer) || (p.peer == peer && fresh))) p = {};
+		if (!p.peer) free = &p;
+		if (p.peer == peer) bound = true;
+	}
+	if (!bound && free) *free = {.peer = peer, .session = g_guestSession};
+}
+
 void Reset(uint64_t peer = 0) noexcept {
 	std::lock_guard lock(guard);
 	for (auto& p : pending) if (!peer || p.peer == peer) p = {};
@@ -65,24 +81,20 @@ void HostMessage(uint64_t peer, uint16_t message, const void* data, uint32_t siz
 	uintptr_t ticket = 0;
 	{
 		std::lock_guard lock(guard);
-		Pending* found = nullptr;
-		for (auto& p : pending) {
-			if (p.peer == peer) { found = &p; break; }
-			if (!p.peer) found = &p;
-		}
-		if (!found) return;
+		const auto found = std::find_if(pending.begin(), pending.end(), [peer, session](const auto& p) {
+			return p.peer == peer && p.session == session;
+		});
+		if (found == pending.end()) return;
 		auto& p = *found;
 		if (message == Arm && size == sizeof(Click)) {
 			Click c;
 			std::memcpy(&c, data, size);
 			if (!c.Valid()) return;
-			if (!p.peer || p.session != session) p = {.peer = peer, .session = session};
 			if (c.serial <= p.gate.click.serial) return;
 			p.generation = generation.load();
 			p.gate.Start(c, GetTickCount64());
 			return;
 		}
-		if (p.peer != peer || p.session != session) return;
 		if (message == Cancel && size == sizeof(uint64_t)) {
 			uint64_t serial;
 			std::memcpy(&serial, data, size);

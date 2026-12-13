@@ -36,6 +36,7 @@
 #include <D2RLPlugin/threads.h>
 #include <D2RLPlugin/widgets.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -642,6 +643,13 @@ void RefreshGuestSession() noexcept {
 	}
 }
 
+namespace stock_impl {
+void BindPeer(uint64_t peer, bool fresh) noexcept;
+void HostMessage(uint64_t peer, uint16_t message, const void* data, uint32_t size) noexcept;
+void ClientMessage(const void* data, uint32_t size) noexcept;
+void Reset(uint64_t peer) noexcept;
+}
+
 void ApplyGuestState(const D2RL::PluginContext* context, void* token) noexcept {
 	const auto peer = static_cast<net::PeerHandle>(reinterpret_cast<uintptr_t>(token));
 	uint64_t update = 0;
@@ -664,14 +672,17 @@ void ApplyGuestState(const D2RL::PluginContext* context, void* token) noexcept {
 		return;
 	}
 	RefreshGuestSession();
-	g_guests.Prune([context](net::PeerHandle candidate, D2RL::PlayerHandle saved) noexcept {
+	g_guests.Prune([context, peer, player](net::PeerHandle candidate, D2RL::PlayerHandle saved) noexcept {
+		if (candidate == peer) return saved == player; // already resolved above, including handle reuse
 		D2RL::PlayerHandle current = D2RL::InvalidPlayerHandle;
 		const auto result = g_network->getPeerPlayer(context, g_channel, candidate, &current);
 		return result != net::Result::NotFound && result != net::Result::StaleHandle &&
-		       (result != net::Result::Success || current == saved);
+		       (result != net::Result::Success || current == D2RL::InvalidPlayerHandle || current == saved);
 	});
+	const bool fresh = !g_guests.Version(peer);
 	const uint64_t applied = g_guests.Set(peer, player, update);
 	if (applied != 0) {
+		stock_impl::BindPeer(peer, fresh);
 		g_network->sendToClient(context, g_channel, peer, AckGuestLock, &applied, sizeof(applied));
 	}
 }
@@ -689,12 +700,6 @@ auto LockUpdate(const void* data, uint32_t size) noexcept -> uint64_t {
 		std::memcpy(&update, data, sizeof(update));
 	}
 	return update;
-}
-
-namespace stock_impl {
-void HostMessage(uint64_t peer, uint16_t message, const void* data, uint32_t size) noexcept;
-void ClientMessage(const void* data, uint32_t size) noexcept;
-void Reset(uint64_t peer) noexcept;
 }
 
 void OnHostMessage(const D2RL::PluginContext* context, net::ChannelHandle, net::PeerHandle peer, uint16_t message,
