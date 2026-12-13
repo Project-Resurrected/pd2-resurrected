@@ -12,6 +12,7 @@
 #include "sig.h"
 #include "sig_hook.h"
 #include "stash_home.h"
+#include "stash_tabs.h"
 
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/item.h>
@@ -68,7 +69,8 @@ void MoveNow(const D2RL::PluginContext*, void*) noexcept {
 	// #2899: a stash tab's stack past its max stack sends only the max (hotkeys::CubeSplit, shared with Ctrl+Shift+right click)
 	items::ItemInfo info {.structSize = items::ItemInfoSize};
 	items::Result split = items::Result::Success;
-	if (g_items->getItemInfo(g_context, found, &info) == items::Result::Success && hotkeys::CubeSplit(job.player, info, &split)) {
+	if (g_items->getItemInfo(g_context, found, &info) != items::Result::Success) return;
+	if (hotkeys::CubeSplit(job.player, info, &split, true)) {
 		if (split != items::Result::Success) plog::Warn("padbinds: stack of %d to the Cube failed (%u)", job.quantity, static_cast<uint32_t>(split));
 		return;
 	}
@@ -93,13 +95,17 @@ auto __cdecl OnActivate(const D2RL::PluginContext*, const D2RL::ItemInteractions
 	if (event->inputSource != D2RL::ItemInteractions::InputSource::Controller || !controller_split::ModifierAndRbHeld()) {
 		return Decision::Continue;
 	}
-	if (g_items->getItemInfo(g_context, event->item, &info) != items::Result::Success || info.quantity < 2 || g_busy.exchange(true)) {
+	stash_tabs::CancelBaseStep();
+	if (g_items->getItemInfo(g_context, event->item, &info) != items::Result::Success ||
+	    !pd2::affinity::PadCubeCandidate(info.code, info.quantity, event->container == items::ItemContainer::SharedStash,
+	                                     info.quality == items::Quality::Normal)) {
 		return Decision::Continue;
 	}
+	// Once claimed, never let a repeat or a failed queue also take the stack to hand (#1772).
+	if (g_busy.exchange(true)) return Decision::Consume;
 	g_job = {event->player, info.code, info.runtimeId, event->container, info.quantity};
 	if (g_threads->runOnGameThread(g_context, MoveNow, nullptr) != D2RL::Threads::Result::Success) {
 		g_busy = false;
-		return Decision::Continue;
 	}
 	return Decision::Consume;
 }

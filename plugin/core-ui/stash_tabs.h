@@ -8,6 +8,9 @@
 
 namespace stash_tabs {
 
+// UI thread: the bumpers were used for an item chord, including a remapped modifier.
+void CancelBaseStep() noexcept;
+
 // Registers the click listener and the frame watch. Returns the report for the log.
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept;
 

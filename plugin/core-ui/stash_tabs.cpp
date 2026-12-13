@@ -73,6 +73,7 @@ bool g_hasWidgetState = false;  // the loader's widget service has getWidgetStat
 
 // UI thread only
 View g_view = View::None;
+aff::BasePress g_basePress;
 int32_t g_tier = 0;
 int32_t g_base[aff::Tiers] = {};  // the selected base of each tier
 bool g_dispatching = false;
@@ -346,6 +347,7 @@ auto Open(View view) noexcept -> bool {
 		           view == View::Maps ? "Maps" : "Bossing", page + 1, g_pages, aff::RequiredExtraTabs);
 		return false;
 	}
+	g_basePress = {};
 	g_view = view;
 	OpenPage(page);
 	if (view == View::Maps) {
@@ -520,6 +522,7 @@ void InitNames() noexcept {
 // Back to a stock tab, before the stash handles its SelectTab: the stock widgets ours hid are shown, and the stash's own
 // handling of the message then hides the ones its tab does not use
 void Leave() noexcept {
+	g_basePress = {};
 	g_view = View::None;
 	g_padTab = 0;
 	g_wantShared = false;
@@ -599,7 +602,7 @@ auto OnPadAction(int32_t id) noexcept -> bool {
 	case CycleLeft:
 	case CycleRight:
 		if (g_view == View::Maps) {
-			StepBase(id == CycleRight ? 1 : -1);  // LB / RB: the tier's previous / next base, as a click on its button
+			g_basePress.Begin(id == CycleRight ? 1 : -1);
 		}
 		if (g_view != View::None) {
 			return true;  // our tab's page stays ours (the mouse's arrows are hidden there)
@@ -622,6 +625,7 @@ bool g_syncClosed = false;  // UI thread: SyncStashOpen closed it, not a ClosePa
 // UI thread: the stash shows or hides; our state follows it
 void SetOpen(bool open) noexcept {
 	g_stashOpen = open;
+	if (!open) g_basePress = {};
 	g_shownSeen = false;
 	g_syncClosed = false;
 	g_cycleHeld = open && g_cycleHeld;  // a close with LB down sends no release
@@ -657,8 +661,13 @@ void SyncStashOpen() noexcept {
 void StashOnMessage(void* panel, const uint64_t* message) noexcept {
 	if (message != nullptr && message[0] == InputMessageHash && message[0x11] == ControllerActionEndHash) {
 		const auto* action = reinterpret_cast<const uint8_t*>(message[0x22]);
-		if (action != nullptr && *reinterpret_cast<const int32_t*>(action + 0x10) == CycleLeft) {
-			g_cycleHeld = false;
+		if (action != nullptr) {
+			const int32_t id = *reinterpret_cast<const int32_t*>(action + 0x10);
+			if (id == CycleLeft) g_cycleHeld = false;
+			if (id == CycleLeft || id == CycleRight) {
+				const int step = g_basePress.End(id == CycleRight ? 1 : -1);
+				if (step && g_stashOpen && g_view == View::Maps) StepBase(step);
+			}
 		}
 	} else if (message != nullptr && message[0] == InputMessageHash && message[0x11] == ControllerActionBeginHash) {
 		const auto* action = reinterpret_cast<const uint8_t*>(message[0x22]);
@@ -853,6 +862,7 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame* frame, void
 		}
 	}
 	if (g_reset.exchange(false)) {
+		g_basePress = {};
 		g_view = View::None;
 		g_head = g_tail = g_page = g_sendFails = 0;
 		g_pending = false;
@@ -986,6 +996,8 @@ auto Query(const Service*& service, bool (*has)(const Service*, uint32_t), uint3
 }
 
 }  // namespace
+
+void CancelBaseStep() noexcept { g_basePress = {}; }
 
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
 	g_context = context;

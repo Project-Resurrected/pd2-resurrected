@@ -226,6 +226,30 @@ constexpr auto StackCap(uint32_t code) noexcept -> int32_t {
 }
 static_assert(StackCap(Code("m01")) == 50 && StackCap(Code("imma")) == 255 && StackCap(Code("dcbl")) == 255);
 
+// #2955: the UI can see 0 or 1 for a whole stack of currency or boss parts (#1628).
+// Only the game thread can check stat 70. Never infer a stack from a map or a rolled item.
+constexpr auto PadCubeCandidate(uint32_t code, int32_t quantity, bool shared, bool normal) noexcept -> bool {
+	if (quantity >= 2) return true;
+	const auto category = HomeOf(code).category;
+	return shared && normal && Stacks(code) && (category == Category::MapMaterials || category == Category::Bossing);
+}
+
+constexpr auto CubeCount(int32_t sdk, int32_t native, bool requireStack) noexcept -> int32_t {
+	const int32_t had = native > sdk ? native : sdk;
+	return requireStack && had < 2 ? 0 : had;
+}
+
+// Hold the Maps base step until release so a chord can cancel it before the displayed items change.
+struct BasePress {
+	int pending = 0;
+	constexpr void Begin(int direction) noexcept { pending = pending == -direction ? 0 : direction; }
+	constexpr auto End(int direction) noexcept -> int {
+		if (pending != direction) return 0;
+		pending = 0;
+		return direction;
+	}
+};
+
 // #2899: units of a stack of `quantity` the Cube binds send to the Cube. Stacks outside the stash cap at their max stack
 // (`maxStack`, misc.txt's 50 for every stash-tab stackable), so a stash tab's 255 gives maxStack and the rest stays home.
 // maxStack 0 (unreadable) is taken as WithdrawMax. Never 0 for a stack of 1 or more.

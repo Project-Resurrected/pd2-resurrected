@@ -212,10 +212,14 @@ static_assert(!ToMapsPage(pd2::affinity::HomeOf(pd2::affinity::Code("imma")).cat
 
 }  // namespace
 
-auto CubeSplit(D2RL::PlayerHandle player, const items::ItemInfo& item, items::Result* status) noexcept -> bool {
+auto CubeSplit(D2RL::PlayerHandle player, const items::ItemInfo& item, items::Result* status, bool requireStack) noexcept -> bool {
 	// the count off the native item: ItemInfo.quantity misreads PD2's map currency and boss parts (#1628)
 	const int32_t native = stash_affinity::StackCount(item.handle);
-	const int32_t had = native > item.quantity ? native : item.quantity;
+	const int32_t had = pd2::affinity::CubeCount(item.quantity, native, requireStack);
+	if (requireStack && !had) {  // #2955: the pad deferred its stack check until stat 70 was available
+		*status = items::Result::Unsupported;
+		return true;
+	}
 	uint32_t max = 0;
 	if (pd2::affinity::HomeOf(item.code).category != pd2::affinity::Category::None) {
 		max = pd2::affinity::WithdrawMax;  // a reserved page's stack (#1763)

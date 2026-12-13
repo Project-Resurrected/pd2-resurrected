@@ -15,5 +15,5 @@ auto StashBindIsShiftRight() noexcept -> bool;
 // the Cube and the rest stays home. One SDK transaction (debit in place + make in the Cube) when the SDK reads the count
 // right; else stash_affinity::CutToCube (#1628). A failure moves nothing. A stack with rolls or a map's stats is not split
 // and stays home. False: the stack fits, so the caller moves it whole.
-auto CubeSplit(D2RL::PlayerHandle player, const D2RL::Items::ItemInfo& item, D2RL::Items::Result* status) noexcept -> bool;
+auto CubeSplit(D2RL::PlayerHandle player, const D2RL::Items::ItemInfo& item, D2RL::Items::Result* status, bool requireStack = false) noexcept -> bool;
 }

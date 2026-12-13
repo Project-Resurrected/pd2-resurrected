@@ -1,0 +1,1 @@
+- LB + RB + A sends up to 50 Maps currency to the Cube without changing the selected base.

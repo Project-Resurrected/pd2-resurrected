@@ -166,6 +166,30 @@ int main() {
 		check("a batch with no room refuses and adds nothing", !Append(batch, count, 3, many, 2) && count == 2);
 	}
 	{
+		// #2955: focused Maps grid, both bumpers down before A, SDK undercounts the shared stack.
+		using namespace pd2::affinity;
+		for (int sdk : {0, 1}) {
+			BasePress base;
+			base.Begin(-1);
+			base.Begin(1);
+			const int had = CubeCount(sdk, 250, true);
+			const int take = CubeTake(had, WithdrawMax);
+			check("claim irra and send 50 of 250 without a base step",
+			      PadCubeCandidate(Code("irra"), sdk, true, true) && take == 50 && had - take == 200 &&
+			      base.End(1) == 0 && base.End(-1) == 0);
+		}
+		check("no guessed stacks for maps, boss maps, rolled items or unrelated singles",
+		      !PadCubeCandidate(Code("m01"), 1, true, true) && !PadCubeCandidate(Code("dcma"), 1, true, true) &&
+		      !PadCubeCandidate(Code("irra"), 1, true, false) && !PadCubeCandidate(Code("r01"), 1, true, true));
+		check("pad requires a real stack, keyboard can move one", !CubeCount(0, 0, true) && !CubeCount(0, 1, true) &&
+		      CubeCount(0, 1, false) == 1 && PadCubeCandidate(Code("r01"), 40, false, true));
+		BasePress base;
+		for (int dir : {-1, 1}) {
+			base.Begin(dir);
+			check("a lone bumper steps once on release", base.End(dir) == dir && base.End(dir) == 0);
+		}
+	}
+	{
 		// #2899: a Cube bind takes at most the max stack (50) off a stash tab's stack; the rest stays home, nothing made or lost
 		using pd2::affinity::CubeTake;
 		struct Case { int32_t had, take; };
