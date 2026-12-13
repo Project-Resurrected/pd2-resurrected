@@ -10,7 +10,10 @@ including older kills whose mode is unknown. Fortified non-boss map kills alread
 
 Use **/portal angelic** to equip it on this character. **/portal default** returns control to the
 game's blue or Chronicle gold setting. Changes affect future casts. Each character keeps its own
-choice across games, separately from **/aura**. All players in a LAN game need matching portal assets.
+choice across games, separately from **/aura**. For LAN development, install the exact same data and
+plugin build on every machine, including late joiners. Two local builds can share a version string.
+A client with the old two-entry portal list can crash when it sees an Angelic Portal, even one
+that was open before it joined.
 
 ## Cosmetic auras
 

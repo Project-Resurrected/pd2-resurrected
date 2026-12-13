@@ -1,5 +1,5 @@
-#include "cosmetic_portal.h"
-#include "cosmetic_choices.h"
+#include "cosmetics/portal.h"
+#include "cosmetics/choices.h"
 
 using namespace pd2::portal;
 

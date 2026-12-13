@@ -2,8 +2,8 @@
 
 #include "host_game.h"
 #include "cosmetic_aura.h"
-#include "cosmetic_choices.h"
-#include "cosmetic_portal.h"
+#include "cosmetics/choices.h"
+#include "cosmetics/portal.h"
 #include "log.h"
 #include "socket_rules.h"
 #include "chat_commands.h"

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import pd2_table  # noqa: E402
 
-HEADER = (ROOT / "plugin/core-rules/cosmetic_portal.h").read_text(encoding="utf-8")
+HEADER = (ROOT / "plugin/core-rules/cosmetics/portal.h").read_text(encoding="utf-8")
 
 
 def constant(name):
@@ -31,6 +31,7 @@ class CosmeticPortal(unittest.TestCase):
             sys.path.pop(0)
         path = ROOT / "files/data/hd/vfx/particles/objects/vfx_only/town_portal/solar_eclipse.particles"
         data = path.read_bytes()
+        # Check the committed solar_eclipse.py output, including its layer attribute bindings.
         pf = PFile.read(data)
         scripts = {s.obj + 1: s for s in cbvm.scripts(ParticleFile(data))}
         effect = graph.load(data)
