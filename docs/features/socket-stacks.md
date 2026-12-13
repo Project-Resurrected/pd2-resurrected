@@ -19,6 +19,10 @@ the stack: one stays on the cursor, and N-1 go to the inventory. The second clic
    creates N minus the amount that fits. The pinned PluginSDK's `D2RLPlugin/item.h` documents both guarantees under
    `TransactionInput` and `Transaction`. A partial debit updates the source in place. Failed validation, creation,
    placement or capacity checks commit nothing and the loader rolls back staged items. A retry reads the stack anew.
+   A successful exchange can leave the client waiting for the refused click even though the server has the right
+   quantity. For a cursor source, `RefreshCursor` checks the same handle, runtime ID, location and committed count,
+   then calls `editItem` with that unchanged count to send the cursor item again. A failed refresh leaves the split
+   committed. It never triggers another exchange or a rollback.
    - The local player's handle comes from `LocalPlayerReady`.
    - A joined player's handle comes from its peer (`getPeerPlayer`). Each client's core-rules opens a private SDK network
      channel (`ChannelId` 1, token `PD2R2119`) once its player is ready, and names its player unit id to the host. The host

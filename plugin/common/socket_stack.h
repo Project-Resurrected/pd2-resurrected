@@ -57,4 +57,25 @@ auto SplitOff(D2RL::PlayerHandle player, const D2RL::Items::ItemInfo& source, in
 	return exchange(transaction);
 }
 
+// After a refused click the client still has a pending cursor item. The exchange debits it on the server but
+// does not clear that pending state (#3262). As in core-ui's ResendCursor, edit the item to its own count to
+// publish it again. This is after commit: a failed refresh must never undo or repeat the exchange.
+template <typename Service>
+auto RefreshCursor(const D2RL::PluginContext* context, const Service& service, D2RL::PlayerHandle player,
+                   const D2RL::Items::ItemInfo& source, int32_t keep) noexcept -> D2RL::Items::Result {
+	namespace items = D2RL::Items;
+	items::ItemInfo current {.structSize = items::ItemInfoSize};
+	const auto status = service.getItemInfo(context, source.handle, &current);
+	if (status != items::Result::Success) {
+		return status;
+	}
+	if (current.runtimeId != source.runtimeId || current.container != items::ItemContainer::Cursor || current.quantity != keep) {
+		return items::Result::Conflict;
+	}
+	const items::ItemEdit same {.structSize = items::ItemEditSize,
+	                            .fields = items::EditFieldBit(items::EditField::Quantity),
+	                            .quantity = static_cast<uint32_t>(current.quantity)};
+	return service.editItem(context, player, source.handle, &same);
+}
+
 }  // namespace pd2::socketstack

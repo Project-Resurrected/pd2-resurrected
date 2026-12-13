@@ -78,6 +78,44 @@ auto Play(int32_t stack, Job job) -> World {
 	return w;
 }
 
+// The server already committed the split. A client waiting for the refused click needs the same cursor item again.
+struct CursorService {
+	items::ItemInfo current;
+	items::Result reply = items::Result::Success;
+	mutable int sends = 0;
+
+	auto getItemInfo(const D2RL::PluginContext*, D2RL::ItemHandle handle, items::ItemInfo* info) const -> items::Result {
+		*info = current;
+		return handle == current.handle ? items::Result::Success : items::Result::StaleHandle;
+	}
+
+	auto editItem(const D2RL::PluginContext*, D2RL::PlayerHandle player, D2RL::ItemHandle handle,
+	              const items::ItemEdit* edit) const -> items::Result {
+		++sends;
+		check("refresh only republishes the owner's current cursor count",
+		      player == 7 && handle == current.handle && edit->fields == items::EditFieldBit(items::EditField::Quantity) &&
+		          edit->quantity == static_cast<uint32_t>(current.quantity));
+		return reply;
+	}
+};
+
+void CheckRefresh(int32_t quantity, int32_t keep) {
+	const items::ItemInfo source {.structSize = items::ItemInfoSize, .handle = 42, .runtimeId = 13,
+	                              .container = items::ItemContainer::Cursor, .quantity = quantity};
+	CursorService service {source};
+	const auto refresh = [&]() { return RefreshCursor(nullptr, service, 7, source, keep); };
+	check("never write through a stale pre-split count", refresh() == items::Result::Conflict && service.sends == 0);
+	service.current.quantity = keep;
+	check("send the committed cursor stack once", refresh() == items::Result::Success && service.sends == 1);
+	service.reply = items::Result::Busy;
+	check("a rejected refresh has no fallback edit", refresh() == items::Result::Busy && service.sends == 2);
+	service.current.container = items::ItemContainer::Inventory;
+	check("never refresh a stored item", refresh() == items::Result::Conflict && service.sends == 2);
+	service.current.container = items::ItemContainer::Cursor;
+	++service.current.runtimeId;
+	check("never refresh a replacement item", refresh() == items::Result::Conflict && service.sends == 2);
+}
+
 }  // namespace
 
 int main() {
@@ -87,7 +125,9 @@ int main() {
 	check("a click the classifier already refused stays its own", !RefusesHeldStack(1, true, 10) && !RefusesHeldStack(4, true, 10));
 	check("the refusal is one of the classifier's own results", SocketRefused != SocketAccepted && SocketRefused >= 0 && SocketRefused <= 4);
 
+	CheckRefresh(10, 4);
 	for (const int32_t n : {2, 10}) {
+		CheckRefresh(n, 1);
 		const World first = Play(n, Job::Runs);
 		check(n == 2 ? "N=2: the first click inserts nothing" : "N=10: the first click inserts nothing",
 		      first.classified == SocketRefused && first.socket == 0);

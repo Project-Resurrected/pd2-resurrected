@@ -443,6 +443,12 @@ void SplitStacks(const D2RL::PluginContext* context, void*) noexcept {
 		});
 		if (status == items::Result::Success) {
 			g_split.fetch_add(1);
+			if (info.container == items::ItemContainer::Cursor) {
+				const auto sent = pd2::socketstack::RefreshCursor(context, *g_items, player, info, p.keep);
+				if (sent != items::Result::Success) {
+					plog::Warn("sockets: player %u's stack split but cursor refresh failed (result %u)", p.owner, static_cast<uint32_t>(sent));
+				}
+			}
 		} else {
 			plog::Warn("sockets: player %u's stack of %d stays whole (keep %d, result %u)", p.owner, info.quantity, p.keep,
 			           static_cast<uint32_t>(status));
