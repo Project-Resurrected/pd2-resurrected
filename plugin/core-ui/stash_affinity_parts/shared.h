@@ -98,6 +98,7 @@ inline std::mutex g_peerLock;  // slot claims and releases
 inline const D2RL::NetworkService* g_network = nullptr;
 inline net::ChannelHandle g_channel = net::InvalidChannelHandle;
 inline std::atomic<bool> g_connected {false};
+inline std::atomic<bool> g_remoteGuest {false};
 inline std::atomic<uint32_t> g_sent {0}, g_received {0}, g_deposited {0};
 inline std::atomic<bool> g_tabDirty {false}, g_sendLogged {false};  // the last tab state did not reach the host
 inline std::atomic<int> g_connectTries {0};
