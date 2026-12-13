@@ -36,7 +36,7 @@ sigscan::Entry* const WandererUses[] = {
 parts::PartReg r40(40, "mapevents", parts::Counted<InstallMapEvents, 1>);
 parts::PartReg r110(110, "events", parts::Counted<InstallEventPortals, 1>);
 sigscan::Entry* const AnyamapsUses[] = {&d2r::sig::FindUnit, &d2r::sig::ItemRecord};
-sigscan::Entry* const OrmusRingUses[] = {&d2r::sig::FindUnit, &d2r::sig::ItemPage, &d2r::sig::UnitPackedXY};
+sigscan::Entry* const OrmusRingUses[] = {&d2r::sig::FindUnit, &d2r::sig::ItemPage, &d2r::sig::UnitPackedXY, &d2r::sig::ItemCode};
 
 parts::PartReg r240(240, "anyamaps", parts::Counted<InstallAnyaMaps, 1>, AnyamapsUses);
 parts::CountersReg c240(240, AnyaMapsCounters);
