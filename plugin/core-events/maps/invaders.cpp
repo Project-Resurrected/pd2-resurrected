@@ -518,31 +518,20 @@ void OnInvaderDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	const int32_t which = event->monster.classId - FirstInvader;
 	// held gear drops whatever the event is now; with none held, the event's invaders roll at death as before
 	const bool held = monster != nullptr && g_gearOn && DropHeld(game, monster);
-	if (game == nullptr || (!held && MapEvent(game) != InvadersEvent)) {
-		return;
-	}
-	// shortcut: a kill by a missile, a pet or a console cheat rolls for the game's first player (as horazon.cpp);
-	// find the owner of a missile or pet if multiplayer ever needs it
-	Unit* killer = event->killer.type == UnitType::Player
-		? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 0, event->killer.id)
-		: nullptr;
-	auto* client = At<uint8_t*>(game, GameClients);
-	killer = killer != nullptr || client == nullptr ? killer
-		: d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(ClientUnit)(client, 0);
-	if (monster == nullptr || killer == nullptr) {
+	if (monster == nullptr || (!held && MapEvent(game) != InvadersEvent)) {
 		return;
 	}
 	++g_deaths;
 	int32_t tcs = 0, missing = 0;
-	const auto drop = [&](const char* name) noexcept {
-		(DropTc(game, monster, killer, name) ? tcs : missing) += 1;
-	};
 	// the part bytes (UnitData +0x08, 16 of them): logged whole so one kill shows the offset is right
 	const uint8_t* data = At<const uint8_t*>(monster, UnitData);
 	const uint8_t* parts = data != nullptr ? data + 0x08 : nullptr;
 	const char* set = held ? "held since the spawn" : "single";
 	if (!held) {
-		ClassDrops(which, &set, drop);
+		Unit* source = InvaderDropSource(game, monster, *event);
+		ClassDrops(which, &set, [&](const char* name) noexcept {
+			(DropTc(game, monster, source, name) ? tcs : missing) += 1;
+		});
 	}
 	// the ear: a normal item of the class's code
 	const auto dataFlag = static_cast<uint8_t>(d2r::DataFlag(game));

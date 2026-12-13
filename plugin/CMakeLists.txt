@@ -129,6 +129,7 @@ target_link_libraries(plugin_aa_settings_host PRIVATE core_common)
 # Native checks: every tests/<name>_check.cpp is a host executable (not shipped, not in `all`). A check that needs an
 # extra production source names it in PD2R_CHECK_EXTRA_<name>.
 set(PD2R_CHECK_EXTRA_altar_page_check core-events/altar_page.cpp)
+set(PD2R_CHECK_EXTRA_invader_owner_check core-events/quantity_drops.cpp)
 file(GLOB PD2R_CHECK_SOURCES CONFIGURE_DEPENDS tests/*_check.cpp)
 foreach(_source IN LISTS PD2R_CHECK_SOURCES)
 	get_filename_component(_check "${_source}" NAME_WLE)
