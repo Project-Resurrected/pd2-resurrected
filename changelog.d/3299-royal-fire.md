@@ -1,0 +1,1 @@
+- Lucion’s Royal Fire now starts the same sequence for returning hosts and fresh guests.

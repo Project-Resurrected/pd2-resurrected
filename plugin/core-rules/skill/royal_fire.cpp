@@ -1,5 +1,6 @@
 // royal_fire
 #include "common.h"
+#include "royal_fire_seeds.h"
 #include "part_registry.h"
 #include "registry.h"
 
@@ -17,6 +18,7 @@
 #include "../core-events/arena_spots.h"
 
 #include <D2RLPlugin/mutations.h>
+#include <D2RLPlugin/lifecycle.h>
 
 #include <algorithm>
 #include <atomic>
@@ -26,8 +28,6 @@
 #include <cstring>
 #include <initializer_list>
 #include <iterator>
-#include <map>
-#include <mutex>
 #include <span>
 
 using namespace pd2r::skills;
@@ -39,28 +39,16 @@ namespace {
 // vanilla 143 / 83, which D2R keeps in those slots. A ring of srvmissilea (cltmissilea) at every calc1-th of D2's 64
 // directions (1.13c D2Game 0x93d60, D2Client 0x40f00, flags 3), from the caster, or for LucionControl from a spot in
 // Lucion's arena drawn from its cast sequence (0x103805f0 at unit +0xcc), which both sides step once per cast.
-// shortcut: each side keeps that sequence by unit id, not on the unit, and never prunes it (one entry per fight)
 constexpr int32_t RadamentBossRoyalFire = 637, LucionRoyalFire = 643;  // merged ids
 
 constexpr int32_t LucionControl = 1130;                                // PD2 1113 (0x459), merged id
 
-// PD2 0x10380670: one step of a cast sequence, the low 20 bits a hash, the top 12 the step count
-
-// PD2 0x103805f0: CastStep, except that the first cast seeds the sequence from the unit id
-constexpr auto NextCastSeed(uint32_t v, uint32_t unitType, uint32_t unitId) noexcept -> uint32_t {
-	return v == 0 ? ((unitId & 0xfffffff) ^ (unitType << 28)) & 0xfffff : CastStep(v);
-}
-
-static_assert(NextCastSeed(0, 1, 0x12345678) == 0x45678 && NextCastSeed(0x45678, 1, 0) >> 20 == 1);
+RoyalFireSeeds g_royalSeeds;
 
 // The controller's ring centre (x, y) in the arena; other casters cast from where they stand. The ring lies in the
 // 40 x 40 square around the arena's `centre` spot (#962, arenaspots.txt), so it follows the arena wherever Cartographer
 // builds it. No arena means no ring: nothing is invented.
-
-// The controller's ring centre (x, y) in the arena; other casters cast from where they stand. The ring lies in the
-// 40 x 40 square around the arena's `centre` spot (#962, arenaspots.txt), so it follows the arena wherever Cartographer
-// builds it. No arena means no ring: nothing is invented.
-auto RoyalFireCentre(std::map<uint32_t, uint32_t>& seeds, std::mutex& lock, Unit* unit, int32_t* x, int32_t* y)
+auto RoyalFireCentre(RoyalFireSeeds::Side side, Unit* unit, int32_t* x, int32_t* y)
 	noexcept -> bool {
 	using namespace d2r::rva;
 	if (At<int32_t>(unit, UnitType) != UnitMonster || At<int32_t>(unit, UnitClassId) != LucionControl) {
@@ -71,21 +59,11 @@ auto RoyalFireCentre(std::map<uint32_t, uint32_t>& seeds, std::mutex& lock, Unit
 		return false;
 	}
 	const uint32_t id = At<uint32_t>(unit, UnitIdField);
-	uint32_t seed = 0;
-	{
-		std::lock_guard guard(lock);
-		seed = seeds[id] = NextCastSeed(seeds[id], UnitMonster, id);
-	}
+	const uint32_t seed = g_royalSeeds.Next(side, id);
 	*x = static_cast<int32_t>(c.x - 0x14 + (seed + 0xd) % 0x28);
 	*y = static_cast<int32_t>(c.y - 0x14 + (seed + 0x13) % 0x28);
 	return true;
 }
-
-
-std::map<uint32_t, uint32_t> g_royalSeeds, g_royalClientSeeds;
-
-std::mutex g_royalSeedLock, g_royalClientSeedLock;
-
 
 auto SrvDoRoyalFire(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept -> int64_t {
 	using namespace d2r::rva;
@@ -96,7 +74,7 @@ auto SrvDoRoyalFire(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 	}
 	const int32_t missile = At<int16_t>(skill, SkSrvMissileA);
 	int32_t x = 0, y = 0;
-	if (!d2r::ValidMissile(dataFlag, missile) || !RoyalFireCentre(g_royalSeeds, g_royalSeedLock, unit, &x, &y)) {
+	if (!d2r::ValidMissile(dataFlag, missile) || !RoyalFireCentre(RoyalFireSeeds::Side::Server, unit, &x, &y)) {
 		return 0;
 	}
 	const int32_t step = d2r::EvalCalc(game, unit, skill, SkCalc1, skillId, level);
@@ -126,7 +104,7 @@ auto CltDoRoyalFire(Unit* unit, int32_t skillId, int32_t level) noexcept -> int3
 	const int32_t missile = At<int16_t>(skill, SkCltMissileA);
 	int32_t x = 0, y = 0;
 	if (!d2r::ValidMissile(dataFlag, missile) ||
-	    !RoyalFireCentre(g_royalClientSeeds, g_royalClientSeedLock, unit, &x, &y)) {
+	    !RoyalFireCentre(RoyalFireSeeds::Side::Client, unit, &x, &y)) {
 		return 0;
 	}
 	const int32_t step = d2r::api.evalSkillCalc(dataFlag, unit, At<int32_t>(skill, SkCalc1), skillId, level);
@@ -149,6 +127,21 @@ auto CltDoRoyalFire(Unit* unit, int32_t skillId, int32_t level) noexcept -> int3
 
 }  // namespace
 
+auto InstallRoyalFireReset(const D2RL::PluginContext* context, char* report, size_t size) noexcept -> bool {
+	const D2RL::LifecycleService* lifecycle = nullptr;
+	const auto listener = g_royalSeeds.Listener();
+	D2RL::Lifecycle::ListenerHandle handle = D2RL::Lifecycle::InvalidHandle;
+	if (context->QueryService(&lifecycle) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize) ||
+	    lifecycle->registerGameplayEventListener(context, &listener, &handle) != D2RL::Lifecycle::Result::Success) {
+		std::snprintf(report, size, "FAILED (Royal Fire game leave listener unavailable)");
+		return false;
+	}
+	std::snprintf(report, size, "Royal Fire sequences reset on game leave");
+	return true;
+}
+
+PD2R_RULE(InstallRoyalFireReset, 570)
 PD2R_SLOT(38, CltDo, 123, static_cast<CltDoFn>(CltDoRoyalFire), "royal fire")
 PD2R_ROUTE(18, RadamentBossRoyalFire, SrvDoRoyalFire)
 PD2R_ROUTE(19, LucionRoyalFire, SrvDoRoyalFire)
