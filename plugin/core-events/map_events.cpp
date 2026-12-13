@@ -43,7 +43,7 @@
 
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/item.h>
-#include "event_players.h"
+#include "generic/event_players.h"
 #include <D2RLPlugin/localization.h>
 #include <D2RLPlugin/threads.h>
 
