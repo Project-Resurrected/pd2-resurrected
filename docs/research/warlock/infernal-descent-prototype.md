@@ -12,14 +12,14 @@ on a disposable Warlock.
 ## How it works
 
 - `skills.txt` Blood Boil: cast like Meteor (srvdo/cltdo 28) with the new missile `infernalmeteorcenter`. The impact is
-  one hit of the skill's fire damage.
+  one hit of the skill's fire damage, set to a quarter of Blood Boil's.
 - On landing, core-rules (`plugin/core-rules/missile/infernal_descent.cpp`, a wrap of srvhit 14) calls the Raven
   creator (`SummonRavensAt` in `skill/raven.cpp`) at the impact point. This includes empty ground.
 - Tunable values: `calc3` = 3 imps per cast. `petmax` = 9 per player: the creator replaces the oldest only when a new
   imp spawns. `Param5` = 3 attacks per imp. `calc4` = 200 frames (8 seconds) of life.
 - The imps use `monstats.txt` `wildimp`: the Druid's raven row (Raven AI) drawn as `imp1`. Each imp hit deals
-  `firemindam`/`firemaxdam`, which equal the skill's fire damage (`aurastat1-2`), so 3 imps x 3 attacks outweigh the
-  impact.
+  `firemindam`/`firemaxdam` = 4 x the skill's fire damage (`aurastat1-2`). 3 imps x 3 attacks give up to 36 times
+  the impact.
 - Lifetime: the rule wraps monai row 107's (Raven) think. When an imp reaches its end frame, the rule sets the imp's
   attack budget to 0, and D2R's raven think ends it the way it ends a raven with no attacks left. The pet-end event
   that ends a Decoy does not end these pets.
