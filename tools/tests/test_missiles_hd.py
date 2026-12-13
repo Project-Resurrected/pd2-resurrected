@@ -95,6 +95,21 @@ class CommittedMissileModels(unittest.TestCase):
                     self.assertIn(key, self.models, row[0])
         self.assertEqual(seen, CLASSIC_CELS)
 
+    def test_lucion_nova_draws_only_on_moving_carriers(self):
+        model = "lucion_nova_arc"
+        carriers = {"lucionnovaslow", "lucionnovafast"}
+        self.assertEqual({k for k, v in self.models.items() if v == model}, carriers)
+        for carrier in carriers:
+            self.assertIn(carrier, self.names)
+            self.assertIn(carrier + "hit", self.names)
+            self.assertEqual(self.models[carrier + "hit"], "null")
+        unit = json.loads((ROOT / f"files/data/hd/missiles/{model}.json").read_bytes())
+        path, = [c["filename"] for e in unit["entities"] for c in e["components"]
+                 if c["type"] == "VfxDefinitionComponent"]
+        self.assertEqual(path, f"data/hd/vfx/particles/missiles/lightning_strike/{model}.particles")
+        self.assertEqual(unit["dependencies"]["particles"], [{"path": path}])
+        self.assertTrue((ROOT / "files" / path).is_file())
+
     def test_zhar_projectile_lookup_keys(self):
         # Actual casts use word separators even though the table names have no spaces (#3107).
         self.assertEqual(self.models["zhar_bolts"], self.models["firebolt"])
