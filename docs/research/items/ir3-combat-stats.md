@@ -95,7 +95,10 @@ never called: a hook on it logged 0 calls ([#446](https://github.com/synpoox/pd2
 op 4 reads the real base stat (`cheat stat equipped_eth,2` gave Purgatory +120%). So core-rules keeps both as base
 stats: `equipped_eth` (the unit's bodylocs 1-10, `0x3886d0`, holding an ethereal item, `0x3740a0`) is recounted at the
 next game update after a durability callback (the item being taken off is still in its slot during it), `missing_hp`
-on each life or max-life callback. The server never sends them, so a player's values are also set on its client unit.
+on each life or max-life callback. The server never sends them. The host mirrors both values locally.
+For a TCP/IP guest, `guest_eth.cpp` reads the local player's replicated equipment through the SDK at most every
+100 ms and updates only the RotW client player's `equipped_eth` tooltip base (#3303). It skips failed reads,
+discards pending work on leave and starts with a fresh count on rejoin. The server still owns damage.
 
 D2R keeps each op's result in a stat list's full stats: `0x2fa430` recomputes a stat and walks the stats its record
 lists as op targets (`+0x54`) only when a stat of that list changes. A new op base on the owner leaves a worn item's
