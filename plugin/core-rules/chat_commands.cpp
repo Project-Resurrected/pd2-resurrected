@@ -285,7 +285,9 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 		if (client == nullptr || (write.clientId != 0 && !lan::StillBound(game, client, player, write.ticket))) {
 			continue;
 		}
-		if (!committed) {
+		if (write.aura >= 0) {
+			Say(client, committed ? "Cosmetic aura saved." : "Could not save cosmetic aura.");
+		} else if (!committed) {
 			Say(client, "Could not save the home town.");
 		} else if (write.act == 0) {
 			Say(client, home::Cleared);
@@ -338,7 +340,7 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 		const bool played = _stricmp(command.text, Played) == 0;
 		const std::string_view text(command.text);
 		const auto verb = text.substr(0, text.find(' '));
-		const bool combat = IsCombatCommand(verb);
+		const bool combat = IsCombatCommand(verb) || verb == "aura";
 		const char* unavailable = verb == AccountStats ? AccountUnavailable : combat ? CombatUnavailable : TimeUnavailable;
 		if (played || _stricmp(command.text, Age) == 0 || combat) {
 			store::LanWrite clock {};
@@ -387,6 +389,32 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 	}
 }
 
+template<class Reply>
+void QueryAura(const char* args, store::HomeWrite write, Reply reply) noexcept {
+	const auto aura = store::ReadAura(write.identity.View());
+	if (!aura) {
+		reply("Cosmetic auras are unavailable.");
+		return;
+	}
+	if (!args || !*args) {
+		reply("/aura default restores the level 99 aura at level 99.");
+		for (auto boss : pd2::aura::Bosses) {
+			char line[64];
+			std::snprintf(line, sizeof(line), "/aura %s (%s)", boss.name,
+			    aura->selected == boss.choice ? "selected" : aura->Allows(boss.choice) ? "unlocked" : "locked");
+			reply(line);
+		}
+		return;
+	}
+	if (_stricmp(args, "default") == 0) write.aura = 0;
+	for (auto boss : pd2::aura::Bosses)
+		if (_stricmp(args, boss.name) == 0) write.aura = boss.choice;
+	if (write.aura < 0) reply("Use /aura default, dclone, rathma or lucion.");
+	else if (!aura->Allows(write.aura)) reply("Locked. Defeat this boss solo on Tier 2.");
+	else if (!store::QueueHomeWrite(write)) reply("Could not save cosmetic aura.");
+	else if (!write.gameKey) reply("Saving cosmetic aura.");
+}
+
 void ReadStatRequests(const D2RL::PluginContext* context) noexcept {
 	decltype(g_statRequests) requests;
 	size_t count = 0;
@@ -404,7 +432,9 @@ void ReadStatRequests(const D2RL::PluginContext* context) noexcept {
 		const auto append = [&](const char* line) {
 			if (reply.count < reply.MaxLines) std::snprintf(reply.lines[reply.count++], sizeof(reply.lines[0]), "%s", line);
 		};
-		if (!ShowCombat(command, target.identity, mode, name, append)) {
+		if (std::string_view(command) == "aura" || std::string_view(command).starts_with("aura ")) {
+			QueryAura(command[4] ? command + 5 : "", target, append);
+		} else if (!ShowCombat(command, target.identity, mode, name, append)) {
 			const auto times = characterTime::ReadCharacterTimes(target.identity.View());
 			char line[96];
 			if (!times) append(TimeUnavailable);
@@ -425,7 +455,7 @@ void OnWritten(const store::HomeWrite& write, bool committed) noexcept {
 	if (write.aura >= 0) {
 		if (committed) characterTime::RefreshAura();
 		else plog::Warn("Could not save cosmetic aura");
-		return;
+		if (!write.gameKey) return;  // replica, no local server
 	}
 	bool queued = false;
 	for (;;) {
@@ -520,39 +550,6 @@ void OnCommand(const D2RL::PluginContext* context, const char* args, void* userD
 	}
 }
 
-void OnAura(const D2RL::PluginContext* context, const char* args, void*) noexcept {
-	const auto identity = characterTime::AuraIdentity();
-	if (!identity.key[0]) {
-		characterTime::RequestReplicaBinding(context);
-		g_chat->reply(context, "Move to verify your character, then retry /aura.");
-		return;
-	}
-	const auto aura = store::ReadAura(identity.View());
-	if (!aura) {
-		g_chat->reply(context, "Cosmetic auras are unavailable.");
-		return;
-	}
-	if (!args || !*args) {
-		g_chat->reply(context, "/aura default restores the level 99 aura at level 99.");
-		for (auto boss : pd2::aura::Bosses) {
-			char line[64];
-			std::snprintf(line, sizeof(line), "/aura %s (%s)", boss.name,
-			    aura->selected == boss.choice ? "selected" : aura->Allows(boss.choice) ? "unlocked" : "locked");
-			g_chat->reply(context, line);
-		}
-		return;
-	}
-	store::HomeWrite write {};
-	write.identity = identity;
-	if (_stricmp(args, "default") == 0) write.aura = 0;
-	for (auto boss : pd2::aura::Bosses)
-		if (_stricmp(args, boss.name) == 0) write.aura = boss.choice;
-	if (write.aura < 0) g_chat->reply(context, "Use /aura default, dclone, rathma or lucion.");
-	else if (!aura->Allows(write.aura)) g_chat->reply(context, "Locked. Defeat this boss solo on Tier 2.");
-	else if (!store::QueueHomeWrite(write)) g_chat->reply(context, "Could not save cosmetic aura.");
-	else g_chat->reply(context, "Saving cosmetic aura.");
-}
-
 void OnCombatCommand(const D2RL::PluginContext* context, const char* args, void* tag) noexcept {
 	const auto* verb = static_cast<const char*>(tag);
 	char text[MaxText];
@@ -563,6 +560,17 @@ void OnCombatCommand(const D2RL::PluginContext* context, const char* args, void*
 	}
 	if (characterTime::IsReplicaSession()) {
 		const auto replica = characterTime::ReadReplicaCharacter();
+		if (std::string_view(verb) == "aura") {
+			if (!replica.identity.key[0]) {
+				characterTime::RequestReplicaBinding(context);
+				g_chat->reply(context, "Move to verify your character, then retry /aura.");
+				return;
+			}
+			store::HomeWrite write {};
+			write.identity = replica.identity;
+			QueryAura(args, write, [&](const char* line) { g_chat->reply(context, line); });
+			return;
+		}
 		pd2::combat::Display report;
 		QueryCombat(text, replica.identity, replica.mode, report);
 		if (verb == AccountStats) {
@@ -671,8 +679,9 @@ auto InstallChatCommands(const D2RL::PluginContext* context, char* report, size_
 	                         D2RL::ChatCommands::Result::Success;
 	const bool age = g_timeAvailable && chatAvailable && g_chat->registerCommand(context, Age, OnTimeCommand, nullptr) ==
 	                       D2RL::ChatCommands::Result::Success;
+	static char auraVerb[] = "aura";
 	const bool aura = g_timeAvailable && chatAvailable &&
-	    g_chat->registerCommand(context, "aura", OnAura, nullptr) == D2RL::ChatCommands::Result::Success;
+	    g_chat->registerCommand(context, auraVerb, OnCombatCommand, auraVerb) == D2RL::ChatCommands::Result::Success;
 	static char verbs[][13] = {"kills", "deaths", "allstats", "accountstats"};
 	bool combat = g_timeAvailable && chatAvailable;
 	if (combat) {

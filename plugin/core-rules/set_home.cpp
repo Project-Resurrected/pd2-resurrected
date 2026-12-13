@@ -1,6 +1,7 @@
 // The SDK's LocalPlayerReady arrives after initial town placement. Keep the existing
 // save-read hook for placement only. Commands resolve the current game independently.
 #include "chat_commands.h"
+#include "cosmetic_aura.h"
 #include "part_registry.h"
 #include "character_time.h"
 #include "lan_identity.h"
@@ -60,6 +61,12 @@ auto SaveRead(Game* game, void* client, void* a3, Unit** player) noexcept -> uin
 		std::memcpy(name, static_cast<const char*>(client) + d2r::rva::ClientName, sizeof(name) - 1);
 		int64_t fileCreated = 0;
 		verified = store::ResolveHomeIdentity(name, snapshot, identity, &fileCreated);
+		// Recreate Game can load a new server unit without a fresh LocalPlayerReady.
+		// Restore the marker alongside home placement, before the first client update.
+		if (verified) {
+			const auto aura = store::ReadAura(identity.View());
+			if (aura && aura->selected) pd2::aura::Apply(game, unit, aura->selected);
+		}
 		pd2::playtime::RememberLocal(game, unit, verified ? identity : store::HomeIdentity{}, fileCreated, mode);
 		RememberLocalHome(game, unit, verified ? &identity : nullptr);
 		pd2::lan::RememberProgressHost(game, unit, verified ? identity : store::HomeIdentity{});

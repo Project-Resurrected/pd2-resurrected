@@ -49,6 +49,8 @@ std::mutex g_lock;
 Local g_local {};
 int g_aura = -1;
 uint64_t g_auraRevision = 0;
+Clock::time_point g_nextAuraRead {};
+unsigned g_displayRetries = 0;
 std::array<Actor, 16> g_actors {};
 std::array<Actor, 64> g_finalTime {};
 bool g_finalOverflow = false;
@@ -181,7 +183,10 @@ void LoadAura(const D2RL::PluginContext* context) noexcept {
 	uint64_t revision;
 	{
 		std::lock_guard lock(g_lock);
-		if (!g_ready || g_aura >= 0) return;
+		if (!g_ready || Clock::now() < g_nextAuraRead) return;
+		if (g_aura >= 0 && (g_local.game || !g_displayRetries)) return;
+		if (!g_local.identity.key[0] && !g_replica.key[0]) return;
+		g_nextAuraRead = Clock::now() + 5s;
 		revision = g_auraRevision;
 	}
 	const auto identity = AuraIdentity();
@@ -194,6 +199,9 @@ void LoadAura(const D2RL::PluginContext* context) noexcept {
 		char display[] = "aura-display 0";
 		display[sizeof(display)-2] += static_cast<char>(choice->selected);
 		if (!SendChatCommandToHost(context, display, sizeof(display))) return;
+		// A host can miss the first display while binding the peer. Replay only this cosmetic choice.
+		if (g_aura < 0) g_displayRetries = 2;
+		else --g_displayRetries;
 	}
 	g_aura = choice->selected;
 }
@@ -287,6 +295,7 @@ void GameLeft() noexcept {
 	}
 	g_ready = false;
 	g_aura = -1;
+	g_nextAuraRead = {};
 	++g_auraRevision;
 	g_sampleQueued = false;
 	g_replica = {};
@@ -364,6 +373,7 @@ auto AuraIdentity() noexcept -> store::HomeIdentity {
 void RefreshAura() noexcept {
 	std::lock_guard lock(g_lock);
 	g_aura = -1;
+	g_nextAuraRead = {};
 	++g_auraRevision;
 }
 
@@ -416,6 +426,9 @@ void RememberLocal(d2r::Game* game, d2r::Unit* unit, const store::HomeIdentity& 
 	if (BCryptGenRandom(nullptr, session.data(), static_cast<ULONG>(session.size()),
 	                    BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) return;
 	std::lock_guard lock(g_lock);
+	g_aura = -1;
+	g_nextAuraRead = {};
+	++g_auraRevision;
 	g_local = {game, d2r::At<uint32_t>(unit, d2r::rva::UnitIdField), identity, session, fileCreatedUnixSeconds, mode};
 }
 

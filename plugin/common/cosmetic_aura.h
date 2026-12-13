@@ -29,7 +29,8 @@ inline void Apply(d2r::Game* game, d2r::Unit* player, int choice = -1) noexcept 
 		if (choice == boss.choice) selected = boss.state;
 		else if (choice >= 0) set(boss.state, false);
 	}
-	set(MaxLevelState, !selected && d2r::Engine<int (*)(d2r::Unit*, int, int) noexcept>(UnitStat)(player, 12, 0) >= 99);
+	const bool eligible = d2r::Engine<int (*)(d2r::Unit*, int, int) noexcept>(UnitStat)(player, 12, 0) >= 99;
+	if (eligible || selected) set(MaxLevelState, eligible && !selected);
 	if (selected) set(selected, true);
 }
 

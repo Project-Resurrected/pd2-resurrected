@@ -11,6 +11,8 @@ below level 99. The choice survives game changes and respawns. Gameplay auras an
 One solo Tier 2 kill unlocks that boss across Hardcore and Softcore in this save directory.
 Existing solo and Tier 2 counters must agree for the same boss, character and session.
 Guest progress counts on the guest's profile after replication. Move to verify the character on a TCP/IP join.
+The host accepts a verified guest's cosmetic display choice from that guest's client.
+This display message cannot grant rewards or change saved selections.
 Schema 6 adds only the character's selection. Launch the updated mod once before using the updated catalog tools.
 
 ## Managed characters
