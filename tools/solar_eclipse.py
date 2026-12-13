@@ -27,6 +27,54 @@ RIM_RADIUS = 5.65 * .61
 GROUND_DROP = 3.65
 RIPPLE_MIN = .5
 RIPPLE_GROWTH = 4.24
+# Roots in screen space. Each pair unwinds in a different direction and tempo.
+ARCS = ((.90, .455, .54, .24), (2.86, .235, -.44, -.31), (.02, .25, .48, .48))
+
+
+def soften(image, radius):
+    """Small separable Gaussian for radiance around a filament."""
+    weights = np.exp(-.5 * (np.arange(-radius, radius+1) / (.44*radius))**2)
+    for axis in (0, 1):
+        image = sum(w * np.roll(image, j-radius, axis)
+                    for j, w in enumerate(weights / weights.sum()))
+    return image
+
+
+def prominence(n, rng, angle, reach, sweep, twist):
+    """Trace an erupting magnetic arc and its split, progressively finer trails."""
+    glow = np.zeros((n, n))
+    dust = np.zeros_like(glow)
+    t = np.linspace(0, 1, 900)
+    for strand in range(26):
+        # A bundle leaves the surface together and fans out around a curled tip.
+        fan = rng.normal() * (.025 if strand < 6 else .10)
+        wave = rng.uniform(0, 6.28)
+        turn = (1.13 + fan) * np.pi * t
+        height = reach * ((.45 + fan) * (1 - np.cos(turn * 1.68)) + .12*np.sin(turn))
+        drift = sweep * (.66*t - .37*np.sin(turn*1.67) + fan*np.sin(turn))
+        flutter = sum(np.sin(t*k + wave*k) / k for k in (14, 31, 58, 133))
+        theta = angle + drift + twist*height + .14*flutter
+        r = .61 * (1 + height + .16*flutter)
+        # Center each sprite on its foot, so a flare can unfurl, curl and drift
+        # away from the surface independently of the surrounding corona.
+        x = (1 + (r*np.cos(theta) - .61*np.cos(angle))*1.72) * (n/2)
+        y = (1 - (r*np.sin(theta) - .61*np.sin(angle))*1.72) * (n/2)
+        weight = (.88 + .12*np.cos(21*t + wave)) * np.exp(-1.85*t)
+        weight *= np.clip(1.2 - 1.4*t + .35*np.sin(t*19 + wave), 0, 1)
+        weight *= 1 if strand < 3 else .16
+        # Subpixel line coverage keeps the slender ends continuous at game scale.
+        for dx, dy in ((0, 0), (0, 1), (1, 0), (1, 1)):
+            xx, yy = x.astype(int)+dx, y.astype(int)+dy
+            valid = (xx >= 0) & (xx < n) & (yy >= 0) & (yy < n)
+            energy = (1-abs(xx-x)) * (1-abs(yy-y)) * weight
+            np.add.at(glow, (yy[valid], xx[valid]), energy[valid])
+        idx = rng.integers(0, len(t), 7)
+        xx = (x[idx] + rng.normal(0, 8, len(idx))).astype(int)
+        yy = (y[idx] + rng.normal(0, 8, len(idx))).astype(int)
+        valid = (xx >= 0) & (xx < n) & (yy >= 0) & (yy < n)
+        dust[yy[valid], xx[valid]] = rng.uniform(.15, 1., valid.sum())
+    return (.42*glow + .32*soften(glow, 4) + .21*soften(glow, 15) +
+            .09*soften(glow, 32) + .85*dust + .68*soften(dust, 2))
 
 
 def masks():
@@ -73,27 +121,16 @@ def masks():
     yield "crown", bell(edge, .026) * (.46 + .41*np.sin(a)) + bell(edge, .146) * (.075 + .063*np.sin(a))
     yield "corona", np.where(edge > 0, np.exp(-np.maximum(edge, 0) / (.041 + .015 * abs(wind)))
                               * (.38 + .23 * wind), 0)
-    # Independently timed loops, each with two anchored feet and a turbulent crest.
-    for i, (theta, scale, shear) in enumerate([(1.07, .415, .47), (2.49, .232, -.18), (.21, .29, .82)]):
-        loop = np.zeros_like(r)
-        for strand in range(3):
-            u = (x * np.cos(theta) + y * np.sin(theta)) / radius - 1
-            v = (y * np.cos(theta) - x * np.sin(theta)) / radius
-            u, v = u / scale, v / scale
-            v = v + shear * u - .22 * u**2 + .079 * strand
-            angle = np.arctan2(v, u - .32)
-            dist = np.hypot(u - .32, v * 1.22)
-            w = turbulence(angle + dist * .9, 4 + i, 5)
-            d = dist - .62 - .022 * w - .043 * strand
-            loop += (bell(d, .012) + .17 * bell(d, .067)) * np.clip(.52 + .38*w, 0, 1)
-        yield f"plasma{i}", loop * np.clip((r - .985) * 30, 0, 1)
-    sparkle = bell(r, .059) + .255 * bell(r, .169)
-    for angle, extent in [(0, .95), (1.57, .68), (.78, .49), (-.78, .44)]:
+    for i, arc in enumerate(ARCS):
+        flare = prominence(n, rng, *arc)
+        yield f"plasma{i}", flare * np.clip((1-np.maximum(abs(x), abs(y)))*13, 0, 1)
+    sparkle = bell(r, .056) + .24 * bell(r, .164) + .022 * bell(r, .42)
+    for angle, extent in [(0, 1.), (1.57, .77), (.78, .61), (-.78, .5), (.29, .32), (1.15, .33)]:
         u, v = x*np.cos(angle) + y*np.sin(angle), y*np.cos(angle) - x*np.sin(angle)
-        sparkle += bell(v, .005) * np.exp(-abs(u) * 7 / extent) * np.clip((1-abs(u))*8, 0, 1)
+        sparkle += bell(v, .0035+.008*np.exp(-abs(u)*12)) * np.exp(-abs(u) * 7 / extent) * np.clip((1-abs(u))*8, 0, 1)
     yield "diamond", sparkle
-    rr = np.hypot(x, y * 4.6)
-    wave = rr + .006 * turbulence(np.arctan2(y*4.6, x), 14, 5)
+    rr = np.hypot(x, y * 4.25)
+    az = np.arctan2(y*4.25, x)
     # The two rings grow through the same range. For each texel find the point on
     # its path (s*x, s*y - drop) nearest the aperture. Fade out the part of the
     # rear arc that could cross it, including a margin for mip filtering. The
@@ -101,8 +138,24 @@ def masks():
     nearest = np.clip(GROUND_DROP * y / (x*x + y*y), RIPPLE_MIN, RIPPLE_MIN + RIPPLE_GROWTH)
     clearance = np.hypot(nearest*x, nearest*y - GROUND_DROP) - RIM_RADIUS
     visible = np.clip((clearance - .055) / .09, 0, 1)
-    yield "ripple", visible * (bell(wave - .72, .012) + .5 * bell(wave - .67, .019)
-                               + .24 * bell(rr - .72, .083)) * (.75 + .25 * np.sin(x * 77 + rr * 14))
+    for i in range(2):
+        # Broken caustics with a fine rim and staggered spiral wakes.
+        current = turbulence(az+rr*.42, 8+i, 5)
+        wave = rr + .0065*current
+        glints = np.maximum(0, turbulence(az-rr*.8, 19+i, 4))**2
+        foam = bell(wave-.76, .010)*(.14 + .24*glints) + bell(rr-.75, .061)*.065
+        for j in range(6):
+            turn = az + j*2.4 + rr*(4.2 if i else -4.7)
+            crest = wave - (.29 + j*.097) - .075*np.sin(turn)
+            foam += bell(crest, .008+j*.0009) * np.maximum(0, np.cos(turn))**3 * (.29+.12*glints)
+        foam += bell(rr-.65, .18) * (rng.random(r.shape) > .988) * glints
+        yield ("ripple", "wake")[i], visible * foam
+    # A small pool of reflected light beneath the opening and sparks near the ground.
+    pool = .21*bell(rr, .15) + .014*bell(rr, .43)
+    pool += (bell(rr-.19, .013) + .55*bell(rr-.32, .009))*(.42+.14*current)
+    pool += .95*bell(x, .009)*bell(y, .093) + .36*bell(y, .006)*bell(x, .29)
+    pool += bell(rr-.43, .24)*(rng.random(r.shape) > .992)*.55
+    yield "pool", pool*visible*np.clip((.92-rr)*5, 0, 1)
 
 
 def write_masks():
@@ -144,22 +197,48 @@ def layers():
     yield "corona", (1.2, .88, .51), "5.68", "-0.37*t", "0.72+0.17*cos(t*4.6)", "0.0", "0.0"
     yield "limb", (3.0, 2.42, 1.85), "5.65", "0.09*t", "1.0+0.13*sin(t*3.24)", "0.0", "0.0"
     yield "crown", (1.92, 1.7, 1.44), "5.65", "0.0", "1.0+0.24*sin(2.7*t)", "0.0", "0.0"
-    for i, speed in enumerate((.352, .463, .57)):
-        for shift in (0., .5):
-            phase = f"frac(t*{speed}+{i/3+shift:.6f})"
-            yield (f"plasma{i}", (2.44, 1.49, .57), f"5.16+0.98*{phase}",
-                   f"0.08*sin(t*{speed*3})+0.24*{phase}", f"sin(3.14159*{phase})*0.86", "0.0", "0.0")
-    for i in range(2):
-        phase = f"frac(t*0.72+{i*.5})"
-        yield ("ripple", (1.7, 1.06, .41), f"{RIPPLE_MIN}+{RIPPLE_GROWTH}*{phase}", "0.0",
-               f"sin(3.14159*{phase})*0.87", "0.0", f"-{GROUND_DROP}")
+    for i, speed in enumerate((.293, .437, .363)):
+        for j in range(2):
+            yield (f"plasma{i}", (3.75, 2.52, 1.31) if not j else (2.68, 1.55, .55),
+                   "extent", "curl", "pulse", "lift*cos(root)", "lift*sin(root)", i, j, speed)
+        # Independently moving embers peel away from each foot.
+        yield ("diamond", (3.9, 2.61, 1.24), "0.29+0.24*pulse", "t*1.2", "pulse",
+               "spark*cos(trail)", "spark*sin(trail)", i, 2, speed)
+    for name, speed, shift in (("ripple", .41, 0.), ("wake", .41, .5), ("wake", .57, .22)):
+        phase = f"frac(t*{speed}+{shift})"
+        yield (name, (1.55, .96, .43), f"{RIPPLE_MIN}+{RIPPLE_GROWTH}*{phase}", "0.0",
+               f"sin(3.14159*{phase})*0.84", "0.0", f"-{GROUND_DROP}")
+    yield "pool", (2.25, 1.68, .89), "3.48+0.15*sin(t*3.72)", "0.0", "1.0+0.23*cos(4.1*t)", "0.0", "-3.92"
     # The game's view.axisSide points right. AssetKit's offline camera mirrors this axis.
     yield ("diamond", (5.2, 4.1, 2.14), "2.68+0.19*sin(3.2*t)", "0.13*sin(1.31*t)",
            "(1.0+0.27*cos(t*4.13))*(1.0+1.5*close)", "3.4465*cos(angle)", "3.4465*sin(angle)")
 
 
 def evolve(kind, spec):
-    _, (red, green, blue), size, rotation, gain, x, y = spec
+    _, (red, green, blue), size, rotation, gain, x, y, *motion = spec
+    flow = ""
+    if motion:
+        i, j, speed = motion
+        direction = -1.0 if i == 1 else 1.0
+        # Drive the two filaments with different clocks. Noise varies the reach
+        # and time of each burst without a discontinuity at the phase wrap.
+        flow = f"""
+float clock = t*{speed*(1., 1.29, 1.77)[j]:.6f}+{i*.31+j*.47:.6f};
+float phase = frac(clock+0.067*sin(t*1.15+{i*1.6})+0.046*sin(clock*3.3));
+float wave = sin(phase*3.14159265);
+float wind = noise(t*0.39+{i*5.3+j*1.72});
+float swell = 0.52+0.48*sin(clock*2.67+{i*1.4+j*.8});
+float root = {ARCS[i][0]}+0.25*sin(t*0.77+{i*2.1})+0.16*wind+{direction}*(phase-0.43)*0.42;
+float extent = (0.45+3.04*sqrt(phase))*(0.67+0.57*swell+0.12*wind);
+float curl = {direction}*(phase*1.47-0.78)+0.19*sin(t*2.63+{i*1.7})+0.16*wind;
+float pulse = wave*wave*(0.82+0.61*swell+0.16*sin(phase*16.0));
+float lift = {RIM_RADIUS}+0.79*phase*phase*phase;
+float spark = {RIM_RADIUS}+phase*(1.33+0.6*swell)+0.28*wave;
+float trail = root+{direction}*(0.52*phase-0.15*sin(phase*5.9));
+"""
+    if spec[0] in ("ripple", "wake", "pool"):
+        # Fade the ground reflection before the final glint contracts to a few pixels.
+        gain = f"({gain})*saturate((0.89-close)*5.0)*saturate(opening*3.0)"
     if spec[0] in ("vault", "veil", "nebula", "stars0", "stars1"):
         gain = f"({gain})*saturate((opening-0.48)*2.3)*(1.0-close)"
     return f"""#kind {kind}
@@ -186,6 +265,7 @@ float rise = ObjectState == 2 ? 1.0 : saturate(t * 1.78);
 float opening = rise*rise*(3.0-2.0*rise);
 float scale = {PORTAL_SCALE}*(0.055+0.945*opening)*(1.0-close*close);
 float angle = 3.61 - (1.0-opening)*4.88 + 0.04*sin(1.54*t) + close*2.5;
+{flow}
 float3 offset = view.axisSide(0)*({x}) + view.axisUp(0)*({y});
 self._9 = xform_l2w_f_masked(self._4, 17) + offset*scale;
 self._A = ({size})*{"(scale+0.18*close+0.28*(1.0-opening))" if spec[0] == "diamond" else "scale"};
@@ -237,9 +317,10 @@ def particles():
         props = layer.renderers[0].props
         pf.set_str(pf.obj(props["Blend.TextureBase"]["obj"]), 3, MASK + specs[i][0] + ".texture")
         # Draw the ripples behind the opaque limb, even at coarse mip levels.
-        order = {"ripple": -1.0, "shadow": -.6, "vault": -.3}
+        order = {"ripple": -1.0, "wake": -1.0, "pool": -1.0, "shadow": -.6, "vault": -.3}
+        depth = -1.2 if specs[i][0].startswith("plasma") else order.get(specs[i][0], 0.0)
         for key, value in [("Transparent.Type", 2 if i < 2 else 0), ("SoftParticles", False),
-                           ("Transparent.CameraSortOffset", order.get(specs[i][0], 0.0))]:
+                           ("Transparent.CameraSortOffset", depth)]:
             prop = props[key]
             pf.obj(prop["obj"]).set(2, graph.prop_bytes(prop["type_id"], value))
     # The source's removed mesh layers leave stale file names in the PopcornFX string table.

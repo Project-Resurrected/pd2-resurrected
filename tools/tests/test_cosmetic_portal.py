@@ -39,12 +39,12 @@ class CosmeticPortal(unittest.TestCase):
         textures = {p["string"] for r in effect.renderers for p in r.props.values()
                     if p["type"] == "texture" and p["string"]}
         self.assertFalse(textures - dependencies)
-        # Both ground waves must sort behind the dark disk, including their rear arcs.
+        # The ground waves and light pool must sort behind the dark disk.
         order = [(layer.name, layer.renderers[0].props["Transparent.CameraSortOffset"]["value"])
                  for layer in effect.layers if layer.name.startswith("Eclipse ")]
         shadow, = [offset for name, offset in order if name.endswith(" shadow")]
-        ripples = [offset for name, offset in order if name.endswith(" ripple")]
-        self.assertEqual(len(ripples), 2)
+        ripples = [offset for name, offset in order if name.endswith((" ripple", " wake", " pool"))]
+        self.assertEqual(len(ripples), 4)
         self.assertLess(max(ripples), shadow)
         self.assertEqual([(a.name, a.type) for a in effect.attributes], [("ObjectState", "int")])
         for layer in effect.layers:
