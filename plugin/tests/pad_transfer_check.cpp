@@ -1,94 +1,76 @@
-// Drive the actual pad listener through the guest channel and the separate local stash queue.
+// The SDK discards queued game work on leave. Exercise the real stash listener
+// with a delayed callback and a new game that reuses the same handles.
 #include "../core-ui/pad_binds.cpp"
-#include "../core-ui/binds/transfer.cpp"
 
 namespace {
 using namespace D2RL;
 using namespace ItemInteractions;
 using C = Items::ItemContainer;
-bool chord, busy;
-unsigned sent, cancelled, looked;
-void* queued;
 Items::ItemInfo source {};
+Threads::Callback callback {};
+void* queued {};
+bool busy {};
+unsigned scheduled {}, lookups {}, moves {};
 }
 
-bool controller_split::ModifierAndRbHeld() noexcept { return chord; }
+bool controller_split::ModifierAndRbHeld() noexcept { return true; }
 bool controller_split::RbAloneHeld() noexcept { return false; }
-void stash_tabs::CancelBaseStep() noexcept { ++cancelled; }
+void stash_tabs::CancelBaseStep() noexcept {}
 bool hotkeys::StashBindIsShiftRight() noexcept { return false; }
 bool hotkeys::CubeSplit(PlayerHandle, const Items::ItemInfo&, Items::Result*, bool) noexcept { return false; }
-bool hotkeys::SendGuestTransfer(pd2::hotkey_gate::Act act, const Items::ItemInfo& item) noexcept {
-	return act == pd2::hotkey_gate::Act::Cube && binds::Send(item);
-}
-void hotkeys::binds::Execute(PlayerHandle, const Request&) noexcept {}
 
 int main() {
 	using namespace pad_binds;
+	source.handle = 17;
+	source.runtimeId = 7;
+	source.code = 42;
+	source.quantity = 40;
+	source.container = C::PersonalStash;
 	ItemService service {};
 	service.getItemInfo = [](const PluginContext*, ItemHandle, Items::ItemInfo* out) noexcept {
 		*out = source;
 		return Items::Result::Success;
 	};
-	g_items = &service;
-	NetworkService net {};
-	net.sendToHost = [](const PluginContext*, Network::ChannelHandle, uint16_t, const void* data, uint32_t) noexcept {
-		if (hotkeys::binds::Matches(*static_cast<const hotkeys::binds::Request*>(data), source)) ++sent;
-		return Network::Result::Success;
+	service.executeExistingItemTransaction = [](const PluginContext*, const Items::ExistingItemTransaction* tx,
+	                                            Items::ExistingItemTransactionResult*) noexcept {
+		if (tx->player == 21 && tx->operationCount == 1 && tx->operations->item == source.handle &&
+		    tx->operations->move.destination.container == C::Cube) ++moves;
+		return Items::Result::Success;
 	};
-	hotkeys::binds::network = &net;
-	hotkeys::binds::active = true;
-	ItemInteractionEvent event {.action = Action::Activate, .inputSource = InputSource::Controller};
-	auto activate = [&] { return OnActivate(nullptr, &event, nullptr) == Decision::Consume; };
-	source.code = 42;
-	source.runtimeId = 7;
-	source.quantity = 1;
-	event.container = source.container = C::Inventory;
-	chord = true;
-	if (activate()) return 1;  // local
-	hotkeys::binds::guest = true;
-	if (activate()) return 2;  // no handshake
-	hotkeys::binds::session = 1;
-	chord = false;
-	if (activate()) return 3;
-	chord = true;
-	event.inputSource = InputSource::KeyboardMouse;
-	if (activate()) return 4;
-	event.inputSource = InputSource::Controller;
-	source.code = hotkeys::binds::Box;
-	if (activate()) return 5;
-	source.code = 42;
-	if (!activate()) return 6;
-	event.container = C::Cube;
-	if (activate()) return 7;
-	source.container = C::Cube;
-	if (!activate() || sent != 2 || cancelled) return 8;
-
+	g_items = &service;
 	ThreadService threads {};
-	threads.runOnGameThread = [](const PluginContext*, Threads::Callback, void* token) noexcept {
+	threads.runOnGameThread = [](const PluginContext*, Threads::Callback fn, void* token) noexcept {
+		++scheduled;
+		callback = fn;
 		queued = token;
 		return busy ? Threads::Result::Busy : Threads::Result::Success;
 	};
 	g_threads = &threads;
 	InventoryService inventory {};
-	inventory.forEachInventoryItem = [](const PluginContext*, PlayerHandle, const Inventory::ItemFilter*,
-	                                    Inventory::ItemCallback, void*) noexcept {
-		++looked;
+	inventory.forEachInventoryItem = [](const PluginContext* ctx, PlayerHandle, const Inventory::ItemFilter*,
+	                                    Inventory::ItemCallback visit, void* user) noexcept {
+		++lookups;
+		visit(ctx, &source, user);
 		return Inventory::Result::Success;
 	};
 	g_inventory = &inventory;
-	event.container = source.container = C::PersonalStash;
-	source.quantity = 40;
-	if (!activate() || !queued) return 9;
+	const ItemInteractionEvent event {.player = 21, .item = 17, .action = Action::Activate,
+	    .inputSource = InputSource::Controller, .container = C::PersonalStash};
+	auto activate = [&] { return OnActivate(nullptr, &event, nullptr) == Decision::Consume; };
+	if (!activate() || !queued || !callback) return 1;
 	const auto old = queued;
-	if (!activate() || queued != old) return 10;
+	if (!activate() || scheduled != 1) return 2;
 	GameLeft(nullptr, nullptr, nullptr);
+	if (!activate() || scheduled != 2 || queued == old) return 3;
+	callback(nullptr, old);
+	if (lookups || moves) return 4;
+	callback(nullptr, queued);
+	callback(nullptr, queued);
+	if (lookups != 1 || moves != 1) return 5;
 	busy = true;
-	if (!activate() || g_pending) return 11;
+	if (!activate() || scheduled != 3) return 6;
 	busy = false;
-	if (!activate() || queued == old) return 12;
-	MoveNow(nullptr, old);
-	if (looked || !g_pending) return 13;
-	MoveNow(nullptr, queued);
-	MoveNow(nullptr, queued);
-	return looked == 1 && !g_pending && sent == 2 ? 0 : 14;
+	if (!activate() || scheduled != 4) return 7;
+	callback(nullptr, queued);
+	return lookups == 2 && moves == 2 ? 0 : 8;
 }

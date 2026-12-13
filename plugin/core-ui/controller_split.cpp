@@ -56,40 +56,33 @@ auto ModifierMask() noexcept -> uint32_t {
 	return pd2::pad_modifier::FromConfig(ConfigText());
 }
 
-auto HeldButtons() noexcept -> uint32_t {
+}  // namespace
+
+auto ModifierHeld() noexcept -> bool {
 	using namespace pd2::pad_modifier;
 	XINPUT_STATE state {};
 	if (XInputGetState(0, &state) != ERROR_SUCCESS) {
-		return 0;
+		return false;
 	}
 	uint32_t held = state.Gamepad.wButtons & (LB | RB | L3 | R3);
 	held |= state.Gamepad.bLeftTrigger > TriggerThreshold ? LT : 0;
 	held |= state.Gamepad.bRightTrigger > TriggerThreshold ? RT : 0;
-	return held;
-}
-
-// Sample the two buttons together before reading the config. A release during
-// that read must not turn a whole-stack chord into a plain activation.
-auto RbChord(bool withModifier) noexcept -> bool {
-	const auto held = HeldButtons();
-	if (!(held & pd2::pad_modifier::RB)) return false;
-	const auto mask = ModifierMask();
-	return !(mask & pd2::pad_modifier::RB) && ((held & mask) != 0) == withModifier;
-}
-
-}  // namespace
-
-auto ModifierHeld() noexcept -> bool {
-	const auto held = HeldButtons();
-	return held && (held & ModifierMask()) != 0;
+	if (held == 0) {
+		return false;  // no candidate button down: skip the config read
+	}
+	return (held & ModifierMask()) != 0;
 }
 
 auto ModifierAndRbHeld() noexcept -> bool {
-	return RbChord(true);
+	XINPUT_STATE state {};
+	return XInputGetState(0, &state) == ERROR_SUCCESS && (state.Gamepad.wButtons & pd2::pad_modifier::RB) != 0 &&
+	       (ModifierMask() & pd2::pad_modifier::RB) == 0 && ModifierHeld();
 }
 
 auto RbAloneHeld() noexcept -> bool {
-	return RbChord(false);
+	XINPUT_STATE state {};
+	return XInputGetState(0, &state) == ERROR_SUCCESS && (state.Gamepad.wButtons & pd2::pad_modifier::RB) != 0 &&
+	       (ModifierMask() & pd2::pad_modifier::RB) == 0 && !ModifierHeld();
 }
 
 }  // namespace controller_split

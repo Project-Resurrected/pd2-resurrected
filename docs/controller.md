@@ -36,7 +36,7 @@ No control is a PD2 mirror yet; see [PD2 binds](#pd2-binds) for each PD2 bind's 
 | LB + X | Transfers the focused item to the stash | inventory, stash | Controller QoL | untested |
 | LB + X | Sells the focused item in a shop | shop | Controller QoL | untested |
 | LB + Y | Sends the focused item to the Cube | inventory | Controller QoL | Verified on a TCP/IP guest with a Holy Cap of Wraith. LB + X returned it from the Cube (#2131). |
-| Modifier (LB) + RB + A | A TCP/IP guest can move the focused item between the inventory grid and a carried Cube. Hold both modifiers through A. The host checks the item, empty cursor, inventory lock and available space. | inventory, Cube | Our own | Awaiting a LAN check (#2131). Local play keeps native A on these grids. |
+| LB + X | Returns the focused item to inventory | Cube | Controller QoL | Verified on a TCP/IP guest (#2131). |
 | LB + R3 | Fills the belt with potions from the inventory | inventory | Controller QoL | untested |
 | LB + L3 or LB + R3 | Fills the merchant with potions and tomes | shop | Controller QoL | untested |
 | Modifier (LB) + A | Splits a stack on the cursor, as Ctrl-click does | inventory | Our own (the modifier is Controller QoL's setting) | works (#1459); a legend "LB + A Split Stack" shows in the right margin beside the inventory grid only while the cursor holds a splittable stack (more than one item, not a tome): `pd2rSplitLegendLB` + `pd2rSplitLegend` (`controller/playerinventoryexpansionlayouthd.json`, hidden by default, #387), shown and hidden by `stack_split.cpp`'s cursor watch through the SDK WidgetService (findPanel, findWidget, setWidgetVisible; on a state change or a reopened panel; no hook). Two widgets as a ButtonLegendWidget draws its presets A first; the LB glyph follows `cycleLeft`. Seen in game, covering nothing (a left-margin spot hid behind the Cube panel) |
@@ -60,6 +60,8 @@ No control is a PD2 mirror yet; see [PD2 binds](#pd2-binds) for each PD2 bind's 
 | R3 | Swaps weapons; hold for the emote wheel | world | D2R native | from strings (the "Swap Weapons" and "Emote wheel" help text), not tested |
 | Automap | Opens the Automap, used in place of PD2's LT minimap | world | D2R native | from strings (`ControllerHelpAutoMap`), not tested |
 | Interact, Loot, Show Items | Pseudo-skills in the skill bar: interact with the world, pick up items, show item labels | world | D2R native | from strings (`SkillNameInteract`, `SkillNameLoot`, `ControllerHelpHighItems`), not tested |
+
+Leaving a game cancels any queued LB + RB + A stash transfer. The next game can accept a new transfer immediately (#2131).
 
 ## PD2 binds
 

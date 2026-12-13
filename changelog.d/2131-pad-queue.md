@@ -1,0 +1,1 @@
+- Leaving a game with a stash transfer queued no longer blocks LB + RB + A in the next game.

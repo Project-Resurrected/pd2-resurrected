@@ -1,1 +1,0 @@
-- TCP/IP guests can use LB + RB + A to move items between inventory and the carried Cube.

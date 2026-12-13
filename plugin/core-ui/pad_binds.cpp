@@ -23,8 +23,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-#include <mutex>
 #include <cstdio>
+#include <mutex>
 
 namespace pad_binds {
 
@@ -67,15 +67,20 @@ auto FindItem(const D2RL::PluginContext*, const items::ItemInfo* item, void* use
 }
 
 void MoveNow(const D2RL::PluginContext*, void* token) noexcept {
+	const auto ticket = reinterpret_cast<uintptr_t>(token);
 	Job job {};
 	{
 		std::lock_guard lock(g_guard);
-		if (!token || g_pending != reinterpret_cast<uintptr_t>(token)) return;
+		if (!ticket || g_pending != ticket) return;
 		job = g_job;
-		g_pending = 0;
 	}
 	const D2RL::Inventory::ItemFilter filter {.structSize = D2RL::Inventory::ItemFilterSize, .containerMask = items::ContainerBit(job.container)};
 	g_inventory->forEachInventoryItem(g_context, job.player, &filter, FindItem, &job);
+	{
+		std::lock_guard lock(g_guard);
+		if (g_pending != ticket) return;
+		g_pending = 0;
+	}
 	const auto found = job.found;
 	if (found == D2RL::InvalidItemHandle) {
 		plog::Info("padbinds: stack of %d to the Cube failed: item not found", job.quantity);
@@ -107,15 +112,8 @@ auto __cdecl OnActivate(const D2RL::PluginContext*, const D2RL::ItemInteractions
 	-> D2RL::ItemInteractions::Decision {
 	using D2RL::ItemInteractions::Decision;
 	items::ItemInfo info {.structSize = items::ItemInfoSize};
-	if (event->action != D2RL::ItemInteractions::Action::Activate ||
-	    event->inputSource != D2RL::ItemInteractions::InputSource::Controller || !controller_split::ModifierAndRbHeld()) {
+	if (event->inputSource != D2RL::ItemInteractions::InputSource::Controller || !controller_split::ModifierAndRbHeld()) {
 		return Decision::Continue;
-	}
-	// #2131: only a successful guest send owns this activation. Local grids keep native A.
-	if (event->container == items::ItemContainer::Inventory || event->container == items::ItemContainer::Cube) {
-		if (g_items->getItemInfo(g_context, event->item, &info) != items::Result::Success ||
-		    info.container != event->container) return Decision::Continue;
-		return hotkeys::SendGuestTransfer(pd2::hotkey_gate::Act::Cube, info) ? Decision::Consume : Decision::Continue;
 	}
 	stash_tabs::CancelBaseStep();
 	if (g_items->getItemInfo(g_context, event->item, &info) != items::Result::Success ||
@@ -456,8 +454,8 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 		std::snprintf(report, size, "FAILED (no game leave listener)");
 		return;
 	}
-	// Inventory, Cube, personal stash and custom pages. Shared stash needs explicit support.
-	uint32_t mask = D2RL::ItemInteractions::DefaultContainerMask;
+	// The stash and stack tab only; the shared stash bit needs the loader's supportedContainerMask field
+	uint32_t mask = items::ContainerBit(items::ItemContainer::PersonalStash) | items::ContainerBit(items::ItemContainer::CustomPage);
 	if (D2RL::HasItemInteractionServiceField(interactions, D2RL::ItemInteractionServiceSupportedContainerMaskFieldEnd)) {
 		mask |= interactions->supportedContainerMask & items::ContainerBit(items::ItemContainer::SharedStash);
 	}
