@@ -214,3 +214,83 @@ under both loaders, and adds no hook. On 1.4.0 the client `0x82` handler and the
 static pass listed, are blanked and run in D2RCore. The two sites this route depends on, the server sender and the
 render read, are D2R code unchanged under both loaders. Missing SDK capability: a state or stat service. With one, the
 five engine calls become a single SDK call (a request still to be written in `docs/upstream-requests/drafts.md`).
+
+## Angelic Portal readiness (#3330)
+
+The candidate puts the authored Eclipse effect at
+`data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal.particles`.
+Only the third variant and its particle dependency use this path. The root and index 0 still use
+`vfx_town_portal_NewStuff.particles`. Index 1 and the mod's `xactportal_gold` use Chronicle gold.
+Keep the native dependency order (gold, blue) and append Eclipse. The variant array determines the index.
+
+### Why the filename matters
+
+On the 95032 Loader 1.4.0-beta image (stamp `0x69a774a9`), the initialization loop at RVA
+`0x771980` requests 21 paths from `0x2405fe0` and keeps references in the vector at `0x2404510`
+until cleanup at `0x77f640`. Entry 15 is the unsuffixed path. Both stock colors are also on the list.
+The existing 1.3.1 and 1.4.0 image snapshots both contain these paths and 21 non-null retained handles.
+Both snapshots came from installations of 95032. The 93847 asset audit below does not establish
+the runtime behavior of that build.
+
+The manifest reader (`0xd81050`) and variant builder (`0xd4a250`) look up particle assets by path
+and can start asynchronous work on a cache miss. Neither guarantees completion before object 59
+selects its stream. The renderer checks the selected handle's state byte at +0xc8 for 4 before
+creating the effect (`unit_translation.cpp` line 2022, assertion return RVA `0x779148`).
+Changing dependency order gives no completion guarantee. The SDK's ResourceService registers
+virtual file bytes. It exposes no renderer residency guarantee.
+
+### Evidence and limits
+
+- A fresh Angelic-first cast on a separate filename intermittently logged
+  `variantVfx->assets[vfxIndex]->IsReady()`. Per-act preload lists still allowed the assertion
+  on late join and were removed.
+- Two matched LAN controls used index 2. Shared Chronicle gold rendered cleanly. Identical gold
+  bytes at a distinct path reproduced the assertion on the fresh late guest. The guest's object 59
+  already had byte 2 about 420 ms before the log entry. These were separate single observations.
+- One installed-only 95032 control redirected the third entry and dependency to the retained path.
+  Both processes held the same respective handle from menu through closure. The read-only probe
+  sampled state 4 before the host cast and before the guest joined. Host field unit 29 and guest
+  town unit 33 both had byte 2 and visibly rendered Eclipse. The guest reached the Blood Moor,
+  the host traveled to town and back, and the portal disappeared on both clients. No assertion
+  was logged. The observer frames did not establish a closing flourish. The guest observed the
+  host's choice in ordinary LAN play. Authenticated guest selection was outside this check.
+- The renderer can reach state 4 on a failed load too. Require visual confirmation of the starry
+  aperture, lower-left flare and moving arcs. One clean pair does not establish reliability.
+
+### Source qualification and rechecks
+
+Run `python tools/solar_eclipse.py --game <stock-install> --verify` separately on each supported
+installation with the pinned toolkit and CascLib. Omit `--verify` to regenerate in the worktree.
+The generator reads the build number from the installation and checks the stock definition,
+the build-specific particle SHA-256 and direct filename references in its own CASC inventory.
+Hosted tests reconstruct the original definition from committed data and regenerate the authored
+effect and masks without opening CASC.
+
+| CASC build | Unsuffixed particle SHA-256 |
+| --- | --- |
+| 3.3.93847 | `d739fab1236a5c820d20df7e24b1ec8db361c9d226db07ed78daa82e5629e545` |
+| 3.4.95032 | `a61afd432b9c75d7971e001925cc1b30a948490e7b5729fe5db621978c428737` |
+
+Independent CascLib product queries confirmed both builds. Their five portal particle payloads
+differ. Both unsuffixed effects have 34 layers and ObjectState and Fade inputs. The two stock
+town portal definitions, state machines and object registries matched byte for byte. Each audit
+covered 8,159 JSON files and 2,206 particle string tables. No direct consumer of the unsuffixed
+path was found. Computed names, alternate modes and other mods can still conflict.
+
+**This check runs during authoring only.** A game update can change what an already installed
+override replaces. Requalify the consumer list, stock hashes, retained list and load behavior
+whenever game data, Loader or its image changes. Do not refresh the hashes just to pass the check.
+Every peer, including a late joiner, needs matching data and plugins even when version strings agree.
+
+Before adoption, compare the same build with and without the override using disposable profiles.
+
+1. Start separate fresh processes for the first blue and first Chronicle cast. Verify indices 0
+   and 1, actual color, travel and disappearance. Repeat after an act transition and an HD to
+   Legacy to HD switch.
+2. Compare Cain's rescue portal, the guild and permanent red portals, the second permanent red
+   variant, both end-game red portals and the mod's gold and red act portals. Check appearance,
+   destination and interaction wherever the object is reachable. Record unreachable cases.
+3. Repeat cold index 2 casts and joins with a fresh guest entering after the portal opens.
+   Record the retained name, stable handle and sampled state before first use, both unit indices,
+   rendered motion, travel and observer closure. Check both logs for readiness, bounds and
+   missing assets. Stop on a mismatch or assertion.

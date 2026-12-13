@@ -1,17 +1,27 @@
 """Check the native portal sender against the data every peer renders."""
+import hashlib
 import json
 from pathlib import Path
 import re
 import sys
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import data_tables
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-import pd2_table  # noqa: E402
+import solar_eclipse as eclipse  # noqa: E402
 
 HEADER = (ROOT / "plugin/core-rules/cosmetics/portal.h").read_text(encoding="utf-8")
+FOLDER = "data/hd/vfx/particles/objects/vfx_only/town_portal/"
+BLUE = FOLDER + "vfx_town_portal_NewStuff.particles"
+GOLD = FOLDER + "vfx_town_portal_chronicle.particles"
+RED = FOLDER + "vfx_town_portal_NewStuff_NewRed.particles"
+PERMANENT = FOLDER + "vfx_town_portal_NewStuff_RedVersion.particles"
+ECLIPSE = FOLDER + "vfx_town_portal.particles"
+DEFINITION = ROOT / "files/data/hd/objects/vfx_only/town_portal.json"
 
 
 def constant(name):
@@ -19,23 +29,92 @@ def constant(name):
 
 
 class CosmeticPortal(unittest.TestCase):
+    def test_qualification_requires_the_audited_build_and_both_hashes(self):
+        self.assertEqual(set(eclipse.STOCK_EFFECTS), {"93847", "95032"})
+        self.assertEqual(len(set(eclipse.STOCK_EFFECTS.values())), 2)
+        # Synthetic inputs keep the stock assets and CascLib out of hosted tests.
+        effects = {"93847": b"first", "95032": b"second"}
+        hashes = {key: hashlib.sha256(value).hexdigest() for key, value in effects.items()}
+        with patch.object(eclipse, "STOCK_EFFECTS", hashes), patch.object(
+                eclipse, "STOCK_DEFINITION", hashlib.sha256(b"stock").hexdigest()):
+            for build, data in effects.items():
+                eclipse.qualify(build, data, b"stock")
+            for build, data, definition in [("future", b"first", b"stock"), ("93847", b"second", b"stock"),
+                                            ("95032", b"changed", b"stock"), ("95032", b"second", b"changed")]:
+                with self.subTest(build=build, data=data), self.assertRaises(ValueError):
+                    eclipse.qualify(build, data, definition)
+
+    def test_no_other_portal_claims_the_retained_path(self):
+        with self.assertRaises(ValueError):
+            eclipse.check_consumer("other.json", ECLIPSE.upper().replace("/", "\\").encode())
+        with self.assertRaises(ValueError):
+            eclipse.check_consumer("child.particles", b"\x00vfx_town_portal.particles\x00")
+        with self.assertRaises(ValueError):
+            eclipse.check_consumer("other.json", ECLIPSE.encode("utf-16le"))
+        found = []
+        for path in (ROOT / "files/data/hd").rglob("*"):
+            if path.suffix.lower() not in (".json", ".particles"):
+                continue
+            relative = path.relative_to(ROOT / "files").as_posix()
+            if relative.lower() == ECLIPSE:
+                found.append(relative)
+            self.assertNotEqual(relative.lower(), FOLDER + "solar_eclipse.particles")
+            if path != DEFINITION:
+                eclipse.check_consumer(relative, path.read_bytes())
+        self.assertEqual(found, [ECLIPSE])
+
+    def test_other_portals_keep_their_stock_effects(self):
+        objects = json.loads((DEFINITION.parent.parent / "objects.json").read_bytes())
+        native = ("cain_portal", "guild_portal", "portal_permanent", "permanent_portal_2",
+                  "really_the_last_portal", "not_kidding_last_portal")
+        overrides = {"xactportal_gold": GOLD, "xactportal_red": RED, "zharportal_red": RED}
+        for name in ("town_portal", *native, *overrides):
+            self.assertEqual(objects[name]["asset_path"], "vfx_only")
+        for name in native:
+            self.assertFalse(DEFINITION.with_name(name + ".json").exists(), name)
+        for filename in (BLUE, GOLD, RED, PERMANENT):
+            self.assertFalse((ROOT / "files" / filename).exists(), filename)
+        for name, expected in overrides.items():
+            obj = json.loads(DEFINITION.with_name(name + ".json").read_bytes())
+            self.assertEqual(obj["dependencies"]["particles"], [{"path": expected}])
+            self.assertIn(expected, [c.get("filename") for e in obj["entities"] for c in e["components"]])
+
+    def test_generator_reproduces_committed_data_without_casc(self):
+        # Remove only the appended entries. The digest covers every stock field,
+        # including the root, ordering, names, flags and stock texture dependencies.
+        stock = json.loads(DEFINITION.read_bytes())
+        root = next(e for e in stock["entities"] if e["name"] == "entity_root")
+        next(c["vfx"] for c in root["components"] if c["type"] == "VfxVariantComponent").pop()
+        stock["dependencies"]["particles"].pop()
+        del stock["dependencies"]["textures"][2:]
+        original = json.dumps(stock, separators=(",", ":")).encode()
+        self.assertEqual(hashlib.sha256(original).hexdigest(), eclipse.STOCK_DEFINITION)
+        graph = eclipse.particles()
+        self.assertEqual(graph, (ROOT / "files" / ECLIPSE).read_bytes())
+        self.assertEqual(eclipse.bind(original, graph), DEFINITION.read_bytes())
+        with TemporaryDirectory() as temp:
+            data = Path(temp)
+            cache = Path("hd/texture_desc_cache.json")
+            (data / "hd").mkdir()
+            (data / cache).write_bytes((eclipse.DATA / cache).read_bytes())
+            eclipse.write_masks(data)
+            for path in data.rglob("*"):
+                if path.is_file():
+                    self.assertEqual(path.read_bytes(), (eclipse.DATA / path.relative_to(data)).read_bytes(), str(path))
+
     def test_particle_attributes_are_bound_on_each_reading_layer(self):
         # The simulator resolves effect-wide names. D2R's CBVM reads the layer's own
         # attribute table, and a missing ObjectState leaves a null stream on first cast.
-        sys.path.insert(0, str(pd2_table.toolkit(ROOT)))
-        try:
-            from assetkit.formats.hd_particles import ParticleFile
-            from assetkit.fx import cbvm, graph
-            from assetkit.fx.pfile import PFile
-        finally:
-            sys.path.pop(0)
-        path = ROOT / "files/data/hd/vfx/particles/objects/vfx_only/town_portal/solar_eclipse.particles"
+        from assetkit.formats.hd_particles import ParticleFile
+        from assetkit.fx import cbvm, graph
+        from assetkit.fx.pfile import PFile
+        path = ROOT / "files" / ECLIPSE
         data = path.read_bytes()
         # Check the committed solar_eclipse.py output, including its layer attribute bindings.
         pf = PFile.read(data)
         scripts = {s.obj + 1: s for s in cbvm.scripts(ParticleFile(data))}
         effect = graph.load(data)
-        definition = json.loads((ROOT / "files/data/hd/objects/vfx_only/town_portal.json").read_bytes())
+        definition = json.loads(DEFINITION.read_bytes())
         dependencies = {d["path"] for d in definition["dependencies"]["textures"]}
         textures = {p["string"] for r in effect.renderers for p in r.props.values()
                     if p["type"] == "texture" and p["string"]}
@@ -65,17 +144,14 @@ class CosmeticPortal(unittest.TestCase):
         self.assertEqual(stat["Stat"], state["stat"])
 
     def test_sender_bound_matches_shipped_streams(self):
-        path = ROOT / "files/data/hd/objects/vfx_only/town_portal.json"
-        definition = json.loads(path.read_bytes())
+        definition = json.loads(DEFINITION.read_bytes())
         root = next(e for e in definition["entities"] if e["name"] == "entity_root")
         variants = next(c["vfx"] for c in root["components"] if c["type"] == "VfxVariantComponent")
         streams = [v["filename"] for v in variants]
         self.assertEqual(len(streams), constant("VariantCount"))
-        self.assertEqual([Path(p).name for p in streams[:2]],
-                         ["vfx_town_portal_NewStuff.particles", "vfx_town_portal_chronicle.particles"])
-        self.assertEqual(len(set(streams)), len(streams))
-        self.assertTrue(set(streams) <= {d["path"] for d in definition["dependencies"]["particles"]})
-        self.assertEqual(Path(streams[2]).name, "solar_eclipse.particles")
+        self.assertEqual(streams, [BLUE, GOLD, ECLIPSE])
+        self.assertEqual([d["path"] for d in definition["dependencies"]["particles"]], [GOLD, BLUE, ECLIPSE])
+        self.assertEqual([c["filename"] for c in root["components"] if c["type"] == "VfxDefinitionComponent"], [BLUE])
         particles = (ROOT / "files" / streams[2]).read_bytes()
         cache = json.loads((ROOT / "files/data/hd/texture_desc_cache.json").read_bytes())
         prefix = "data/hd/vfx/textures/solar_eclipse/"

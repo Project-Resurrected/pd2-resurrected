@@ -1,25 +1,34 @@
 """Build the Solar Eclipse portal with the pinned AssetKit. Run from the repository root."""
+import argparse
 import base64
+import hashlib
 import json
 from pathlib import Path
 import re
 import struct
 import sys
 
+import numpy as np
 import pd2_table
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(pd2_table.toolkit(ROOT)))
 
-import numpy as np
-from assetkit.formats import d2r_texture as texture
-from assetkit.fx import api, graph, lang
-from assetkit.fx.pfile import PFile
+from assetkit.formats import d2r_texture as texture  # noqa: E402
+from assetkit.fx import api, graph, lang  # noqa: E402
+from assetkit.fx.pfile import PFile  # noqa: E402
 
 DATA = ROOT / "files/data"
 PORTALS = DATA / "hd/vfx/particles/objects/vfx_only/town_portal"
 SOURCE = PORTALS / "vfx_invader_portal_black.particles"
-OUTPUT = PORTALS / "solar_eclipse.particles"
+# D2Prism retains this exact path before first use. See the portal VFX research.
+OUTPUT = PORTALS / "vfx_town_portal.particles"
+DEFINITION = DATA / "hd/objects/vfx_only/town_portal.json"
+STOCK_DEFINITION = "1d169b59fa2d5e7f70c34ce0a6874b19e18cf4609d0bbc80740af3d0c78fd8fe"
+STOCK_EFFECTS = {
+    "93847": "d739fab1236a5c820d20df7e24b1ec8db361c9d226db07ed78daa82e5629e545",
+    "95032": "a61afd432b9c75d7971e001925cc1b30a948490e7b5729fe5db621978c428737",
+}
 MASK = "data/hd/vfx/textures/solar_eclipse/"
 # Center-to-center rim height at 1080p in the same Blood Moor view.
 PORTAL_SCALE = 182 / 140
@@ -158,13 +167,14 @@ def masks():
     yield "pool", pool*visible*np.clip((.92-rr)*5, 0, 1)
 
 
-def write_masks():
-    cache = DATA / "hd/texture_desc_cache.json"
+def write_masks(data_dir):
+    cache = data_dir / "hd/texture_desc_cache.json"
     original = cache.read_bytes()
     rows = []
     for name, mask in masks():
         name = MASK + name + ".texture"
-        path = ROOT / "files" / name
+        path = data_dir / name.removeprefix("data/")
+        path.parent.mkdir(parents=True, exist_ok=True)
         pixels = np.uint8(np.sqrt(np.clip(mask, 0, 1)) * 255 + .5)
         mips = [texture.bc4_encode(m).ljust(8, b"\0") for m in texture.mip_chain(pixels, 10)]
         texture.write_texture(path, texture.FMT_BC4, 512, 512, mips)
@@ -340,9 +350,55 @@ def particles():
     return api.cb.write_scripts(file, replacements)
 
 
-def bind():
-    logical = "hd/objects/vfx_only/town_portal.json"
-    definition = json.loads(api.make_fs(["casc"]).read(logical))
+def qualify(build, effect, definition):
+    if build not in STOCK_EFFECTS:
+        raise ValueError(f"Unaudited game build {build}. Recheck the retained portal paths.")
+    if hashlib.sha256(effect).hexdigest() != STOCK_EFFECTS[build]:
+        raise ValueError(f"Stock portal effect changed on {build}. Repeat the consumer audit.")
+    if hashlib.sha256(definition).hexdigest() != STOCK_DEFINITION:
+        raise ValueError("Stock town portal definition changed. Recheck the root and variants.")
+
+
+def check_consumer(name, data):
+    # Match the basename even in embedded subeffects, relative paths and JSON
+    # with different slash escaping. The stock red and blue names have suffixes.
+    lower = data.lower()
+    if OUTPUT.name.encode() in lower or OUTPUT.name.encode("utf-16le") in lower:
+        raise ValueError(f"Unexpected consumer of the retained portal effect in {name}")
+
+
+def stock_definition(game):
+    from assetkit.view.casc import build_of_folder
+    from modkit.casc import Storage
+
+    build = build_of_folder(game)
+    storage = Storage(game)
+    try:
+        definition = storage.read("data:" + DEFINITION.relative_to(ROOT / "files").as_posix())
+        effect = storage.read("data:" + OUTPUT.relative_to(ROOT / "files").as_posix())
+        qualify(build, effect, definition)
+        # Use this installation's own index. A cached list from another build
+        # cannot detect a new consumer of the unsuffixed filename.
+        counts = {".json": 0, ".particles": 0}
+        for name, size, available in storage.files():
+            suffix = Path(name).suffix.lower()
+            if suffix in counts:
+                if not available:
+                    raise ValueError(f"Missing local stock asset {name}")
+                data = storage.read(name)
+                if not data or len(data) != size:
+                    raise ValueError(f"Incomplete stock asset {name}")
+                check_consumer(name, data)
+                counts[suffix] += 1
+        if counts != {".json": 8159, ".particles": 2206}:
+            raise ValueError(f"Stock asset inventory changed on {build}: {counts}")
+        return definition
+    finally:
+        storage.close()
+
+
+def bind(stock, effect):
+    definition = json.loads(stock)
     root = next(e for e in definition["entities"] if e["name"] == "entity_root")
     variants = next(c["vfx"] for c in root["components"] if c["type"] == "VfxVariantComponent")
     assert len(variants) == 2
@@ -350,15 +406,25 @@ def bind():
     variants.append(dict(variants[0], name="entity_root_VfxVariant_vfx_2", filename=path))
     dependencies = definition["dependencies"]
     dependencies["particles"].append({"path": path})
-    textures = {p["string"] for r in graph.load(OUTPUT).renderers for p in r.props.values()
+    textures = {p["string"] for r in graph.load(effect).renderers for p in r.props.values()
                 if p["type"] == "texture" and p["string"]}
     existing = {d["path"] for d in dependencies["textures"]}
     dependencies["textures"].extend({"path": name} for name in sorted(textures - existing))
-    (DATA / logical).write_text(json.dumps(definition, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+    return (json.dumps(definition, separators=(",", ":")) + "\n").encode()
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--game", required=True, type=Path, help="Stock D2R installation to audit (read only)")
+    parser.add_argument("--verify", action="store_true", help="Check stock and committed bindings without writing")
+    args = parser.parse_args()
+    stock = stock_definition(args.game)
     data = particles()
-    write_masks()
-    OUTPUT.write_bytes(data)
-    bind()
+    bound = bind(stock, data)
+    if args.verify:
+        if OUTPUT.read_bytes() != data or DEFINITION.read_bytes() != bound:
+            raise SystemExit("Regenerate the Angelic Portal effect and bindings")
+    else:
+        write_masks(DATA)
+        OUTPUT.write_bytes(data)
+        DEFINITION.write_bytes(bound)
