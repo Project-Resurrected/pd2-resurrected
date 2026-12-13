@@ -304,7 +304,7 @@ void SendTabOpen(bool open) noexcept {
 		const auto page = g_viewPage.load();
 		const uint8_t value[] = {static_cast<uint8_t>(open && page ? page : open), static_cast<uint8_t>(base.tier + 1),
 		                         static_cast<uint8_t>(base.tier < 0 ? 0 : base.index)};
-		// a host or single player is not connected, so has no one to tell; a failed send is retried by the next SetTabOpen
+		// Local connections can echo this state. UpdatePeers skips the local player.
 		const net::Result sent = g_network->sendToHost(g_context, g_channel, MessageTabOpen, value, sizeof(value));
 		g_tabDirty = sent != net::Result::Success && sent != net::Result::WrongRole;  // a host has no host to tell
 		if (g_tabDirty && !g_sendLogged.exchange(true)) {
@@ -324,8 +324,7 @@ void Connect(const D2RL::PluginContext* context, void*) noexcept {
 }
 
 // The loader gives the client's own events a valid peer too (the host, 2), so the two sides are told apart by what they do:
-// a remote peer's disconnect frees its slot (only the host has slots), and any Connected event sends the tab state, which
-// only a client can (a host gets WrongRole, not an error).
+// a remote peer's disconnect frees its slot (only the host has slots), and any Connected event sends the tab state.
 void OnConnection(const D2RL::PluginContext* context, const net::ConnectionEvent* event, void*) noexcept {
 	if (event->state == net::ConnectionState::Connected) {
 		g_connected = true;
@@ -372,10 +371,13 @@ void __cdecl StartWatch(const D2RL::PluginContext* context, const D2RL::Lifecycl
 		}
 	}
 	g_connected = false;
+	g_remoteGuest = false;
 	g_connectTries = 0;
 	Connect(context, nullptr);
 	if (const auto queued = g_threads->runOnGameThread(context, Update, reinterpret_cast<void*>(generation));
 	    queued != D2RL::Threads::Result::Success) {
+		// SP and listen hosts connect to themselves. Only a remote guest lacks a game thread.
+		g_remoteGuest = queued == D2RL::Threads::Result::Unavailable;
 		plog::Info("affinity: no game thread (%u): routing runs in single player and on the host only", static_cast<uint32_t>(queued));
 	}
 }
@@ -384,7 +386,7 @@ void __cdecl StartWatch(const D2RL::PluginContext* context, const D2RL::Lifecycl
 
 auto SendGuestDeposit(uint32_t id, uint32_t code, int32_t x, int32_t y) noexcept -> bool {
 	const auto page = g_viewPage.load();
-	if (!g_network || !g_connected || (page != aff::MapsPage && page != aff::BossingPage)) return false;
+	if (!g_remoteGuest || !g_network || !g_connected || (page != aff::MapsPage && page != aff::BossingPage)) return false;
 	const DepositRequest request {id, code, page, g_want.load(), x, y};
 	if (g_network->sendToHost(g_context, g_channel, MessageDeposit, &request, sizeof(request)) != net::Result::Success) return false;
 	++g_sent;

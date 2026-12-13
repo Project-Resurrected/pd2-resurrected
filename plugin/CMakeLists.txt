@@ -51,6 +51,13 @@ include(ModkitPlugin)  # modkit_add_plugin(): one plugin DLL per call, linked to
 include(buffhud/plugin.cmake)
 
 add_library(core_common INTERFACE)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(_grid_script "${CMAKE_CURRENT_SOURCE_DIR}/../tools/guest_item_grid.py")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_grid_script}"
+    ../files/data/global/excel/armor.txt ../files/data/global/excel/weapons.txt ../files/data/global/excel/misc.txt)
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${_grid_script}"
+    OUTPUT_VARIABLE _grid_cases COMMAND_ERROR_IS_FATAL ANY)
+file(CONFIGURE OUTPUT guest_item_grid.inc CONTENT "${_grid_cases}" @ONLY)
 target_include_directories(core_common INTERFACE common)
 target_link_libraries(core_common INTERFACE plugin_common)
 
@@ -142,6 +149,8 @@ foreach(_source IN LISTS PD2R_CHECK_SOURCES)
 	target_compile_features(${_check} PRIVATE cxx_std_20)
 	core_options(${_check})
 endforeach()
+target_include_directories(plugin_core_ui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(guest_receipt_check PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 # The one check that needs SQLite links the store library instead of a source.
 target_include_directories(player_store_check PRIVATE "${sqlite_SOURCE_DIR}")
 target_link_libraries(player_store_check PRIVATE player_store)
@@ -161,7 +170,6 @@ if(MODKIT_BUILD_TESTS)
 		add_test(NAME "${_check}" COMMAND "${_check}")
 	endforeach()
 	# The shipped DLLs rebuild byte for byte (#2537): linked /Brepro, no checkout or toolkit path inside.
-	find_package(Python3 REQUIRED COMPONENTS Interpreter)
 	add_test(NAME plugin_repro_check COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_plugin_repro.py"
 		--root "${CMAKE_CURRENT_SOURCE_DIR}/.." --root "${D2R_TOOLKIT_DIR}"
 		$<TARGET_FILE:plugin_core_rules> $<TARGET_FILE:plugin_core_events> $<TARGET_FILE:plugin_core_ui> $<TARGET_FILE:plugin_aa_settings_host> $<TARGET_FILE:d2rl-buffhud>)

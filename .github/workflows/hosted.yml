@@ -115,6 +115,10 @@ jobs:
             /files/data/global/excel/itemstatcost.txt
             /toolkit.version
             /tools/check_plugin_repro.py
+            /tools/guest_item_grid.py
+            /files/data/global/excel/armor.txt
+            /files/data/global/excel/weapons.txt
+            /files/data/global/excel/misc.txt
       - *toolkit-pin
       - *toolkit-checkout
       - *python-setup

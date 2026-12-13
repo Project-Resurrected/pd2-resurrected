@@ -82,5 +82,74 @@ int main() {
 	pending.sent = true;
 	now = snapshot(arrived);
 	check(pending.Next(now) == Step::Wait && now.target.container == C::Inventory, "no resend or rollback");
+	for (auto code : {Box, Code("jav"), Code("r01"), Code("ibk"), Code("imma"), Code("zzz")}) {
+		changed = ring;
+		changed.code = code;
+		check(!CanStage(changed, cell), "container, one-unit stack, reserved or unknown");
+	}
+	ring.code = Code("qui");  // quilted armor, 2x3
+	ring.x = 8;
+	ring.y = 7;
+	constexpr uint64_t corner = (uint64_t{9} << 32) | 9;
+	check(CanStage(ring, corner) && !CanStage(ring, corner + 1) && !CanStage(ring, corner - 2), "inside footprint");
+	changed = ring;
+	++changed.x;
+	check(!CanStage(changed, corner), "stash overflow");
+	for (auto page : {C::PersonalStash, C::SharedStash}) {
+		ring.container = page;
+		pending = {{7, 9}, 42, 11, 1500, ring};
+		pending.before = snapshot(ring);
+		check(pending.before.Ready(ring), "armor preflight");
+		arrived = ring;
+		arrived.container = C::Inventory;
+		arrived.y = 5;
+		now = snapshot(arrived);
+		check(pending.Next(now) == Step::Send, "whole armor receipt at backpack edge");
+		++arrived.y;
+		now = snapshot(arrived);
+		check(pending.Next(now) == Step::Cancel, "backpack overflow");
+		arrived.y = 2;
+		check(BottomRow(arrived) == 4, "crosses padlock boundary");
+		arrived.x = 0;
+		now = snapshot(arrived);
+		check(pending.Next(now) == Step::Cancel, "overlaps carried Cube");
+	}
+	other.x = 1;
+	other.y = 1;
+	other.code = Code("cap");
+	now = snapshot(ring);
+	check(!now.Ready(ring), "fragmented Cube");
+	other.x = 3;
+	now = snapshot(ring);
+	check(now.invalid && BottomRow(other) < 0, "Cube overflow");
+	other.x = 0;
+	other.code = Box;
+	now = snapshot(ring);
+	check(now.invalid, "nested Cube");
+	other.code = Code("amu");
+	now = snapshot(ring);
+	for (int y : {2, 5}) {
+		for (int x = 3; x < 10; x += 2) {
+			Info blocker {.code = Code("rin"), .runtimeId = uint32_t(100 + y * 10 + x), .container = C::Inventory, .x = x, .y = y};
+			now.Observe(blocker, ring);
+		}
+	}
+	Info blocker {.code = Code("rin"), .runtimeId = 99, .container = C::Inventory, .x = 1, .y = 5};
+	now.Observe(blocker, ring);
+	check(!now.invalid && !now.Ready(ring), "fragmented backpack");
+	pending.before = snapshot(ring);
+	check(pending.before.Ready(ring), "stable grids");
+	arrived.x = 6;
+	++box.generationSeed;
+	now = snapshot(arrived);
+	check(pending.Next(now) == Step::Cancel, "replaced carried Cube");
+	--box.generationSeed;
+	++other.quantity;
+	now = snapshot(arrived);
+	check(pending.Next(now) == Step::Cancel, "changed neighboring quantity");
+	--other.quantity;
+	++arrived.itemSeed;
+	now = snapshot(arrived);
+	check(pending.Next(now) == Step::Cancel, "changed item seed");
 	return failures;
 }

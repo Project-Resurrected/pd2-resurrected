@@ -164,6 +164,20 @@ int main() {
 		return net::Result::Success;
 	};
 	g_network = &network;
+	ThreadService threads {};
+	static Threads::Result queued;
+	threads.runOnGameThread = [](const PluginContext*, Threads::Callback, void*) noexcept { return queued; };
+	g_threads = &threads;
+	for (auto result : {Threads::Result::Unavailable, Threads::Result::Success, Threads::Result::Busy, Threads::Result::Unavailable}) {
+		queued = result;
+		StartWatch(nullptr, nullptr, nullptr);
+		g_connected = true;
+		if (result == Threads::Result::Unavailable) continue;
+		for (auto page : {aff::MapsPage, aff::BossingPage}) {
+			g_viewPage = page;
+			Check(!SendGuestDeposit(1, aff::Code("irra"), 0, 0) && !g_received, "connected local click stays off guest transport");
+		}
+	}
 	g_shown = aff::BaseCode(0, 0);
 	State(2, 1);
 	State(2, 255);
