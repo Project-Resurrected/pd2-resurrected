@@ -91,6 +91,7 @@ auto Route(D2RL::PlayerHandle, items::ItemInfo, uint32_t) noexcept -> bool { ret
 uint32_t refreshed = 0;
 void ResendCursor(D2RL::PlayerHandle, uint32_t id) noexcept { refreshed = id; }
 void StackNow(const D2RL::PluginContext*, void*) noexcept {}
+void ApplyGuestDrop(Peer&, D2RL::PlayerHandle, const HandDrop&) noexcept {}
 void Swap(D2RL::PlayerHandle, uint32_t) noexcept {}
 void Tidy(D2RL::PlayerHandle, uint32_t, bool) noexcept {}
 void Withdraw(D2RL::PlayerHandle, const Noted& noted) noexcept { g_withdrawn += noted.runtimeId == BigId ? 1 : 0; }

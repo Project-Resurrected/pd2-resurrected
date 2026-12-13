@@ -19,6 +19,8 @@ constexpr net::PeerHandle PeerId = 11;
 items::ItemInfo bag, home;
 int32_t incoming, stored;
 bool failReturn, wrong, failDestroy, failBorrow, failRead, failRest, retryReturn, failUndo, failQuantity;
+bool inCommand, unavailable;
+PlayerHandle resolvedGuest = Guest;
 uint32_t refreshed;
 uint32_t feedback;
 int failures;
@@ -31,6 +33,7 @@ void Check(bool ok, const char* name) {
 auto Each(const PluginContext* ctx, PlayerHandle player, const Inventory::ItemFilter* filter,
           Inventory::ItemCallback callback, void* user) noexcept -> Inventory::Result {
 	if (player == Guest) {
+		if (inCommand && filter == &StashOnly) return Inventory::Result::Success;
 		if (filter == &StashOnly && std::exchange(failRead, false)) return Inventory::Result::Unavailable;
 		for (const auto* item : {&bag, &home}) {
 			if (item->code && (filter->containerMask & items::ContainerBit(item->container))) callback(ctx, item, user);
@@ -150,7 +153,8 @@ int main() {
 		return net::Result::Success;
 	};
 	network.getPeerPlayer = [](const PluginContext*, net::ChannelHandle, net::PeerHandle peer, PlayerHandle* player) noexcept {
-		*player = peer + 10;
+		if (inCommand || unavailable) return net::Result::Unavailable;
+		*player = peer == PeerId ? resolvedGuest : peer + 10;
 		return net::Result::Success;
 	};
 	network.sendToClient = [](const PluginContext*, net::ChannelHandle, net::PeerHandle peer, uint16_t id,
@@ -211,6 +215,21 @@ int main() {
 	SendTabOpen(false);
 	UpdatePeers(1);
 	Check(!feedback && stored == 200 && incoming == 50 && bag.container == C::Inventory, "stale cell, ID, lock and close refuse");
+	// Fixture08: the command sees no shared target and cannot resolve a peer.
+	g_viewPage = aff::MapsPage;
+	SendTabOpen(true);
+	Prepare(aff::Code("irra"), 200);
+	bag.container = C::Cursor;
+	inCommand = true;
+	Check(StackGuest(Guest, 1, 2, 0x00060001) && stored == 200 && incoming == 50, "consume 0x21 without wrapper inventory");
+	inCommand = false;
+	UpdatePeers(1);
+	Check(stored == 250 && incoming == 0 && home.container == C::SharedStash, "scheduled peer sees guest 200 + 50");
+	const auto drop = [](uint32_t target, uint32_t cell) {
+		const bool consumed = StackGuest(Guest, 1, target, cell);
+		if (g_peers[0].drop.cursor) UpdatePeers(1);
+		return consumed;
+	};
 	for (auto code : {aff::Code("irra"), aff::Code("dcbl")}) {
 		g_viewPage = aff::HomeOf(code).page;
 		SendTabOpen(true);
@@ -219,7 +238,7 @@ int main() {
 			bag.container = C::Cursor;
 			const auto cell = static_cast<uint32_t>(home.y << 16 | home.x);
 			refreshed = 0;
-			Check(StackGuest(Guest, 1, 2, cell) && stored == (was == 200 ? 250 : 255) && stored + incoming == was + 50 &&
+			Check(drop(2, cell) && stored == (was == 200 ? 250 : 255) && stored + incoming == was + 50 &&
 			      home.container == C::SharedStash && (!incoming || (bag.container == C::Cursor && refreshed == 1)),
 			      "whole, partial and full hand drops conserve quantity and redraw the remainder");
 		}
@@ -233,11 +252,36 @@ int main() {
 	      "shared placement checks sender view");
 	const auto refused = [&](const char* reason, uint32_t target, uint32_t at) {
 		refreshed = 0;
-		Check(StackGuest(Guest, 1, target, at) && stored == 200 && incoming == 50 && refreshed == bag.runtimeId &&
+		Check(drop(target, at) && stored == 200 && incoming == 50 && refreshed == bag.runtimeId &&
 		      home.container == C::SharedStash && bag.container == C::Cursor, reason);
 	};
 	refused("stale cell", 2, cell + 1);
 	refused("missing target", 9, cell);
+	refreshed = 0;
+	StackGuest(Guest, 1, 2, cell);
+	SendTabOpen(false);
+	SendTabOpen(true);
+	UpdatePeers(1);
+	Check(stored == 200 && incoming == 50 && refreshed == 1, "closing and reopening invalidates the pending drop");
+	refreshed = 0;
+	StackGuest(Guest, 1, 2, cell);
+	unavailable = true;
+	UpdatePeers(1);
+	unavailable = false;
+	UpdatePeers(1);
+	Check(stored == 200 && incoming == 50 && refreshed == 1, "missed peer resolution only retries the cursor refresh");
+	StackGuest(Guest, 1, 2, cell);
+	home.runtimeId = 3;
+	UpdatePeers(1);
+	Check(stored == 200 && incoming == 50, "replacement in the exact same cell cannot receive a queued drop");
+	home.runtimeId = 2;
+	refreshed = 0;
+	StackGuest(Guest, 1, 2, cell);
+	resolvedGuest = 99;
+	UpdatePeers(1);
+	resolvedGuest = Guest;
+	UpdatePeers(1);
+	Check(!refreshed && stored == 200 && incoming == 50, "different peer owner cannot inherit or replay the drop");
 	const uint8_t switching[] = {1, 0, 0};
 	OnHostMessage(nullptr, g_channel, PeerId, MessageTabOpen, switching, sizeof(switching), nullptr);
 	refused("missing target during reserved tab switch refreshes cursor", 9, cell);
@@ -268,7 +312,7 @@ int main() {
 	failDestroy = false;
 	failRest = true;
 	stored = 240;
-	StackGuest(Guest, 1, 2, cell);
+	drop(2, cell);
 	Check(stored == 240 && incoming == 50 && home.container == C::SharedStash, "failed remainder edit rolls back");
 	failRest = false;
 	stored = 200;
@@ -278,7 +322,7 @@ int main() {
 	g_viewPage = aff::MapsPage;
 	SendTabOpen(true);
 	retryReturn = true;
-	Check(StackGuest(Guest, 1, 2, cell) && home.container == C::SharedStash && !retryReturn && stored == 250 && !incoming && !wrong, "retry commits once for the sender");
+	Check(drop(2, cell) && home.container == C::SharedStash && !retryReturn && stored == 250 && !incoming && !wrong, "retry commits once for the sender");
 	Prepare(aff::Code("irra"), 200);
 	for (const auto source : {C::Cube, C::Belt}) {
 		bag.container = source;
@@ -302,12 +346,15 @@ int main() {
 	net::ConnectionEvent gone {};
 	gone.state = net::ConnectionState::Disconnected;
 	gone.peer = PeerId;
-	OnConnection(nullptr, &gone, nullptr);
 	bag.container = C::Cursor;
+	StackGuest(Guest, 1, 2, cell);
+	OnConnection(nullptr, &gone, nullptr);
 	refused("disconnect invalidates the view", 2, cell);
 	const uint8_t reopened[] = {aff::MapsPage, 0, 0};
 	OnHostMessage(nullptr, g_channel, PeerId, MessageTabOpen, reopened, sizeof(reopened), nullptr);
 	refused("reused peer waits for its own watch", 2, cell);
+	UpdatePeers(1);
+	Check(stored == 200 && incoming == 50, "same peer number and item IDs cannot replay a pre-disconnect drop");
 	State(0, 0);
 	bag.container = C::SharedStash;
 	bag.sharedStashPage = 3;

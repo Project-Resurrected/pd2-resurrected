@@ -63,7 +63,7 @@ struct GuestWithdrawal {
 // Re-publish the source and actual cursor before the command's sender handle expires.
 void RefreshGuest(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexcept;
 void WithdrawGuest(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexcept;
-// Run synchronously while the command's sender handle is valid.
+// Match the sender during dispatch. The scheduled watch resolves the peer again for a stack.
 auto StackGuest(D2RL::PlayerHandle player, uint32_t cursor, uint32_t target, uint32_t cell) noexcept -> bool;
 auto RefuseGuestPut(D2RL::PlayerHandle player, uint32_t cursor, uint32_t page, uint32_t cell) noexcept -> bool;
 // During dispatch, verify the backpack source on the sender before allowing a reserved quick deposit.

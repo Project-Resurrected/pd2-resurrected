@@ -143,8 +143,11 @@ deposited on the host to distinguish a missing request from a refused move.
 After a successful deposit the host sends the item code to that guest for the tab, tier and base glow. The existing
 UI suppresses glows on already visible destinations. Both sides need the updated channel protocol.
 
-A guest hand drop (`0x21`) names a stack and cell but no page owner. The host resolves the sender's channel 1 view,
-checks the actual cursor and stored item on that page, then applies the local stacking rules using native counts.
+A guest hand drop (`0x21`) names the cursor ID, target ID and cell but no page owner. The command wrapper matches
+the sender to the last channel 1 watch and queues one drop for that view. The SDK requires a scheduled callback
+for peer resolution, and the wrapper can see an empty stash. The next watch resolves the peer again and checks
+both IDs, the current page, base and cell before applying the local stacking rules using native counts.
+Changing tabs or losing the peer cancels the merge. A matching cell alone cannot authorize a drop.
 Only what fits merges. A refusal or partial merge refreshes the actual cursor. During a reserved tab or base switch,
 a missing target also triggers a refresh. A known ordinary target during the switch stays with D2R.
 Shared puts (`0x45`) and swaps (`0x14`) name the page owner. On Maps and Bossing the host checks the sender's

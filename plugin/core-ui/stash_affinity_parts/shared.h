@@ -82,12 +82,20 @@ struct DepositRequest {
 	int32_t x, y;
 };
 static_assert(sizeof(DepositRequest) == 24);
+struct HandDrop {
+	uint32_t cursor, target, cell;
+	uint64_t view;
+};
 struct Peer {
 	std::atomic<net::PeerHandle> handle {net::InvalidPeerHandle};
 	std::atomic<bool> open {false};
 	std::atomic<uint32_t> want {0};
 	uint32_t page = 0;  // under g_peerLock, as is pending
 	DepositRequest pending {};
+	uint64_t view = 0;  // changes even on a switch away and back, under g_peerLock
+	HandDrop drop {};
+	// Compare only. The scheduled watch supplies a fresh SDK handle for every operation.
+	D2RL::PlayerHandle owner = D2RL::InvalidPlayerHandle;
 	uint32_t shown = 0;  // game thread only
 	std::atomic<bool> reset {false};  // disconnect and reconnect may reuse the same numeric handle between passes
 	net::PeerHandle seen = net::InvalidPeerHandle;  // the handle the lists belong to (game thread only)
@@ -140,6 +148,7 @@ auto MapRefusal(const items::ItemInfo& a, const items::ItemInfo& b, uint32_t sta
 auto Merge(D2RL::PlayerHandle player, items::ItemInfo& item, items::ItemInfo& stack, bool topUp = false) noexcept -> items::Result;
 auto FindStored(const D2RL::PluginContext*, const items::ItemInfo* item, void* user) noexcept -> D2RL::Inventory::IterationAction;
 void PublishHeld(D2RL::PlayerHandle player) noexcept;
+void ApplyGuestDrop(Peer& peer, D2RL::PlayerHandle player, const HandDrop& drop) noexcept;
 void ResendCursor(D2RL::PlayerHandle player, uint32_t cursorId) noexcept;
 void StackNow(const D2RL::PluginContext*, void* user) noexcept;
 void SyncReserved(const items::ItemInfo& item) noexcept;

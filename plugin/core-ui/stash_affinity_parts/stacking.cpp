@@ -246,24 +246,14 @@ void SyncReserved(const items::ItemInfo& item) noexcept {
 
 }  // namespace detail
 
-// Channel 1 owns this view. Resolve its player afresh on the command thread,
-// outside the network callback lock. Never use the host's open tab.
-static auto GuestView(D2RL::PlayerHandle player, uint32_t& base) noexcept -> uint32_t {
-	if (!g_network) return 0;
-	for (const Peer& peer : g_peers) {
-		const auto handle = peer.handle.load();
-		D2RL::PlayerHandle owner = D2RL::InvalidPlayerHandle;
-		if (handle == net::InvalidPeerHandle ||
-		    g_network->getPeerPlayer(g_context, g_channel, handle, &owner) != net::Result::Success || owner != player) continue;
-		std::lock_guard lock(g_peerLock);
-		if (peer.handle != handle || peer.reset || peer.seen != handle || !peer.open) return 0;
-		// Channel 1 uses page 1 for a reserved tab in transition. A pending
-		// base swap also permits a cursor refresh, never a placement or merge.
-		if (peer.shown != peer.want) return 1;
-		base = peer.shown;
-		return peer.page;
+// Under g_peerLock. getPeerPlayer requires a scheduled callback (network.h).
+// Match the wrapper sender to the last scheduled resolution as the padlock
+// does (#2802). Never retain the wrapper handle or use it for a later edit.
+static auto GuestPeer(D2RL::PlayerHandle player) noexcept -> Peer* {
+	for (Peer& peer : g_peers) {
+		if (peer.owner == player && !peer.reset && peer.open && peer.handle == peer.seen) return &peer;
 	}
-	return 0;
+	return nullptr;
 }
 
 static auto Held(D2RL::PlayerHandle player) noexcept -> items::ItemInfo {
@@ -277,34 +267,69 @@ static auto Held(D2RL::PlayerHandle player) noexcept -> items::ItemInfo {
 auto RefuseGuestPut(D2RL::PlayerHandle player, uint32_t cursor, uint32_t page, uint32_t cell) noexcept -> bool {
 	if (!g_inventory || !g_items || player == D2RL::InvalidPlayerHandle) return true;
 	const auto item = Held(player);
-	uint32_t base = 0;
-	if (cursor && item.runtimeId == cursor && GuestView(player, base) == page &&
-	    aff::AtHome(aff::HomeOf(item.code), item.code, base, true, page, cell & 0xffff, cell >> 16)) return false;
+	{
+		std::lock_guard lock(g_peerLock);
+		const Peer* peer = GuestPeer(player);
+		if (cursor && item.runtimeId == cursor && peer && peer->page == page && peer->shown == peer->want &&
+		    aff::AtHome(aff::HomeOf(item.code), item.code, peer->shown, true, page, cell & 0xffff, cell >> 16)) return false;
+	}
 	PublishHeld(player);
 	return true;
 }
 
 auto StackGuest(D2RL::PlayerHandle player, uint32_t cursor, uint32_t target, uint32_t cell) noexcept -> bool {
 	if (!g_inventory || !g_items || player == D2RL::InvalidPlayerHandle) return true;
+	bool switching = false, confirmed = false;
+	{
+		std::lock_guard lock(g_peerLock);
+		if (Peer* peer = GuestPeer(player)) {
+			confirmed = (peer->page == aff::MapsPage || peer->page == aff::BossingPage) && peer->shown == peer->want;
+			switching = !confirmed;
+			if (confirmed && cursor && target && cursor != target) {
+				if (!peer->drop.cursor) peer->drop = {cursor, target, cell, peer->view};
+				return true;
+			}
+		}
+	}
+	if (confirmed) {
+		PublishHeld(player);
+		return true;
+	}
+	// Without a confirmed reserved view, preserve ordinary native handling.
+	// Refresh a known reserved target or an unresolved target during a switch.
 	Find stack {.id = target};
 	const bool found = target && g_inventory->forEachInventoryItem(g_context, player, &StashOnly, FindStored, &stack) ==
 	                                 D2RL::Inventory::Result::Success && stack.info.runtimeId == target;
 	auto& on = stack.info;
-	const auto reserved = [](uint32_t page) { return page == aff::MapsPage || page == aff::BossingPage; };
-	const bool ownTab = found && on.container == C::SharedStash && reserved(on.sharedStashPage);
-	uint32_t base = 0;
-	const auto page = GuestView(player, base);
-	const bool staleDuringSwitch = page == 1 && !found;
-	if (!ownTab && !reserved(page) && !staleDuringSwitch) return false;
+	const bool ownTab = found && on.container == C::SharedStash &&
+	                    (on.sharedStashPage == aff::MapsPage || on.sharedStashPage == aff::BossingPage);
+	if (!ownTab && !(switching && !found)) return false;
+	PublishHeld(player);
+	return true;
+}
+
+void detail::ApplyGuestDrop(Peer& peer, D2RL::PlayerHandle player, const HandDrop& drop) noexcept {
+	// 0x2c81d0 -> 0xec820 writes cursor ID first, target ID second.
+	// The wrapper can see an empty stash. Enumerate only on the scheduled
+	// peer for the merge, and never substitute a cell occupant for a missing ID.
+	Find stack {.id = drop.target};
+	const bool found = drop.target && g_inventory->forEachInventoryItem(g_context, player, &StashOnly, FindStored, &stack) ==
+	                                     D2RL::Inventory::Result::Success && stack.info.runtimeId == drop.target;
 	auto item = Held(player);
-	if (ownTab && cursor && cursor != target && item.runtimeId == cursor && page == on.sharedStashPage &&
-	    on.x == static_cast<int32_t>(cell & 0xffff) && on.y == static_cast<int32_t>(cell >> 16) &&
-	    HandStackAllowed(item, on, page, base) && Merge(player, item, on, true) == items::Result::Success) {
+	uint32_t page = 0;
+	{
+		std::lock_guard lock(g_peerLock);
+		if (peer.reset || peer.handle != peer.seen || peer.owner != player) return;
+		if (peer.view == drop.view && peer.open && peer.shown == peer.want) page = peer.page;
+	}
+	auto& on = stack.info;
+	if (found && (page == aff::MapsPage || page == aff::BossingPage) && item.runtimeId == drop.cursor &&
+	    on.x == static_cast<int32_t>(drop.cell & 0xffff) && on.y == static_cast<int32_t>(drop.cell >> 16) &&
+	    HandStackAllowed(item, on, page, peer.shown) && Merge(player, item, on, true) == items::Result::Success) {
 		++g_handStacked;
 	}
 	// Includes stale ids, a different cursor, full stacks and failed moves.
 	PublishHeld(player);
-	return true;
 }
 
 }  // namespace stash_affinity
