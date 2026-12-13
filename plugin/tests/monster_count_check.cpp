@@ -1,6 +1,7 @@
 // Host self-check of common/monster_count.h (#1534).
 //   cmake -S plugin -B plugin/build -A x64 && cmake --build plugin/build --config Release --target monster_count_check
 #include "monster_count.h"
+#include "monsters_remaining/sync.h"
 
 #include <cstdio>
 #include <cstring>
@@ -69,6 +70,50 @@ int main() {
 	std::memcpy(counts + 0x0c, &total, 4);
 	std::memcpy(counts + 0x04, &junk, 4);
 	check("region rooms: a negative made count is no rooms", ReadRooms(counts, 0x04, 0x0c).total == 0);
+
+	namespace wire = monsters_remaining::sync;
+	wire::Host host;
+	wire::Request poll {1, 12, 2}, decoded {};
+	check("only a whole poll", wire::Decode(wire::Poll, wire::Poll, &poll, sizeof poll, decoded) &&
+	      !wire::Decode(wire::Snapshot, wire::Poll, &poll, sizeof poll, decoded) &&
+	      !wire::Decode(wire::Poll, wire::Poll, nullptr, sizeof poll, decoded) &&
+	      !wire::Decode(wire::Poll, wire::Poll, &poll, sizeof poll - 1, decoded));
+	check("invalid peer, player, serial, town and level rejected", !host.Reserve(0, poll, 0) &&
+	      !host.Reserve(1, {1, UINT32_MAX, 2}, 0) && !host.Reserve(1, {0, 12, 2}, 0) &&
+	      !host.Reserve(1, {1, 12, 1}, 0) && !host.Reserve(1, {1, 12, MaxLevel}, 0) && !host.Reserve(1, {1, 12, -1}, 0));
+	const auto first = host.Reserve(1, poll, 0);
+	const auto other = host.Reserve(2, {1, 13, 8}, 0);
+	check("distinct areas and bounded queue", first && other && !host.Reserve(1, poll, 300) &&
+	      host.Take(other, 300).request.level == 8 && host.Take(first, 300).request.level == 2);
+	check("duplicate poll rejected", !host.Reserve(1, poll, 500));
+	const auto old = host.Reserve(1, {2, 12, 2}, 500);
+	host.Forget(1);
+	const auto fresh = host.Reserve(1, poll, 510);
+	check("disconnect cancels queued reply", old && fresh && !host.Take(old, 520).peer && host.Take(fresh, 520).peer == 1);
+	check("no fast repeat", !host.Reserve(1, poll, 525));
+	const auto expired = host.Reserve(2, {2, 13, 8}, 1000);
+	check("discard stale work", expired && !host.Take(expired, 1000 + wire::LifetimeMs).peer);
+	const auto pending = host.Reserve(2, poll, 3000);
+	host.Forget();
+	check("new game invalidates all work", pending && !host.Take(pending, 3010).peer);
+	for (uint64_t peer = 1; peer <= host.slots.size(); ++peer) host.Reserve(peer, poll, 4000);
+	check("peer capacity bounded and reclaimed", !host.Reserve(9, poll, 4000) && host.Reserve(9, poll, 4000 + wire::LifetimeMs));
+
+	wire::Guest guest;
+	const auto initial = guest.Issue(100);
+	const auto kill = guest.Issue(350);
+	check("late entry and kill", guest.Accept({initial, wire::Pack(8, 1, true)}, 8, 400) &&
+	      guest.Accept({kill, wire::Pack(8, 0, true)}, 8, 410) && !guest.Accept({initial, wire::Pack(8, 1, true)}, 8, 420));
+	const auto next = guest.Issue(600);
+	check("invalid count, wrong area, bad flags refused", !guest.Accept({next, wire::Pack(8, MaxCount + 1, true)}, 8, 630) &&
+	      !guest.Accept({next, wire::Pack(2, 9, false)}, 8, 630) && !guest.Accept({next, 1}, 8, 630));
+	check("empty ledger clears row", guest.Accept({next, 0}, 8, 630));
+	const auto previous = guest.Issue(850);
+	guest.Reset();
+	check("same-area rejoin rejects delayed snapshot", !guest.expires && !guest.Accept({previous, wire::Pack(8, 9, true)}, 8, 870));
+	const auto late = guest.Issue(1100);
+	check("expired or unsolicited replies refused", !guest.Accept({late, 0}, 8, 1100 + wire::LifetimeMs) &&
+	      !guest.Accept({late + 1, 0}, 8, 1200));
 
 	std::printf(fail == 0 ? "all passed\n" : "%d failed\n", fail);
 	return fail == 0 ? 0 : 1;

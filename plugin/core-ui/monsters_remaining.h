@@ -1,7 +1,7 @@
 // PD2 "Monsters Remaining" (#1534, #1656): the count of living hostile monsters in the level, as the last zone info row
 // (top right, shown with the automap). Counts D2R own per-level ledger (the one its Den of Evil check reads), so pets, summons, mercenaries
 // and NPCs are never in it. Above it, "Area Level: N" (#2194), D2R's area monster level for the level, map area level included.
-// Host and single player only: a TCP/IP client runs no server here, so it shows neither.
+// TCP/IP guests receive the count for their level. Area Level remains local to the host and single player.
 #pragma once
 
 #include <D2RLPlugin/api.h>
