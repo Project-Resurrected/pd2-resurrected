@@ -2,6 +2,7 @@
 
 #include "host_game.h"
 #include "cosmetic_aura.h"
+#include "cosmetic_choices.h"
 #include "cosmetic_portal.h"
 #include "log.h"
 #include "socket_rules.h"
@@ -49,9 +50,7 @@ struct Local {
 
 std::mutex g_lock;
 Local g_local {};
-int g_aura = -1;
-int g_portal = -1;
-bool g_portalUnlocked = false;
+CosmeticChoices g_choices;
 bool g_portalNotice = false;
 uint64_t g_cosmeticRevision = 0;
 Clock::time_point g_nextCosmeticRead {};
@@ -148,8 +147,8 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 		} else {
 			std::lock_guard lock(g_lock);
 			if (g_local.session == write.session) {
-				selected = g_aura;
-				portalChoice = g_portal;
+				selected = g_choices.aura;
+				portalChoice = g_choices.portal;
 			}
 		}
 		if (d2r::At<int>(client, d2r::rva::ClientState) == d2r::rva::ClientInGame) {
@@ -209,7 +208,7 @@ void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 	{
 		std::lock_guard lock(g_lock);
 		if (!g_ready || Clock::now() < g_nextCosmeticRead) return;
-		if (g_aura >= 0 && g_portalUnlocked && (g_local.game || !g_displayRetries)) return;
+		if (!g_choices.refresh && g_choices.unlocked && (g_local.game || !g_displayRetries)) return;
 		if (!g_local.identity.key[0] && !g_replica.key[0]) return;
 		g_nextCosmeticRead = Clock::now() + 5s;
 		revision = g_cosmeticRevision;
@@ -217,37 +216,36 @@ void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 	const auto identity = CosmeticIdentity();
 	if (!identity.key[0]) return;
 	const auto portal = store::ReadPortal(identity.View());
-	if (!portal) return;
 	{
 		std::lock_guard lock(g_lock);
-		if (g_aura >= 0 && !portal->unlocked && (g_local.game || !g_displayRetries)) return;
+		if (!g_choices.refresh && (!portal || !portal->unlocked) && (g_local.game || !g_displayRetries)) return;
 	}
 	const auto choice = store::ReadAura(identity.View());
-	if (!choice) return;
 	std::lock_guard lock(g_lock);
 	if (!g_ready || revision != g_cosmeticRevision) return;
-	const bool notify = portal->unlocked && !portal->notified;
+	auto next = g_choices;
+	next.Update(choice, portal);
+	const bool notify = portal && portal->unlocked && !portal->notified;
 	if (!g_local.game) {
 		// RequestChat has one pending slot per peer. Send the two selections atomically.
-		char display[] = "aura-display 0 0 0";
-		display[13] += static_cast<char>(choice->selected);
-		display[15] += static_cast<char>(portal->selected);
-		if (notify) display[17] = '1';
-		if (!SendChatCommandToHost(context, display, sizeof(display))) return;
+		char display[sizeof(CosmeticChoices::Message)];
+		const auto size = next.Display(display, notify);
+		if (!size) return;
+		const bool changed = next.aura != g_choices.aura || next.portal != g_choices.portal ||
+		                     next.unlocked != g_choices.unlocked;
+		if ((changed || g_displayRetries || notify) && !SendChatCommandToHost(context, display, size)) return;
 		// A host can miss the first display while binding the peer. Replay only these cosmetic choices.
-		if (g_aura < 0 || portal->unlocked != g_portalUnlocked) g_displayRetries = 2;
+		if (changed) g_displayRetries = 2;
 		else if (g_displayRetries) --g_displayRetries;
 		if (notify && !g_displayRetries) {
 			store::HomeWrite notice {};
 			notice.portalNotice = true;
 			if (!store::QueueHomeWrite(notice)) g_displayRetries = 1;
 		}
-	} else {
+	} else if (portal) {
 		g_portalNotice = notify;
 	}
-	g_portal = portal->selected;
-	g_portalUnlocked = portal->unlocked;
-	g_aura = choice->selected;
+	g_choices = next;
 }
 
 void VerifyReplicaBinding() noexcept {
@@ -338,8 +336,9 @@ void GameLeft() noexcept {
 		actor = {};
 	}
 	g_ready = false;
-	g_aura = g_portal = -1;
-	g_portalUnlocked = g_portalNotice = false;
+	g_choices = {};
+	g_portalNotice = false;
+	g_displayRetries = 0;
 	g_nextCosmeticRead = {};
 	++g_cosmeticRevision;
 	g_sampleQueued = false;
@@ -417,8 +416,7 @@ auto CosmeticIdentity() noexcept -> store::HomeIdentity {
 
 void RefreshCosmetics() noexcept {
 	std::lock_guard lock(g_lock);
-	g_aura = g_portal = -1;
-	g_portalUnlocked = g_portalNotice = false;
+	g_choices.refresh = true;
 	g_nextCosmeticRead = {};
 	++g_cosmeticRevision;
 }
@@ -472,8 +470,9 @@ void RememberLocal(d2r::Game* game, d2r::Unit* unit, const store::HomeIdentity& 
 	if (BCryptGenRandom(nullptr, session.data(), static_cast<ULONG>(session.size()),
 	                    BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) return;
 	std::lock_guard lock(g_lock);
-	g_aura = g_portal = -1;
-	g_portalUnlocked = g_portalNotice = false;
+	g_choices = {};
+	g_portalNotice = false;
+	g_displayRetries = 0;
 	g_nextCosmeticRead = {};
 	++g_cosmeticRevision;
 	g_local = {game, d2r::At<uint32_t>(unit, d2r::rva::UnitIdField), identity, session, fileCreatedUnixSeconds, mode};

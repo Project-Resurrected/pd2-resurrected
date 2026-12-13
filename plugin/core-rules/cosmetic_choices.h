@@ -1,0 +1,43 @@
+#pragma once
+
+#include "player_store.h"
+#include <cstring>
+
+namespace pd2::playtime {
+
+// Only a successful read can change a live selection. A missing row reads as the
+// default choice, whereas a failed query must leave the last known look alone.
+struct CosmeticChoices {
+	int aura = -1;
+	int portal = -1;
+	bool unlocked = false;
+	bool refresh = true;
+
+	void Update(std::optional<persistence::AuraChoice> marker,
+	            std::optional<persistence::PortalChoice> reward) noexcept {
+		if (marker) aura = marker->selected;
+		if (reward) {
+			portal = reward->selected;
+			unlocked = reward->unlocked;
+		}
+		refresh = !marker || !reward;
+	}
+
+	// The original short message updates the aura alone. An unknown portal must
+	// never be sent as an explicit request to restore the native portal.
+	static constexpr char Message[] = "aura-display 0 0 0";
+	auto Display(char (&text)[sizeof(Message)], bool notify) const noexcept -> uint32_t {
+		if (aura < 0) return 0;
+		std::memcpy(text, Message, sizeof(text));
+		text[13] = static_cast<char>('0' + aura);
+		if (portal < 0) {
+			text[14] = '\0';
+			return sizeof("aura-display 0");
+		}
+		text[15] = static_cast<char>('0' + portal);
+		text[17] = notify ? '1' : '0';
+		return sizeof(text);
+	}
+};
+
+}  // namespace pd2::playtime
