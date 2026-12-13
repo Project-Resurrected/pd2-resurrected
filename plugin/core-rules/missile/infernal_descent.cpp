@@ -1,6 +1,6 @@
 // Infernal Descent PROTOTYPE (Demon Warlock; local only, not for merge): Blood Boil's row (skill 380) casts a meteor,
 // and where it lands its calc3 Wild Imps appear for the caster (the raven creator: petmax 6, the oldest replaced; Raven
-// AI, Param5 attacks; removed calc4 frames on). srvhit 14 (the meteor centre's landing) is wrapped: D2R's landing runs
+// AI: each is gone after Param5 attacks). srvhit 14 (the meteor centre's landing) is wrapped: D2R's landing runs
 // as before, then a centre whose Skill column is Blood Boil summons. No free srvhit slot is left (61-70 are taken).
 #include "shared.h"
 
