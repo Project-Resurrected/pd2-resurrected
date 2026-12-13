@@ -46,7 +46,7 @@ ThinkFn g_impThink = nullptr;
 AiOwnerFn g_aiOwner = nullptr;
 std::atomic<uint32_t> g_casts {0}, g_expired {0}, g_spent {0};
 std::atomic<int32_t> g_impClass {-1};  // wildimp's monstats id, read from the first imp made
-thread_local int32_t t_lifetime = 0, t_attacks = 0;  // calc4 and Param5 of the landing being summoned
+thread_local int32_t t_lifetime = 0, t_attacks = 0, t_made = 0;  // calc4, Param5, imps made: the landing being summoned
 
 auto Counter(Game* game, uint32_t tag, Unit* imp) noexcept -> int32_t& {
 	uint32_t key = tag | (At<uint32_t>(imp, d2r::rva::UnitIdField) & 0xffffffu);
@@ -54,10 +54,12 @@ auto Counter(Game* game, uint32_t tag, Unit* imp) noexcept -> int32_t& {
 	    reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
 }
 
-// End the imp now when its time or its attacks are used up: true when it was removed (no think for it then).
+// End the imp now when its time or its attacks are used up: true when it was removed (no think for it then). The count
+// drops when an attack starts, so a spent imp stays while it is still in that attack: its missile leaves mid-animation.
 auto EndIfDue(Game* game, Unit* imp, int32_t& end, int32_t attacksLeft) noexcept -> bool {
 	const bool timedOut = At<int32_t>(game, d2r::rva::GameFrame) >= end;
-	Unit* owner = timedOut || attacksLeft <= 0 ? g_aiOwner(imp) : nullptr;
+	const bool spent = attacksLeft <= 0 && At<int32_t>(imp, d2r::rva::UnitMode) != ModeAttack1;
+	Unit* owner = timedOut || spent ? g_aiOwner(imp) : nullptr;
 	if (owner == nullptr) {
 		return false;
 	}
@@ -71,8 +73,9 @@ auto EndIfDue(Game* game, Unit* imp, int32_t& end, int32_t attacksLeft) noexcept
 void WatchImp(const D2RL::PluginContext*, void* user) noexcept {
 	Game* game = nullptr;
 	Unit* imp = pd2::phasing::KeyedUnit(reinterpret_cast<uintptr_t>(user), &game);
-	if (imp == nullptr || At<int32_t>(imp, d2r::rva::UnitClassId) != g_impClass.load(std::memory_order_relaxed)) {
-		return;  // gone (killed, replaced by the cap, or its game ended)
+	if (imp == nullptr || At<int32_t>(imp, d2r::rva::UnitClassId) != g_impClass.load(std::memory_order_relaxed) ||
+	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::UnitDead)(imp) != 0) {
+		return;  // gone or dying (killed, replaced by the cap: its corpse stays a unit), or its game ended
 	}
 	int32_t& end = Counter(game, EndTag, imp);
 	if (end == 0 || EndIfDue(game, imp, end, Counter(game, AttacksTag, imp))) {
@@ -83,6 +86,7 @@ void WatchImp(const D2RL::PluginContext*, void* user) noexcept {
 
 void OnImp(Game* game, Unit* pet) noexcept {
 	if (t_lifetime > 0) {
+		++t_made;
 		g_impClass.store(At<int32_t>(pet, d2r::rva::UnitClassId), std::memory_order_relaxed);
 		Counter(game, EndTag, pet) = At<int32_t>(game, d2r::rva::GameFrame) + t_lifetime;
 		Counter(game, AttacksTag, pet) = t_attacks;
@@ -99,7 +103,7 @@ void ImpThink(Game* game, Unit* unit, uint8_t* tick) noexcept {
 		return;
 	}
 	int32_t& attacksLeft = Counter(game, AttacksTag, unit);
-	if (EndIfDue(game, unit, *end, attacksLeft)) {  // a think runs once the last attack is over
+	if (EndIfDue(game, unit, *end, attacksLeft) || attacksLeft <= 0) {  // spent: no new attack while the last one ends
 		return;
 	}
 	Unit* owner = g_aiOwner(unit);
@@ -136,12 +140,14 @@ auto SrvHitDescent(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
 	if (skill != nullptr && level > 0 && d2r::UnitXY(missile, &x, &y)) {
 		t_lifetime = d2r::EvalCalc(game, owner, skill, d2r::rva::SkCalc4, SkillDescent, level);
 		t_attacks = At<int32_t>(skill, d2r::rva::SkParam5);
+		t_made = 0;
 		const int64_t made = SummonRavensAt(game, owner, SkillDescent, level, x, y, &OnImp);
 		t_lifetime = t_attacks = 0;
 		const uint32_t n = g_casts.fetch_add(1) + 1;
 		if (n <= 20) {  // prototype trace: the first casts only, no per-event logging after that
-			plog::Info("infernal descent: landing %u at %d,%d level %d -> %s; imps ended so far: %u timed out, %u attacks spent",
-			           n, x, y, level, made ? "imps" : "refused", g_expired.load(), g_spent.load());
+			plog::Info("infernal descent: landing %u at %d,%d level %d -> %s (%d made); imps ended so far: %u timed out, "
+			           "%u attacks spent",
+			           n, x, y, level, made ? "imps" : "refused", t_made, g_expired.load(), g_spent.load());
 		}
 	}
 	return result;

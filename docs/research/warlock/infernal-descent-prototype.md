@@ -7,6 +7,8 @@ A playtest build for a more active Demon Warlock. It is not for merge or release
 - **Infernal Descent** is a new Warlock skill, `skills.txt` id 683 (appended after Mon Bloodwarp). It sits in the
   Demon tree at row 5, column 3 (`skilldesc.txt` `infernal descent`): required level 24, prerequisite Summon Defiler.
   Bind Demon now requires it in place of Summon Defiler. The icon is a placeholder (cel 42 of the Warlock sheet).
+  The Demon tab's tree art is D2R's with a box added there and the arrows Summon Defiler -> Infernal Descent -> Bind
+  Demon (`tools/pd2_skilltrees.py` `INSERTED`, HD, lowend and controller sprites); the other tabs stay D2R's.
   Blood Boil is back to its `origin/next` row, tooltip and strings.
 - The Warlock now has 31 class skills. The extended save format holds them (ADR 0003): a 30-skill Warlock save loaded
   and saved on this build. Id 683 is over 511, so an item oskill or charges of it would need an id under 512
@@ -34,7 +36,8 @@ A playtest build for a more active Demon Warlock. It is not for merge or release
   subtiles, the imp casts Infernal Imp Missile at it from where it stands (`AiUseSkill`). Otherwise the stock Imp think
   runs (approach, line of sight, targeting).
 - Lifetime: each imp ends after `Param5` = 3 attacks or `calc4` = 200 frames (8 s), whichever comes first, removed at
-  once by D2R's `RemovePet`. Its end frame and attacks left live in its game's own counters (`rva::GameCounter`, keyed
+  once by D2R's `RemovePet`. The attack count drops when an attack starts, so a spent imp is removed only once it has
+  left that attack's mode (A1): its last bolt leaves mid-animation. Its end frame and attacks left live in its game's own counters (`rva::GameCounter`, keyed
   by unit id), so each game on a multiplayer host keeps its own. The think checks them, and a per-update watch (the
   SDK ThreadService) checks them too, because the Imp AI does not think while it has no target.
 
@@ -44,10 +47,14 @@ A playtest build for a more active Demon Warlock. It is not for merge or release
 - Imps fire only at monsters, never at the player or the Goatman. A bolt hits several distinct enemies in a line once
   each. 13-16 bolt hits from one cast in about 7 s against a line of zombies.
 - 3-attack budget, 8 s idle expiry, cap 9 with the "Demon Imp" label, the Goatman kept.
+- Each imp's third bolt hits (3 hits from each imp on one zombie); the new Demon tab art.
 
 ## Limitations
 
 - The direct cast does not test line of sight: a bolt at a target behind a wall hits the wall.
 - An imp ends up to about a second after its 8 s.
+- A cast at a spot in a wall or cliff plays the cast animation but makes no meteor, so no imps: stock Meteor's do
+  (srvdo 28) refuses a target spot its missile collides with. Every cast that made a meteor gave 3 imps in game
+  (21 landings, held and clicked, at the cap of 9: the oldest are replaced).
 - Multiplayer: the tracker is per game, but no TCP/IP game was run.
 - Placeholder art: Act 5 imp, Meteor visuals, a borrowed skill icon, the raven party icon.

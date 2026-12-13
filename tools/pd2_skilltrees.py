@@ -3,7 +3,7 @@ skill positions. Each D2R tree sprite (one frame per tab: the tab strip on top, 
 clear background) keeps its tab strip; below it the art is cleared and redrawn: a box at each merged skilldesc
 SkillPage / SkillRow / SkillColumn (SkillPage 0 gets none) and an arrow from each skills reqskill on the same page to
 its skill. The box and arrow pictures are cut from D2R's own Amazon tree, so no PD2 art is used. The Warlock keeps
-D2R's art: alpha 0.1.0 ships D2R's Warlock as it is.
+D2R's art with only INSERTED's boxes added to it (each with its straight arrows in its column).
 
 merge/tree-backgrounds.json: per sprite kind (HD, lowend, controller and its lowend), the sprite file and where
 D2R's art draws its grid, measured on build 93847 (the art is hand-placed, so it differs from the layout JSON's
@@ -21,6 +21,7 @@ from pathlib import Path
 from pd2_table import Table, excel
 
 CLASSES = {"ama": "am", "sor": "so", "nec": "ne", "pal": "pa", "bar": "ba", "dru": "dr", "ass": "as"}
+INSERTED = {"war": ("wa", [(1, 5, 3)])}  # page, row, column: Infernal Descent, between Summon Defiler and Bind Demon
 # where the pictures are cut from in D2R's Amazon tree, 1-based like skilldesc
 # page, row, column: the top half of Inner Sight's box (no arrow comes in), the bottom half of Lightning Fury's
 # (no arrow goes out)
@@ -63,10 +64,10 @@ def layout(skills: Table, skilldesc: Table, rows: int, columns: int) -> dict[str
     dc = {c.lower(): j for j, c in enumerate(skilldesc.header)}
     desc = {r[0].lower(): r for r in skilldesc.rows}
     at, cls = {}, {}  # skill name (lower case) -> its box, its class
-    out: dict[str, tuple[list, list]] = {c: ([], []) for c in CLASSES}
+    out: dict[str, tuple[list, list]] = {c: ([], []) for c in (*CLASSES, *INSERTED)}
     for r in skills.rows:
         d = desc.get(r[sc["skilldesc"]].lower())
-        if r[sc["charclass"]] not in CLASSES or d is None or d[dc["skillpage"]] in ("", "0"):
+        if r[sc["charclass"]] not in out or d is None or d[dc["skillpage"]] in ("", "0"):
             continue
         box = tuple(int(d[dc[c]]) for c in ("skillpage", "skillrow", "skillcolumn"))
         if not (1 <= box[0] <= 3 and 1 <= box[1] <= rows and 1 <= box[2] <= columns):
@@ -226,6 +227,27 @@ def redraw(strip: Image, stride: int, g: dict, pics: tuple[Image, Image, Image],
         strip.paste(box.crop(cx0, cy0, cx1 - cx0, cy1 - cy0), x, y)
 
 
+def insert(strip: Image, stride: int, g: dict, pics: tuple[Image, Image, Image], arrows: list, p: tuple) -> None:
+    """Add the box at p to D2R's own tree: clear the straight arrow that ran down its column past it, paste the box and
+    draw the straight arrows to and from it. The rest of the art stays D2R's."""
+    box, shaft, head = pics
+    b, m = g["box"], g["box"] // 24
+
+    def corner(q: tuple[int, int, int]) -> tuple[int, int]:
+        return frame(q[0]) * stride + g["columns"][q[2] - 1], g["rows"][q[1] - 1]
+    straight = [(s, t) for s, t in arrows if p in (s, t) and s[2] == t[2] == p[2]]
+    x, y = corner(p)
+    top = max((corner(s)[1] + b + m for s, t in straight if t == p), default=y - m)
+    bottom = min((corner(t)[1] for s, t in straight if s == p), default=y + b + m)
+    x0, x1 = x + b // 4 - m, x + b * 3 // 4 + m  # the arrow's width and its antialiased edges
+    for j in range(top, bottom):
+        strip.px[(j * strip.w + x0) * 4:(j * strip.w + x1) * 4] = bytes((x1 - x0) * 4)
+    strip.paste(box, x - m, y - m)
+    for s, t in straight:
+        tip, d, length = ends(corner(s), corner(t), b)
+        draw(strip, arrow(shaft, head, length), tip, d)
+
+
 def apply(rule: Path, pd2_data: Path, d2r_data: Path, out_data: Path) -> None:
     """pd2_merge rule kind for merge/tree-backgrounds.json: write every class's tree sprites for the merged tables."""
     kinds = json.loads(rule.read_text("utf-8"))
@@ -242,4 +264,11 @@ def apply(rule: Path, pd2_data: Path, d2r_data: Path, out_data: Path) -> None:
             dest = out_data / g["sprite"].format(prefix)
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(head + strip.px)
-        print(f"  tree-backgrounds: {kind}: {len(CLASSES)} classes redrawn")
+        for code, (prefix, boxes) in INSERTED.items():
+            head, strip, stride = read_sprite(d2r_data / g["sprite"].format(prefix))
+            for p in boxes:
+                if p not in trees[code][0]:
+                    raise ValueError(f"{code}: no skill at page {p[0]} row {p[1]} column {p[2]} for its added box")
+                insert(strip, stride, g, pics, trees[code][1], p)
+            (out_data / g["sprite"].format(prefix)).write_bytes(head + strip.px)
+        print(f"  tree-backgrounds: {kind}: {len(CLASSES)} classes redrawn, {len(INSERTED)} with boxes added")
