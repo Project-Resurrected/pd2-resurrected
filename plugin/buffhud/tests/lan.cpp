@@ -1,0 +1,228 @@
+#include "systems/blood_aura/blood_aura.cpp"
+#include "systems/buff_tracker/loose_buff_hud.hpp"
+#include "systems/buff_tracker/timer_metadata.hpp"
+#include <cassert>
+#include "off_switch.h"
+#include <iostream>
+#ifdef NDEBUG
+#error Assertions required
+#endif
+using namespace BuffPanel;
+using namespace BuffPanel::Systems;
+using namespace BuffPanel::Systems::BloodAura;
+alignas(8) unsigned char game[0x200], clients[3][0x640], units[3][0x100];
+char names[3][16] = {"Local", "Alpha", "Beta"};
+uint32_t frame = 100, deadline = 125;
+unsigned queued, sent[4], rosterSteps;
+bool online = true, fail = false, hasItems = true;
+unsigned checks = 0;
+alignas(8) unsigned char item[3][0x100], record[3][0x100];
+Core::RemoteBuffList received[4];
+void BuffPanel::Systems::BuffTracker::CollectRemoteBuffs(void *u, Core::RemoteBuffList &list) noexcept {
+    list.sampledFrame = frame;
+    if (u == units[1] && deadline > frame)
+        list.buffs[list.count++] = {233, 54, int(deadline - frame), 0};
+    if (u == units[2])
+        list.buffs[list.count++] = {14, 68, 10, 12};
+}
+template <class T> T &Field(void *p, int off) { return *reinterpret_cast<T *>(static_cast<char *>(p) + off); }
+int main() {
+    assert(Policy::VerifiedBuild("3.4.0") && !Policy::VerifiedBuild(nullptr));
+    for (auto x : {"", "3.4", "3.4.foo", "3.3.0", "3.4.1", "3.40", "3.4.0-beta"})
+        assert(!Policy::VerifiedBuild(x));
+    assert(!CanToggle() && !Toggle() && !LocalAuraOff());
+    off_switch::Read(L"buffhud\\tests\\fixture.toml");
+    assert(off_switch::Off("image"));
+    std::cout << "PASS exact version, unsupported builds, off switch, no aura toggle\n";
+    namespace B = BuffTracker::LooseBuffHud;
+    std::vector<B::CatalogEntry> cat;
+    std::string err;
+    if (!B::LoadCatalogFromExcelDirectory("../files/data/global/excel", cat, err)) {
+        std::cerr << err;
+        return 1;
+    }
+    assert(std::any_of(cat.begin(), cat.end(),
+                       [](auto &e) { return e.stateId == 233 && e.sourceSkillId == 54 && !e.isResource; }));
+    std::cout << "PD2R catalog: " << cat.size() << " entries, Teleport 233/54 OK\n";
+    uint32_t skill{}, expiry{};
+    assert(BuffTracker::Internal::ResolveTimer({2, 233, 125.f, 54}, 233, 54, 100, skill, expiry) && expiry == 125);
+    using namespace d2r;
+    auto bind = [](auto &entry, auto fn) {
+        entry.state = sigscan::State::Ok;
+        entry.address = reinterpret_cast<uint64_t>(fn);
+    };
+    bind(
+        sig::GameKey, +[](uint16_t i) noexcept -> uint64_t { return i == 1; });
+    bind(
+        sig::GameById, +[](uint64_t) noexcept -> Game * { return reinterpret_cast<Game *>(game); });
+    bind(
+        sig::ClientUnit, +[](void *c, int32_t) noexcept -> Unit * {
+            ++rosterSteps;
+            return reinterpret_cast<Unit *>(Field<void *>(c, 16));
+        });
+    Field<uint16_t>(game, rva::GameIdField) = 1;
+    Field<void *>(game, rva::GameClients) = clients[0];
+    for (unsigned i = 0; i < 3; ++i) {
+        Field<uint32_t>(clients[i], 0) = i;
+        Field<void *>(clients[i], 16) = units[i];
+        Field<void *>(clients[i], rva::ClientNext) = i == 2 ? nullptr : clients[i + 1];
+        Field<uint32_t>(units[i], 8) = 10 + i;
+        Field<char *>(units[i], 16) = names[i];
+    }
+    bind(
+        sig::UnitInventory, +[](Unit *u, const char *, int32_t) noexcept -> void * { return u; });
+    bind(
+        sig::FindUnit, +[](Game *, int32_t type, uint32_t id) noexcept -> Unit * {
+            return type == 4 && id >= 40 && id < 43 ? reinterpret_cast<Unit *>(item[id - 40]) : nullptr;
+        });
+    for (unsigned i = 0; i < 3; ++i) {
+        Field<uint32_t>(item[i], 0) = 4;
+        Field<uint32_t>(item[i], rva::UnitIdField) = 40 + i;
+        Field<void *>(item[i], rva::UnitData) = record[i];
+        Field<void *>(record[i], 0xa0) = units[i];
+    }
+    D2RL::InventoryService inventory{};
+    inventory.forEachInventoryItem = [](auto *ctx, D2RL::PlayerHandle h, const inv::ItemFilter *f, inv::ItemCallback cb,
+                                        void *data) noexcept {
+        using C = items::ItemContainer;
+        assert(f->containerMask == (items::ContainerBit(C::Inventory) | items::ContainerBit(C::Equipment)));
+        assert(HostMutex.try_lock());
+        HostMutex.unlock();
+        ++checks;
+        if (hasItems) {
+            items::ItemInfo info{};
+            info.structSize = sizeof(info);
+            info.runtimeId = h == 103 ? 40 : static_cast<uint32_t>(h - 60);
+            info.container = h == 101 ? C::Inventory : C::Equipment;
+            cb(ctx, &info, data);
+        }
+        return inv::Result::Success;
+    };
+    Inventory = &inventory;
+    D2RL::NetworkService n{};
+    D2RL::ThreadService t{};
+    n.getPeerPlayer = [](auto *, auto, auto peer, auto *out) noexcept {
+        *out = 100 + peer;
+        return online ? net::Result::Success : net::Result::NotConnected;
+    };
+    n.sendToClient = [](auto *, auto ch, auto peer, auto msg, const void *bytes, uint32_t size) noexcept {
+        assert(ch == 9 && msg == 2 && peer > 0 && peer <= 2);
+        if (fail)
+            return net::Result::RateLimited;
+        assert(Core::DecodeRemoteBuffs(bytes, size, received[peer]));
+        ++sent[peer];
+        return net::Result::Success;
+    };
+    t.runOnUiThread = [](auto *, D2RL::Threads::Callback, void *) noexcept {
+        ++queued;
+        return D2RL::Threads::Result::Success;
+    };
+    t.runOnGameThread = [](auto *, D2RL::Threads::Callback cb, void *) noexcept {
+        cb(nullptr, nullptr);
+        return D2RL::Threads::Result::Success;
+    };
+    Threads = &t;
+    Network = &n;
+    Channel = 9;
+    ReadReady = true;
+    InGame = true;
+    n.sendToHost = [](auto *, auto ch, auto msg, const void *bytes, uint32_t size) noexcept {
+        bool wants{};
+        assert(ch == 9 && msg == 1 && size == 2 && Policy::DecodePreference(bytes, size, wants) && wants);
+        return net::Result::Success;
+    };
+    RemoteClient = true;
+    Link = HostLink::Connected;
+    SendPreference();
+    assert(PreferenceSent);
+    RemoteClient = false;
+    auto subscribe = [](unsigned i) {
+        Policy::Preference pref{.subscribe = 1};
+        OnHostMessage(nullptr, 9, i, 1, &pref, sizeof(pref), nullptr);
+    };
+    auto move = [](unsigned i) {
+        net::ClientCommandRequest req{};
+        req.structSize = sizeof(req);
+        req.clientId = i;
+        req.player = 100 + i;
+        assert(BindClient(nullptr, &req, nullptr) == net::ClientCommandOutcome::PassThrough);
+    };
+    unsigned char legacy[24]{1, 1, 1};
+    OnHostMessage(nullptr, 9, 1, 1, legacy, sizeof(legacy), nullptr);
+    assert(HostEntries.empty());
+    // Third peer has a host item, which is excluded.
+    subscribe(1);
+    subscribe(2);
+    subscribe(3);
+    assert(Bound == 2 && checks >= 3);
+    std::cout << "PASS both idle, inventory/equipment, host excluded, legacy claims rejected\n";
+    ScanLan();
+    assert(queued == 1);
+    frame = 103;
+    ScanLan();
+    assert(queued == 1);
+    FlushLan(nullptr, nullptr);
+    assert(sent[1] == 1 && sent[2] == 1 && !sent[3]);
+    assert(received[1].buffs[0].value == 22 && received[2].buffs[0].maximum == 12);
+    frame = 106;
+    ScanLan();
+    assert(queued == 1);
+    deadline = 131;
+    ScanLan();
+    assert(queued == 2);
+    FlushLan(nullptr, nullptr);
+    assert(sent[1] == 2 && sent[2] == 1 && received[1].buffs[0].value == 25);
+    assert(Core::SameDeadline(125, 127) && !Core::SameDeadline(125, 131));
+    deadline = 0;
+    ScanLan();
+    fail = true;
+    FlushLan(nullptr, nullptr);
+    fail = false;
+    ScanLan();
+    FlushLan(nullptr, nullptr);
+    assert(sent[1] == 3 && !received[1].count);
+    HostEntries[1].sentAt -= 1001;
+    ScanLan();
+    FlushLan(nullptr, nullptr);
+    assert(sent[2] == 2);
+    // Changed native unit under the same client id must unbind before sending.
+    Field<uint32_t>(units[2], 8) = 22;
+    hasItems = false;
+    ScanLan();
+    assert(Bound == 1);
+    Field<uint32_t>(units[2], 8) = 12;
+    ScanLan();
+    assert(Bound == 1);
+    {
+        std::unique_lock lock(HostMutex);
+        std::thread attempt([&] { move(2); });
+        attempt.join();
+        assert(!HostEntries[1].clientId);
+    }
+    move(2);
+    ScanLan();
+    assert(Bound == 2);
+    FlushLan(nullptr, nullptr);
+    assert(sent[2] == 3 && received[2].buffs[0].maximum == 12);
+    std::cout << "PASS stale unit invalidation, nonblocking contention, no-item movement fallback\n";
+    Field<void *>(clients[2], rva::ClientNext) = clients[1];
+    rosterSteps = 0;
+    ScanLan();
+    assert(rosterSteps == 15 /* first node is the host */);
+    assert(!Bound);
+    online = false;
+    ScanLan();
+    assert(HostEntries.empty() && !HostAnyWantsBuffs.load());
+    online = true;
+    for (unsigned i = 1; i <= 20; ++i)
+        subscribe(i);
+    assert(HostEntries.size() == MaxPeers);
+    Channel = net::InvalidChannelHandle;
+    Shutdown();
+    FlushLan(nullptr, nullptr);
+    HostScanOnGameThread(nullptr, nullptr);
+    assert(!ReadReady && HostEntries.empty());
+    std::cout << "PASS isolation, spoof, queue coalescing, refresh, drift, removal, retry, heartbeat, cyclic roster, "
+                 "disconnect\n";
+}
+void BuffPanel::Systems::BuffTracker::ApplyRemoteBuffs(const Core::RemoteBuffList &) noexcept { std::abort(); }

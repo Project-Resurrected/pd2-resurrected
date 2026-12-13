@@ -56,7 +56,10 @@ if (Get-Process D2R, D2RLoader -ErrorAction SilentlyContinue | Where-Object { $_
 # runs core-rules before Cast Triggers (d2rl-ruffneckk-cast-triggers.dll) with no load_order.
 $repoMod = (Get-Content (Join-Path $PSScriptRoot "..\mod.json") -Raw | ConvertFrom-Json).name
 $plugins = Join-Path $Game "mods\$repoMod\d2rloader\plugins"
-$dlls = foreach ($name in @("core-rules", "core-events", "core-ui", "aa-settings-host")) {
+$installHud = $Data -or (Test-Path (Join-Path $plugins "pd2r-buffhud.mpq"))
+if (-not $installHud) { Write-Warning "Buff HUD upgrade needs the companion MPQ. Use -Data . for the first install." }
+$dlls = foreach ($name in @("core-rules", "core-events", "core-ui", "aa-settings-host", "pd2r-buffhud")) {
+    if ($name -eq "pd2r-buffhud" -and -not $installHud) { continue }
     $dll = Join-Path $PSScriptRoot "..\plugin\build\Release\$name.dll"
     if (-not (Test-Path $dll) -and -not $DryRun) { throw "$dll missing: run plugin\build.ps1 first" }
     $dll
@@ -71,10 +74,12 @@ $gamePlugins = Join-Path $Game "d2rloader\plugins"
 $harness = @("test-harness.dll", "d2r-testharness-console.txt")  # the toolkit's test harness stays game-wide
 $companionDlls = @((Get-Content (Join-Path $PSScriptRoot "..\companions\manifest.json") -Raw | ConvertFrom-Json).companions |
     ForEach-Object { $_.files.PSObject.Properties.Value } | Where-Object { $_ -like "d2rloader/plugins/*.dll" } | ForEach-Object { Split-Path $_ -Leaf })
-$isOurs = { param($n) $n -like "core-*.dll" -or $n -eq "aa-settings-host.dll" -or $companionDlls -contains $n -or $n -eq "cartographer.dll" -or $n -like "d2rl-charm-inv.*" }
+$isOurs = { param($n) $n -like "core-*.dll" -or $n -in @("aa-settings-host.dll", "pd2r-buffhud.dll", "d2rl-buffhud.dll", "d2rl-buffhud.mpq") -or $companionDlls -contains $n -or $n -eq "cartographer.dll" -or $n -like "d2rl-charm-inv.*" }
 $moved = @(Get-ChildItem $gamePlugins -Force -ErrorAction SilentlyContinue | Where-Object {
     $harness -notcontains $_.Name -and ((& $isOurs $_.Name) -or -not $keepOthers) })
-$moved += @(Get-ChildItem $plugins -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "d2rl-charm-inv.*" -or $_.Name -eq "cartographer.dll" })
+$moved += @(Get-ChildItem $plugins -Force -ErrorAction SilentlyContinue | Where-Object {
+    $_.Name -like "d2rl-charm-inv.*" -or $_.Name -eq "cartographer.dll" -or
+    ($installHud -and $_.Name -in @("d2rl-buffhud.dll", "d2rl-buffhud.mpq")) })
 if ($DryRun) {
     foreach ($dll in $dlls) { Write-Output "would install $(Split-Path $dll -Leaf) -> $plugins$(if (-not (Test-Path $dll)) { ' (missing: run plugin\build.ps1 first)' })" }
     foreach ($f in $moved) { Write-Output "would move $($f.FullName) -> $backup" }
@@ -211,7 +216,7 @@ if ($companionsInstalled -and -not $KeepExtras) {
     $listed = @($m.companions | ForEach-Object { $_.files.PSObject.Properties.Value }) + @($m.project_files.PSObject.Properties.Value) |
         Where-Object { $_ } | ForEach-Object { Split-Path $_ -Leaf }
     $stray = @(Get-ChildItem $plugins -Filter *.dll -File -Force -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -notlike "core-*" -and $_.Name -ne "aa-settings-host.dll" -and $listed -notcontains $_.Name })
+        Where-Object { $_.Name -notlike "core-*" -and $_.Name -notin @("aa-settings-host.dll", "pd2r-buffhud.dll") -and $listed -notcontains $_.Name })
     $rels = @($stray | ForEach-Object { "d2rloader/plugins/$($_.Name)"; "d2rloader/config/$($_.BaseName -replace '^d2rl-', '').toml" })
     $rels += @($retiredConfigs.Keys | Where-Object { $listed -notcontains $_ } | ForEach-Object { "d2rloader/config/$($retiredConfigs[$_])" })
     # Never moved (-ne ignores case): the retained Bind And Summon still reads the original BindAndSummon.dll's settings.

@@ -110,6 +110,9 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /plugin/
+            /files/data/global/excel/skills.txt
+            /files/data/global/excel/states.txt
+            /files/data/global/excel/itemstatcost.txt
             /toolkit.version
             /tools/check_plugin_repro.py
       - *toolkit-pin

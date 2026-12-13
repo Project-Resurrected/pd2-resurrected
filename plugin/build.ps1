@@ -28,7 +28,7 @@ $previousNoTestsAction = $env:CTEST_NO_TESTS_ACTION
 try {
     # The pinned toolkit's CTest invocation uses the default empty-suite behavior.
     if ($Tests) { $env:CTEST_NO_TESTS_ACTION = 'error' }
-    & (Join-Path $toolkit "plugin-template\build.ps1") -Source $PSScriptRoot -Name "core-rules", "core-events", "core-ui", "aa-settings-host" -Toolkit $toolkit -Tests:$Tests
+    & (Join-Path $toolkit "plugin-template\build.ps1") -Source $PSScriptRoot -Name "core-rules", "core-events", "core-ui", "aa-settings-host", "pd2r-buffhud" -Toolkit $toolkit -Tests:$Tests
     if ($LASTEXITCODE -ne 0) { throw "plugin build failed ($LASTEXITCODE)" }
 } finally {
     if ($Tests) { $env:CTEST_NO_TESTS_ACTION = $previousNoTestsAction }

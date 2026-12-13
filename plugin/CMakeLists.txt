@@ -48,6 +48,8 @@ add_subdirectory("${D2R_TOOLKIT_DIR}/shared/plugin-common" plugin-common)
 message(STATUS "plugin_common from ${D2R_TOOLKIT_DIR}")
 include(ModkitPlugin)  # modkit_add_plugin(): one plugin DLL per call, linked to plugin_common, /W4, static CRT
 
+include(buffhud/plugin.cmake)
+
 add_library(core_common INTERFACE)
 target_include_directories(core_common INTERFACE common)
 target_link_libraries(core_common INTERFACE plugin_common)
@@ -162,5 +164,5 @@ if(MODKIT_BUILD_TESTS)
 	find_package(Python3 REQUIRED COMPONENTS Interpreter)
 	add_test(NAME plugin_repro_check COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_plugin_repro.py"
 		--root "${CMAKE_CURRENT_SOURCE_DIR}/.." --root "${D2R_TOOLKIT_DIR}"
-		$<TARGET_FILE:plugin_core_rules> $<TARGET_FILE:plugin_core_events> $<TARGET_FILE:plugin_core_ui> $<TARGET_FILE:plugin_aa_settings_host>)
+		$<TARGET_FILE:plugin_core_rules> $<TARGET_FILE:plugin_core_events> $<TARGET_FILE:plugin_core_ui> $<TARGET_FILE:plugin_aa_settings_host> $<TARGET_FILE:pd2r-buffhud>)
 endif()

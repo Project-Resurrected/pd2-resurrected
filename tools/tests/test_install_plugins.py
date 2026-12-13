@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -65,6 +66,18 @@ elif head.endswith("link_maps.py"):
 
 
 class KnownPlugins(unittest.TestCase):
+    def test_buffhud_source_dll_and_stock_resources(self):
+        root = TOOLS.parent
+        data = json.loads((root / "companions/manifest.json").read_text("utf-8"))
+        hud = next(c for c in data["companions"] if c["repo"] == "Pyre-Flies/d2rl-buff-hud")
+        self.assertEqual(hud["sha256"], "f6f65a0d257fb95e9feaf1f997503fb200332d40febe20aa347f9a9341f283ea")
+        self.assertEqual(hud["files"], {"d2rloader/plugins/d2rl-buffhud.mpq": "d2rloader/plugins/pd2r-buffhud.mpq"})
+        release = tomllib.loads((root / "release.toml").read_text("utf-8"))
+        self.assertEqual([p for p in release["stage"]["plugins"] if "buffhud" in p], ["pd2r-buffhud"])
+        self.assertIn("d2rloader/plugins/pd2r-buffhud.dll", str(release["packs"]))
+        for name in ("Buff-HUD", "PD2R", "PluginSDK", "toolkit"):
+            self.assertEqual(data["project_files"][f"plugin/buffhud/licenses/{name}.txt"], f"licenses/pd2r-buffhud/{name}.txt")
+
     def test_plugins_install_in_the_mod_folder(self):  # #1180: file-name order puts core-rules before Cast Triggers
         self.assertIn(r'$plugins = Join-Path $Game "mods\$repoMod\d2rloader\plugins"', SCRIPT)
 
@@ -102,9 +115,10 @@ class InstallHarness(unittest.TestCase):
         (repo / "mod.json").write_text(json.dumps({"name": MOD}), encoding="utf-8")
         (repo / "companions").mkdir()
         shutil.copy(TOOLS.parent / "companions" / "manifest.json", repo / "companions" / "manifest.json")
+        shutil.copytree(TOOLS.parent / "plugin/buffhud/licenses", repo / "plugin/buffhud/licenses")
         release = repo / "plugin" / "build" / "Release"
         release.mkdir(parents=True)
-        for name in ("core-rules", "core-events", "core-ui", "aa-settings-host"):
+        for name in ("core-rules", "core-events", "core-ui", "aa-settings-host", "pd2r-buffhud"):
             (release / f"{name}.dll").write_bytes(b"x")
         self.game = self.tmp / "game"
         self.game.mkdir()
@@ -195,7 +209,7 @@ class DroppedCompanionCleanup(InstallHarness):
     MOVED = ("plugins/Item Roll Ranges.dll", "plugins/d2rl-mercenary-drop-on-hire.dll", "plugins/BindAndSummon.dll",
              "plugins/someone-else.dll", "config/someone-else.toml", "config/mercenary-drop-on-hire.toml",
              "config/item-roll-ranges.toml", "config/celestialrayone.left-click-auras.toml")
-    KEPT = ("plugins/core-rules.dll", "plugins/aa-settings-host.dll", "plugins/pyre-lootfilter.dll",
+    KEPT = ("plugins/pd2r-buffhud.dll", "plugins/core-rules.dll", "plugins/aa-settings-host.dll", "plugins/pyre-lootfilter.dll",
             "plugins/bind-and-summon.dll", "config/d2rloader.toml", "config/pyre-lootfilter.toml",
             "config/bindandsummon.toml")  # still read by the retained Bind And Summon
 
@@ -218,6 +232,18 @@ class DroppedCompanionCleanup(InstallHarness):
         for rel in self.MOVED:
             self.assertFalse((loader / rel).exists(), rel)
             self.assertEqual((self.tmp / "backup" / "d2rloader" / rel).read_text(encoding="utf-8"), rel)
+
+    def test_hud_replaces_both_stock_copies_even_with_keep_extras(self):
+        mod = self.game / "mods" / MOD
+        for root in (self.game, mod):
+            plugins = root / "d2rloader/plugins"
+            plugins.mkdir(parents=True, exist_ok=True)
+            for ext in ("dll", "mpq"):
+                (plugins / f"d2rl-buffhud.{ext}").write_bytes(b"stock")
+        result = self.run_install("", "-KeepExtras")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(list(self.game.rglob("*buffhud.dll")), [mod / "d2rloader/plugins/pd2r-buffhud.dll"])
+        self.assertFalse(list(self.game.rglob("d2rl-buffhud.mpq")))
 
     def test_keep_extras_moves_nothing(self):  # review point 1
         loader = self.lay(self.game / "mods" / MOD)

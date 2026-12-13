@@ -3,6 +3,12 @@
   "config": [
     "companions/config/"
   ],
+  "project_files": {
+    "plugin/buffhud/licenses/Buff-HUD.txt": "licenses/pd2r-buffhud/Buff-HUD.txt",
+    "plugin/buffhud/licenses/PD2R.txt": "licenses/pd2r-buffhud/PD2R.txt",
+    "plugin/buffhud/licenses/PluginSDK.txt": "licenses/pd2r-buffhud/PluginSDK.txt",
+    "plugin/buffhud/licenses/toolkit.txt": "licenses/pd2r-buffhud/toolkit.txt"
+  },
   "companions": [
     {
       "name": "Pyre Loot Filter",
@@ -72,8 +78,7 @@
       "asset": "Buff-HUD-1.3.1+rev.3.zip",
       "sha256": "f6f65a0d257fb95e9feaf1f997503fb200332d40febe20aa347f9a9341f283ea",
       "files": {
-        "d2rloader/plugins/d2rl-buffhud.dll": "d2rloader/plugins/d2rl-buffhud.dll",
-        "d2rloader/plugins/d2rl-buffhud.mpq": "d2rloader/plugins/d2rl-buffhud.mpq"
+        "d2rloader/plugins/d2rl-buffhud.mpq": "d2rloader/plugins/pd2r-buffhud.mpq"
       }
     },
     {
