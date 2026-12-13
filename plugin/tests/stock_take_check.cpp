@@ -37,6 +37,64 @@ bool Arrive(Bag& bag, uint32_t first, uint32_t n) {
 	return true;
 }
 
+bool ReplicatedPrefix() {
+	constexpr Click c {21, 2, 7, 640, 56, 50};
+	constexpr CountedOffer offer {{21, 91}, 50, 0};
+	Inbox inbox {.awaiting = c.serial};
+	Bag empty, bag;
+	Reply reply {};
+	if (!Arrive(bag, 100, 4) || !Delta(empty, bag, c, false, reply.arrivals) ||
+	    inbox.Poll(c, 52, reply) != Progress::Wait) return false;
+	inbox.Receive(&offer, sizeof(offer));
+	inbox.Receive(&offer, sizeof(offer)); // exact retransmission
+	// The former client would confirm this paid prefix and lose its only chance.
+	if (!Paid(c, 52, reply.arrivals) || inbox.Poll(c, 52, reply) != Progress::Wait ||
+	    reply.challenge.ticket || inbox.Poll(c, 6, reply) != Progress::Wait) return false;
+	if (!Arrive(bag, 104, 46) || !Delta(empty, bag, c, false, reply.arrivals) ||
+	    inbox.Poll(c, 7, reply) != Progress::Wait || inbox.Poll(c, -1, reply) != Progress::Wait ||
+	    inbox.Poll(c, 6, reply) != Progress::Ready || reply.challenge != offer.key ||
+	    inbox.Poll(c, 6, reply) != Progress::Reject) return false;
+	Arrivals native;
+	Plan plan;
+	return Delta(empty, bag, c, true, native) && native == reply.arrivals &&
+	       plan.Build(empty, bag, c.cls, false, 4) && plan.inputs == 50 && plan.outputs == 1 && plan.final[0] == 50;
+}
+
+bool OfferChecks() {
+	constexpr CountedOffer good {{12, 40}, 5, 0};
+	auto reject = [&](CountedOffer bad, uint32_t size) {
+		Inbox inbox {.awaiting = click.serial};
+		inbox.Receive(&bad, size);
+		inbox.Receive(&good, sizeof(good));
+		Reply reply {};
+		reply.arrivals.count = 5;
+		return inbox.Poll(click, 0, reply) == Progress::Reject && !reply.challenge.ticket;
+	};
+	if (!reject(good, sizeof(Challenge)) || !reject(good, sizeof(good) + 1) ||
+	    !reject({{11, 40}, 5, 0}, sizeof(good)) || !reject({{12, 0}, 5, 0}, sizeof(good)) ||
+	    !reject({good.key, 0, 0}, sizeof(good)) || !reject({good.key, 51, 0}, sizeof(good)) ||
+	    !reject({good.key, 6, 0}, sizeof(good)) || !reject({good.key, 5, 1}, sizeof(good))) return false;
+	for (auto conflict : {CountedOffer {{12, 41}, 5, 0}, CountedOffer {good.key, 4, 0}}) {
+		Inbox inbox {.awaiting = click.serial};
+		inbox.Receive(&good, sizeof(good));
+		inbox.Receive(&conflict, sizeof(conflict));
+		Reply reply {};
+		reply.arrivals.count = 5;
+		if (inbox.Poll(click, 0, reply) != Progress::Reject) return false;
+	}
+	constexpr CountedOffer partial {good.key, 4, 0};
+	for (bool extraItem : {true, false}) {
+		Inbox inbox {.awaiting = click.serial};
+		inbox.Receive(&partial, sizeof(partial));
+		Reply reply {};
+		reply.arrivals.count = extraItem ? 5 : 4;
+		if (inbox.Poll(click, extraItem ? 1 : 0, reply) != Progress::Reject) return false;
+		reply.arrivals.count = 4;
+		if (inbox.Poll(click, 1, reply) != Progress::Reject) return false;
+	}
+	return true;
+}
+
 bool Regression(uint32_t oldId, uint32_t first, uint32_t count) {
 	auto c = click;
 	c.bank = count == 50 ? 60 : 5;
@@ -104,6 +162,12 @@ bool FourFree() {
 	if (!Delta(old, full, c, true, delta) || delta.count != 4 || delta.ids[0] != 0x8c || delta.ids[3] != 0x8f ||
 	    !Paid(c, 56, delta) || Paid(c, 10, delta) || !plan.Build(old, full, 640, false, 4) ||
 	    plan.inputs != 5 || plan.outputs != 1 || plan.final[0] != 7) return false;
+	const CountedOffer offer {{c.serial, 92}, delta.count, 0};
+	Inbox inbox {.awaiting = c.serial};
+	inbox.Receive(&offer, sizeof(offer));
+	Reply reply {};
+	if (!Delta(old, full, c, false, reply.arrivals) || inbox.Poll(c, 56, reply) != Progress::Ready ||
+	    reply.challenge != offer.key || reply.arrivals != delta) return false;
 	return !plan.Build(old, full, 640, true, 4) && Delta(full, full, c, true, delta) && !Paid(c, 60, delta);
 }
 
@@ -161,5 +225,6 @@ bool Atomic() {
 int main() {
 	return Regression(8, 9, 5) && Regression(9, 0x10, 5) && Regression(9, 0x15, 5) &&
 	       Regression(8, 0xe, 5) && Regression(0, 0x18, 5) && Regression(0xb, 0x3f, 50) &&
-	       Regression(0xa, 0xb, 50) && FourFree() && Conflicts() && Atomic() ? 0 : 1;
+	       Regression(0xa, 0xb, 50) && FourFree() && Conflicts() && Atomic() &&
+	       ReplicatedPrefix() && OfferChecks() ? 0 : 1;
 }

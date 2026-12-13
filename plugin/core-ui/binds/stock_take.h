@@ -4,6 +4,7 @@
 #include <D2RLPlugin/inventory.h>
 #include <array>
 #include <cstdint>
+#include <cstring>
 
 namespace inventory_lock {
 void CancelStock() noexcept;
@@ -25,6 +26,14 @@ struct Challenge {
 	uint64_t serial, ticket;
 	constexpr bool operator==(const Challenge&) const = default;
 };
+// Both versions require exact wire sizes. A legacy 16-byte challenge
+// and a counted 24-byte offer cannot be used by the other version.
+struct CountedOffer {
+	Challenge key;
+	uint32_t accepted, reserved;
+	constexpr bool operator==(const CountedOffer&) const = default;
+};
+static_assert(sizeof(CountedOffer) == 24);
 struct Arrivals {
 	std::array<uint32_t, Cap> ids {};
 	uint32_t count = 0;
@@ -94,6 +103,49 @@ constexpr bool Paid(const Click& click, int remaining, const Arrivals& a) noexce
 	return click.Valid() && a.count && a.count <= click.wanted && remaining >= 0 &&
 	       static_cast<uint32_t>(remaining) == click.bank - a.count;
 }
+
+enum class Progress { Wait, Reject, Ready };
+struct Inbox {
+	uint64_t awaiting = 0;
+	CountedOffer offer {};
+	uint32_t observed = 0;
+	bool invalid = false;
+
+	void Receive(const void* data, uint32_t size) noexcept {
+		if (!awaiting || invalid) return;
+		if (!data || size != sizeof(CountedOffer)) { invalid = true; return; }
+		CountedOffer incoming;
+		std::memcpy(&incoming, data, size);
+		if (incoming.key.serial != awaiting || !incoming.key.ticket || incoming.reserved ||
+		    !incoming.accepted || incoming.accepted > Cap || (offer.key.ticket && offer != incoming)) {
+			invalid = true;
+			return;
+		}
+		offer = incoming;
+	}
+
+	// Replication can expose a matching bank decrement and inventory prefix
+	// before the last single arrives. Only the host knows how many fit.
+	Progress Poll(const Click& click, int remaining, Reply& reply) noexcept {
+		if (invalid || !awaiting || awaiting != click.serial || !click.Valid() ||
+		    reply.arrivals.count < observed || reply.arrivals.count > click.wanted) {
+			invalid = true;
+			return Progress::Reject;
+		}
+		observed = reply.arrivals.count;
+		if (!offer.key.ticket) return Progress::Wait;
+		if (offer.accepted > click.wanted || reply.arrivals.count > offer.accepted ||
+		    remaining > static_cast<int>(click.bank) ||
+		    (remaining >= 0 && remaining < static_cast<int>(click.bank - offer.accepted))) {
+			invalid = true;
+			return Progress::Reject;
+		}
+		if (reply.arrivals.count != offer.accepted || !Paid(click, remaining, reply.arrivals)) return Progress::Wait;
+		reply.challenge = offer.key;
+		awaiting = 0;
+		return Progress::Ready;
+	}
+};
 
 // One arm can match only the next stock command. An offer or confirmation
 // arriving after replacement, cancellation or expiry has no authority.

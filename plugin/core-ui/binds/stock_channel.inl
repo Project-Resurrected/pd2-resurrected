@@ -23,14 +23,12 @@ struct Mouse {
 	Bag before;
 };
 Mouse mouse {};
-Challenge offer {};
-uint64_t awaiting = 0;
+Inbox inbox {};
 
 void Reset(uint64_t peer = 0) noexcept {
 	std::lock_guard lock(guard);
 	for (auto& p : pending) if (!peer || p.peer == peer) p = {};
-	offer = {};
-	awaiting = 0;
+	inbox = {};
 }
 
 void Apply(const D2RL::PluginContext* ctx, void* token) noexcept {
@@ -154,16 +152,16 @@ auto Command(const D2RL::PluginContext* ctx, const net::ClientCommandRequest* re
 			}
 		}
 	}
-	if (send) g_network->sendToClient(ctx, g_channel, peer, Offer, &key, sizeof(key));
+	if (send) {
+		const CountedOffer offer {key, r.added.count, 0};
+		g_network->sendToClient(ctx, g_channel, peer, Offer, &offer, sizeof(offer));
+	}
 	return net::ClientCommandOutcome::PassThrough;
 }
 
 void ClientMessage(const void* data, uint32_t size) noexcept {
-	if (!data || size != sizeof(Challenge)) return;
-	Challenge key;
-	std::memcpy(&key, data, size);
 	std::lock_guard lock(guard);
-	if (key.serial && key.serial == awaiting && key.ticket && !offer.ticket) offer = key;
+	inbox.Receive(data, size);
 }
 void Interrupt() noexcept {
 	if (!mouse.click.serial) return;
@@ -172,8 +170,7 @@ void Interrupt() noexcept {
 	mouse = {};
 	{
 		std::lock_guard lock(guard);
-		awaiting = 0;
-		offer = {};
+		inbox = {};
 	}
 	if (current) g_network->sendToHost(g_context, g_channel, Cancel, &serial, sizeof(serial));
 }
@@ -189,8 +186,7 @@ void Begin(D2RL::PlayerHandle player, void* slot, uint32_t wanted) noexcept {
 	mouse = {session, view, GetTickCount64(), click, before.bag};
 	{
 		std::lock_guard lock(guard);
-		awaiting = click.serial;
-		offer = {};
+		inbox = {.awaiting = click.serial};
 	}
 	if (g_network->sendToHost(g_context, g_channel, Arm, &click, sizeof(click)) != net::Result::Success) Interrupt();
 }
@@ -200,20 +196,21 @@ void Tick() noexcept {
 	if (!g_remote || mouse.session != g_session.load() || mouse.view != stash_tabs::StockView() ||
 	    click.lock != g_update || g_acknowledged.load() != click.lock || GetTickCount64() - mouse.started >= Timeout)
 		return Interrupt();
-	Challenge key;
-	{
-		std::lock_guard lock(guard);
-		key = offer;
-	}
 	Inventory now {};
 	D2RL::PlayerHandle player {};
-	Reply reply {.challenge = key};
+	Reply reply {};
 	if (inventoryService->getLocalPlayer(g_context, &player) != inv::Result::Success ||
 	    !now.Read(g_context, inventoryService, player) || !Delta(mouse.before, now.bag, click, false, reply.arrivals))
 		return Interrupt();
-	if (!key.ticket || key.serial != click.serial) return;
 	auto* slot = d2r::Engine<void* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ClientFindUnit)(click.slot, 4);
-	if (!Paid(click, Bank(slot, click.slot, click.cls), reply.arrivals)) return;
+	const int remaining = Bank(slot, click.slot, click.cls);
+	Progress progress;
+	{
+		std::lock_guard lock(guard);
+		progress = inbox.Poll(click, remaining, reply);
+	}
+	if (progress == Progress::Reject) return Interrupt();
+	if (progress == Progress::Wait) return;
 	g_network->sendToHost(g_context, g_channel, Confirm, &reply, sizeof(reply));
 	mouse = {};
 }
