@@ -191,7 +191,14 @@ auto SummonRavensAt(Game* game, Unit* caster, int32_t skillId, int32_t level, in
 	cast.y = y;
 	cast.onPet = onPet;
 	cast.game = game;
-	return RunRavens(game, caster, skillId, level, skill, cast);
+	// D2R's srvdo 114 sets the caster's "do function ran" flag (+0x124 bit 0x40). Here no cast of the caster's is
+	// running: left set, it makes the engine skip the srvdo of the cast the caster is in now (#3360).
+	constexpr uint32_t SkillDone = 0x40;
+	auto* flags = reinterpret_cast<uint32_t*>(reinterpret_cast<uint8_t*>(caster) + d2r::rva::UnitMainFlags);
+	const uint32_t done = *flags & SkillDone;
+	const int64_t result = RunRavens(game, caster, skillId, level, skill, cast);
+	*flags = (*flags & ~SkillDone) | done;
+	return result;
 }
 
 auto InstallRaven(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> bool {

@@ -44,9 +44,8 @@ const D2RL::ThreadService* g_threads = nullptr;
 MissileSrvHitFn g_stock = nullptr;
 ThinkFn g_impThink = nullptr;
 AiOwnerFn g_aiOwner = nullptr;
-std::atomic<uint32_t> g_casts {0}, g_expired {0}, g_spent {0};
 std::atomic<int32_t> g_impClass {-1};  // wildimp's monstats id, read from the first imp made
-thread_local int32_t t_lifetime = 0, t_attacks = 0, t_made = 0;  // calc4, Param5, imps made: the landing being summoned
+thread_local int32_t t_lifetime = 0, t_attacks = 0;  // calc4, Param5: the landing being summoned
 
 auto Counter(Game* game, uint32_t tag, Unit* imp) noexcept -> int32_t& {
 	uint32_t key = tag | (At<uint32_t>(imp, d2r::rva::UnitIdField) & 0xffffffu);
@@ -63,7 +62,6 @@ auto EndIfDue(Game* game, Unit* imp, int32_t& end, int32_t attacksLeft) noexcept
 	if (owner == nullptr) {
 		return false;
 	}
-	++(timedOut ? g_expired : g_spent);
 	end = 0;
 	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::rva::RemovePet)(
 	    game, owner, static_cast<int32_t>(At<uint32_t>(imp, d2r::rva::UnitIdField)), 1);
@@ -86,7 +84,6 @@ void WatchImp(const D2RL::PluginContext*, void* user) noexcept {
 
 void OnImp(Game* game, Unit* pet) noexcept {
 	if (t_lifetime > 0) {
-		++t_made;
 		g_impClass.store(At<int32_t>(pet, d2r::rva::UnitClassId), std::memory_order_relaxed);
 		Counter(game, EndTag, pet) = At<int32_t>(game, d2r::rva::GameFrame) + t_lifetime;
 		Counter(game, AttacksTag, pet) = t_attacks;
@@ -140,15 +137,8 @@ auto SrvHitDescent(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
 	if (skill != nullptr && level > 0 && d2r::UnitXY(missile, &x, &y)) {
 		t_lifetime = d2r::EvalCalc(game, owner, skill, d2r::rva::SkCalc4, SkillDescent, level);
 		t_attacks = At<int32_t>(skill, d2r::rva::SkParam5);
-		t_made = 0;
-		const int64_t made = SummonRavensAt(game, owner, SkillDescent, level, x, y, &OnImp);
+		SummonRavensAt(game, owner, SkillDescent, level, x, y, &OnImp);
 		t_lifetime = t_attacks = 0;
-		const uint32_t n = g_casts.fetch_add(1) + 1;
-		if (n <= 20) {  // prototype trace: the first casts only, no per-event logging after that
-			plog::Info("infernal descent: landing %u at %d,%d level %d -> %s (%d made); imps ended so far: %u timed out, "
-			           "%u attacks spent",
-			           n, x, y, level, made ? "imps" : "refused", t_made, g_expired.load(), g_spent.load());
-		}
 	}
 	return result;
 }

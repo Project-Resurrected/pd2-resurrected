@@ -1,0 +1,1 @@
+- Adds Infernal Descent, a Demon Warlock meteor that drops three Demon Imps where it lands (#3360).

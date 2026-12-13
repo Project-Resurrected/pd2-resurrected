@@ -59,7 +59,13 @@ A playtest build for a more active Demon Warlock. It is not for merge or release
 - The direct cast does not test line of sight: a bolt at a target behind a wall hits the wall.
 - An imp ends up to about a second after its 8 s.
 - A cast at a spot in a wall or cliff plays the cast animation but makes no meteor, so no imps: stock Meteor's do
-  (srvdo 28) refuses a target spot its missile collides with. Every cast that made a meteor gave 3 imps in game
-  (21 landings, held and clicked, at the cap of 9: the oldest are replaced).
+  (srvdo 28) refuses a target spot its missile collides with.
+- Held casts: the imps come from D2R's raven do (srvdo 114), which sets the caster's "do ran" flag (unit +0x124 bit
+  0x40). A held cast is 3 frames past its next cast start when the meteor lands, so that flag made the engine skip the
+  next cast's srvdo: every other held cast gave nothing. `SummonRavensAt` now keeps the caster's flag as it was. In
+  game, held for 9 s: 13 casts, 13 meteors, 3 imps each.
+- Landings trip D2R's `nSkill >= 0` assertion (D2RLoader logs it once per session): srvdo 114 gives the summon its
+  monstats `Skill1`, which `wildimp` leaves blank on purpose (the Imp AI casts `Skill1` as its teleport). Harmless:
+  the lookup returns null.
 - Multiplayer: the tracker is per game, but no TCP/IP game was run.
-- Placeholder art: Act 5 imp, Meteor visuals, a borrowed skill icon, the raven party icon.
+- Placeholder art: Meteor visuals; the Legacy imp keeps the stock Act 5 look.
