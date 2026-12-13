@@ -6,21 +6,62 @@
 
 namespace hotkeys::binds {
 
-// These misc.txt bases are single-cell, non-stackable and have no stock tab.
-constexpr bool CanStage(const items::ItemInfo& item, uint64_t cell) noexcept {
-	using pd2::affinity::Code;
-	return (item.container == C::PersonalStash ||
-	        (item.container == C::SharedStash && item.sharedStashPage < pd2::affinity::FirstReservedPage)) &&
-	       item.runtimeId && item.quantity == 1 && item.x >= 0 && item.x < 10 && item.y >= 0 && item.y < 10 &&
-	       cell == (uint64_t(item.y) << 32 | uint32_t(item.x)) &&
-	       (item.code == Code("amu") || item.code == Code("rin") || item.code == Code("jew")) &&
-	       guest_stash::Ordinary(item.container, item.code, 0);
+// ItemInfo has no dimensions and a one-unit stack also reports quantity one.
+// The build reads every base, including ineligible items that still occupy space.
+struct Base {
+	int width, height;
+	bool ordinary;
+};
+constexpr Base Lookup(uint32_t code) noexcept {
+	switch (code) {
+#include "guest_item_grid.inc"
+	default: return {};
+	}
 }
 
-// Keep only copied identities. A joined client's widget and unit pointers must
-// never cross a UI update. Ignore enumeration order, but reject a rearranged grid.
+struct Grid {
+	int offset, width, height;
+
+	constexpr bool Contains(int x, int y, Base base) const noexcept {
+		return base.width > 0 && base.height > 0 && x >= 0 && y >= 0 &&
+		       x <= width - base.width && y <= height - base.height;
+	}
+	constexpr int End() const noexcept { return offset + width * height; }
+	constexpr int Index(int x, int y) const noexcept { return offset + y * width + x; }
+};
+constexpr Grid Stash {0, 10, 10}, Pack {Stash.End(), 10, 8}, Cube {Pack.End(), 4, 4};
+
+// Only use the host's freshly resolved item. A tall item can straddle the padlock.
+constexpr int BottomRow(const items::ItemInfo& item) noexcept {
+	const auto grid = item.container == C::Inventory ? Pack : Cube;
+	const auto base = Lookup(item.code);
+	return grid.Contains(item.x, item.y, base) ? item.y + base.height - 1 : -1;
+}
+
+constexpr bool CanStage(const items::ItemInfo& item, uint64_t cell) noexcept {
+	const auto base = Lookup(item.code);
+	const auto x = uint32_t(cell), y = uint32_t(cell >> 32);
+	return (item.container == C::PersonalStash ||
+	        (item.container == C::SharedStash && item.sharedStashPage < pd2::affinity::FirstReservedPage)) &&
+	       item.runtimeId && item.quantity == 1 && item.code != Box && base.ordinary &&
+	       Stash.Contains(item.x, item.y, base) && x - uint32_t(item.x) < uint32_t(base.width) &&
+	       y - uint32_t(item.y) < uint32_t(base.height) && guest_stash::Ordinary(item.container, item.code, 0);
+}
+
+struct Identity {
+	uint32_t id, code, classId, seed, itemSeed;
+	items::Quality quality;
+	int32_t quantity;
+	bool operator==(const Identity&) const = default;
+};
+constexpr Identity Identify(const items::ItemInfo& item) noexcept {
+	return {item.runtimeId, item.code, item.classId, item.generationSeed, item.itemSeed, item.quality, item.quantity};
+}
+
+// Copy identities only. Enumeration order may change, but every occupied cell
+// except the one moving item must survive the stock withdrawal unchanged.
 struct Snapshot {
-	std::array<uint32_t, 100 + 80 + 16> cells {};
+	std::array<Identity, Cube.End()> cells {};
 	items::ItemInfo target {};
 	unsigned boxes = 0;
 	bool invalid = false;
@@ -31,30 +72,48 @@ struct Snapshot {
 		const bool stored = item.container == source.container &&
 		    (source.container != C::SharedStash || item.sharedStashPage == source.sharedStashPage);
 		if (item.runtimeId == source.runtimeId) {
-			if (target.runtimeId || (!stored && !backpack && !cube) || item.code != source.code ||
-			    item.quantity != 1 || item.generationSeed != source.generationSeed || item.quality != source.quality ||
+			if (target.runtimeId || (!stored && !backpack) || Identify(item) != Identify(source) ||
 			    (stored && (item.x != source.x || item.y != source.y))) invalid = true;
 			target = item;
 		}
 		if (!backpack && !cube && !stored) return;
 		if (backpack && item.code == Box) ++boxes;
-		if (!item.runtimeId || item.x < 0 || item.y < 0 || item.x >= (cube ? 4 : 10) ||
-		    item.y >= (cube ? 4 : backpack ? 8 : 10)) {
+		const auto grid = cube ? Cube : backpack ? Pack : Stash;
+		const auto base = Lookup(item.code);
+		if (!item.runtimeId || !grid.Contains(item.x, item.y, base) || (cube && item.code == Box)) {
 			invalid = true;
 			return;
 		}
-		auto& id = cells[(cube ? 180 : backpack ? 100 : 0) + item.y * (cube ? 4 : 10) + item.x];
-		if (id) invalid = true;
-		id = item.runtimeId;
+		for (int y = item.y; y < item.y + base.height; ++y) {
+			for (int x = item.x; x < item.x + base.width; ++x) {
+				auto& slot = cells[grid.Index(x, y)];
+				if (slot.id) invalid = true;
+				slot = Identify(item);
+			}
+		}
+	}
+
+	bool Fits(Grid grid, Base base) const noexcept {
+		for (int y = 0; y <= grid.height - base.height; ++y) {
+			for (int x = 0; x <= grid.width - base.width; ++x) {
+				bool free = true;
+				for (int j = 0; j < base.height && free; ++j)
+					for (int i = 0; i < base.width; ++i)
+						if (cells[grid.Index(x + i, y + j)].id) free = false;
+				if (free) return true;
+			}
+		}
+		return false;
 	}
 
 	bool Ready(const items::ItemInfo& source) noexcept {
 		if (invalid || boxes != 1 || !target.runtimeId) return false;
-		// Compare all other items across the transition, including the carried Cube.
-		if (target.container == source.container) cells[target.y * 10 + target.x] = 0;
-		else if (target.container == C::Inventory) cells[100 + target.y * 10 + target.x] = 0;
-		else return false;
-		return true;
+		const auto grid = target.container == C::Inventory ? Pack : Stash;
+		const auto base = Lookup(source.code);
+		for (int y = 0; y < base.height; ++y)
+			for (int x = 0; x < base.width; ++x)
+				cells[grid.Index(target.x + x, target.y + y)] = {};
+		return Fits(Pack, base) && Fits(Cube, base);
 	}
 };
 

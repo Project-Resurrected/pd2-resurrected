@@ -30,6 +30,8 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 
 ## Multiplayer
 
+- `guest_item_grid.py` reads item footprints and withdrawal eligibility for the guest Cube shortcut at CMake configure time.
+
 - `lan_admission.py`: authenticates PD2R direct TCP/IP connections and forwards their byte streams.
 - `lan_progress.py`: exchanges committed, unranked progress for the relay's selected character.
 - `player_identity.py`: manages PD2R character UUIDs and verified save pairs.

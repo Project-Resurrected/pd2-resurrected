@@ -282,11 +282,12 @@ void Run(const Job& job, const binds::Request* guest = nullptr) noexcept {
 		// The host's panel and guest's selected tab cannot prove access to stored items.
 		D2RL::ItemHandle held {};
 		Find box {binds::Box, 0, 0};
-		if (!binds::Matches(*guest, find.info) ||
+		const int bottom = binds::BottomRow(find.info);
+		if (!binds::Matches(*guest, find.info) || bottom < 0 ||
 		    g_inventory->getCursorItem(g_context, job.player, &held) != D2RL::Inventory::Result::NotFound ||
 		    !Look(job.player, items::ContainerBit(items::ItemContainer::Inventory), &box) ||
 		    box.info.container != items::ItemContainer::Inventory ||
-		    (job.container == items::ItemContainer::Inventory && !inventory_lock::GuestRowAllowed(job.player, find.info.y))) return;
+		    (job.container == items::ItemContainer::Inventory && !inventory_lock::GuestRowAllowed(job.player, bottom))) return;
 	}
 	items::ExistingItemOperation ops[2] {};
 	uint32_t count = 1;
