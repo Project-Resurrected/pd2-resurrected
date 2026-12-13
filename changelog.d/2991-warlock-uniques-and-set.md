@@ -1,1 +1,0 @@
-- Give Dreadfang splash and trim Ars Al'Diablolos and Horazon set bonuses (#2991).

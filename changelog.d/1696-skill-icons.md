@@ -1,1 +1,0 @@
-- Added new skill icons for 20 player abilities in HD and Legacy graphics.

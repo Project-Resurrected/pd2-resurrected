@@ -1,1 +1,0 @@
-- Iskatu moves, attacks, casts, recoils and falls more naturally in HD and Legacy.

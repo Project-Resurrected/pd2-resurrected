@@ -22,7 +22,7 @@
 #define MODKIT_PLUGIN_NAME "core-ui"
 #endif
 #ifndef MODKIT_PLUGIN_VERSION
-#define MODKIT_PLUGIN_VERSION "0.5.0"
+#define MODKIT_PLUGIN_VERSION "0.6.0"
 #endif
 
 namespace {

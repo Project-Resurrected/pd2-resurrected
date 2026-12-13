@@ -1,1 +1,0 @@
-- Diablo Clone's portal now lands at the original PD2 fortress spawn.

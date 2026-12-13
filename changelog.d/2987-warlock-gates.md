@@ -1,1 +1,0 @@
-- Scale Warlock defenses, Bind Demon tiers, and Mirrored Blades with hard points (#2987).

@@ -1,1 +1,0 @@
-- King Leoric has new HD and Legacy art.

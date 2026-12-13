@@ -1,1 +1,0 @@
-- Iskatu has new original art in HD and Legacy: a dark blue scaled shaman beast.

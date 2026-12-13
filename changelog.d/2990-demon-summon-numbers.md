@@ -1,1 +1,0 @@
-- Boost Goatman damage, rebalance Tainted Fire Ball, and trim Blood Oath pet bonuses (#2990).

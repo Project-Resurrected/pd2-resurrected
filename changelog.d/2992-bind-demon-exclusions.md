@@ -1,1 +1,0 @@
-- Warlock Bind Demon can no longer bind bosses, boss-fight summons or event spawns (#2992).

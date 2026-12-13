@@ -1,1 +1,0 @@
-- Fix Flame Wave burn, grimoire affixes, Cleave, pet formulas, and Abyss cooldown (#2986).

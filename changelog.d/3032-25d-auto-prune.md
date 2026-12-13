@@ -1,1 +1,0 @@
-- The 2.5D cache now prunes itself in the background when the disk has under 150 GB free.

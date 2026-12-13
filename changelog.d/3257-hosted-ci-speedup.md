@@ -1,1 +1,0 @@
-- Speed up hosted PR checks with incremental portability scans and parallel builds.

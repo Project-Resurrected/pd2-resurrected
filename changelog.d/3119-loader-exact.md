@@ -1,1 +1,0 @@
-- PD2 Resurrected now supports D2RLoader 1.4.0-beta only; 1.4.1-beta is not supported.

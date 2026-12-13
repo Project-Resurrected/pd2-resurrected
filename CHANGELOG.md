@@ -2,6 +2,96 @@
 
 Player-facing changes, newest first. Entries follow PD2 unless noted. Until multiplayer, a build may break characters (ADR 0003).
 
+### 0.6.0-alpha (2026-12-12)
+
+- Added new skill icons for 20 player abilities in HD and Legacy graphics.
+
+#### New
+
+- Characters at levels 20 to 24 now get PD2's experience for killing higher-level monsters. (#2026)
+
+#### Fixes
+
+- Fix a client assertion when Mind Blast stacks begin or expire. (#2851)
+- Keep prime evils immune to Slow during chained hits (#2882).
+- Startup no longer logs a missing hellcaves_palette.ds1 resource.
+- Correct the Warlock rebalance proposal to the static decode of D2R's Warlock functions (#2983).
+- Documents how the Warlock's skills work inside the game, as groundwork for its rebalance (#2984).
+- Document Warlock runtime checks for Echoing Strike, hexes, demons, and sigils.
+- Document targeted Warlock checks for Echoing Strike damage and Bind Demon targets.
+- Fix Flame Wave burn, grimoire affixes, Cleave, pet formulas, and Abyss cooldown (#2986).
+- Scale Warlock defenses, Bind Demon tiers, and Mirrored Blades with hard points (#2987).
+- Scale Lethargy and Death, set Rancor to 100%, and reduce Death's explosion (#2988).
+- Boost Goatman damage, rebalance Tainted Fire Ball, and trim Blood Oath pet bonuses (#2990).
+- Lower the upper damage brackets for Tainted Fire Ball (#2990).
+- Let grimoires roll Warlock charges and exclude throwing knives from tree affixes (#2991).
+- Raise Warlock mana per level to 9 and give higher-tier grimoires 3 sockets (#2991).
+- Give Dreadfang splash and trim Ars Al'Diablolos and Horazon set bonuses (#2991).
+- Warlock Bind Demon can no longer bind bosses, boss-fight summons or event spawns (#2992).
+- Allow Bind Demon to bind eligible PD2-only demons, including map Goatmen (#3013).
+- Keep stock D2R bound-demon values and use them for added demon types (#3022).
+- The 2.5D cache now prunes itself in the background when the disk has under 150 GB free.
+- Fix an assertion when a map Fallen Shaman finds a corpse it cannot resurrect. (#3053)
+- Iskatu has new original art in HD and Legacy: a dark blue scaled shaman beast.
+- Esc > Loot Filter now opens Pyre Loot Filter for Classic and Expansion characters too.
+- Zhar's HD spells now show Barrage bolts, Strike fireballs, lightning rings and blue meteors.
+- Show the active Pyre Loot Filter profile when reopening the panel with a controller. (#3115)
+- King Leoric has new HD and Legacy art.
+- Art tools now use the toolkit's AssetKit (renamed from HDKit); the toolkit pin moves up.
+- PD2 Resurrected now supports D2RLoader 1.4.0-beta only; 1.4.1-beta is not supported.
+- Map item tooltips show the immunities of the native maps' monsters and bosses, all six damage types.
+- Crushing blow takes a thirtieth of a map boss's life, as in PD2 (#3131).
+- Fix skill description assertions when inspecting items with melee splash. (#3156)
+- Fix Blood Warp's missing legacy overlay sprite by using the Teleport effect. (#3202)
+- Socketing a held gem or rune stack no longer ends the game; it splits, then sockets one (#3239, thanks @RuffDood)
+- Tier 4 dungeon barriers now open when their boss dies. (#533)
+
+#### Bug Fixes
+
+- The Ashen Plains boss and the dark Djinn boss no longer crash the game when they cast their bolt (#3132, thanks @RuffDood)
+- Hovering Shadow Master or Shadow Warrior no longer crashes the game.
+- Fists of Fire's meteor, its charge burst, and Claws of Thunder's charge-3 bolts no longer crash the game.
+- Assassin charge-ups gain, lose and apply charges on their hit as in PD2. (#3143)
+
+#### Skills
+
+- Blaze gives Phasing while active, as in PD2 Season 14: walk through monsters (#3144).
+- Hovering golems, bone walls, Valkyrie and other summon skills no longer risks a game crash.
+- Lucion has new HD and Legacy art: winged, three-tailed, in charcoal, bone and tarnished gold.
+- Lucion's Veiled Portal now shows the black portal effect in HD graphics.
+- King Leoric summons skeletons again, with his new art.
+
+#### Fixed
+
+- Fortified map monsters now drop keys twice as often, as in PD2. (#3176)
+- Restore Pure Demonic Essence rolls to eligible native map bosses. (#3178)
+- Diablo Clone's portal now lands at the original PD2 fortress spawn.
+- Zhar the Mad has new HD and Legacy art: robed spellweaver with a violet crystal staff. (#3188)
+- Lucion's dash plays its run animation again in HD.
+- Restored the ring of fire from Sharptooth's Armageddon impacts. (#3227)
+- Fix Raise Skeleton and Decoy tooltip assertions while preserving their damage lines (#3241).
+- Updated the toolkit used to build the mod (#3242).
+- Run upstream parity and stock data checks without installing either game. (#3244)
+- Simplified data checks and fixed two optional 2.5D build checks. (#3245)
+- Replaced stale game checks with live observations and automated data checks.
+- Add GitHub-hosted parity and unit checks for pull requests, including external forks.
+- Pull requests now use GitHub-hosted parity and unit checks, including contributions from forks.
+- Verify hosted pull request checks and prepare the release check cutover.
+- Speed up hosted PR checks with incremental portability scans and parallel builds.
+- The Warlord of Blood wears new black and gold armour in HD and Legacy.
+- Rathma's bone form and clone now share a new HD model, blue flames and Legacy sprites.
+- Na-Krul now has original artwork and animations in both HD and Legacy.
+- The Cistern Bloater now has its own green, ribbed body in HD and Legacy graphics.
+- The Writhing Deceiver now has original HD and Legacy art in the Imperial Palace.
+- Iskatu moves, attacks, casts, recoils and falls more naturally in HD and Legacy.
+- Zhar the Mad now falls forward in his death instead of folding inward like paper. (#3269)
+- Rathma and his bone clone now leave spectral blue flames that match their aura in HD.
+- Fixed black gaps in the HD paving beside the ramp in Shadows of Westmarch.
+- Gave the Cistern Bloater heavier steps, clearer attack cues and a grounded death pose (#3282).
+- Lucion now shows his Nova waves and Punish warnings in both HD and Legacy.
+- Lucion's HD Nova waves now show clearer gaps between lightning bolts at both speeds.
+- The Rejuvenation Potion tooltip now shows that it restores 35% of life and mana.
+
 ### 0.5.0-alpha (2026-12-08)
 
 

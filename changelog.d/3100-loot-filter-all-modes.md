@@ -1,1 +1,0 @@
-- Esc > Loot Filter now opens Pyre Loot Filter for Classic and Expansion characters too.

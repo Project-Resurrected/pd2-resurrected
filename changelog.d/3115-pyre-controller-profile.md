@@ -1,1 +1,0 @@
-- Show the active Pyre Loot Filter profile when reopening the panel with a controller. (#3115)

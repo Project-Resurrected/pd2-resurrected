@@ -1,1 +1,0 @@
-- Pull requests now use GitHub-hosted parity and unit checks, including contributions from forks.

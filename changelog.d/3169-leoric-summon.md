@@ -1,1 +1,0 @@
-- King Leoric summons skeletons again, with his new art.

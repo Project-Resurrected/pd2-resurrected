@@ -1,1 +1,0 @@
-- The Warlord of Blood wears new black and gold armour in HD and Legacy.

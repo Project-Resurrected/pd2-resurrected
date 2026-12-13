@@ -1,1 +1,0 @@
-- The Rejuvenation Potion tooltip now shows that it restores 35% of life and mana.

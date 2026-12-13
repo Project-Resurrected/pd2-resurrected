@@ -1,1 +1,0 @@
-- Zhar the Mad has new HD and Legacy art: robed spellweaver with a violet crystal staff. (#3188)

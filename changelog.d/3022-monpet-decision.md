@@ -1,1 +1,0 @@
-- Keep stock D2R bound-demon values and use them for added demon types (#3022).

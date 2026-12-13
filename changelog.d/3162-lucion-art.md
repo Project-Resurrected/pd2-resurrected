@@ -1,1 +1,0 @@
-- Lucion has new HD and Legacy art: winged, three-tailed, in charcoal, bone and tarnished gold.

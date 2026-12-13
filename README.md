@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/synpoox/pd2-resurrected/releases"><img alt="Release: alpha 0.5.0" src="https://img.shields.io/badge/release-alpha%200.5.0-B58A54?style=flat-square&amp;labelColor=252127"></a>
+  <a href="https://github.com/synpoox/pd2-resurrected/releases"><img alt="Release: alpha 0.6.0" src="https://img.shields.io/badge/release-alpha%200.6.0-B58A54?style=flat-square&amp;labelColor=252127"></a>
   <img alt="Co-op: TCP/IP" src="https://img.shields.io/badge/co--op-TCP%2FIP-8E4B43?style=flat-square&amp;labelColor=252127">
   <a href="https://d2rloader.net/"><img alt="D2RLoader 1.4.0-beta" src="https://img.shields.io/badge/D2RLoader-1.4.0--beta-68636E?style=flat-square&amp;labelColor=252127"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-B58A54?style=flat-square&amp;labelColor=252127"></a>

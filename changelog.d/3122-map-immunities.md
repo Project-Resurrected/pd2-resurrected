@@ -1,1 +1,0 @@
-- Map item tooltips show the immunities of the native maps' monsters and bosses, all six damage types.

@@ -1,1 +1,0 @@
-- Startup no longer logs a missing hellcaves_palette.ds1 resource.

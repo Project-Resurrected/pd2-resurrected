@@ -1,1 +1,0 @@
-- Hovering Shadow Master or Shadow Warrior no longer crashes the game.

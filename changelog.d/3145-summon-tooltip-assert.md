@@ -1,1 +1,0 @@
-- Hovering golems, bone walls, Valkyrie and other summon skills no longer risks a game crash.

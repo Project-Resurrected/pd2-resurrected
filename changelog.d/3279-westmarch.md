@@ -1,1 +1,0 @@
-- Fixed black gaps in the HD paving beside the ramp in Shadows of Westmarch.

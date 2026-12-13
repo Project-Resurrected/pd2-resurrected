@@ -1,1 +1,0 @@
-- Gave the Cistern Bloater heavier steps, clearer attack cues and a grounded death pose (#3282).

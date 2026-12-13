@@ -1,1 +1,0 @@
-- Fists of Fire's meteor, its charge burst, and Claws of Thunder's charge-3 bolts no longer crash the game.

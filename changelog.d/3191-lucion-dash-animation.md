@@ -1,1 +1,0 @@
-- Lucion's dash plays its run animation again in HD.
