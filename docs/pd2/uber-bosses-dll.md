@@ -326,7 +326,21 @@ item level of the player's area. Each drop is capped: at most 3 Low items, and a
 1 and 2. Both TCs have 6 picks and no NoDrop, so a chest gives up to 5, 6 or 7 items. The chest opens on event 1 after its
 open frames. Any other chest goes to the original operate.
 
-Solo tier-2 kills also set trophy and season flags (`0x10380a10`, states 209-240). They are cut, like the `.kills` counters.
+In the installed S14 build, Diablo Clone, Rathma and Lucion handlers at RVAs `0x376440`, `0x3768b0`
+and `0x3765d0` check one entrant and tier 2. They set earned and visible bits 8, 16 and 256.
+RVA `0x380a80` maps them to PD2 states 209, 218 and 239 (PD2R 255, 264 and 285).
+The top-eight variants use separate bits. See [cosmetic auras](../player-persistence.md#cosmetic-auras).
+
+The classic overlays are red Extra\\AuraDefiance, blue AuraRathmaKiller and gray darkaura_grey.
+All three use 20 frames in a 94 by 118 box. The first two share over 99% mask overlap with AuraFanatic.
+For HD use the [full-set glow procedure](../research/hd/maxlevel-full-set-glow.md) with these RGB
+multipliers for mesh stream 11 and billboard stream A, retaining alpha.
+
+| Reward | Mesh | Billboard |
+|---|---|---|
+| Diablo Clone | 1.9, .32, .15 | 1.8, .32, .38 |
+| Rathma | .32, .91, 2.4 | .24, 1.12, 5.2 |
+| Lucion | .86, 1.09, 1.8 | .72, 1.12, 3.65 |
 
 ## 7. Key drop rule (`0x103799d0`)
 

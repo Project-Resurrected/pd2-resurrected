@@ -23,6 +23,8 @@ auto Start(const D2RL::PluginContext* context, const D2RL::ThreadService* thread
 void Stop() noexcept;
 void GameLeft() noexcept;
 void LocalReady(uint32_t unitId) noexcept;
+auto AuraIdentity() noexcept -> persistence::HomeIdentity;
+void RefreshAura() noexcept;
 auto IsReplicaSession() noexcept -> bool;
 auto RequestReplicaBinding(const D2RL::PluginContext* context) noexcept -> bool;
 void ReceiveReplicaBinding(const lan::TimeBinding& binding) noexcept;

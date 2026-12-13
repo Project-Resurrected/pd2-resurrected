@@ -2,6 +2,17 @@
 
 PD2 Resurrected creates a SQLite database named **pd2r-player.sqlite3** in the active mod's save directory under Windows Saved Games. The mod's savepath selects the profile. SQLite ships in core-rules.dll.
 
+## Cosmetic auras
+
+Use **/aura** to list your rewards. **/aura dclone**, **/aura rathma** and **/aura lucion** select one
+boss aura for the current character. **/aura default** restores the level 99 glow, or no cosmetic aura
+below level 99. The choice survives game changes and respawns. Gameplay auras and portal choices are independent.
+
+One solo Tier 2 kill unlocks that boss across Hardcore and Softcore in this save directory.
+Existing solo and Tier 2 counters must agree for the same boss, character and session.
+Guest progress counts on the guest's profile after replication. Move to verify the character on a TCP/IP join.
+Schema 6 adds only the character's selection. Launch the updated mod once before using the updated catalog tools.
+
 ## Managed characters
 
 Launch the mod once to initialize the database. Close the game before changing the catalog or publishing a save pair. Use Python 3.11 or later on Windows with **tools/player_identity.py**, passing the active save directory as the first argument.

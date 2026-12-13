@@ -21,7 +21,10 @@ constexpr const char* Migrations[] = {
     PlayerIdentityMigration,
     LanProgressMigration,
     CharacterTimeMigration,
-    AccountStatsMigration
+    AccountStatsMigration,
+    "CREATE TABLE cosmetic_aura (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (0,4,6,8)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
 };
 constexpr int SchemaVersion = static_cast<int>(std::size(Migrations));
 
@@ -278,6 +281,34 @@ public:
 			sqlite3_clear_bindings(total.get());
 		}
 		return transaction.Commit() ? LanWriteResult::Committed : failure();
+	}
+
+	auto ReadAura(CharacterKey key) noexcept -> std::optional<AuraChoice> override {
+		// Offline file keys and this profile's UUID share rewards, including retired characters.
+		// Require the corresponding solo total in the same session. Never combine partial records.
+		auto stmt = Prepare(db_.get(),
+		    "SELECT coalesce((SELECT choice FROM cosmetic_aura WHERE account_id=?1 AND character_id=?2),0),"
+		    "coalesce(sum(DISTINCT (1 << t.counter)),0) FROM lan_progress t "
+		    "JOIN lan_progress s USING(profile_id,character_id,session) "
+		    "WHERE t.counter IN (4,6,8) AND s.counter=t.counter-1 AND s.amount>=t.amount "
+		    "AND (t.profile_id='local' OR t.profile_id=(SELECT id FROM identity_profile WHERE slot=1))");
+		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character) ||
+		    sqlite3_step(stmt.get()) != SQLITE_ROW) return std::nullopt;
+		AuraChoice aura {sqlite3_column_int(stmt.get(), 0), sqlite3_column_int(stmt.get(), 1)};
+		if (!aura.Allows(aura.selected)) aura.selected = 0;
+		return aura;
+	}
+
+	auto WriteAura(CharacterKey key, int choice) noexcept -> bool override {
+		Transaction transaction(db_.get());
+		if (!transaction || !Current(db_.get())) return false;
+		const auto aura = ReadAura(key);
+		if (!aura || !aura->Allows(choice)) return false;
+		auto stmt = Prepare(db_.get(), "INSERT INTO cosmetic_aura VALUES(?1,?2,?3) "
+		    "ON CONFLICT(account_id,character_id) DO UPDATE SET choice=excluded.choice");
+		return stmt && Bind(stmt.get(), 1, key.account) && Bind(stmt.get(), 2, key.character) &&
+		       sqlite3_bind_int(stmt.get(), 3, choice) == SQLITE_OK && sqlite3_step(stmt.get()) == SQLITE_DONE &&
+		       transaction.Commit();
 	}
 
 	auto ReadHome(CharacterKey key) noexcept -> std::optional<int> override {

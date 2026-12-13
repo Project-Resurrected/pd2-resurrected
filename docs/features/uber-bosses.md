@@ -21,8 +21,8 @@ Out:
 - PD2's Uber Ancients (`uba`, level 168) is cut. D2R has its own Uber Ancients, which stays.
 - D2R's organ portal opens Uber Tristram at level 136. The PD2 `ubtm` key is retired (#1585). D2R's keys and
   mini-uber levels 133-135 remain available. The PD2 Diablo Clone encounter replaces D2R's world event.
-- The season trophies and "of Clout" uniques wait for beta run 2, since they reward a league. The uber bosses'
-  `.kills` counters are cut, as the map counters were.
+- The season trophies and "of Clout" uniques wait for beta run 2, since they reward a league. See the [solo Tier 2 aura rewards](../player-persistence.md#cosmetic-auras)
+  and [kill counters](../player-persistence.md#character-combat-statistics).
 
 ## Decisions
 

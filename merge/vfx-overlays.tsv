@@ -10,7 +10,7 @@ vengeance_hit	hit_holyfire
 # [CurseEffectGreen]
 poison_weakness	curselowerresist
 # [AuraDefiance]
-dclone_aura	aura_defiance_front
+dclone_aura	aura_fanatic	hd/vfx/particles/overlays/paladin/dclone_aura/dclone_aura.particles
 # Green variant of the native HD full-set glow (#2082)
 maxlevel_aura	aura_fanatic	hd/vfx/particles/overlays/paladin/maxlevel_aura/maxlevel_aura_green.particles
 # [AuraWhite]
@@ -19,7 +19,7 @@ dev_aura	aura_prayer_front
 aura_magicgoldfind	fanaticismfront
 # [GolemCast]
 MendelnEvent	cast_undead
-rathma_aura	convictionfront
+rathma_aura	aura_fanatic	hd/vfx/particles/overlays/paladin/rathma_aura/rathma_aura.particles
 # [Conversion]
 disable_tele	conversionaura
 # [AuraResistFire], [AuraResistCold]
@@ -45,5 +45,5 @@ rakanoth_steal_3	progressive_steal_3
 maxlevel_t8_aura	aura_prayer_front
 lucion_t8_aura	aura_prayer_back
 # [darkaura_grey], [aura_orange]
-lucion_aura	fetish_aura
+lucion_aura	aura_fanatic	hd/vfx/particles/overlays/paladin/lucion_aura/lucion_aura.particles
 holygrail_aura	aura_holyfire_front

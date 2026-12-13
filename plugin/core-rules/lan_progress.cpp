@@ -155,7 +155,8 @@ void OnMonsterDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterDe
 		if (entries && *entries == 1) {
 			add(category);
 			const auto* tier = GameCounter(host.game, 0x55425254);  // UBRT
-			if (tier && *tier == 2) add(static_cast<LanCounter>(static_cast<int>(category) + 1));
+			const auto trophy = combat::SoloTier2(category, *entries, tier ? *tier : -1);
+			if (trophy != LanCounter{}) add(trophy);
 		}
 	} else if (category != LanCounter{}) {
 		add(category);

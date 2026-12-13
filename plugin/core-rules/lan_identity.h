@@ -34,6 +34,8 @@ auto BeforeSave(d2r::Game* game, void* client, const Digest* digest, Ticket& tic
 auto AfterSave(d2r::Game* game, void* client, d2r::Unit* player, const Ticket& ticket,
                persistence::HomeIdentity& identity) noexcept -> bool;
 auto TicketActive(const Ticket& ticket) noexcept -> bool;
+auto GuestAura(d2r::Unit* unit) noexcept -> int;
+void SetGuestAura(const Ticket& ticket, int choice) noexcept;
 auto StillBound(d2r::Game* game, void* client, d2r::Unit* player, const Ticket& ticket) noexcept -> bool;
 void RequestChat(const D2RL::PluginContext* context, uint64_t channel, uint64_t peer,
                  const char* text, uint32_t size) noexcept;

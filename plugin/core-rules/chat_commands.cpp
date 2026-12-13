@@ -1,11 +1,13 @@
 #include "chat_commands.h"
 #include "part_registry.h"
 #include "combat_stats.h"
+#include "cosmetic_aura.h"
 
 #include "character_time.h"
 #include "character_time_reply.h"
 
 #include "host_game.h"
+#include "log.h"
 #include "lan_identity.h"
 #include "lan_progress.h"
 #include "player_persistence.h"
@@ -309,6 +311,12 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 			continue;
 		}
 		if (!command.local) {
+			if (command.size == sizeof("aura-display 0") && std::strncmp(command.text, "aura-display ", 13) == 0) {
+				const int choice = command.text[13] - '0';
+				if (choice == 0 || choice == 4 || choice == 6 || choice == 8)
+					lan::SetGuestAura(command.ticket, choice);
+				continue;
+			}
 			using namespace pd2::combat;
 			if (command.size == EnvelopeSize && std::memcmp(command.text, DisplayPrefix, sizeof(DisplayPrefix)-1) == 0) {
 				Display report;
@@ -414,6 +422,11 @@ void ReadStatRequests(const D2RL::PluginContext* context) noexcept {
 }
 
 void OnWritten(const store::HomeWrite& write, bool committed) noexcept {
+	if (write.aura >= 0) {
+		if (committed) characterTime::RefreshAura();
+		else plog::Warn("Could not save cosmetic aura");
+		return;
+	}
 	bool queued = false;
 	for (;;) {
 		{
@@ -505,6 +518,39 @@ void OnCommand(const D2RL::PluginContext* context, const char* args, void* userD
 			g_chat->reply(context, "The host did not answer: PD2 Resurrected's core rules are not connected.");
 		}
 	}
+}
+
+void OnAura(const D2RL::PluginContext* context, const char* args, void*) noexcept {
+	const auto identity = characterTime::AuraIdentity();
+	if (!identity.key[0]) {
+		characterTime::RequestReplicaBinding(context);
+		g_chat->reply(context, "Move to verify your character, then retry /aura.");
+		return;
+	}
+	const auto aura = store::ReadAura(identity.View());
+	if (!aura) {
+		g_chat->reply(context, "Cosmetic auras are unavailable.");
+		return;
+	}
+	if (!args || !*args) {
+		g_chat->reply(context, "/aura default restores the level 99 aura at level 99.");
+		for (auto boss : pd2::aura::Bosses) {
+			char line[64];
+			std::snprintf(line, sizeof(line), "/aura %s (%s)", boss.name,
+			    aura->selected == boss.choice ? "selected" : aura->Allows(boss.choice) ? "unlocked" : "locked");
+			g_chat->reply(context, line);
+		}
+		return;
+	}
+	store::HomeWrite write {};
+	write.identity = identity;
+	if (_stricmp(args, "default") == 0) write.aura = 0;
+	for (auto boss : pd2::aura::Bosses)
+		if (_stricmp(args, boss.name) == 0) write.aura = boss.choice;
+	if (write.aura < 0) g_chat->reply(context, "Use /aura default, dclone, rathma or lucion.");
+	else if (!aura->Allows(write.aura)) g_chat->reply(context, "Locked. Defeat this boss solo on Tier 2.");
+	else if (!store::QueueHomeWrite(write)) g_chat->reply(context, "Could not save cosmetic aura.");
+	else g_chat->reply(context, "Saving cosmetic aura.");
 }
 
 void OnCombatCommand(const D2RL::PluginContext* context, const char* args, void* tag) noexcept {
@@ -625,6 +671,8 @@ auto InstallChatCommands(const D2RL::PluginContext* context, char* report, size_
 	                         D2RL::ChatCommands::Result::Success;
 	const bool age = g_timeAvailable && chatAvailable && g_chat->registerCommand(context, Age, OnTimeCommand, nullptr) ==
 	                       D2RL::ChatCommands::Result::Success;
+	const bool aura = g_timeAvailable && chatAvailable &&
+	    g_chat->registerCommand(context, "aura", OnAura, nullptr) == D2RL::ChatCommands::Result::Success;
 	static char verbs[][13] = {"kills", "deaths", "allstats", "accountstats"};
 	bool combat = g_timeAvailable && chatAvailable;
 	if (combat) {
@@ -633,9 +681,9 @@ auto InstallChatCommands(const D2RL::PluginContext* context, char* report, size_
 			combat &= result == D2RL::ChatCommands::Result::Success;
 		}
 	}
-	std::snprintf(report, reportSize, "/noexp %s, /set-home %s, /played %s, /age %s, host dispatch %s, persistence %s, clock %s, combat stats %s",
+	std::snprintf(report, reportSize, "/noexp %s, /set-home %s, /played %s, /age %s, host dispatch %s, persistence %s, clock %s, combat stats %s, /aura %s",
 	              noExp ? "on" : "OFF", registered ? "on" : "OFF", played ? "on" : "OFF", age ? "on" : "OFF",
-	              host ? "on" : "OFF", writable ? "on" : "OFF", g_timeAvailable ? "on" : "OFF", combat ? "on" : "OFF");
+	              host ? "on" : "OFF", writable ? "on" : "OFF", g_timeAvailable ? "on" : "OFF", combat ? "on" : "OFF", aura ? "on" : "OFF");
 	return registered && host && writable ? 1 : 0;
 }
 

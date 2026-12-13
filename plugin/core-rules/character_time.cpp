@@ -1,6 +1,7 @@
 #include "character_time.h"
 
 #include "host_game.h"
+#include "cosmetic_aura.h"
 #include "log.h"
 #include "socket_rules.h"
 #include "chat_commands.h"
@@ -46,6 +47,8 @@ struct Local {
 
 std::mutex g_lock;
 Local g_local {};
+int g_aura = -1;
+uint64_t g_auraRevision = 0;
 std::array<Actor, 16> g_actors {};
 std::array<Actor, 64> g_finalTime {};
 bool g_finalOverflow = false;
@@ -128,6 +131,15 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 		} else if (!lan::ResolveProgressActor(game, unitId, write)) {
 			continue;
 		}
+		int selected = -1;
+		if (write.guest) {
+			selected = lan::GuestAura(unit);
+		} else {
+			std::lock_guard lock(g_lock);
+			if (g_local.session == write.session) selected = g_aura;
+		}
+		if (selected >= 0 && d2r::At<int>(client, d2r::rva::ClientState) == d2r::rva::ClientInGame)
+			aura::Apply(game, unit, selected);
 		nativeClients[count++] = client;
 	}
 	std::lock_guard lock(g_lock);
@@ -162,6 +174,28 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 		Save(*actor, now);
 		++actor;
 	}
+}
+
+// Read once after identity verification or a committed choice. Only the game thread touches units.
+void LoadAura(const D2RL::PluginContext* context) noexcept {
+	uint64_t revision;
+	{
+		std::lock_guard lock(g_lock);
+		if (!g_ready || g_aura >= 0) return;
+		revision = g_auraRevision;
+	}
+	const auto identity = AuraIdentity();
+	if (!identity.key[0]) return;
+	const auto choice = store::ReadAura(identity.View());
+	if (!choice) return;
+	std::lock_guard lock(g_lock);
+	if (!g_ready || revision != g_auraRevision) return;
+	if (!g_local.game) {
+		char display[] = "aura-display 0";
+		display[sizeof(display)-2] += static_cast<char>(choice->selected);
+		if (!SendChatCommandToHost(context, display, sizeof(display))) return;
+	}
+	g_aura = choice->selected;
 }
 
 void VerifyReplicaBinding() noexcept {
@@ -226,6 +260,7 @@ auto Start(const D2RL::PluginContext* context, const D2RL::ThreadService* thread
 				if (stop.stop_requested()) break;
 				DrainFinalTime();
 				VerifyReplicaBinding();
+				LoadAura(context);
 				read(context);
 				std::lock_guard lock(g_lock);
 				if (!g_enabled || !g_ready || !g_local.game || g_sampleQueued) continue;
@@ -251,6 +286,8 @@ void GameLeft() noexcept {
 		actor = {};
 	}
 	g_ready = false;
+	g_aura = -1;
+	++g_auraRevision;
 	g_sampleQueued = false;
 	g_replica = {};
 	g_replicaMode = {};
@@ -316,6 +353,18 @@ void LocalReady(uint32_t unitId) noexcept {
 	if (!g_ready || g_readyUnit != unitId || g_local.game) return;
 	std::memcpy(g_replicaName, name, sizeof(name));
 	std::snprintf(g_replicaNonce, sizeof(g_replicaNonce), "%016llx", static_cast<unsigned long long>(nonce));
+}
+
+auto AuraIdentity() noexcept -> store::HomeIdentity {
+	std::lock_guard lock(g_lock);
+	if (!g_ready || (g_local.game && g_local.unit != g_readyUnit)) return {};
+	return g_local.game ? g_local.identity : g_replica;
+}
+
+void RefreshAura() noexcept {
+	std::lock_guard lock(g_lock);
+	g_aura = -1;
+	++g_auraRevision;
 }
 
 auto IsReplicaSession() noexcept -> bool {

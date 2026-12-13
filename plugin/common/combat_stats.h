@@ -13,6 +13,17 @@ namespace pd2::combat {
 using persistence::LanCounter;
 using Totals = persistence::CombatTotals;
 
+constexpr auto SoloTier2(LanCounter boss, int entrants, int tier) noexcept -> LanCounter {
+	if (entrants != 1 || tier != 2) return {};
+	using enum LanCounter;
+	switch (boss) {
+	case DiabloClone: return DiabloCloneTier2;
+	case Rathma: return RathmaTier2;
+	case Lucion: return LucionTier2;
+	default: return {};
+	}
+}
+
 inline constexpr std::string_view KillTypes[] = {
     "all", "dclone", "rathma", "lucion", "ubers", "ancients", "maps", "dungeons", "bosses", "players",
 };

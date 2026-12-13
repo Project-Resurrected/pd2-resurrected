@@ -68,6 +68,7 @@ struct Admission {
 	uint32_t unitId {};
 	net::PeerHandle peer {};
 	D2RL::PlayerHandle peerPlayer = D2RL::InvalidPlayerHandle;
+	int aura = -1;
 };
 struct Request {
 	net::ChannelHandle channel;
@@ -407,7 +408,8 @@ void ResolvePeer(const D2RL::PluginContext* context, void* token) noexcept {
 			const bool time = std::strncmp(copy.text, TimeDisplayPrefix, sizeof(TimeDisplayPrefix) - 1) == 0;
 			const bool combat = copy.size == pd2::combat::EnvelopeSize &&
 			                    std::memcmp(copy.text, pd2::combat::DisplayPrefix, sizeof(pd2::combat::DisplayPrefix) - 1) == 0;
-			if (!time && !combat) break;
+			const bool aura = copy.size == sizeof("aura-display 0") && std::strncmp(copy.text, "aura-display ", 13) == 0;
+			if (!time && !combat && !aura) break;
 			for (const auto& entry : g_admissions) {
 				if (!entry.retired && entry.unit && entry.peer == copy.peer && entry.peerPlayer == player) {
 					ticket = entry.grant.token;
@@ -720,6 +722,20 @@ auto TicketActive(const Ticket& ticket) noexcept -> bool {
 	return std::any_of(g_admissions.begin(), g_admissions.end(), [&](const Admission& entry) {
 		return entry.grant.token == ticket && entry.unit && !entry.retired;
 	});
+}
+
+// Cosmetic display only. A guest's profile remains on that guest, as for /accountstats.
+auto GuestAura(Unit* unit) noexcept -> int {
+	std::lock_guard lock(g_lock);
+	for (const auto& entry : g_admissions)
+		if (!entry.retired && entry.unit == unit) return entry.aura;
+	return -1;
+}
+
+void SetGuestAura(const Ticket& ticket, int choice) noexcept {
+	std::lock_guard lock(g_lock);
+	for (auto& entry : g_admissions)
+		if (!entry.retired && entry.grant.token == ticket) entry.aura = choice;
 }
 
 auto StillBound(Game* game, void* client, Unit* player, const Ticket& ticket) noexcept -> bool {
