@@ -88,10 +88,11 @@ auto Quantity(D2RL::ItemHandle) noexcept -> int32_t { return 100; }
 auto QuickWithdraw(D2RL::PlayerHandle, const items::ItemInfo&, int32_t, uint32_t) noexcept -> bool { return true; }
 auto Move(D2RL::PlayerHandle, D2RL::ItemHandle, const items::ItemDestination&) noexcept -> items::Result { return items::Result::Success; }
 auto Route(D2RL::PlayerHandle, items::ItemInfo, uint32_t) noexcept -> bool { return false; }
-void ResendCursor(D2RL::PlayerHandle, uint32_t) noexcept {}
+uint32_t refreshed = 0;
+void ResendCursor(D2RL::PlayerHandle, uint32_t id) noexcept { refreshed = id; }
 void StackNow(const D2RL::PluginContext*, void*) noexcept {}
 void Swap(D2RL::PlayerHandle, uint32_t) noexcept {}
-void Tidy(D2RL::PlayerHandle) noexcept {}
+void Tidy(D2RL::PlayerHandle, uint32_t, bool) noexcept {}
 void Withdraw(D2RL::PlayerHandle, const Noted& noted) noexcept { g_withdrawn += noted.runtimeId == BigId ? 1 : 0; }
 auto Listed(const NotedList& list, uint32_t runtimeId) noexcept -> bool {
 	for (uint32_t i = 0; i < list.count; ++i) {
@@ -116,9 +117,14 @@ int main() {
 	static constexpr D2RL::ItemService service {};
 	stash_affinity::detail::g_items = &service;
 	g_hasBig = true;
-	Check(!stash_affinity::RefuseGuestDeposit(Player, BigId, 0), "a matching backpack source passes");
-	Check(stash_affinity::RefuseGuestDeposit(Player, BigId, 1), "a stale backpack cell is refused");
-	Check(stash_affinity::RefuseGuestDeposit(Player, BigId + 1, 0), "an unknown source is refused");
+	Check(!stash_affinity::RefuseGuestDeposit(Player, BigId, 0, 0), "a matching backpack source passes");
+	Check(stash_affinity::RefuseGuestDeposit(Player, BigId, 1, 0), "a stale backpack cell is refused");
+	Check(stash_affinity::RefuseGuestDeposit(Player, BigId + 1, 0, 0), "an unknown source is refused");
+	for (uint32_t grid : {2u, 3u}) {
+		stash_affinity::detail::refreshed = 0;
+		Check(stash_affinity::RefuseGuestDeposit(Player, BigId, 0, grid) && stash_affinity::detail::refreshed == BigId,
+		      "non-backpack quick input refused and refreshed");
+	}
 	g_hasBig = false;
 
 	Ui("OpenPanel", stash_tabs::Panel);

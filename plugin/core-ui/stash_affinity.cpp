@@ -74,11 +74,15 @@ auto ViewPage() noexcept -> uint32_t {
 	return g_viewPage.load();
 }
 
-auto RefuseGuestDeposit(D2RL::PlayerHandle player, uint32_t id, uint32_t cell) noexcept -> bool {
+auto RefuseGuestDeposit(D2RL::PlayerHandle player, uint32_t id, uint32_t cell, uint32_t grid) noexcept -> bool {
 	if (!g_inventory || !g_items || player == D2RL::InvalidPlayerHandle || !id) return true;
 	Find source {.id = id};
-	if (g_inventory->forEachInventoryItem(g_context, player, &InventoryOnly, FindStored, &source) !=
-	        D2RL::Inventory::Result::Success || source.info.runtimeId != id) return true;
+	if (grid != 0 || g_inventory->forEachInventoryItem(g_context, player, &InventoryOnly, FindStored, &source) !=
+	                     D2RL::Inventory::Result::Success || source.info.runtimeId != id) {
+		// Cube and belt moves bypass the backpack watch. Refresh at the real source.
+		ResendCursor(player, id);
+		return true;
+	}
 	const auto& item = source.info;
 	if (item.x == static_cast<int32_t>(cell & 0xffff) && item.y == static_cast<int32_t>(cell >> 16) &&
 	    aff::HomeOf(item.code).category != aff::Category::None) return false;

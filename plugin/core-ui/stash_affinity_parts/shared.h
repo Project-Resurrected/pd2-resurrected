@@ -138,6 +138,7 @@ auto SetQuantity(D2RL::PlayerHandle player, D2RL::ItemHandle item, int32_t count
 auto MapRefusal(const items::ItemInfo& a, const items::ItemInfo& b, uint32_t stackPage, bool inView, bool shown) noexcept -> const char*;
 auto Merge(D2RL::PlayerHandle player, items::ItemInfo& item, items::ItemInfo& stack, bool topUp = false) noexcept -> items::Result;
 auto FindStored(const D2RL::PluginContext*, const items::ItemInfo* item, void* user) noexcept -> D2RL::Inventory::IterationAction;
+void PublishHeld(D2RL::PlayerHandle player) noexcept;
 void ResendCursor(D2RL::PlayerHandle player, uint32_t cursorId) noexcept;
 void StackNow(const D2RL::PluginContext*, void* user) noexcept;
 void SyncReserved(const items::ItemInfo& item) noexcept;
@@ -148,7 +149,7 @@ auto CutToStorage(D2RL::PlayerHandle player, const items::ItemInfo& item, int32_
 void Withdraw(D2RL::PlayerHandle player, const Noted& noted) noexcept;
 auto Listed(const NotedList& list, uint32_t runtimeId) noexcept -> bool;
 void Swap(D2RL::PlayerHandle player, uint32_t want) noexcept;
-void Tidy(D2RL::PlayerHandle player) noexcept;
+void Tidy(D2RL::PlayerHandle player, uint32_t base, bool guest) noexcept;
 void OnHostMessage(const D2RL::PluginContext*, net::ChannelHandle, net::PeerHandle peer, uint16_t id, const void* data,
                    uint32_t size, void*) noexcept;
 void OnClientMessage(const D2RL::PluginContext*, net::ChannelHandle, uint16_t, const void*, uint32_t, void*) noexcept;

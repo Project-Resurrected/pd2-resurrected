@@ -53,6 +53,12 @@ auto StackAllowed(const items::ItemInfo& a, const items::ItemInfo& b) noexcept -
 	return !pd2::mapstack::IsMapCode(a.code) || MapStatsRefusal(a, b, same) == nullptr;
 }
 
+auto HandStackAllowed(const items::ItemInfo& item, const items::ItemInfo& on, uint32_t page, uint32_t base) noexcept -> bool {
+	return on.container == C::SharedStash && on.sharedStashPage == page && aff::Stacks(item.code) &&
+	       aff::Normal(item.code) == aff::Normal(on.code) &&
+	       aff::AtHome(aff::HomeOf(on.code), on.code, base, true, page, on.x, on.y) && StackAllowed(item, on);
+}
+
 // Into the same currency's stack on its cell; Conflict when the sum passes a stack. editItem and destroyItem refuse a
 // shared-stash item on this loader (Unsupported, Slot2), so both go to the inventory, the counts are read there, the
 // stack takes the sum, the incoming item goes and the stack moves back onto its cell. A failed step puts things back;
@@ -66,9 +72,11 @@ auto Merge(D2RL::PlayerHandle player, items::ItemInfo& item, items::ItemInfo& st
 	const uint32_t page = stack.sharedStashPage;
 	const int32_t x = stack.x, y = stack.y;
 	const int32_t MaxStack = aff::StackCap(stack.code);  // 255, or 50 for a map (#1763)
-	// an unread count (0) is left to the read after the move below
-	if (const int32_t was = Quantity(stack.handle), more = Quantity(item.handle);
-	    was > 0 && more > 0 && (topUp ? aff::ToppedUp(was, more, MaxStack).stack : aff::MergedCount(was, more, MaxStack)) == 0) {
+	const int32_t was = Quantity(stack.handle), more = Quantity(item.handle);
+	// Some shared items only expose their count after the take. Require a
+	// valid second read and agreement with any known count before editing.
+	if (was > MaxStack || more > MaxStack) return items::Result::Unsupported;
+	if (was > 0 && more > 0 && (topUp ? aff::ToppedUp(was, more, MaxStack).stack : aff::MergedCount(was, more, MaxStack)) == 0) {
 		return items::Result::Conflict;
 	}
 	if (const auto out = Move(player, stack.handle, bag); out != items::Result::Success) {
@@ -76,7 +84,6 @@ auto Merge(D2RL::PlayerHandle player, items::ItemInfo& item, items::ItemInfo& st
 	}
 	stack.container = C::Inventory;  // so the move back keeps the cell noted as this stack's
 	// The incoming item out first: with a full inventory the take fails before any quantity changed
-	const char* step = "take";
 	auto result = items::Result::Success;
 	if (item.container == C::SharedStash) {
 		if (result = Move(player, item.handle, bag); result == items::Result::Success) {
@@ -91,42 +98,46 @@ auto Merge(D2RL::PlayerHandle player, items::ItemInfo& item, items::ItemInfo& st
 	}
 	int32_t have = 0, add = 0, sum = 0, rest = 0;
 	if (result == items::Result::Success) {
-		step = "count";
 		have = Quantity(stack.handle);
 		add = Quantity(item.handle);
-		const aff::TopUp up = topUp ? aff::ToppedUp(have, add, MaxStack) : aff::TopUp {aff::MergedCount(have, add, MaxStack), 0};
-		sum = up.stack;
-		rest = up.rest;
-		if (sum == 0) {  // a full stack (Conflict) or an unread count (Unsupported): the edit would lose items
-			result = have < 1 || add < 1 ? items::Result::Unsupported : items::Result::Conflict;
+		if (have <= 0 || add <= 0 || have > MaxStack || add > MaxStack ||
+		    (was > 0 && have != was) || (more > 0 && add != more)) {
+			result = items::Result::Unsupported;
 		}
 	}
 	if (result == items::Result::Success) {
+		const aff::TopUp up = topUp ? aff::ToppedUp(have, add, MaxStack) : aff::TopUp {aff::MergedCount(have, add, MaxStack), 0};
+		sum = up.stack;
+		rest = up.rest;
+		if (sum == 0) result = items::Result::Conflict;
+	}
+	if (result == items::Result::Success) {
+		// Retry only an unconfirmed restore, never the merge or destroy.
+		const auto restore = [&](D2RL::ItemHandle handle, int32_t count) {
+			if (Quantity(handle) == count || SetQuantity(player, handle, count) == items::Result::Success) return;
+			if (Quantity(handle) != count && SetQuantity(player, handle, count) != items::Result::Success) {
+				plog::Error("affinity: %08x could not restore quantity %d", item.code, count);
+			}
+		};
 		// the loader misreports these items' quantity (#1628): SetQuantity trusts the stat, not the edit's result, before destroying
-		step = "edit";
 		if (result = SetQuantity(player, stack.handle, sum); result != items::Result::Success) {
-			SetQuantity(player, stack.handle, have);
+			restore(stack.handle, have);
 		}
 		if (result == items::Result::Success) {
 			if (rest > 0) {  // the rest stays on the cursor item, verified as the stack is
-				step = "rest";
 				if (result = SetQuantity(player, item.handle, rest); result != items::Result::Success) {
-					SetQuantity(player, item.handle, add);
+					restore(item.handle, add);
 				}
 			} else {
-				step = "destroy";
 				result = g_items->destroyItem(g_context, player, item.handle, items::SocketedItemPolicy::RejectIfNotEmpty);
 			}
-			if (result != items::Result::Success) {
-				// undo, so nothing is made from nothing
-				if (const auto undo = SetQuantity(player, stack.handle, have); undo != items::Result::Success) {
-					plog::Warn("affinity: %08x undo failed (result %u): the stack may hold %d with the item still there", item.code,
-					           static_cast<uint32_t>(undo), sum);
-				}
-			}
+			if (result != items::Result::Success) restore(stack.handle, have);
 		}
 	}
-	const auto back = MoveTo(player, stack, page, x, y);  // MoveTo notes the cell used again
+	// Retry only the return move. The source may already be gone.
+	if (MoveTo(player, stack, page, x, y) != items::Result::Success) {
+		MoveTo(player, stack, page, x, y);
+	}
 	if (result != items::Result::Success) {
 		return result;  // Route sends the incoming item back to the inventory
 	}
@@ -148,7 +159,8 @@ auto FindStored(const D2RL::PluginContext*, const items::ItemInfo* item, void* u
 }
 
 constexpr D2RL::Inventory::ItemFilter Carried {.structSize = D2RL::Inventory::ItemFilterSize,
-                                               .containerMask = items::ContainerBit(C::Inventory) | items::ContainerBit(C::Cube)};
+                                               .containerMask = items::ContainerBit(C::Inventory) | items::ContainerBit(C::Cube) |
+                                                                items::ContainerBit(C::Belt)};
 
 // The client's copy of the cursor item after a consumed 0x21 (#1762). Sending 0x21 marks it pending (0x1c6ac0, state
 // 0x36), and the client then ignores clicks with it (0x2c81d0 returns on 0x1c7360) until an item packet for it arrives
@@ -214,9 +226,7 @@ void StackNow(const D2RL::PluginContext*, void* user) noexcept {
 	}
 	const items::ItemInfo& on = stack.info;
 	const uint32_t page = g_viewPage.load();
-	if (on.container != C::SharedStash || on.sharedStashPage != page || !aff::Stacks(item.code) ||
-	    aff::Normal(item.code) != aff::Normal(on.code) ||
-	    !aff::AtHome(aff::HomeOf(on.code), on.code, g_want.load(), true, on.sharedStashPage, on.x, on.y) || !StackAllowed(item, on)) {
+	if (!HandStackAllowed(item, on, page, g_want.load())) {
 		plog::Info("affinity: hand stack of %08x onto %08x (page %u cell %d,%d): not its own stack on page %u, or maps that do not stack; it stays on the cursor",
 		           item.code, on.code, on.sharedStashPage, on.x, on.y, page);
 	} else if (Merge(player, item, stack.info, true) == items::Result::Success) {
@@ -234,8 +244,63 @@ void SyncReserved(const items::ItemInfo& item) noexcept {
 	}
 }
 
-// True when the item is home (or merged there); false when it went back to the inventory
-
 }  // namespace detail
+
+// Channel 1 owns this view. Resolve its player afresh on the command thread,
+// outside the network callback lock. Never use the host's open tab.
+static auto GuestView(D2RL::PlayerHandle player, uint32_t& base) noexcept -> uint32_t {
+	if (!g_network) return 0;
+	for (const Peer& peer : g_peers) {
+		const auto handle = peer.handle.load();
+		D2RL::PlayerHandle owner = D2RL::InvalidPlayerHandle;
+		if (handle == net::InvalidPeerHandle ||
+		    g_network->getPeerPlayer(g_context, g_channel, handle, &owner) != net::Result::Success || owner != player) continue;
+		std::lock_guard lock(g_peerLock);
+		if (peer.handle != handle || peer.reset || peer.seen != handle || !peer.open || peer.shown != peer.want) return 0;
+		base = peer.shown;
+		return peer.page;
+	}
+	return 0;
+}
+
+static auto Held(D2RL::PlayerHandle player) noexcept -> items::ItemInfo {
+	D2RL::ItemHandle handle {};
+	items::ItemInfo item {.structSize = items::ItemInfoSize};
+	if (g_inventory->getCursorItem(g_context, player, &handle) == D2RL::Inventory::Result::Success &&
+	    g_items->getItemInfo(g_context, handle, &item) == items::Result::Success) return item;
+	return {};
+}
+
+auto RefuseGuestPut(D2RL::PlayerHandle player, uint32_t cursor, uint32_t page, uint32_t cell) noexcept -> bool {
+	if (!g_inventory || !g_items || player == D2RL::InvalidPlayerHandle) return true;
+	const auto item = Held(player);
+	uint32_t base = 0;
+	if (cursor && item.runtimeId == cursor && GuestView(player, base) == page &&
+	    aff::AtHome(aff::HomeOf(item.code), item.code, base, true, page, cell & 0xffff, cell >> 16)) return false;
+	PublishHeld(player);
+	return true;
+}
+
+auto StackGuest(D2RL::PlayerHandle player, uint32_t cursor, uint32_t target, uint32_t cell) noexcept -> bool {
+	if (!g_inventory || !g_items || player == D2RL::InvalidPlayerHandle) return true;
+	Find stack {.id = target};
+	const bool found = target && g_inventory->forEachInventoryItem(g_context, player, &StashOnly, FindStored, &stack) ==
+	                                 D2RL::Inventory::Result::Success && stack.info.runtimeId == target;
+	auto& on = stack.info;
+	const auto reserved = [](uint32_t page) { return page == aff::MapsPage || page == aff::BossingPage; };
+	const bool ownTab = found && on.container == C::SharedStash && reserved(on.sharedStashPage);
+	uint32_t base = 0;
+	const auto page = GuestView(player, base);
+	if (!ownTab && !reserved(page)) return false;
+	auto item = Held(player);
+	if (ownTab && cursor && cursor != target && item.runtimeId == cursor && page == on.sharedStashPage &&
+	    on.x == static_cast<int32_t>(cell & 0xffff) && on.y == static_cast<int32_t>(cell >> 16) &&
+	    HandStackAllowed(item, on, page, base) && Merge(player, item, on, true) == items::Result::Success) {
+		++g_handStacked;
+	}
+	// Includes stale ids, a different cursor, full stacks and failed moves.
+	PublishHeld(player);
+	return true;
+}
 
 }  // namespace stash_affinity

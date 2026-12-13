@@ -8,12 +8,7 @@ namespace stash_tabs {
 auto HasPage(uint32_t) noexcept -> bool { return true; }
 }
 
-namespace stash_affinity {
-namespace detail {
-auto CutToStorage(D2RL::PlayerHandle, const items::ItemInfo&, int32_t, int32_t, C) noexcept -> items::Result { return items::Result::Conflict; }
-auto SplitHeld(D2RL::PlayerHandle, const items::ItemInfo&, int32_t, bool&) noexcept -> items::Result { return items::Result::Conflict; }
-}
-}
+#include "../core-ui/stash_affinity_parts/withdrawal.cpp"
 
 namespace {
 using namespace stash_affinity;
@@ -23,7 +18,8 @@ constexpr PlayerHandle Guest = 21;
 constexpr net::PeerHandle PeerId = 11;
 items::ItemInfo bag, home;
 int32_t incoming, stored;
-bool failReturn, wrong;
+bool failReturn, wrong, failDestroy, failBorrow, failRead, failRest, retryReturn, failUndo;
+uint32_t refreshed;
 uint32_t feedback;
 int failures;
 
@@ -35,6 +31,7 @@ void Check(bool ok, const char* name) {
 auto Each(const PluginContext* ctx, PlayerHandle player, const Inventory::ItemFilter* filter,
           Inventory::ItemCallback callback, void* user) noexcept -> Inventory::Result {
 	if (player == Guest) {
+		if (filter == &StashOnly && std::exchange(failRead, false)) return Inventory::Result::Unavailable;
 		for (const auto* item : {&bag, &home}) {
 			if (item->code && (filter->containerMask & items::ContainerBit(item->container))) callback(ctx, item, user);
 		}
@@ -47,7 +44,8 @@ auto Transfer(const PluginContext*, const items::ExistingItemTransaction* tx, it
 	const auto& op = tx->operations[0];
 	auto& item = op.item == 1 ? bag : home;
 	const auto& to = op.move.destination;
-	if (failReturn && op.item == 2 && to.container == C::SharedStash) return Result::Conflict;
+	if (failBorrow && to.container == C::Inventory) return Result::Conflict;
+	if (op.item == 2 && to.container == C::SharedStash && (failReturn || std::exchange(retryReturn, false))) return Result::Conflict;
 	item.container = to.container;
 	item.sharedStashPage = to.sharedStashPage;
 	item.x = static_cast<int32_t>(to.x);
@@ -113,10 +111,18 @@ auto GuestRowAllowed(D2RL::PlayerHandle player, int32_t row) noexcept -> bool {
 int main() {
 	InventoryService inventory {};
 	inventory.forEachInventoryItem = Each;
-	inventory.getCursorItem = [](const PluginContext*, PlayerHandle, ItemHandle*) noexcept { return Inventory::Result::NotFound; };
+	inventory.getCursorItem = [](const PluginContext*, PlayerHandle player, ItemHandle* item) noexcept {
+		if (player != Guest || !bag.code || bag.container != C::Cursor) return Inventory::Result::NotFound;
+		*item = bag.handle;
+		return Inventory::Result::Success;
+	};
 	g_inventory = &inventory;
 	ItemService service {};
 	service.executeExistingItemTransaction = Transfer;
+	service.getItemInfo = [](const PluginContext*, ItemHandle id, items::ItemInfo* info) noexcept {
+		*info = id == 1 ? bag : home;
+		return info->code ? Result::Success : Result::Conflict;
+	};
 	service.editNativeItem = [](const PluginContext*, ItemHandle id, items::NativeItemEditCallback cb, void* out) noexcept {
 		if (cb != ReadQuantity) return Result::Conflict;
 		*static_cast<int32_t*>(out) = id == 1 ? incoming : stored;
@@ -124,11 +130,15 @@ int main() {
 	};
 	service.editItem = [](const PluginContext*, PlayerHandle p, ItemHandle id, const items::ItemEdit* edit) noexcept {
 		wrong |= p != Guest;
+		if (id == 2 && edit->quantity == 200 && std::exchange(failUndo, false)) return Result::Conflict;
+		if (failRest && id == 1 && edit->quantity == 35) return Result::Conflict;
+		if (id == 1 && edit->quantity == static_cast<uint32_t>(incoming)) refreshed = bag.runtimeId;
 		(id == 1 ? incoming : stored) = static_cast<int32_t>(edit->quantity);
 		return Result::Success;
 	};
 	service.destroyItem = [](const PluginContext*, PlayerHandle p, ItemHandle id, items::SocketedItemPolicy) noexcept {
 		wrong |= p != Guest || id != 1;
+		if (failDestroy) return Result::Conflict;
 		incoming = 0;
 		bag.code = 0;
 		return Result::Success;
@@ -201,6 +211,75 @@ int main() {
 	SendTabOpen(false);
 	UpdatePeers(1);
 	Check(!feedback && stored == 200 && incoming == 50 && bag.container == C::Inventory, "stale cell, ID, lock and close refuse");
+	for (auto code : {aff::Code("irra"), aff::Code("dcbl")}) {
+		g_viewPage = aff::HomeOf(code).page;
+		SendTabOpen(true);
+		for (int32_t was : {200, 240, 255}) {
+			Prepare(code, was);
+			bag.container = C::Cursor;
+			const auto cell = static_cast<uint32_t>(home.y << 16 | home.x);
+			refreshed = 0;
+			Check(StackGuest(Guest, 1, 2, cell) && stored == (was == 200 ? 250 : 255) && stored + incoming == was + 50 &&
+			      home.container == C::SharedStash && (!incoming || (bag.container == C::Cursor && refreshed == 1)),
+			      "whole, partial and full hand drops conserve quantity and redraw the remainder");
+		}
+	}
+	g_viewPage = aff::MapsPage;
+	SendTabOpen(true);
+	Prepare(aff::Code("irra"), 200);
+	bag.container = C::Cursor;
+	const auto cell = static_cast<uint32_t>(home.y << 16 | home.x);
+	Check(!RefuseGuestPut(Guest, 1, aff::MapsPage, cell) && RefuseGuestPut(Guest, 1, aff::BossingPage, cell),
+	      "shared placement checks sender view");
+	const auto refused = [&](const char* reason, uint32_t target, uint32_t at) {
+		refreshed = 0;
+		Check(StackGuest(Guest, 1, target, at) && stored == 200 && incoming == 50 && refreshed == bag.runtimeId &&
+		      home.container == C::SharedStash && bag.container == C::Cursor, reason);
+	};
+	refused("stale cell", 2, cell + 1);
+	refused("missing target", 9, cell);
+	bag.runtimeId = 8;
+	refused("busy cursor is republished", 2, cell);
+	bag.runtimeId = 1;
+	bag.code = aff::Code("dcbl");
+	refused("reused id with different code", 2, cell);
+	bag.code = home.code;
+	failRead = true;
+	refused("failed stash read", 2, cell);
+	failBorrow = true;
+	refused("full backpack", 2, cell);
+	failBorrow = false;
+	failDestroy = failUndo = true;
+	refused("destroy failure rolls back the sum", 2, cell);
+	failDestroy = false;
+	failRest = true;
+	stored = 240;
+	StackGuest(Guest, 1, 2, cell);
+	Check(stored == 240 && incoming == 50 && home.container == C::SharedStash, "failed remainder edit rolls back");
+	failRest = false;
+	stored = 200;
+	g_viewPage = aff::BossingPage;
+	SendTabOpen(true);
+	refused("changed view", 2, cell);
+	g_viewPage = aff::MapsPage;
+	SendTabOpen(true);
+	retryReturn = true;
+	Check(StackGuest(Guest, 1, 2, cell) && home.container == C::SharedStash && !retryReturn && stored == 250 && !incoming && !wrong, "retry commits once for the sender");
+	Prepare(aff::Code("irra"), 200);
+	for (const auto source : {C::Cube, C::Belt}) {
+		bag.container = source;
+		refreshed = 0;
+		ResendCursor(Guest, 1);
+		Check(refreshed == 1 && incoming == 50 && bag.container == source, "republish non-backpack source in place");
+	}
+	bag.container = C::Cursor;
+	home.x = 9;
+	g_updates = TidyEvery;
+	UpdatePeers(1);
+	Check(home.x == 9, "guest tidy defers while holding an item");
+	bag.container = C::Inventory;
+	UpdatePeers(1);
+	Check(home.x == aff::HomeOf(home.code).column && !wrong, "guest tidy recovers the misplaced stack");
 	g_viewPage = 0;
 	Check(!SendGuestDeposit(1, bag.code, 0, 0), "Personal keeps native routing");
 	feedback = 0;
@@ -210,6 +289,11 @@ int main() {
 	gone.state = net::ConnectionState::Disconnected;
 	gone.peer = PeerId;
 	OnConnection(nullptr, &gone, nullptr);
+	bag.container = C::Cursor;
+	refused("disconnect invalidates the view", 2, cell);
+	const uint8_t reopened[] = {aff::MapsPage, 0, 0};
+	OnHostMessage(nullptr, g_channel, PeerId, MessageTabOpen, reopened, sizeof(reopened), nullptr);
+	refused("reused peer waits for its own watch", 2, cell);
 	State(0, 0);
 	bag.container = C::SharedStash;
 	bag.sharedStashPage = 3;

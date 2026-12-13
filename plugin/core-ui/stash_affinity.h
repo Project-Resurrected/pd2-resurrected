@@ -63,8 +63,11 @@ struct GuestWithdrawal {
 // Re-publish the source and actual cursor before the command's sender handle expires.
 void RefreshGuest(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexcept;
 void WithdrawGuest(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexcept;
+// Run synchronously while the command's sender handle is valid.
+auto StackGuest(D2RL::PlayerHandle player, uint32_t cursor, uint32_t target, uint32_t cell) noexcept -> bool;
+auto RefuseGuestPut(D2RL::PlayerHandle player, uint32_t cursor, uint32_t page, uint32_t cell) noexcept -> bool;
 // During dispatch, verify the backpack source on the sender before allowing a reserved quick deposit.
-auto RefuseGuestDeposit(D2RL::PlayerHandle player, uint32_t id, uint32_t cell) noexcept -> bool;
+auto RefuseGuestDeposit(D2RL::PlayerHandle player, uint32_t id, uint32_t cell, uint32_t grid) noexcept -> bool;
 auto SendGuestDeposit(uint32_t id, uint32_t code, int32_t x, int32_t y) noexcept -> bool;
 
 // Any thread (#2116): the tabs (GlowMaps, GlowBossing) a quick-moved item went home to since the last call; clears them.

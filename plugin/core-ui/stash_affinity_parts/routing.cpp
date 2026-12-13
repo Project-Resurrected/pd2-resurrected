@@ -234,14 +234,14 @@ void Swap(D2RL::PlayerHandle player, uint32_t want) noexcept {
 // While a reserved tab is up: an item on a reserved page off its place (one put straight onto the page on show, left under
 // the buttons or the cube, or a save's map whose tier or row #2383 changed) goes where Route sends it; an item no rule
 // takes (a save's general item on a page that became a storage page) goes back to the inventory
-void Tidy(D2RL::PlayerHandle player) noexcept {
+void Tidy(D2RL::PlayerHandle player, uint32_t base, bool guest) noexcept {
 	for (uint32_t i = 0; i < g_pass.reservedCount; ++i) {
 		const items::ItemInfo& item = g_pass.reserved[i];
 		if (item.code == 0 || !InCell(item.x, item.y)) {
 			continue;
 		}
 		const aff::Home home = aff::HomeOf(item.code);
-		if (aff::AtHome(home, item.code, g_shown, true, item.sharedStashPage, item.x, item.y)) {
+		if (aff::AtHome(home, item.code, base, true, item.sharedStashPage, item.x, item.y)) {
 			continue;
 		}
 		bool found = false;  // Route has it already, from its own copy
@@ -252,7 +252,7 @@ void Tidy(D2RL::PlayerHandle player) noexcept {
 			continue;
 		}
 		if (home.category != aff::Category::None) {
-			Route(player, item);
+			Route(player, item, base);
 			continue;
 		}
 		const items::ItemDestination back {.structSize = items::ItemDestinationSize, .container = C::Inventory,
@@ -263,7 +263,8 @@ void Tidy(D2RL::PlayerHandle player) noexcept {
 			           item.code, item.sharedStashPage, item.x, item.y, static_cast<uint32_t>(moved));
 		}
 		// a stack past the inventory cap is split now, not left whole (#1785)
-		if (moved == items::Result::Success && aff::Stacks(item.code) && Quantity(item.handle) > aff::WithdrawMax) {
+		// Guests use their own next inventory pass, never the local hand-take state.
+		if (!guest && moved == items::Result::Success && aff::Stacks(item.code) && Quantity(item.handle) > aff::WithdrawMax) {
 			Withdraw(player, Noted {item.runtimeId, item.code, item.handle});
 		}
 	}

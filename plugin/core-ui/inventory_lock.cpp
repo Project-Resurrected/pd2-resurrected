@@ -834,13 +834,26 @@ auto QueueTake(void* game, void* sender, const net::ClientCommandRequest& reques
 	return true;
 }
 
+auto GuestDrop(void* sender, const net::ClientCommandRequest& request) noexcept -> bool {
+	const auto* bytes = request.bytes;
+	if (!bytes) return false;
+	if (request.size == 0x15 && bytes[0] == 0x21 && ReadU32(bytes + 0x0d) == StashGrid) {
+		return stash_affinity::StackGuest(request.player, ReadU32(bytes + 1), ReadU32(bytes + 5), ReadU32(bytes + 0x11));
+	}
+	const bool swap = request.size == 0x15 && bytes[0] == 0x14;
+	if (!swap && !(request.size == 0x0d && bytes[0] == 0x45)) return false;
+	const auto page = SharedPageOf(sender, ReadU32(bytes + (swap ? 9 : 5)));
+	return page != 0 && page != UINT32_MAX &&
+	       stash_affinity::RefuseGuestPut(request.player, ReadU32(bytes + 1), page, ReadU32(bytes + (swap ? 0x11 : 9)));
+}
+
 auto RefuseDeposit(void* sender, const net::ClientCommandRequest& request) noexcept -> bool {
 	const auto* bytes = request.bytes;
-	if (!bytes || request.size != 0x1d || bytes[0] != 0x55 || ReadU32(bytes + 9) != 0) return false;
+	if (!bytes || request.size != 0x1d || bytes[0] != 0x55) return false;
 	const auto page = SharedPageOf(sender, ReadU32(bytes + 5));
 	return page != UINT32_MAX && QuickMoveOnTab(bytes, request.size, page, [&](uint32_t id) noexcept {
 		++g_guestQuick;
-		const bool refused = stash_affinity::RefuseGuestDeposit(request.player, id, ReadU32(bytes + 0x0d));
+		const bool refused = stash_affinity::RefuseGuestDeposit(request.player, id, ReadU32(bytes + 0x0d), ReadU32(bytes + 9));
 		if (refused) ++g_guestQuickRefused;
 		return refused;
 	});
@@ -856,7 +869,7 @@ auto OnCommand(const D2RL::PluginContext*, const net::ClientCommandRequest* requ
 		const bool locked = local ? g_locked.load(std::memory_order_relaxed)
 		                          : request->clientId != net::InvalidClientCommandClientId && g_guests.Contains(request->player);
 		if (Refuses(game, player, local, locked, request->bytes, request->size) ||
-		    (!local && (RefuseDeposit(player, *request) || QueueTake(game, player, *request)))) {
+		    (!local && (RefuseDeposit(player, *request) || QueueTake(game, player, *request) || GuestDrop(player, *request)))) {
 			return net::ClientCommandOutcome::Done;
 		}
 	}
