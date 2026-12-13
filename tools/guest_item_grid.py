@@ -1,7 +1,6 @@
 """Compile the mod's item footprints for the UI thread, where SDK tables are unavailable."""
 import csv
 from pathlib import Path
-import sys
 
 EXCEL = Path(__file__).resolve().parents[1] / "files/data/global/excel"
 ACCESSORIES = {"ring", "amul", "jewl", "cjwl", "scha", "mcha", "lcha", "csch", "schp", "mchp", "lchp"}
