@@ -17,13 +17,14 @@ def bases():
                 if not code.isascii() or not code.isalnum() or len(code) > 4 or code in seen:
                     raise ValueError(f"Invalid or duplicate base {code!r}")
                 seen.add(code)
-                ordinary = (table != "misc" or row["type"] in ACCESSORIES) and all(
-                    row.get(field, "") in ("", "0")
-                    for field in ("stackable", "quest", "AdvancedStashStackable")
+                stack = row.get("stackable", "") not in ("", "0")
+                # Stock-tab stackables and quest items stay out; plain stacks (runes r01s, keys, throwing weapons) may move whole
+                ordinary = (table != "misc" or row["type"] in ACCESSORIES or stack) and all(
+                    row.get(field, "") in ("", "0") for field in ("quest", "AdvancedStashStackable")
                 )
-                yield code, int(row["invwidth"]), int(row["invheight"]), ordinary
+                yield code, int(row["invwidth"]), int(row["invheight"]), ordinary, stack
 
 
 if __name__ == "__main__":
-    for code, w, h, ordinary in bases():
-        print(f'case pd2::affinity::Code("{code}"): return {{{w}, {h}, {str(ordinary).lower()}}};')
+    for code, w, h, ordinary, stack in bases():
+        print(f'case pd2::affinity::Code("{code}"): return {{{w}, {h}, {str(ordinary).lower()}, {str(stack).lower()}}};')

@@ -1,0 +1,1 @@
+- TCP/IP guests can Cube stash stacks, identify stash items and hear Cube moves.

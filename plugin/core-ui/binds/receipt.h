@@ -10,7 +10,7 @@ namespace hotkeys::binds {
 // The build reads every base, including ineligible items that still occupy space.
 struct Base {
 	int width, height;
-	bool ordinary;
+	bool ordinary, stack;
 };
 constexpr Base Lookup(uint32_t code) noexcept {
 	switch (code) {
@@ -43,7 +43,9 @@ constexpr bool CanStage(const items::ItemInfo& item, uint64_t cell) noexcept {
 	const auto x = uint32_t(cell), y = uint32_t(cell >> 32);
 	return (item.container == C::PersonalStash ||
 	        (item.container == C::SharedStash && item.sharedStashPage < pd2::affinity::FirstReservedPage)) &&
-	       item.runtimeId && item.quantity == 1 && item.code != Box && base.ordinary &&
+	       // a stack moves whole only: past 50 the host's capped Cube split would leave the rest in the backpack
+	       item.runtimeId && (base.stack ? item.quantity >= 1 && item.quantity <= pd2::affinity::WithdrawMax : item.quantity == 1) &&
+	       item.code != Box && base.ordinary &&
 	       Stash.Contains(item.x, item.y, base) && x - uint32_t(item.x) < uint32_t(base.width) &&
 	       y - uint32_t(item.y) < uint32_t(base.height) && guest_stash::Ordinary(item.container, item.code, 0);
 }

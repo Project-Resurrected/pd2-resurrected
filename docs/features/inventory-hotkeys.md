@@ -32,11 +32,12 @@ with `(resent 0)` after a shared-page split, `(resent 2)` elsewhere.
 
 ## Guest identify (#2130)
 
-With an empty cursor, Shift + left click an unidentified item in your backpack or Cube.
-Keep the source in your backpack. A Horadric Almanac identifies the backpack and Cube together.
-Otherwise the shortcut uses a Tome of Identify with at least two charges, then a loose scroll.
-It skips the last tome charge. Stash targets, custom pages and other binds are outside this guest shortcut.
-The Almanac's host spell only sweeps the backpack and Cube. An identified item keeps its normal click.
+With an empty cursor, Shift + left click an unidentified item in your backpack, Cube or an open
+Personal or Shared stash page. Keep the source in your backpack. A Horadric Almanac identifies the
+backpack and Cube together. Otherwise the shortcut uses a Tome of Identify with at least two charges,
+then a loose scroll. It skips the last tome charge. The Almanac's host spell only sweeps the backpack
+and Cube, so a stash target always uses a tome or scroll; with only an Almanac it stays unidentified.
+Custom pages and other binds are outside this guest shortcut. An identified item keeps its normal click.
 
 On build 95032 (Loader 1.4.0), the grid's left-click slot calls `ActivateInventoryGridWidget`.
 Its item listener runs before the original grid action. The guest calls native inventory use once
@@ -90,18 +91,22 @@ item transactions (`executeExistingItemTransaction`) on the game thread. The SDK
 
 ## Guest Cube moves and reserved deposits (#2130)
 
-Ctrl + Shift + right click moves an item between the backpack and a carried Cube. The host resolves the sender on the game thread, checks the source cell, quantity, empty cursor and backpack lock, then runs the same Cube move or capped split. The guest gets no extra move sound. Shift + right click on an eligible backpack item with Maps or Bossing open uses the same deposit request as Ctrl + click (#3322). Native drop and stock tab deposits keep their original paths.
+Ctrl + Shift + right click moves an item between the backpack and a carried Cube. The host resolves the sender on the game thread, checks the source cell, quantity, empty cursor and backpack lock, then runs the same Cube move or capped split. The guest plays the item's drop sound once the request is sent;
+the host can still refuse it (a full Cube, a changed item), so check the Cube. Shift + right click on an eligible backpack item with Maps or Bossing open uses the same deposit request as Ctrl + click (#3322). Native drop and stock tab deposits keep their original paths.
 
 On Personal or ordinary Shared pages, guests can Ctrl + Shift + right click any occupied cell of
 nonstacking armor, weapons, rings, amulets, jewels and charms. Quest items and containers are excluded.
 Carry the Cube, unlock the backpack, empty the cursor and leave a rectangle of free space in both grids.
 For example, quilted armor needs two adjacent columns with three free rows in each. Keep the tab open.
+Plain stacks (stacked runes and gems, keys, tomes, arrows, throwing weapons) of up to 50 on Personal move
+whole. A larger stack, a stock-tab stackable or a Shared-page stack (its count reads 0, #1820) stays put.
 The stock withdrawal moves the item to the backpack first. Only when the same item appears there does the
 guest send its current cell and quantity over channel 4. The host still accepts only backpack and Cube sources.
 
 This takes two moves. Closing or switching tabs, rearranging either grid, losing the connection or waiting
 more than 1.5 seconds can interrupt the shortcut. A completed withdrawal then leaves the item in the backpack.
-Check there before retrying. Stacks, reserved pages and stock stack tabs are outside this shortcut.
+Check there before retrying. A stack the withdrawal merges into a backpack stack also stays there.
+Reserved pages and stock stack tabs are outside this shortcut.
 
 The plugin build reads item dimensions and stack flags from armor, weapons and misc tables.
 The guest compares every occupied cell in the selected 10×10 stash, 10×8 backpack and 4×4 Cube,

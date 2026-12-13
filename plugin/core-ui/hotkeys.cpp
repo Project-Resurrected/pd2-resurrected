@@ -405,7 +405,11 @@ auto Queue(Act act, D2RL::PlayerHandle player, const items::ItemInfo& info, int 
 	// Equipment, belt and the like are not ours: let D2R act
 	if ((items::ContainerBit(info.container) & Ours) == 0) return false;
 	if (act == Act::Identify && (info.stateFlags & items::ItemStateIdentified) != 0) return false;  // nothing to identify: D2R's own Shift + left click equips
-	if (!quick && SendGuestTransfer(act, info)) return true;
+	if (!quick && SendGuestTransfer(act, info)) {
+		// a guest's host runs the move with no sound of its own; the guest checked the source, so sound the request (#2130)
+		PlayUi(sound);
+		return true;
+	}
 	if (g_busy.exchange(true)) return true;
 	g_job = {act, player, info.code, info.runtimeId, info.container, sound};
 	if (g_threads->runOnGameThread(g_context, GameThreadJob, nullptr) != D2RL::Threads::Result::Success) {

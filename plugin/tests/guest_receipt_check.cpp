@@ -82,10 +82,23 @@ int main() {
 	pending.sent = true;
 	now = snapshot(arrived);
 	check(pending.Next(now) == Step::Wait && now.target.container == C::Inventory, "no resend or rollback");
-	for (auto code : {Box, Code("jav"), Code("r01"), Code("ibk"), Code("imma"), Code("zzz")}) {
+	for (auto code : {Box, Code("r01"), Code("imma"), Code("zzz")}) {
 		changed = ring;
 		changed.code = code;
-		check(!CanStage(changed, cell), "container, one-unit stack, reserved or unknown");
+		check(!CanStage(changed, cell), "container, stock-tab stack, reserved or unknown");
+	}
+	// #2130: a plain stash stack moves whole, up to the 50 a backpack stack holds
+	for (auto code : {Code("r01s"), Code("key"), Code("ibk")}) {
+		changed = ring;
+		changed.code = code;
+		for (int quantity : {0, 51, 255}) {
+			changed.quantity = quantity;
+			check(!CanStage(changed, cell), "empty or oversized stack");
+		}
+		for (int quantity : {1, 2, 50}) {
+			changed.quantity = quantity;
+			check(CanStage(changed, cell), "whole stack");
+		}
 	}
 	ring.code = Code("qui");  // quilted armor, 2x3
 	ring.x = 8;

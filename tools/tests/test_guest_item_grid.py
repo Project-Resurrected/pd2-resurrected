@@ -21,12 +21,19 @@ class GuestGrid(unittest.TestCase):
             self.assertEqual(rows[name], ("4", "4"))
 
     def test_known_footprints_and_exclusions(self):
-        bases = {code: (w, h, ordinary) for code, w, h, ordinary in grid.bases()}
+        bases = {code: (w, h, ordinary) for code, w, h, ordinary, _ in grid.bases()}
         self.assertEqual(bases["qui"], (2, 3, True))
         self.assertEqual(bases["cap"], (2, 2, True))
         self.assertEqual(bases["cm3"], (1, 3, True))
         self.assertEqual(bases["box"], (2, 2, False))
         for code in ("rin", "amu", "jew", "hax"):
             self.assertTrue(bases[code][2], code)
-        for code in ("jav", "r01", "ibk", "imma", "ubtm", "rid"):
+        for code in ("r01", "ubtm", "rid"):
             self.assertFalse(bases[code][2], code)
+
+    def test_plain_stacks_move_whole(self):
+        stacks = {code: (ordinary, stack) for code, _, _, ordinary, stack in grid.bases()}
+        for code in ("r01s", "key", "jav", "ibk"):
+            self.assertEqual(stacks[code], (True, True), code)
+        self.assertEqual(stacks["r01"], (False, True))  # the Runes tab's own stackable
+        self.assertEqual(stacks["rin"], (True, False))

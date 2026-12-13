@@ -63,6 +63,7 @@ std::optional<Decision> Activate(const D2RL::PluginContext* ctx, const D2RL::Thr
 	if (auto decision = CursorDecision(cursorResult, cursor)) return *decision;
 	const inv::ItemFilter filter {.structSize = inv::ItemFilterSize, .containerMask = items::ContainerBit(items::ItemContainer::Inventory)};
 	Source source {};
+	source.targeted = target.container != items::ItemContainer::Inventory && target.container != items::ItemContainer::Cube;
 	if (inventory->forEachInventoryItem(ctx, event.player, &filter, Visit, &source) != inv::Result::Success) return Decision::Consume;
 	return Use(source, native);
 }

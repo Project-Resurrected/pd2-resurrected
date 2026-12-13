@@ -38,7 +38,7 @@ int main() {
 	Source source {};
 	for (auto page : {ItemContainer::PersonalStash, ItemContainer::SharedStash, ItemContainer::CustomPage, ItemContainer::Equipment}) {
 		event.container = item.container = page;
-		check(!Eligible(event, item));
+		check(Eligible(event, item) == (page == ItemContainer::PersonalStash || page == ItemContainer::SharedStash));
 		item.code = Almanac;
 		item.quantity = 1;
 		source.Consider(item);
@@ -50,6 +50,18 @@ int main() {
 		item.quantity = count;
 		source.Consider(item);
 	};
+	// A stash target needs a targeted source: the Almanac sweep covers only the backpack and Cube.
+	Source stash {};
+	stash.targeted = true;
+	item = {.code = Almanac, .runtimeId = 20, .container = ItemContainer::Inventory, .quantity = 1};
+	stash.Consider(item);
+	check(!stash.code);
+	item = {.code = Scroll, .runtimeId = 21, .container = ItemContainer::Inventory, .quantity = 1};
+	stash.Consider(item);
+	item.code = Almanac;
+	stash.Consider(item);
+	check(stash.code == Scroll && stash.id == 21);
+	item = {};
 	add(Tome, 1, 1);
 	add(Scroll, 2, 0);
 	Fake fake {};

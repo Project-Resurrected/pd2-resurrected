@@ -17,19 +17,23 @@ constexpr auto Scroll = items::MakeItemCode("isc");
 struct Source {
 	uint32_t code {}, id {};
 	int32_t quantity {};
+	bool targeted = false;  // a stash target: the Almanac's host sweep never reaches it
 
 	void Consider(const items::ItemInfo& item) noexcept {
-		if (item.container != items::ItemContainer::Inventory || item.quantity < 1 || code == Almanac) return;
+		if (item.container != items::ItemContainer::Inventory || item.quantity < 1 || code == Almanac ||
+		    (targeted && item.code == Almanac)) return;
 		if (item.code == Almanac || (item.code == Tome && item.quantity >= 2 && code != Tome) ||
 		    (item.code == Scroll && !code)) {
-			*this = {item.code, item.runtimeId, item.quantity};
+			*this = {item.code, item.runtimeId, item.quantity, targeted};
 		}
 	}
 };
 
 constexpr bool Eligible(const ItemInteractionEvent& event, const items::ItemInfo& target) noexcept {
+	using C = items::ItemContainer;
 	return event.container == target.container &&
-	       (target.container == items::ItemContainer::Inventory || target.container == items::ItemContainer::Cube) &&
+	       (target.container == C::Inventory || target.container == C::Cube || target.container == C::PersonalStash ||
+	        target.container == C::SharedStash) &&
 	       !(target.stateFlags & items::ItemStateIdentified);
 }
 
