@@ -142,13 +142,18 @@ static_assert(std::size(Wrappers) == std::size(g_primes) && std::size(AiRows) ==
 
 auto InstallPrimeMinions(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int {
 	int installed = 0;
+	const char* refusal = nullptr;  // the first refusal: a later success clears LastRefusal
 	// Resolved at install (after d2r::Bind): Mephisto, Diablo, Baal
 	const uint64_t d2rThinks[] = {d2r::sig::AiMephisto.address, d2r::sig::AiDiablo.address, d2r::sig::AiBaalCrab.address};
 	for (size_t i = 0; i < std::size(g_primes); ++i) {
-		installed += ai_registry::RegisterAt(context, AiRows[i], d2rThinks[i], g_primes[i].classId, Wrappers[i]) ? 1 : 0;
+		if (ai_registry::RegisterAt(context, AiRows[i], d2rThinks[i], g_primes[i].classId, Wrappers[i])) {
+			++installed;
+		} else if (refusal == nullptr) {
+			refusal = ai_registry::LastRefusal();
+		}
 	}
-	std::snprintf(report, reportSize, "prime minions on AI rows 50, 51, 135%s",
-	              installed == static_cast<int>(std::size(g_primes)) ? "" : " FAILED (a slot is not D2R's think)");
+	std::snprintf(report, reportSize, "prime minions on AI rows 50, 51, 135%s%s%s", refusal != nullptr ? " FAILED (" : "",
+	              refusal != nullptr ? refusal : "", refusal != nullptr ? ")" : "");
 	return installed == static_cast<int>(std::size(g_primes)) ? 1 : 0;
 }
 

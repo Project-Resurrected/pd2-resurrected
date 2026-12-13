@@ -399,7 +399,7 @@ auto InstallWanderer(const D2RL::PluginContext* context, char* report, size_t re
 		return 0;
 	}
 	if (!ai_registry::RegisterAt(context, DarkWandererRow, d2r::sig::AiDarkWanderer.address, DarkWandererMonster, &ThinkWanderer)) {
-		std::snprintf(report, reportSize, "off: monai %d think not swapped (the slot is not D2R's think)", DarkWandererRow);
+		std::snprintf(report, reportSize, "off: monai %d think not swapped (%s)", DarkWandererRow, ai_registry::LastRefusal());
 		return 0;
 	}
 	g_context = context;

@@ -391,7 +391,7 @@ auto InstallMegademonAi(const D2RL::PluginContext* context, char* report, size_t
 		return 0;
 	}
 	if (!ai_registry::RegisterAt(context, MegademonRow, AiMegademon.address, MegademonBoss, &Think)) {
-		std::snprintf(report, reportSize, "off: monai %d think not swapped (the slot is not D2R's think)%s", MegademonRow, bosses);
+		std::snprintf(report, reportSize, "off: monai %d think not swapped (%s)%s", MegademonRow, ai_registry::LastRefusal(), bosses);
 		return 0;
 	}
 	std::snprintf(report, reportSize, "Lieutenant of Sin casts Skill2 and Skill3 on cooldowns (monai %d think)%s", MegademonRow, bosses);

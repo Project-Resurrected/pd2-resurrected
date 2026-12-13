@@ -228,8 +228,8 @@ void InstallWarlordAiPart(const D2RL::PluginContext* context, char* report, size
 		return;
 	}
 	const bool on = ai_registry::RegisterAt(context, DoomKnightRow, AiDoomKnight.address, Warlord, &Think);
-	std::snprintf(report, size, "%d/1 installed: Warlord of Blood (monai %d think)%s", on ? 1 : 0, DoomKnightRow,
-	              on ? "" : " FAILED (the slot is not D2R's think)");
+	std::snprintf(report, size, "%d/1 installed: Warlord of Blood (monai %d think)%s%s%s", on ? 1 : 0, DoomKnightRow,
+	              on ? "" : " FAILED (", on ? "" : ai_registry::LastRefusal(), on ? "" : ")");
 }
 
 void WarlordAiCounters(char* out, size_t size) noexcept {

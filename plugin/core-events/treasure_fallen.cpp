@@ -242,7 +242,7 @@ auto InstallTreasureFallen(const D2RL::PluginContext* context, char* report, siz
 		return 0;
 	}
 	if (!ai_registry::RegisterAt(context, FallenRow, AiFallen.address, TreasureFallenMonster, &Think)) {
-		std::snprintf(report, reportSize, "off: monai %d think not swapped (the slot is not D2R's think)", FallenRow);
+		std::snprintf(report, reportSize, "off: monai %d think not swapped (%s)", FallenRow, ai_registry::LastRefusal());
 		return 0;
 	}
 	const D2RL::Lifecycle::MonsterDeathListener listener {

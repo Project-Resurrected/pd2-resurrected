@@ -128,8 +128,9 @@ auto InstallGuardianAi(const D2RL::PluginContext* context, char* report, size_t 
 	using namespace d2r::rva;
 	const bool guardian = ai_registry::RegisterAt(context, RegurgitatorRow, d2r::sig::AiRegurgitator.address, Guardian, Think);
 	const bool clone = guardian && ai_registry::RegisterAt(context, RegurgitatorRow, d2r::sig::AiRegurgitator.address, Clone, Think);
-	std::snprintf(report, reportSize, "monai %d think (classes %d, %d)%s", RegurgitatorRow, Guardian, Clone,
-	              guardian && clone ? "" : " FAILED (the slot is not D2R's think)");
+	std::snprintf(report, reportSize, "monai %d think (classes %d, %d)%s%s%s", RegurgitatorRow, Guardian, Clone,
+	              guardian && clone ? "" : " FAILED (", guardian && clone ? "" : ai_registry::LastRefusal(),
+	              guardian && clone ? "" : ")");
 	return guardian && clone ? 1 : 0;
 }
 
