@@ -31,6 +31,7 @@
 #include "map_open.h"
 #include "rathma.h"
 #include "test_kill.h"
+#include "sig.h"
 
 #include "event_link.h"
 #include "event_roll.h"
@@ -42,7 +43,7 @@
 
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/item.h>
-#include <D2RLPlugin/lifecycle_events.h>
+#include "event_players.h"
 #include <D2RLPlugin/localization.h>
 #include <D2RLPlugin/threads.h>
 
@@ -513,22 +514,14 @@ constexpr uint8_t UseItemEntry[] = {0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x
 // on the UI thread only, so its handle is kept from LocalPlayerReady; and it answers Busy to an item change from inside
 // the handler, so the stack's use is redone in a runOnGameThread job on the next game update, through the handler's
 // original with the packet kept. shortcut: a full inventory refuses the stack's use (no free cell for the one map).
-// shortcut: local player only; another player's stack use in a hosted game is refused (no SDK handle for them), so no
-// map is lost; upgrade with a plugin message if hosted map stacks matter.
 namespace items = D2RL::Items;
 const D2RL::ItemService* g_items = nullptr;
 const D2RL::InventoryService* g_inventory = nullptr;
 const D2RL::ThreadService* g_threads = nullptr;
-std::atomic<D2RL::PlayerHandle> g_localPlayer {D2RL::InvalidPlayerHandle};
 std::atomic<uint32_t> g_stackUses {0}, g_stackRefused {0};
 constexpr size_t UsePacketSize = 0x24;  // the handler reads up to +0x23 (+0x12..+0x23: three 6-byte item entries)
 constexpr uint8_t PacketInventory = 0;  // +0xe location; +0xf the page, +0x10/+0x11 the cell (x, y)
 
-void KeepLocalPlayer(const D2RL::PluginContext* context, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
-	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
-	g_localPlayer = g_inventory->getLocalPlayer(context, &player) == D2RL::Inventory::Result::Success ? player
-	                                                                                                   : D2RL::InvalidPlayerHandle;
-}
 
 auto FindById(const D2RL::PluginContext*, const items::ItemInfo* item, void* user) noexcept -> D2RL::Inventory::IterationAction {
 	auto* found = static_cast<items::ItemInfo*>(user);
@@ -551,19 +544,35 @@ auto MapItemTier(Unit* item) noexcept -> int32_t {
 	return 0;
 }
 
-auto UseOneOfStack(Game* game, Unit* player, Unit* stack, uint8_t* packet, char flag, int32_t quantity) noexcept -> bool {
+void RememberMap(Unit* item) noexcept {
 	using namespace d2r::rva;
-	const D2RL::PlayerHandle owner = g_localPlayer;
+	g_usedQuality = d2r::Engine<int32_t (*)(Unit*) noexcept>(ItemQuality)(item);
+	// The isolated forcing marker is stat 553 on layer 1 only. Layer 0 is a player buff.
+	g_usedForced = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(item, StatForceEvent,
+	                                                                                 pd2::event_link::MarkerLayer) > 0;
+}
+
+// The packet names an item, not its owner. ItemData +0xa0 is the holding inventory (as in gheed_store.cpp).
+auto Holds(Unit* player, Unit* item) noexcept -> bool {
+	const auto* data = At<const uint8_t*>(item, d2r::rva::UnitData);
+	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(player, __FILE__, __LINE__);
+	return data && inventory && At<void*>(data, 0xa0) == inventory;
+}
+
+auto UseOneOfStack(Game* game, Unit* player, Unit* stack, const uint8_t* packet, char flag, int32_t quantity,
+                   const event_players::Session& session) noexcept -> bool {
+	using namespace d2r::rva;
+	if (!Holds(player, stack)) return false;
 	items::ItemInfo source {.runtimeId = At<uint32_t>(packet, 10)};
 	const D2RL::Inventory::ItemFilter filter {.structSize = D2RL::Inventory::ItemFilterSize,
 	                                          .containerMask = items::ContainerBit(items::ItemContainer::Inventory)};
-	if (g_items == nullptr || owner == D2RL::InvalidPlayerHandle ||
-	    g_inventory->forEachInventoryItem(g_context, owner, &filter, FindById, &source) != D2RL::Inventory::Result::Success ||
-	    source.handle == D2RL::InvalidItemHandle) {
-		plog::Info("map use: a stack of %d not split (%s), so the use is refused", quantity,
-		           g_items == nullptr ? "no SDK item services" : "not in the local player's inventory");
-		return false;
-	}
+	const auto owner = session.Owner(event_players::Current(), At<uint32_t>(player, UnitIdField), event_players::Resolve,
+	    [&](D2RL::PlayerHandle candidate) noexcept {
+		    source.handle = D2RL::InvalidItemHandle;
+		    return g_inventory->forEachInventoryItem(g_context, candidate, &filter, FindById, &source) == D2RL::Inventory::Result::Success &&
+		           source.handle != D2RL::InvalidItemHandle;
+	    });
+	if (!owner) return false;
 	// One map off the stack into a free cell, then the stack's own stats (affixes, the forcing marker; not the map level) onto it
 	pd2::mapstack::Saved saved;
 	pd2::mapstack::Collect(stack, ItemStatCostRows, StatQuantity,
@@ -605,6 +614,7 @@ auto UseOneOfStack(Game* game, Unit* player, Unit* stack, uint8_t* packet, char 
 	std::memcpy(use + 10, &piece.runtimeId, sizeof(piece.runtimeId));
 	use[0x10] = static_cast<uint8_t>(piece.x);
 	use[0x11] = static_cast<uint8_t>(piece.y);
+	RememberMap(stack);
 	g_useOriginal(game, player, use, flag);
 	if (d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(FindUnit)(game, UnitItem, static_cast<int32_t>(piece.runtimeId)) == nullptr) {
 		Set(game, MapTierKey, MapItemTier(stack));
@@ -623,8 +633,12 @@ auto UseOneOfStack(Game* game, Unit* player, Unit* stack, uint8_t* packet, char 
 	return true;
 }
 
-// One stack use in flight: OnUseItem fills it, the job reads it and clears `busy`
+// One use in flight on the game thread. A callback retained across games cannot take a newer request.
 struct StackUse {
+	uintptr_t ticket;
+	event_players::Session session;
+	Unit* actor;
+	Unit* item;
 	Game* game;
 	uint16_t gameId;
 	uint32_t playerId;
@@ -632,21 +646,25 @@ struct StackUse {
 	uint8_t packet[UsePacketSize];
 };
 StackUse g_stackUse {};
-std::atomic<bool> g_stackUseBusy {false};
+uintptr_t g_nextTicket {};
 
 // Game thread, the next update: the game, player and stack are looked up again, as any may be gone by now
-void StackUseJob(const D2RL::PluginContext*, void*) noexcept {
+void StackUseJob(const D2RL::PluginContext*, void* token) noexcept {
 	using namespace d2r::rva;
+	if (g_stackUse.ticket != reinterpret_cast<uintptr_t>(token)) return;
 	const StackUse use = g_stackUse;
-	g_stackUseBusy = false;
-	Game* game = FirstGame() == use.game && At<uint16_t>(use.game, GameIdField) == use.gameId ? use.game : nullptr;
+	g_stackUse = {};
+	if (use.session.generation != event_players::Current().generation) return;
+	const uint64_t key = d2r::Engine<uint64_t (*)(uint16_t) noexcept>(d2r::sig::GameKey)(use.gameId);
+	Game* game = key ? d2r::Engine<Game* (*)(uint64_t) noexcept>(d2r::sig::GameById)(key) : nullptr;
+	if (!game || game != use.game || At<uint16_t>(game, GameIdField) != use.gameId) return;
 	const auto find = d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(FindUnit);
-	Unit* player = game != nullptr ? find(game, 0, static_cast<int32_t>(use.playerId)) : nullptr;
+	Unit* player = find(game, 0, static_cast<int32_t>(use.playerId));
 	Unit* stack = player != nullptr ? find(game, UnitItem, At<int32_t>(use.packet, 10)) : nullptr;
 	const int32_t quantity = stack != nullptr ? d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(stack, StatQuantity, 0) : 0;
-	if (quantity < 2 || !UseOneOfStack(game, player, stack, const_cast<uint8_t*>(use.packet), use.flag, quantity)) {
-		plog::Info("map use: the stack use was dropped (game %s, player %s, quantity %d)", game != nullptr ? "on" : "gone",
-		           player != nullptr ? "on" : "gone", quantity);
+	if (quantity < 2 || player != use.actor || stack != use.item ||
+	    !d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(ItemIsType)(stack, MapItemType) ||
+	    !UseOneOfStack(game, player, stack, use.packet, use.flag, quantity, use.session)) {
 		++g_stackRefused;  // no map is lost: the stack stays as it was
 	}
 }
@@ -657,23 +675,22 @@ auto OnUseItem(Game* game, Unit* player, uint8_t* packet, char flag) noexcept ->
 	                 ? d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(FindUnit)(game, UnitItem, At<int32_t>(packet, 10))
 	                 : nullptr;
 	if (item != nullptr && d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(ItemIsType)(item, MapItemType) != 0) {
-		g_usedQuality = d2r::Engine<int32_t (*)(Unit*) noexcept>(ItemQuality)(item);
-		// the isolated forcing marker is stat 553 on layer 1 only (event_link.h); a layer-0 553 is a player buff
-		g_usedForced = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(item, StatForceEvent,
-		                                                                                     pd2::event_link::MarkerLayer) > 0;
 		const int32_t quantity = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(item, StatQuantity, 0);
-		if (quantity > 1 && packet[0xe] == PacketInventory) {
-			if (g_threads != nullptr && !g_stackUseBusy.exchange(true)) {
-				g_stackUse = {game, At<uint16_t>(game, GameIdField), At<uint32_t>(player, UnitIdField), flag, {}};
+		if (quantity > 1) {
+			const auto session = event_players::Current();
+			if (g_threads && player && packet[0xe] == PacketInventory && session.generation &&
+			    g_stackUse.session.generation != session.generation && Holds(player, item)) {
+				g_stackUse = {++g_nextTicket, session, player, item, game, At<uint16_t>(game, GameIdField), At<uint32_t>(player, UnitIdField), flag, {}};
 				std::memcpy(g_stackUse.packet, packet, UsePacketSize);
-				if (g_threads->runOnGameThread(g_context, StackUseJob, nullptr) == D2RL::Threads::Result::Success) {
+				if (g_threads->runOnGameThread(g_context, StackUseJob, reinterpret_cast<void*>(g_stackUse.ticket)) == D2RL::Threads::Result::Success) {
 					return;
 				}
-				g_stackUseBusy = false;
+				g_stackUse = {};
 			}
 			++g_stackRefused;  // no map is lost: the stack stays as it was
 			return;
 		}
+		RememberMap(item);
 	}
 	const int32_t itemId = item != nullptr ? At<int32_t>(packet, 10) : 0;
 	const int32_t tier = item != nullptr ? MapItemTier(item) : 0;
@@ -918,20 +935,15 @@ auto InstallMapEvents(const D2RL::PluginContext* context, char* report, size_t r
 	const bool rooms = context->InstallInlineHook(RoomPopulate, RoomPopulateEntry, sizeof(RoomPopulateEntry),
 	                                              OnRoomPopulate, &g_populateOriginal);
 	const bool uses = context->InstallInlineHook(UseItem, UseItemEntry, sizeof(UseItemEntry), OnUseItem, &g_useOriginal);
-	const D2RL::LifecycleService* lifecycle = nullptr;
-	const D2RL::Lifecycle::GameplayEventListener ready {.structSize = D2RL::Lifecycle::GameplayEventListenerSize,
-	                                                    .kind = D2RL::Lifecycle::GameplayEventKind::LocalPlayerReady,
-	                                                    .callback = KeepLocalPlayer};
-	D2RL::Lifecycle::ListenerHandle readyHandle = D2RL::Lifecycle::InvalidHandle;
-	const bool stacks = context->QueryService(&g_items) == D2RL::ServiceQueryResult::Success &&
+	const bool stacks = d2r::sig::GameKey.state == sigscan::State::Ok && d2r::sig::GameById.state == sigscan::State::Ok &&
+	                    d2r::sig::UnitInventory.state == sigscan::State::Ok &&
+	                    context->QueryService(&g_items) == D2RL::ServiceQueryResult::Success &&
 	                    D2RL::HasItemServiceField(g_items, D2RL::ItemServiceRequiredSize) &&
 	                    context->QueryService(&g_inventory) == D2RL::ServiceQueryResult::Success &&
 	                    D2RL::HasInventoryServiceField(g_inventory, D2RL::InventoryServiceRequiredSize) &&
 	                    context->QueryService(&g_threads) == D2RL::ServiceQueryResult::Success &&
 	                    D2RL::HasThreadServiceField(g_threads, D2RL::ThreadServiceRequiredSize) &&
-	                    context->QueryService(&lifecycle) == D2RL::ServiceQueryResult::Success &&
-	                    D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize) &&
-	                    lifecycle->registerGameplayEventListener(context, &ready, &readyHandle) == D2RL::Lifecycle::Result::Success;
+	                    event_players::Install(context, g_inventory, g_threads);
 	if (!stacks) {
 		g_items = nullptr;
 		g_threads = nullptr;  // a map stack's use is then refused (UseOneOfStack), never taken whole
@@ -943,7 +955,7 @@ auto InstallMapEvents(const D2RL::PluginContext* context, char* report, size_t r
 	std::snprintf(report, reportSize, "room activation%s, map use %s%s, altar operate %d%s%s",
 	              rooms ? "" : " FAILED (bytes differ)",
 	              uses ? "on" : "FAILED (native maps roll as normal)",
-	              stacks ? " (one map of a stack)" : " (map stacks refused: an SDK item, inventory or lifecycle service is missing)", ObjectOperateFree35, altars ? "" : " FAILED (slot not empty)",
+	              stacks ? " (one map of a stack)" : " (map stacks refused: missing game lookup, inventory or SDK service)", ObjectOperateFree35, altars ? "" : " FAILED (slot not empty)",
 	              g_strings != nullptr ? "" : ", no notify (no localization service)");
 	return rooms ? 1 : 0;
 }
