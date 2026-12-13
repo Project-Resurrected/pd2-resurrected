@@ -1,7 +1,7 @@
 # Native hooks in TCP/IP games (#2143)
 
 Checkpoint `3a04df25` on `feature/tcpip-guest-parity` extends the [original audit at 01a60485][base].
-Only the intervening changes were reviewed here. A listen host runs S (server) and C (local client).
+Only the intervening changes were reviewed here. The [epic status](#epic-status-at-b3462b34) covers later merges. A listen host runs S (server) and C (local client).
 A guest runs C alone. Sending work to the host UI thread cannot update a guest display.
 
 ## Changes since 01a60485
@@ -228,16 +228,48 @@ The inventory above counts only current plugin-owned mutations.
 | B | unlimited_books 56-59 client/server skill, void_knight_missile 106-108 server/client slots | Book holder or missile caster |
 | B | whirlwind 61,174 delay/start S and 176 target C | Attacker and current path |
 
-## Integration check
+## Epic status at b3462b34
 
-The [epic record][epic] separates merged work from guest acceptance. Keep #2637, #2653, #2775 and
-#2832 evidence where unchanged. Recheck later A1/B1/B2/C1 changes against this checkpoint, including
-manual stacking #3334, identification #3340, controller #2131, altar recovery #2135/#3341, Purgatory
-#3303, timers #2138 and fragments #2139. Concurrent hosting remains future work under #2141.
+Status of every [#2127][epic] child on `feature/tcpip-guest-parity` at `b3462b34`, from the PR comments.
+"Live LAN" means a native Hell TCP/IP host and guest on Loader/Core 1.4.0-beta. "Live SP" is single
+player. "Static" means native tests and review only. SHAs are the squash commits on this branch.
 
-Final acceptance stays open. Use matching D2R 3.4.95032 and Loader/Core 1.4.0-beta with independent
-disposable saves. Observe both seats, channel delivery (historical #2690), independent padlocks,
-reconnect, save/reload and a second game in the same process.
+| Issue | PRs (merged SHA) | Evidence | Unproven |
+|---|---|---|---|
+| #363 split | #3321 `36506ce6` | [Live LAN, three clients][e363] | Unavailable-channel fallback (static) |
+| #2130 mouse shortcuts | #3335 `b74582fc`, #3339 `3a04df25`, #3340 `2f227fcc`, #3347 `38490c83`, #3350 `f542918e`, #3354 `b3462b34` | Live LAN: [Cube binds][e3335], [stash moves][e3339], [identify][e3340], [rings][e3347], [gear][e3350], [partial][e3354] | Guest Cube-move sound; repeated-rejoin persistence of #3354. Shared-page identify is excluded by design |
+| #2131 controller | #3346 `ac9c03db`; open #3355 at `293d3caf`; #3329 `c47c2350` (#2955) | #3346 static; [#3355 partial live LAN][e3355]; [#2955 live SP and host][e2955] | Full Cube, rejoin, ring and jewel singles, guest and host RB+A merge, host role |
+| #2132 monsters row | #3315 `08340516` | [Live LAN][e2132] | None noted |
+| #2134 Cube reroll | #3302 `38095b3c` | [Live LAN][e2134] | None noted |
+| #2135 altar | #3323 `925da99d`, #3343 `71db18a6` (#3341) | [Live LAN and SP][e2135] | None noted |
+| #2136 map stacks | #3309 `5659567d` | [Live LAN][e2136] | None noted |
+| #2137 level 99 aura | #3308 `7666be5c` | [Live LAN join and respawn][e2137] | Lower-level exclusion (static) |
+| #2138 timers | #3349 `0bb1baa9` | [Live LAN, packaged HUD][e2138] | Guest clock starts only after moving if it carries no items |
+| #2139 fragments | #3353 `2563aaf9` | [Live LAN][e2139] | Crossing view; client wall-bounce drawing |
+| #2140 Ormus ring | #3313 `0f20ce3f` | [Live LAN][e2140] | None noted |
+| #2191 stash affinity | #3310 `97f47c61`, #3322 `8846b121`, #3334 `8710c5f7`, #3348 `254fcb1b`, #3351 `ccdf2c0c` | Live LAN: [withdraw][e3310], [quick deposit][e3322], [hand stack][e3334], [host deposit][e3348], [12 joins][e3351] | RB+A still gives singles; repeat host and solo mouse controls; pre-sync and simultaneous requests |
+| #3336 pet credit | #3344 `0c55dc30` | [Live LAN][e3336] | None noted |
+| #2143 audit | #3311 `efed8182`, #3345 `19839c93`, this PR | Static | Combined run below |
+| #2141 hosted globals | #3314 `e8f43907`, #3316 `694a4777`, #3317 `3e6f5e1b`, #3318 `5db640d6`, #3319 `ddb08c50`, #3320 `e4f57b3d` | Live SP game recreate ([boss], [links], [parry], [nest], [dash]); [Royal Fire live LAN][fire] | Concurrent and headless games (future, #2141) |
+| #2143 findings | #3312 `77b4474e` (#3181), #3328 `f6ccbb09` (#3307), #3342 `645ae3b6` (#3303) | Live LAN: [invader roll][e3181], [map properties, 12 of 12][e3307], [final guest recheck][f3307], [Purgatory][e3303] | Type-3 missile kill (static); map properties are HUD only |
+
+Closed before this branch, not rechecked here: #2122 (#2120), #2128 and #2616 (#2637), #2129 (#2653),
+#2791 (#2832); #2126 folded into #2191 and #2133 into #2710. #339 (guilds) waits for hosted servers.
+
+## Combined LAN acceptance checklist
+
+One closing run on the branch head, matching D2R 3.4.95032 and Loader/Core 1.4.0-beta, independent
+disposable saves, both seats observed, sound on, decoded saves after each step:
+
+- [ ] #2191: guest and host RB+A withdrawal merges into the carried stack; host and solo mouse
+  withdrawals repeat; repeated guest joins keep stacks; simultaneous guest and host requests.
+- [ ] #2139: a split child flies into the view of a watcher who did not see its room at creation.
+- [ ] #2130: guest Cube-move sound; stash-to-Cube results survive repeated rejoins.
+- [ ] #2131: full Cube refusal, ring and jewel singles, guest and host RB+A merge, host role, rejoin.
+- [ ] #2138: guest with no carried items gets a clock without walking first, or note it as a limit.
+- [ ] Channel delivery (historical #2690), independent padlocks, reconnect, save/reload and a
+  second game in the same host process.
+- [ ] Concurrent hosting stays out of scope (#2141).
 
 [base]: https://github.com/synpoox/pd2-resurrected/blob/01a60485/docs/research/multiplayer/native-hooks-2143.md
 [epic]: https://github.com/synpoox/pd2-resurrected/issues/2127#issuecomment-7667683111
@@ -247,3 +279,30 @@ reconnect, save/reload and a second game in the same process.
 [parry]: https://github.com/synpoox/pd2-resurrected/pull/3317#issuecomment-7668420967
 [dash]: https://github.com/synpoox/pd2-resurrected/pull/3320#issuecomment-7668670141
 [links]: https://github.com/synpoox/pd2-resurrected/pull/3316#issuecomment-7668353729
+[e363]: https://github.com/synpoox/pd2-resurrected/pull/3321#issuecomment-7668831208
+[e3335]: https://github.com/synpoox/pd2-resurrected/pull/3335#issuecomment-7670917708
+[e3339]: https://github.com/synpoox/pd2-resurrected/pull/3339#issuecomment-7670918306
+[e3340]: https://github.com/synpoox/pd2-resurrected/pull/3340#issuecomment-7672981519
+[e3347]: https://github.com/synpoox/pd2-resurrected/pull/3347#issuecomment-7672887638
+[e3350]: https://github.com/synpoox/pd2-resurrected/pull/3350#issuecomment-7673914361
+[e3354]: https://github.com/synpoox/pd2-resurrected/pull/3354#issuecomment-7677289935
+[e3355]: https://github.com/synpoox/pd2-resurrected/pull/3355#issuecomment-7677242756
+[e2955]: https://github.com/synpoox/pd2-resurrected/issues/2955#issuecomment-7669795131
+[e2132]: https://github.com/synpoox/pd2-resurrected/pull/3315#issuecomment-7668871060
+[e2134]: https://github.com/synpoox/pd2-resurrected/pull/3302#issuecomment-7668331234
+[e2135]: https://github.com/synpoox/pd2-resurrected/pull/3323#issuecomment-7671562089
+[e2136]: https://github.com/synpoox/pd2-resurrected/pull/3309#issuecomment-7668475970
+[e2137]: https://github.com/synpoox/pd2-resurrected/pull/3308#issuecomment-7668672218
+[e2138]: https://github.com/synpoox/pd2-resurrected/pull/3349#issuecomment-7674232161
+[e2139]: https://github.com/synpoox/pd2-resurrected/pull/3353#issuecomment-7676099015
+[e2140]: https://github.com/synpoox/pd2-resurrected/pull/3313#issuecomment-7669315884
+[e3310]: https://github.com/synpoox/pd2-resurrected/pull/3310#issuecomment-7668158638
+[e3322]: https://github.com/synpoox/pd2-resurrected/pull/3322#issuecomment-7669710805
+[e3334]: https://github.com/synpoox/pd2-resurrected/pull/3334#issuecomment-7672908149
+[e3348]: https://github.com/synpoox/pd2-resurrected/pull/3348#issuecomment-7673531208
+[e3351]: https://github.com/synpoox/pd2-resurrected/pull/3351#issuecomment-7676490285
+[e3336]: https://github.com/synpoox/pd2-resurrected/pull/3344#issuecomment-7671837634
+[e3181]: https://github.com/synpoox/pd2-resurrected/pull/3312#issuecomment-7670648528
+[e3307]: https://github.com/synpoox/pd2-resurrected/pull/3328#issuecomment-7669905630
+[f3307]: https://github.com/synpoox/pd2-resurrected/issues/3307#issuecomment-7669924418
+[e3303]: https://github.com/synpoox/pd2-resurrected/pull/3342#issuecomment-7671660358
