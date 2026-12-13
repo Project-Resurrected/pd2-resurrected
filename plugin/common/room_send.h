@@ -1,4 +1,4 @@
-// The clients that watch a server room, for a missile only the server makes (#2139). Header-only for its host check.
+// core-rules: the clients that watch a server room, for a missile only the server makes (#2139). Header-only for its host check.
 #pragma once
 
 #include <cstdint>
