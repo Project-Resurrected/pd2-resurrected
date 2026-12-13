@@ -29,25 +29,18 @@ auto Ready() noexcept -> bool {
 }  // namespace
 
 auto KillerPlayer(const DeathContext& death) noexcept -> Unit* {
-	return Ready() ? KillerPlayer(death.game, *death.event) : nullptr;
-}
-
-auto KillerPlayer(Game* game, const D2RL::Lifecycle::MonsterDeathEvent& event) noexcept -> Unit* {
 	using D2RL::Lifecycle::UnitType;
-	const auto& source = event.killer;
-	if (source.type == UnitType::Invalid || d2r::sig::FindUnit.state != sigscan::State::Ok) {
+	const auto* event = death.event;
+	if (event->killer.type == UnitType::Invalid || !Ready()) {
 		return nullptr;
 	}
 	Unit* killer = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(
-		game, static_cast<int32_t>(source.type), source.id);
+		death.game, static_cast<int32_t>(event->killer.type), event->killer.id);
 	// A missile, mercenary or summon's kill counts for its owner. The game's owner lookup (MissileOwner, 0x490300) reads
 	// any unit's owner type and id (+0xe8, +0xec) when the unit has flag 0x400, not only a missile's; two steps cover a
 	// summon's missile (Hydra's bolt -> Hydra -> player).
 	for (int step = 0; step < 2 && killer != nullptr && At<int32_t>(killer, d2r::rva::UnitType) != 0; ++step) {
-		if (d2r::sig::MissileOwner.state != sigscan::State::Ok) {
-			return nullptr;
-		}
-		killer = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, killer);
+		killer = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(death.game, killer);
 	}
 	return killer != nullptr && At<int32_t>(killer, d2r::rva::UnitType) == 0 ? killer : nullptr;
 }

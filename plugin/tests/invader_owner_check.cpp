@@ -1,5 +1,6 @@
-// Exercise the server's death-time roll source with the engine lookups replaced by probes (#3181).
+// Exercise the real invader resolver against separate AI and flag-gated owner records (#3181).
 #include "maps/invaders.h"
+#include "quantity_drops.h"
 #include "sig.h"
 
 #include <cstdio>
@@ -10,16 +11,37 @@ using d2r::Game;
 using d2r::Unit;
 using D2RL::Lifecycle::UnitType;
 
+struct Ai {
+	uint8_t pad[0x60] {};
+	Game* game;
+	uint32_t id;
+	int32_t type;
+};
+struct MonsterData {
+	uint8_t pad[0x30] {};
+	Ai* ai;
+};
 struct Fake {
 	int32_t type;
+	uint32_t row = 0;
 	uint32_t id;
-	Fake* owner = nullptr;
+	uint32_t mode = 0;
+	MonsterData* data = nullptr;
+	uint8_t pad[0xe8 - 0x18] {};
+	int32_t ownerType = -1;
+	uint32_t ownerId = UINT32_MAX;
+	uint32_t flagsEx = 0;  // probe input only, not a unit offset
+
+	Fake(int32_t kind, uint32_t uid) : type(kind), id(uid) {}
 	auto unit() noexcept -> Unit* { return reinterpret_cast<Unit*>(this); }
 };
-static_assert(d2r::rva::UnitType == 0);
-Fake host {0, 1}, guest {0, 2}, pet {1, 2}, bolt {3, 2}, invader {1, 3};
-Fake* units[] = {&host, &guest, &pet, &bolt};
+static_assert(offsetof(Fake, type) == d2r::rva::UnitType && offsetof(Fake, id) == d2r::rva::UnitIdField &&
+              offsetof(Fake, data) == d2r::rva::UnitData && offsetof(Fake, ownerType) == d2r::rva::UnitOwnerType &&
+              offsetof(Fake, ownerId) == d2r::rva::UnitOwnerId);
+Fake host {0, 1}, guest {0, 135}, wolf {1, 2}, bolt {3, 2}, invader {1, 99};
+Fake* units[] = {&host, &guest, &wolf, &bolt};
 Game* game = reinterpret_cast<Game*>(units);
+int failures = 0;
 
 auto Find(Game* current, int32_t type, uint32_t id) noexcept -> Unit* {
 	for (auto* u : units) {
@@ -30,18 +52,32 @@ auto Find(Game* current, int32_t type, uint32_t id) noexcept -> Unit* {
 	return nullptr;
 }
 
+// MissileOwner checks flag-ex 0x400 before using the handle. It never reads monster AI.
 auto Owner(Game* current, Unit* unit) noexcept -> Unit* {
-	auto* owner = reinterpret_cast<Fake*>(unit)->owner;
-	return current == game && owner != nullptr ? owner->unit() : nullptr;
+	const auto* u = reinterpret_cast<Fake*>(unit);
+	return (u->flagsEx & 0x400) ? Find(current, u->ownerType, u->ownerId) : nullptr;
 }
 
 void Check(UnitType type, uint32_t id, Fake& expected, const char* name) {
 	D2RL::Lifecycle::MonsterDeathEvent event {};
+	event.monster.type = UnitType::Monster;
+	event.monster.classId = 1200;
+	event.monster.id = invader.id;
 	event.killer.type = type;
 	event.killer.id = id;
-	if (InvaderDropSource(game, invader.unit(), event) != expected.unit()) {
-		std::printf("FAIL %s\n", name);
-		std::exit(1);
+	auto* actual = InvaderDropSource(game, invader.unit(), event);
+	if (actual != expected.unit()) {
+		std::printf("FAIL %s victim %u expected %d/%u got %d/%u\n", name, invader.id, expected.type, expected.id,
+		            actual ? d2r::At<int32_t>(actual, d2r::rva::UnitType) : -1,
+		            actual ? d2r::At<uint32_t>(actual, d2r::rva::UnitIdField) : UINT32_MAX);
+		++failures;
+	}
+	// For direct and player-fired missile controls, cross-check the existing native-only quantity resolver.
+	if (expected.type == 0 && (type == UnitType::Player || (type == UnitType::Missile && bolt.ownerType == 0)) &&
+	    d2r::sig::MissileOwner.state == sigscan::State::Ok &&
+	    KillerPlayer({game, invader.unit(), &event, 2, nullptr}) != expected.unit()) {
+		std::printf("FAIL native control %s\n", name);
+		++failures;
 	}
 }
 }  // namespace
@@ -49,22 +85,55 @@ void Check(UnitType type, uint32_t id, Fake& expected, const char* name) {
 int main() {
 	d2r::sig::FindUnit.address = reinterpret_cast<uint64_t>(&Find);
 	d2r::sig::FindUnit.state = sigscan::State::Ok;
-	Check(UnitType::Player, 2, guest, "direct without owner service");
-	Check(UnitType::Missile, 2, invader, "missing owner service");
+	Check(UnitType::Player, guest.id, guest, "direct without owner service");
+	Check(UnitType::Missile, bolt.id, invader, "missing owner service");
+	d2r::sig::UnitStat.state = d2r::sig::MonsterTcDrop.state = sigscan::State::Ok;
 	d2r::sig::MissileOwner.address = reinterpret_cast<uint64_t>(&Owner);
 	d2r::sig::MissileOwner.state = sigscan::State::Ok;
-	for (auto* player : {&guest, &host}) {
-		pet.owner = bolt.owner = player;
-		Check(UnitType::Player, player->id, *player, "direct");
-		Check(UnitType::Monster, 2, *player, "pet");
-		Check(UnitType::Missile, 2, *player, "missile");
-		bolt.owner = &pet;
-		Check(UnitType::Missile, 2, *player, "summon's missile");
+
+	// LAN victims 99 and 103, guest Druid 135. The wolf ID and missing native handle are modeled.
+	Ai ai {{}, game, guest.id, 0};
+	MonsterData data {{}, &ai};
+	wolf.data = &data;
+	for (uint32_t victim : {99U, 103U}) {
+		invader.id = victim;
+		Check(UnitType::Monster, wolf.id, guest, "Dire Wolf without native handle");
 	}
-	pet.owner = &bolt;
-	Check(UnitType::Missile, 2, invader, "cycle");
-	pet.owner = nullptr;
-	Check(UnitType::Monster, 2, invader, "ownerless");
-	Check(UnitType::Player, 99, invader, "departed player");
+	bolt.ownerType = 1;
+	bolt.ownerId = wolf.id;
+	Check(UnitType::Missile, bolt.id, invader, "unflagged missile with stale fields");
+	bolt.flagsEx = 0x400;
+	Check(UnitType::Missile, bolt.id, guest, "missile to AI-owned wolf");
+	wolf.ownerType = 0;
+	wolf.ownerId = host.id;
+	wolf.flagsEx = 0x400;
+	Check(UnitType::Monster, wolf.id, guest, "AI owner precedes generic handle");
+	wolf.flagsEx = 0;
+	ai.game = reinterpret_cast<Game*>(&host);
+	Check(UnitType::Monster, wolf.id, invader, "different game");
+	ai.game = game;
+	ai.id = 108;
+	Check(UnitType::Monster, wolf.id, invader, "departed AI owner");
+	ai.id = D2RL::Lifecycle::InvalidUnitId;
+	Check(UnitType::Monster, wolf.id, invader, "invalid AI owner");
+	ai.type = 3;
+	ai.id = bolt.id;
+	Check(UnitType::Monster, wolf.id, invader, "unsupported AI owner type");
+	ai.type = 1;
+	ai.id = wolf.id;
+	Check(UnitType::Monster, wolf.id, invader, "AI cycle");
+	data.ai = nullptr;
+	Check(UnitType::Monster, wolf.id, invader, "no AI and unflagged native handle");
+	wolf.data = nullptr;
+	wolf.flagsEx = 0x400;
+	Check(UnitType::Monster, wolf.id, host, "native-only pet");
+	for (auto* player : {&guest, &host}) {
+		Check(UnitType::Player, player->id, *player, "direct");
+		bolt.ownerType = 0;
+		bolt.ownerId = player->id;
+		Check(UnitType::Missile, bolt.id, *player, "missile");
+	}
+	Check(UnitType::Player, 108, invader, "departed player");
 	Check(UnitType::Invalid, D2RL::Lifecycle::InvalidUnitId, invader, "debug kill");
+	return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

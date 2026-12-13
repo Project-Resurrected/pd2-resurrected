@@ -3,7 +3,7 @@
 #include "host_game.h"
 #include "combat_stats.h"
 #include "item_rules.h"
-#include "skill/common.h"
+#include "kill_owner.h"
 #include "../core-events/maps/native_area.h"
 #include "../core-events/maps/native_map.h"
 #include "../core-events/maps/native_unique.h"
@@ -38,34 +38,6 @@ auto Actor(Game* game, uint32_t unitId, LanWrite& write) noexcept -> bool {
 auto GameCounter(Game* game, uint32_t key) noexcept -> int32_t* {
 	return d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
 	    reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
-}
-
-auto PlayerOwner(Game* game, D2RL::Lifecycle::UnitIdentity killer) noexcept -> Unit* {
-	using D2RL::Lifecycle::UnitType;
-	if (killer.type != UnitType::Player && killer.type != UnitType::Monster && killer.type != UnitType::Missile) return nullptr;
-	const auto find = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit);
-	auto* unit = find(game, static_cast<int32_t>(killer.type), killer.id);
-	// PD2 0x3749f0 follows the AI owner's link for monsters and the native owner for missiles.
-	for (int depth = 0; unit && depth < 2; ++depth) {
-		const auto type = static_cast<UnitType>(At<int32_t>(unit, d2r::rva::UnitType));
-		if (type == UnitType::Player) return unit;
-		Unit* owner = nullptr;
-		if (type == UnitType::Monster) {
-			using namespace pd2r::skills;
-			const auto* data = At<const uint8_t*>(unit, d2r::rva::UnitData);
-			const auto* ai = data ? At<const uint8_t*>(data, MonDataAi) : nullptr;
-			// 93847 AI owner getter: the AI stores the game at +0x60 beside the unit reference.
-			if (ai && At<Game*>(ai, 0x60) == game) {
-				const auto ownerType = At<int32_t>(ai, AiOwnerType);
-				if (ownerType == 0 || ownerType == 1) owner = find(game, ownerType, At<uint32_t>(ai, AiOwnerId));
-			}
-		}
-		if (!owner && (type == UnitType::Missile || type == UnitType::Monster)) {
-			owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, unit);
-		}
-		unit = owner;
-	}
-	return unit && At<int32_t>(unit, d2r::rva::UnitType) == 0 ? unit : nullptr;
 }
 
 auto MapCounter(Game* game, int32_t level, uint32_t monster) noexcept -> LanCounter {

@@ -1,7 +1,7 @@
 // The Invaders map event (invaders.cpp, #224, MS10): the portal's think and the invaders' drops.
 #pragma once
 
-#include "quantity_drops.h"
+#include "kill_owner.h"
 
 #include <D2RLPlugin/api.h>
 
@@ -16,12 +16,6 @@ auto InvadersCounters(char* out, size_t size) noexcept -> void;
 // As in DropMendelnLoot, the monster itself supplies a valid TC source when no player owns the kill.
 inline auto InvaderDropSource(d2r::Game* game, d2r::Unit* monster, const D2RL::Lifecycle::MonsterDeathEvent& event) noexcept
 	-> d2r::Unit* {
-	using D2RL::Lifecycle::UnitType;
-	const auto type = event.killer.type;
-	if ((type != UnitType::Player && type != UnitType::Monster && type != UnitType::Missile) ||
-	    event.killer.id == D2RL::Lifecycle::InvalidUnitId) {
-		return monster;
-	}
-	auto* player = KillerPlayer(game, event);
+	auto* player = pd2::lan::PlayerOwner(game, event.killer);
 	return player != nullptr ? player : monster;
 }
