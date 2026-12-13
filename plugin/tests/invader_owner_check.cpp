@@ -31,11 +31,14 @@ struct Fake {
 	int32_t ownerType = -1;
 	uint32_t ownerId = UINT32_MAX;
 	uint32_t flagsEx = 0;  // probe input only, not a unit offset
+	uint8_t tail[d2r::rva::UnitMainFlags - 0xf4] {};
+	uint32_t flags = 0;
 
 	Fake(int32_t kind, uint32_t uid) : type(kind), id(uid) {}
 	auto unit() noexcept -> Unit* { return reinterpret_cast<Unit*>(this); }
 };
-static_assert(offsetof(Fake, type) == d2r::rva::UnitType && offsetof(Fake, id) == d2r::rva::UnitIdField &&
+static_assert(offsetof(Fake, flags) == d2r::rva::UnitMainFlags &&
+              offsetof(Fake, type) == d2r::rva::UnitType && offsetof(Fake, id) == d2r::rva::UnitIdField &&
               offsetof(Fake, data) == d2r::rva::UnitData && offsetof(Fake, ownerType) == d2r::rva::UnitOwnerType &&
               offsetof(Fake, ownerId) == d2r::rva::UnitOwnerId);
 Fake host {0, 1}, guest {0, 135}, wolf {1, 2}, bolt {3, 2}, invader {1, 99};
@@ -58,6 +61,22 @@ auto Owner(Game* current, Unit* unit) noexcept -> Unit* {
 	return (u->flagsEx & 0x400) ? Find(current, u->ownerType, u->ownerId) : nullptr;
 }
 
+Unit* statSource = nullptr;
+int rolls = 0;
+
+auto Stat(Unit* unit, int32_t stat, int32_t layer) noexcept -> int32_t {
+	if (stat != d2r::rva::StatItemQuantity || layer != 0) ++failures;
+	statSource = unit;
+	return unit == guest.unit() ? 100 : 0;
+}
+
+void Drop(Game* current, Unit* victim, int32_t, void* request) noexcept {
+	if (current != game || victim != invader.unit() || d2r::At<Unit*>(request, 2 * sizeof(void*)) != guest.unit()) {
+		++failures;
+	}
+	++rolls;
+}
+
 void Check(UnitType type, uint32_t id, Fake& expected, const char* name) {
 	D2RL::Lifecycle::MonsterDeathEvent event {};
 	event.monster.type = UnitType::Monster;
@@ -72,13 +91,22 @@ void Check(UnitType type, uint32_t id, Fake& expected, const char* name) {
 		            actual ? d2r::At<uint32_t>(actual, d2r::rva::UnitIdField) : UINT32_MAX);
 		++failures;
 	}
-	// For direct and player-fired missile controls, cross-check the existing native-only quantity resolver.
-	if (expected.type == 0 && (type == UnitType::Player || (type == UnitType::Missile && bolt.ownerType == 0)) &&
-	    d2r::sig::MissileOwner.state == sigscan::State::Ok &&
-	    KillerPlayer({game, invader.unit(), &event, 2, nullptr}) != expected.unit()) {
-		std::printf("FAIL native control %s\n", name);
-		++failures;
+	if (d2r::sig::MissileOwner.state != sigscan::State::Ok) return;
+	uint32_t seed[2] {1, 2};
+	const DeathContext death {game, invader.unit(), &event, 2, seed};
+	for (bool excluded : {false, true}) {
+		invader.flags = excluded ? d2r::rva::UnitNoTreasure : 0;
+		// Unlike invaders, both extra loot paths skip a kill with no player.
+		auto* source = !excluded && expected.type == 0 ? expected.unit() : nullptr;
+		statSource = nullptr;
+		rolls = 0;
+		QuantityDrops(death);
+		if (KillerPlayer(death) != source || statSource != source || rolls != (source == guest.unit() ? 1 : 0)) {
+			std::printf("FAIL extra loot %s excluded=%d\n", name, excluded);
+			++failures;
+		}
 	}
+	invader.flags = 0;
 }
 }  // namespace
 
@@ -87,6 +115,8 @@ int main() {
 	d2r::sig::FindUnit.state = sigscan::State::Ok;
 	Check(UnitType::Player, guest.id, guest, "direct without owner service");
 	Check(UnitType::Missile, bolt.id, invader, "missing owner service");
+	d2r::sig::UnitStat.address = reinterpret_cast<uint64_t>(&Stat);
+	d2r::sig::MonsterTcDrop.address = reinterpret_cast<uint64_t>(&Drop);
 	d2r::sig::UnitStat.state = d2r::sig::MonsterTcDrop.state = sigscan::State::Ok;
 	d2r::sig::MissileOwner.address = reinterpret_cast<uint64_t>(&Owner);
 	d2r::sig::MissileOwner.state = sigscan::State::Ok;
@@ -95,6 +125,8 @@ int main() {
 	Ai ai {{}, game, guest.id, 0};
 	MonsterData data {{}, &ai};
 	wolf.data = &data;
+	// #3336: the old native-only lookup lost this kill despite a valid AI owner.
+	if (Owner(game, wolf.unit()) != nullptr) ++failures;
 	for (uint32_t victim : {99U, 103U}) {
 		invader.id = victim;
 		Check(UnitType::Monster, wolf.id, guest, "Dire Wolf without native handle");

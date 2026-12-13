@@ -339,8 +339,7 @@ void MapDeathDrops(const DeathContext& death) noexcept {
 	if (data == nullptr || (data[MonDataTypeFlags] & MonTypeMinion) != 0) {
 		return;
 	}
-	// D2R's no-treasure flag (as QuantityDrops); the kill counts for its player, or a missile's, pet's or summon's owner
-	Unit* killer = (At<uint32_t>(monster, UnitMainFlags) & UnitNoTreasure) != 0 ? nullptr : KillerPlayer(death);
+	Unit* killer = KillerPlayer(death);
 	if (killer == nullptr) {
 		return;
 	}

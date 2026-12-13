@@ -5,7 +5,7 @@
 // D2R's own MonsterTcDrop, as uber_deaths' extra drop; every engine call resolves by signature.
 #include "quantity_drops.h"
 
-#include "log.h"
+#include "kill_owner.h"
 #include "quantity_rolls.h"
 #include "sig.h"
 
@@ -29,26 +29,17 @@ auto Ready() noexcept -> bool {
 }  // namespace
 
 auto KillerPlayer(const DeathContext& death) noexcept -> Unit* {
-	using D2RL::Lifecycle::UnitType;
-	const auto* event = death.event;
-	if (event->killer.type == UnitType::Invalid || !Ready()) {
+	using namespace d2r::rva;
+	if (!Ready() || (At<uint32_t>(death.monster, UnitMainFlags) & UnitNoTreasure) != 0) {
 		return nullptr;
 	}
-	Unit* killer = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(
-		death.game, static_cast<int32_t>(event->killer.type), event->killer.id);
-	// A missile, mercenary or summon's kill counts for its owner. The game's owner lookup (MissileOwner, 0x490300) reads
-	// any unit's owner type and id (+0xe8, +0xec) when the unit has flag 0x400, not only a missile's; two steps cover a
-	// summon's missile (Hydra's bolt -> Hydra -> player).
-	for (int step = 0; step < 2 && killer != nullptr && At<int32_t>(killer, d2r::rva::UnitType) != 0; ++step) {
-		killer = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(death.game, killer);
-	}
-	return killer != nullptr && At<int32_t>(killer, d2r::rva::UnitType) == 0 ? killer : nullptr;
+	return pd2::lan::PlayerOwner(death.game, death.event->killer);
 }
 
 auto QuantityDrops(const DeathContext& death) noexcept -> void {
 	using namespace d2r::rva;
 	// Only a player carries the stat
-	Unit* killer = (At<uint32_t>(death.monster, UnitMainFlags) & UnitNoTreasure) != 0 ? nullptr : KillerPlayer(death);
+	Unit* killer = KillerPlayer(death);
 	if (killer == nullptr) {
 		return;
 	}

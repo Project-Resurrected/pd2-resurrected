@@ -7,7 +7,7 @@
 
 // Called by key_drops' monster-death listener after the uber steps.
 auto QuantityDrops(const DeathContext& death) noexcept -> void;
-// The player a kill counts for: the killer, or its owner (a missile, mercenary or summon); null for none.
+// Shared quantity and native map drop source. No treasure or no player owner means no extra rolls.
 auto KillerPlayer(const DeathContext& death) noexcept -> d2r::Unit*;
 // Live counters for the status command.
 auto QuantityDropsCounters(char* out, size_t size) noexcept -> void;
