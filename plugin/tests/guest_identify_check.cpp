@@ -38,7 +38,7 @@ int main() {
 	Source source {};
 	for (auto page : {ItemContainer::PersonalStash, ItemContainer::SharedStash, ItemContainer::CustomPage, ItemContainer::Equipment}) {
 		event.container = item.container = page;
-		check(Eligible(event, item) == (page == ItemContainer::PersonalStash || page == ItemContainer::SharedStash));
+		check(Eligible(event, item) == (page == ItemContainer::PersonalStash));
 		item.code = Almanac;
 		item.quantity = 1;
 		source.Consider(item);

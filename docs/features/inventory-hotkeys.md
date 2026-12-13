@@ -32,12 +32,13 @@ with `(resent 0)` after a shared-page split, `(resent 2)` elsewhere.
 
 ## Guest identify (#2130)
 
-With an empty cursor, Shift + left click an unidentified item in your backpack, Cube or an open
-Personal or Shared stash page. Keep the source in your backpack. A Horadric Almanac identifies the
+With an empty cursor, Shift + left click an unidentified item in your backpack, Cube or open
+Personal stash page. Keep the source in your backpack. A Horadric Almanac identifies the
 backpack and Cube together. Otherwise the shortcut uses a Tome of Identify with at least two charges,
 then a loose scroll. It skips the last tome charge. The Almanac's host spell only sweeps the backpack
 and Cube, so a stash target always uses a tome or scroll; with only an Almanac it stays unidentified.
-Custom pages and other binds are outside this guest shortcut. An identified item keeps its normal click.
+Shared pages (on LAN the target click left a Shared item unidentified), custom pages and other binds are
+outside this guest shortcut. An identified item keeps its normal click.
 
 On build 95032 (Loader 1.4.0), the grid's left-click slot calls `ActivateInventoryGridWidget`.
 Its item listener runs before the original grid action. The guest calls native inventory use once

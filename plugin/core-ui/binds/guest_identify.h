@@ -32,8 +32,8 @@ struct Source {
 constexpr bool Eligible(const ItemInteractionEvent& event, const items::ItemInfo& target) noexcept {
 	using C = items::ItemContainer;
 	return event.container == target.container &&
-	       (target.container == C::Inventory || target.container == C::Cube || target.container == C::PersonalStash ||
-	        target.container == C::SharedStash) &&
+	       // Shared pages stay out: on LAN the guest's native target click left a Shared ring unidentified (#2130)
+	       (target.container == C::Inventory || target.container == C::Cube || target.container == C::PersonalStash) &&
 	       !(target.stateFlags & items::ItemStateIdentified);
 }
 
