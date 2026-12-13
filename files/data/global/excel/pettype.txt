@@ -31,4 +31,4 @@ rathmasummon			0
 dopplezonnew			0		1		1	1	DopplezonNew	1	2	rogueicon												
 vine2			0	1		1	1	1	Solar	1	1	vines	427											
 hireablelight			1	1		1		1		1		ruff_a4_light	1322	ruff_a4_light										
-demonimp			0	1					StrUIDemonImp		2	raven												
+demonimp			0	1					StrUIDemonImp		2	demonimp												
