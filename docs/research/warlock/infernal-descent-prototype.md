@@ -16,13 +16,15 @@ on a disposable Warlock.
 - On landing, core-rules (`plugin/core-rules/missile/infernal_descent.cpp`, a wrap of srvhit 14) calls the Raven
   creator (`SummonRavensAt` in `skill/raven.cpp`) at the impact point. This includes empty ground.
 - Tunable values: `calc3` = 3 imps per cast. `petmax` = 9 per player: the creator replaces the oldest only when a new
-  imp spawns. `Param5` = 3 attacks per imp. `calc4` = 200 frames (8 seconds) of life.
+  imp spawns. `Param5` = 3 attacks per imp. `calc4` = 150 frames: the imp is told to end 6 s after it appears, and D2R's
+  raven exit takes about 1-5 s more, so idle imps are gone about 8 s after landing.
 - The imps use `monstats.txt` `wildimp`: the Druid's raven row (Raven AI) drawn as `imp1`. Each imp hit deals
   `firemindam`/`firemaxdam` = 4 x the skill's fire damage (`aurastat1-2`). 3 imps x 3 attacks give up to 36 times
   the impact.
-- Lifetime: the rule wraps monai row 107's (Raven) think. When an imp reaches its end frame, the rule sets the imp's
-  attack budget to 0, and D2R's raven think ends it the way it ends a raven with no attacks left. The pet-end event
-  that ends a Decoy does not end these pets.
+- Lifetime and attack budget: the rule wraps monai row 107's (Raven) think. It counts each attack that the think
+  starts (mode A1). After the last attack, or at the end frame, it sets the imp's raven attack count to 0, and D2R's
+  raven think ends the imp the way it ends a raven with no attacks left. In game, D2R's own count never ran down for
+  these imps. The pet-end event that ends a Decoy does not end them either.
 
 ## Limitations
 

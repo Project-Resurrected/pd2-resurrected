@@ -1,10 +1,12 @@
 // Infernal Descent PROTOTYPE (Demon Warlock; local only, not for merge): Blood Boil's row (skill 380) casts a meteor,
 // and where it lands its calc3 Wild Imps appear for the caster (the raven creator: petmax, the oldest replaced as new
-// ones spawn; Raven AI: each is gone after Param5 attacks). Each imp also ends calc4 frames after it appears, idle or
-// not. srvhit 14 (the meteor centre's landing) is wrapped: D2R's landing runs as before, then a centre whose Skill
+// ones spawn; Raven AI). Each imp ends after Param5 attacks or calc4 frames after it appears, idle or not, whichever
+// comes first. srvhit 14 (the meteor centre's landing) is wrapped: D2R's landing runs as before, then a centre whose Skill
 // column is Blood Boil summons. No free srvhit slot is left (61-70 are taken). The lifetime: monai row 107's (Raven)
-// think is wrapped; at its end frame an imp's attack budget (AI params +0x44) is set to 0, and D2R's raven think ends
-// it as it ends a raven with no attacks left (knowledge/engine-limits.md: an empty count kills on the next think).
+// think is wrapped. It counts each attack the think starts (mode A1 after it); at the last one's end, or at the end
+// frame, the imp's attack count (AI params +0x44) is set to 0, and D2R's raven think ends it as it ends a raven with
+// no attacks left (knowledge/engine-limits.md: an empty count kills on the next think). Seen in game: D2R's own count
+// never ran down for these imps, so the wrapper counts.
 #include "shared.h"
 
 #include "../skill/registry.h"
@@ -19,12 +21,13 @@ constexpr int StockSlot = 14;          // srvhit 14: meteorcenter's landing
 constexpr int16_t SkillDescent = 380;  // Blood Boil's row, the prototype's Infernal Descent
 constexpr int RavenAiRow = 107;        // monai Raven
 constexpr int MonDataAi = 0x30;        // skill/common.h
+constexpr int32_t ModeAttack1 = 4;     // monmode A1
 
 using ThinkFn = void (*)(Game*, Unit*, uint8_t*) noexcept;
 
 MissileSrvHitFn g_stock = nullptr;
 ThinkFn g_ravenThink = nullptr;
-std::atomic<uint32_t> g_casts {0}, g_expired {0};
+std::atomic<uint32_t> g_casts {0}, g_expired {0}, g_spent {0};
 
 // shortcut: one game's imps in a fixed ring (solo prototype); an entry is matched by pointer and unit id, so a
 // replaced imp's stale entry never touches another unit. Upgrade to per-game storage for multiplayer.
@@ -32,10 +35,11 @@ struct Timed {
 	Unit* pet;
 	uint32_t id;
 	int32_t end;
+	int32_t attacksLeft;
 };
 Timed g_timed[64] {};
 uint32_t g_next = 0;
-int32_t g_lifetime = 0;  // calc4 of the landing being summoned (game thread)
+int32_t g_lifetime = 0, g_attacks = 0;  // calc4 and Param5 of the landing being summoned (game thread)
 
 auto AiBlock(Unit* unit) noexcept -> uint8_t* {
 	uint8_t* data = At<uint8_t*>(unit, d2r::rva::UnitData);
@@ -45,26 +49,35 @@ auto AiBlock(Unit* unit) noexcept -> uint8_t* {
 void OnImp(Game* game, Unit* pet) noexcept {
 	if (g_lifetime > 0) {
 		g_timed[g_next++ % std::size(g_timed)] = {pet, At<uint32_t>(pet, d2r::rva::UnitIdField),
-		                                          At<int32_t>(game, d2r::rva::GameFrame) + g_lifetime};
+		                                          At<int32_t>(game, d2r::rva::GameFrame) + g_lifetime, g_attacks};
 	}
 }
 
 void RavenThink(Game* game, Unit* unit, uint8_t* tick) noexcept {
+	Timed* imp = nullptr;
 	if (game != nullptr && unit != nullptr) {
 		for (Timed& t : g_timed) {
 			if (t.pet == unit && t.id == At<uint32_t>(unit, d2r::rva::UnitIdField)) {
-				if (At<int32_t>(game, d2r::rva::GameFrame) >= t.end) {
-					if (uint8_t* ai = AiBlock(unit); ai != nullptr) {
-						*reinterpret_cast<int32_t*>(ai + d2r::rva::AiControlParams) = 0;  // no attacks left
-					}
-					t = {};
-					++g_expired;
-				}
+				imp = &t;
 				break;
 			}
 		}
 	}
+	if (imp != nullptr) {
+		const bool timedOut = At<int32_t>(game, d2r::rva::GameFrame) >= imp->end;
+		if (timedOut || imp->attacksLeft <= 0) {  // a think runs once the last attack's animation is over
+			if (uint8_t* ai = AiBlock(unit); ai != nullptr) {
+				*reinterpret_cast<int32_t*>(ai + d2r::rva::AiControlParams) = 0;  // no attacks left
+			}
+			++(timedOut ? g_expired : g_spent);
+			*imp = {};
+			imp = nullptr;
+		}
+	}
 	g_ravenThink(game, unit, tick);
+	if (imp != nullptr && At<int32_t>(unit, d2r::rva::UnitMode) == ModeAttack1) {
+		--imp->attacksLeft;
+	}
 }
 
 auto SrvHitDescent(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
@@ -83,12 +96,13 @@ auto SrvHitDescent(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
 	int32_t x = 0, y = 0;
 	if (skill != nullptr && level > 0 && d2r::UnitXY(missile, &x, &y)) {
 		g_lifetime = d2r::EvalCalc(game, owner, skill, d2r::rva::SkCalc4, SkillDescent, level);
+		g_attacks = At<int32_t>(skill, d2r::rva::SkParam5);
 		const int64_t made = SummonRavensAt(game, owner, SkillDescent, level, x, y, &OnImp);
-		g_lifetime = 0;
+		g_lifetime = g_attacks = 0;
 		const uint32_t n = g_casts.fetch_add(1) + 1;
 		if (n <= 20) {  // prototype trace: the first casts only, no per-event logging after that
-			plog::Info("infernal descent: landing %u at %d,%d level %d -> %s; imps timed out so far %u", n, x, y, level,
-			           made ? "imps" : "refused", g_expired.load());
+			plog::Info("infernal descent: landing %u at %d,%d level %d -> %s; imps ended so far: %u timed out, %u attacks spent",
+			           n, x, y, level, made ? "imps" : "refused", g_expired.load(), g_spent.load());
 		}
 	}
 	return result;
