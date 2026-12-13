@@ -4,7 +4,7 @@ import json
 import re
 import sys
 import unittest
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "files/data"
@@ -60,15 +60,31 @@ class OverlaySprites(unittest.TestCase):
                 self.assertTrue(all(any(frame[-1]) for frame in frames))
                 self.assertGreater(len({frame[-1] for frame in frames}), 1)
 
-    def test_custom_overlay_cache_keys_do_not_alias_missiles(self):
+    def test_custom_overlay_cache_keys_are_distinct(self):
         # SpriteCache looks up the direction offsets by name before adding
         # the overlays/ or missiles/ folder. CorpseExplodeGuts has four
         # missile directions but only one in our overlay (#3337).
-        with (DATA / "global/excel/missiles.txt").open(encoding="latin-1", newline="") as source:
-            missiles = {r["CelFile"].casefold() for r in csv.DictReader(source, delimiter="\t")}
-        for index in CLASSES:
-            with self.subTest(index=index):
-                self.assertNotIn(self.rows[index]["Filename"].casefold(), missiles)
+        def key(filename):
+            return PureWindowsPath(filename).stem.casefold()
+
+        keys = {key(self.rows[i]["Filename"]) for i in CLASSES}
+        self.assertEqual(len(keys), len(CLASSES))
+        others = {key(r["Filename"]) for i, r in enumerate(self.rows) if i not in CLASSES}
+        for table in ("missiles", "weapons", "armor", "misc", "uniqueitems", "setitems", "itemtypes"):
+            with (DATA / f"global/excel/{table}.txt").open(encoding="latin-1", newline="") as source:
+                rows = csv.DictReader(source, delimiter="\t")
+                fields = [f for f in rows.fieldnames if f in ("CelFile", "flippyfile", "invfile",
+                          "uniqueinvfile", "setinvfile") or f.startswith("InvGfx")]
+                self.assertTrue(fields, table)
+                others.update(key(row[f]) for row in rows for f in fields if row[f])
+        self.assertFalse(keys & others, keys & others)
+
+        # Also catch loose sprites that have no explicit table filename.
+        expected = {DATA / "global/overlays" / (self.rows[i]["Filename"].replace("\\", "/") + ".dcc")
+                    for i in CLASSES}
+        matches = {p for p in (DATA / "global").rglob("*") if p.suffix.lower() in (".dcc", ".dc6")
+                   and p.stem.casefold() in keys}
+        self.assertEqual(matches, expected)
 
     def test_hd_components_match_import_and_dependencies(self):
         rules = pd2_overlays_hd.read_lines(ROOT / "merge/vfx-overlays.tsv")
