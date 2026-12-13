@@ -6,7 +6,10 @@
 // think is wrapped. It counts each attack the think starts (mode A1 after it); at the last one's end, or at the end
 // frame, the imp is taken off its owner's pet list and killed at once by D2R's RemovePet (0x4ffd30, as wolves.cpp and
 // the petmax replacement do). Seen in game: D2R's raven count never ran down for these imps, and a zeroed count let an
-// idle imp linger 1-5 s more, so the wrapper counts and removes.
+// idle imp linger 1-5 s more, so the wrapper counts and removes. Targeting: with an enemy within AcquireRange of the
+// imp (D2R's nearest-target search, Chain Lightning's flags, as decoy.cpp) the wrapper starts an A1 attack at it on the
+// spot; the imp's MissA1 (infernalimpbolt, CollideKill 0 + LastCollide 1) flies through each enemy in its line once.
+// With none in range the stock Raven think moves it (to the next enemy or back to the owner).
 #include "shared.h"
 
 #include "../skill/registry.h"
@@ -22,6 +25,7 @@ constexpr int StockSlot = 14;          // srvhit 14: meteorcenter's landing
 constexpr int16_t SkillDescent = 380;  // Blood Boil's row, the prototype's Infernal Descent
 constexpr int RavenAiRow = 107;        // monai Raven
 constexpr int32_t ModeAttack1 = 4;     // monmode A1
+constexpr int32_t AcquireRange = 16;   // subtiles around the imp searched for a target to shoot from where it stands
 
 using ThinkFn = void (*)(Game*, Unit*, uint8_t*) noexcept;
 
@@ -68,6 +72,23 @@ void RavenThink(Game* game, Unit* unit, uint8_t* tick) noexcept {
 			d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::rva::RemovePet)(
 			    game, owner, static_cast<int32_t>(At<uint32_t>(unit, d2r::rva::UnitIdField)), 1);
 			return;  // removed: no think for it
+		}
+	}
+	if (imp != nullptr) {
+		Unit* owner = g_aiOwner(unit);
+		int32_t x = 0, y = 0;
+		using NearestFn = Unit* (*)(Game*, Unit*, int32_t, int32_t, int32_t, uint32_t, uint32_t, int32_t*) noexcept;
+		Unit* target = owner != nullptr && d2r::UnitXY(unit, &x, &y)
+		                   ? d2r::Engine<NearestFn>(d2r::rva::NearestTarget)(game, owner, x, y, AcquireRange,
+		                                                                    d2r::rva::NearestTargetFlags,
+		                                                                    At<uint32_t>(owner, d2r::rva::UnitIdField), nullptr)
+		                   : nullptr;
+		if (target != nullptr) {
+			d2r::Engine<void (*)(Game*, Unit*, int32_t, Unit*) noexcept>(d2r::rva::AiAttack)(game, unit, ModeAttack1, target);
+			if (At<int32_t>(unit, d2r::rva::UnitMode) == ModeAttack1) {
+				--imp->attacksLeft;
+				return;
+			}
 		}
 	}
 	g_ravenThink(game, unit, tick);
