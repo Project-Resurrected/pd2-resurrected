@@ -2,6 +2,7 @@
 // Follow the stash branch of InventoryLeftClick (93847/95032 0x2c7540) without
 // changing modifier state or running any of its other actions.
 #include "guest_stash.h"
+#include "pd2_engine.h"
 #include "sig.h"
 
 #include <cstring>
@@ -33,6 +34,8 @@ struct Native {
 	uint8_t (*canInteract)();
 	uint8_t (*otherTarget)(uint32_t*);
 	Move move;
+	void* (*selected)(uint8_t);
+	uint8_t (*fits)(uint8_t, void*, uint64_t*);
 } grid {};
 }  // namespace
 
@@ -61,21 +64,58 @@ bool Resolve(uint64_t base) noexcept {
 	grid.special = Call<Check>(take + 28);
 	grid.deposit = Call<Check>(put + 3);
 	grid.move = reinterpret_cast<Move>(action);
+	// Optional for the two-step shortcut only. The SDK has no client first-fit
+	// query. Use the same read-only grid check as withdrawal, with a blank
+	// optional owner (local player). Never dispatch a stash move to the Cube.
+	const auto selected = Find(base, "40 80 fe 04 0f 85 ?? ?? ?? ?? b1 01 e8 ?? ?? ?? ?? 48 8b f8 48 85 c0 75 2a");
+	if (selected) grid.selected = Call<decltype(grid.selected)>(selected + 12);
+	grid.fits = reinterpret_cast<decltype(grid.fits)>(Find(base, "40 53 55 56 57 41 56 48 83 ec 40 40 32 ed 49 8b f0 48 8b fa 44 0f b6 f1 41 38 68 04 74 1f"));
 	return true;
 }
 
-void TryMove(void* widget, uint64_t cell, void* item, Container source) noexcept {
+static void* CheckedOwner(void* widget, uint64_t cell, void* item) noexcept {
 	const auto table = *static_cast<void***>(widget);
-	if (!grid.move || reinterpret_cast<Move>(table[0xd8 / sizeof(void*)]) != grid.move || !grid.enabled(widget)) return;
+	if (!grid.move || reinterpret_cast<Move>(table[0xd8 / sizeof(void*)]) != grid.move || !grid.enabled(widget)) return nullptr;
 	void* owner = grid.owner(widget);
 	void* player = grid.player(grid.playerId());
-	if (!owner || !player || (owner != player && !grid.sharedOwner(owner)) || grid.mode() == 5) return;
+	if (!owner || !player || (owner != player && !grid.sharedOwner(owner)) || grid.mode() == 5) return nullptr;
 	void* inventory = grid.inventory(player, "guest_stash.cpp", __LINE__);
-	if (!inventory || grid.cursor(inventory)) return;
+	if (!inventory || grid.cursor(inventory)) return nullptr;
 	using ItemAt = void* (*)(void*, uint64_t*);
 	uint32_t target = 0;
 	if (reinterpret_cast<ItemAt>(table[0xc8 / sizeof(void*)])(widget, &cell) != item ||
-	    grid.blocked(item) || !grid.canInteract() || grid.otherTarget(&target)) return;
+	    grid.blocked(item) || !grid.canInteract() || grid.otherTarget(&target)) return nullptr;
+	return owner;
+}
+
+void TryMove(void* widget, uint64_t cell, void* item, Container source) noexcept {
+	if (!CheckedOwner(widget, cell, item)) return;
 	Dispatch(source, widget, cell, item, grid.withdraw, grid.special, grid.deposit, grid.move);
+}
+
+static void* SelectedOwner(Container source) noexcept {
+	if (!grid.selected) return nullptr;
+	void* player = grid.player(grid.playerId());
+	void* selected = grid.selected(1);
+	if (!player || !selected) return nullptr;
+	if (source == Container::PersonalStash && selected == player) return selected;
+	if (source == Container::SharedStash && selected != player && grid.sharedOwner(selected)) return selected;
+	return nullptr;
+}
+
+bool Selected(Container source, uint32_t& ownerId) noexcept {
+	void* selected = SelectedOwner(source);
+	if (!selected) return false;
+	ownerId = d2r::At<uint32_t>(selected, d2r::rva::UnitIdField);
+	return true;
+}
+
+bool StartWithdrawal(void* widget, uint64_t cell, void* item, Container source) noexcept {
+	void* owner = CheckedOwner(widget, cell, item);
+	uint64_t local = 0;
+	if (!owner || !grid.fits || SelectedOwner(source) != owner ||
+	    grid.special(item) || !grid.withdraw(item) || !grid.fits(3, item, &local)) return false;
+	grid.move(widget, &cell, 0);
+	return true;
 }
 }  // namespace guest_stash

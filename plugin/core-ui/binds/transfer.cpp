@@ -160,9 +160,17 @@ void Reset(const D2RL::PluginContext* ctx, const life::GameplayEvent* event, voi
 }
 }  // namespace
 
+ConnectionId CurrentGuest() noexcept {
+	return {generation.load(), active && guest ? session.load() : 0};
+}
+
 bool Send(const items::ItemInfo& item) noexcept {
-	if (!active || !guest) return false;
-	const Request r {session.load(), ++serial, item.runtimeId, item.code, item.container, item.x, item.y, item.quantity};
+	return Send(item, CurrentGuest());
+}
+
+bool Send(const items::ItemInfo& item, ConnectionId expected) noexcept {
+	if (!expected.epoch || expected != CurrentGuest()) return false;
+	const Request r {expected.epoch, ++serial, item.runtimeId, item.code, item.container, item.x, item.y, item.quantity};
 	return Valid(r) && network->sendToHost(context, channel, Transfer, &r, sizeof(r)) == net::Result::Success;
 }
 

@@ -62,7 +62,18 @@ item transactions (`executeExistingItemTransaction`) on the game thread. The SDK
 
 Ctrl + Shift + right click moves an item between the backpack and a carried Cube. The host resolves the sender on the game thread, checks the source cell, quantity, empty cursor and backpack lock, then runs the same Cube move or capped split. The guest gets no extra move sound. Shift + right click on an eligible backpack item with Maps or Bossing open uses the same deposit request as Ctrl + click (#3322). Native drop and stock tab deposits keep their original paths.
 
-Stash-to-Cube moves and stack-tab withdrawal top-up still need guest support. Channel 4 accepts only backpack and Cube sources. The guest's selected tab alone cannot establish stash access on the host.
+On Personal or ordinary Shared pages, guests can Ctrl + Shift + right click a ring, amulet or jewel.
+Carry the Cube, unlock the backpack, empty the cursor and leave space in both grids. Keep the tab open.
+The stock withdrawal moves the item to the backpack first. Only when the same item appears there does the
+guest send its current cell and quantity over channel 4. The host still accepts only backpack and Cube sources.
+
+This takes two moves. Closing or switching tabs, rearranging either grid, losing the connection or waiting
+more than 1.5 seconds can interrupt the shortcut. A completed withdrawal then leaves the item in the backpack.
+Check there before retrying. Stacks, reserved pages and stock stack tabs are outside this shortcut.
+
+The stock Ctrl + Shift branch at `0x2c7540` gates destination 3 on a carried Cube and BankTabs indices 2–4
+(`0x23bac0`). Personal and Shared use indices 0 and 1. The shortcut checks the selected index (`0x23af50`),
+owner (`0x15eec0`) and available Cube space (`0x15a170`), then asks the grid only for destination 0.
 
 ## Regression check (#2123)
 

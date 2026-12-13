@@ -119,6 +119,9 @@ int Test() {
 	Check(!Send(item), "no transfer before handshake");
 	Accept(nullptr, channel, Welcome, &welcome, sizeof(welcome), nullptr);
 	Check(Send(item), "send after handshake");
+	const auto oldConnection = CurrentGuest();
+	++generation;
+	Check(!Send(item, oldConnection), "reused epoch cannot resume an earlier withdrawal");
 	const life::GameplayEvent left {.kind = life::GameplayEventKind::GameLeft};
 	Reset(nullptr, &left, nullptr);
 	Check(!Send(item), "no transfer after exit");

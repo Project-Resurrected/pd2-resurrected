@@ -31,4 +31,11 @@ constexpr bool Matches(const Request& r, const items::ItemInfo& item) noexcept {
 void Execute(D2RL::PlayerHandle player, const Request& request) noexcept;
 bool Install(const D2RL::PluginContext* context, const D2RL::ThreadService* threads) noexcept;
 bool Send(const items::ItemInfo& item) noexcept;
+struct ConnectionId {
+	uintptr_t generation;
+	uint64_t epoch;
+	bool operator==(const ConnectionId&) const = default;
+};
+ConnectionId CurrentGuest() noexcept;
+bool Send(const items::ItemInfo& item, ConnectionId expected) noexcept;
 }  // namespace hotkeys::binds

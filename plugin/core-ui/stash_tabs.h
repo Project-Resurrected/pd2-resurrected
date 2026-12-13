@@ -8,6 +8,9 @@
 
 namespace stash_tabs {
 
+// UI thread only. Invalidated even when switching away and back between frames.
+uint64_t OrdinaryView(bool shared, uint32_t page) noexcept;
+
 // UI thread: the bumpers were used for an item chord, including a remapped modifier.
 void CancelBaseStep() noexcept;
 

@@ -1,0 +1,1 @@
+- TCP/IP guests can move rings, amulets and jewels from stash to Cube through the backpack.

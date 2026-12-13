@@ -111,6 +111,11 @@ sigscan::Entry MarkHandled {"MessageMarkHandled", "stash", sigscan::Kind::Code, 
                             "48 8b 05 ?? ?? ?? ?? 48 85 c0 74 07 c6 80 b8 00 00 00 01 c3"};
 sigscan::Entry* const Sigs[] = {&FetchPanel, &FindChild, &SelectTab, &MessageHandled, &MarkHandled};
 bool g_select = false;
+// BankTabs' native selected-index reader (93847/95032). The SDK does not
+// expose this index and mouse SelectTab messages do not name the tab.
+using ReadTab = uint8_t (*)(void*);
+sigscan::Entry BankIndex {"BankIndex", "stash", sigscan::Kind::Rip, 27, 31,
+    "48 8b c8 e8 ?? ?? ?? ?? 48 8b 7c 24 30 48 85 c0 74 27 48 85 db 74 22 48 8b cb e8 ?? ?? ?? ?? 0f b6 c8 83 e9 02 74 0a 83 e9 01 74 05 83 f9 01"};
 // #2116: our Maps and Bossing tabs glow with their tab bar's own notification icon (notificationIconTemplate), faded as
 // the stash fades Gems/Materials/Runes (93847 0x23de70: alpha 0 to 1 and back, tabNotificationFadeOccurrences 3 times
 // of 2 x tabNotificationDurationSeconds 0.33), which it does for BankTabs' tabs 2-4 only. No SDK service reaches a tab's icon.
@@ -167,6 +172,7 @@ bool g_wantShared = false;  // UI thread: our tab was clicked; the next frame se
 // UI thread: the stock tab named by the pad bar's SelectTab (0-4; the mouse's bar names none: -1), our pad tab (5 or 6)
 int32_t g_tab = 0, g_padTab = 0;
 bool g_stashOpen = false;           // UI thread
+uint64_t g_viewRevision = 1;
 void* g_activeTabBar = nullptr;
 bool g_legacyLayout = false;
 constexpr const char* TabNames[] = {"Personal", "Shared", "Gems", "Materials", "Runes"};
@@ -349,6 +355,7 @@ auto Open(View view) noexcept -> bool {
 	}
 	g_basePress = {};
 	g_view = view;
+	++g_viewRevision;
 	OpenPage(page);
 	if (view == View::Maps) {
 		ShowTier(g_tier);
@@ -624,6 +631,7 @@ bool g_syncClosed = false;  // UI thread: SyncStashOpen closed it, not a ClosePa
 
 // UI thread: the stash shows or hides; our state follows it
 void SetOpen(bool open) noexcept {
+	if (open != g_stashOpen) ++g_viewRevision;
 	g_stashOpen = open;
 	if (!open) g_basePress = {};
 	g_shownSeen = false;
@@ -737,6 +745,9 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 	}
 	const char* text = event->text != nullptr ? event->text : "";
 	if (std::strcmp(event->target, "BankPanelMessage") == 0) {
+		if (std::strcmp(event->command, "SelectTab") == 0 || std::strcmp(event->command, "SharedStashLeft") == 0 ||
+		    std::strcmp(event->command, "SharedStashRight") == 0 || std::strcmp(event->command, "TogglePreviousSeasonTabs") == 0)
+			++g_viewRevision;
 		const bool right = std::strcmp(event->command, "SharedStashRight") == 0;
 		if (!g_dispatching && (right || std::strcmp(event->command, "SharedStashLeft") == 0)) {
 			if (g_view != View::None) {
@@ -999,8 +1010,19 @@ auto Query(const Service*& service, bool (*has)(const Service*, uint32_t), uint3
 
 void CancelBaseStep() noexcept { g_basePress = {}; }
 
+uint64_t OrdinaryView(bool shared, uint32_t page) noexcept {
+	if (!g_select || BankIndex.state != sigscan::State::Ok || !g_stashOpen || g_view != View::None || g_pending || g_wantShared ||
+	    g_act || g_request || (shared && (page != g_page || page >= aff::FirstReservedPage))) return 0;
+	void* panel = reinterpret_cast<void* (*)(const char*) noexcept>(FetchPanel.address)(Panel);
+	const auto find = reinterpret_cast<void* (*)(void*, const char*) noexcept>(FindChild.address);
+	if (!panel || !find(panel, "BankTabs") || reinterpret_cast<ReadTab>(BankIndex.address)(panel) != (shared ? 1 : 0)) return 0;
+	return g_viewRevision;
+}
+
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
 	g_context = context;
+	sigscan::Entry* bank[] = {&BankIndex};
+	sigscan::Resolve(bank, 1, context->exeBase, nullptr, 0);
 	sigscan::Resolve(Sigs, std::size(Sigs), context->exeBase, nullptr, 0);
 	g_select = true;
 	for (const sigscan::Entry* e : Sigs) {

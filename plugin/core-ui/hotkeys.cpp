@@ -20,6 +20,8 @@
 #include "almanac_identify.h"
 #include "hotkey_gate.h"
 #include "binds/guest_stash.h"
+#include "binds/receipt.h"
+#include "stash_tabs.h"
 
 #include "inventory_lock.h"
 
@@ -478,6 +480,59 @@ ToTabsFn g_toTabs = nullptr;
 using DepositFn = void (*)(void*, uint64_t*) noexcept;
 DepositFn g_deposit = nullptr;
 
+// UI thread only. Queue the observer before asking the stock grid to withdraw.
+// A failed or interrupted second step leaves the real item in the backpack.
+binds::Receipt receipt {};
+uintptr_t observation = 0;
+
+bool ReadReceipt(binds::Snapshot& result) noexcept {
+	using Result = D2RL::Inventory::Result;
+	D2RL::PlayerHandle player {};
+	D2RL::ItemHandle held {};
+	const auto& source = receipt.source;
+	uint32_t ownerId = 0;
+	if (!receipt.Live(binds::CurrentGuest(), GetTickCount64()) ||
+	    !PanelOpen(PanelStash) || !PanelOpen(PanelInventory) || PanelOpen(PanelCube) || PanelOpen(0xb) ||
+	    PanelOpen(0x16) || PanelOpen(0xd) || inventory_lock::IsLocked() || stash_affinity::ViewPage() ||
+	    stash_tabs::OrdinaryView(source.container == binds::C::SharedStash, source.sharedStashPage) != receipt.view ||
+	    g_inventory->getLocalPlayer(g_context, &player) != Result::Success || player != receipt.player ||
+	    g_inventory->getCursorItem(g_context, player, &held) != Result::NotFound ||
+	    !guest_stash::Selected(source.container, ownerId) || ownerId != receipt.ownerId) return false;
+	const D2RL::Inventory::ItemFilter filter {.structSize = D2RL::Inventory::ItemFilterSize, .containerMask = Ours};
+	return g_inventory->forEachInventoryItem(g_context, player, &filter,
+	    [](const D2RL::PluginContext*, const items::ItemInfo* item, void* out) noexcept {
+		    static_cast<binds::Snapshot*>(out)->Observe(*item, receipt.source);
+		    return D2RL::Inventory::IterationAction::Continue;
+	    }, &result) == Result::Success;
+}
+
+void ObserveWithdrawal(const D2RL::PluginContext* ctx, void* token) noexcept {
+	if (reinterpret_cast<uintptr_t>(token) != observation || !receipt.view) return;
+	binds::Snapshot now {};
+	const auto step = ReadReceipt(now) ? receipt.Next(now) : binds::Step::Cancel;
+	if (step == binds::Step::Send) {
+		receipt.sent = true;
+		if (!binds::Send(now.target, receipt.connection)) {
+			receipt.view = 0;
+			return;
+		}
+	}
+	if (step == binds::Step::Cancel ||
+	    g_threads->runOnUiThread(ctx, ObserveWithdrawal, token) != D2RL::Threads::Result::Success) receipt.view = 0;
+}
+
+void StageWithdrawal(void* widget, uint64_t cell, void* unit, D2RL::PlayerHandle player, const items::ItemInfo& item) noexcept {
+	const auto connection = binds::CurrentGuest();
+	if (!connection.epoch || !binds::CanStage(item, cell)) return;
+	const auto view = stash_tabs::OrdinaryView(item.container == binds::C::SharedStash, item.sharedStashPage);
+	uint32_t ownerId = 0;
+	if (!view || !PanelOpen(PanelStash) || !guest_stash::Selected(item.container, ownerId)) return;
+	receipt = {connection, player, view, GetTickCount64() + 1500, item, ownerId};
+	if (!ReadReceipt(receipt.before) || !receipt.before.Ready(item) || receipt.before.target.container != item.container ||
+	    g_threads->runOnUiThread(g_context, ObserveWithdrawal, reinterpret_cast<void*>(++observation)) != D2RL::Threads::Result::Success ||
+	    !guest_stash::StartWithdrawal(widget, cell, unit, item.container)) receipt.view = 0;
+}
+
 // cubeOnly: the click came from OnMessage, so D2R has no click of its own to fall back to, and only a Cube item is ours
 void Click(void* widget, uint64_t cell, bool cubeOnly) noexcept {
 	const auto native = [&] { if (!cubeOnly) g_right(widget, cell); };
@@ -526,6 +581,14 @@ void Click(void* widget, uint64_t cell, bool cubeOnly) noexcept {
 				return;
 			}
 			if (cubeOnly && find.info.container != items::ItemContainer::Cube) return;
+			if (receipt.view && !receipt.Live(binds::CurrentGuest(), GetTickCount64())) receipt.view = 0;
+			if (!cubeOnly && what == Act::Cube && mods == (ModifierBit(Modifier::Control) | ModifierBit(Modifier::Shift)) &&
+			    (find.info.container == binds::C::PersonalStash || find.info.container == binds::C::SharedStash) &&
+			    g_threads->runOnGameThread(g_context, [](const D2RL::PluginContext*, void*) noexcept {}, nullptr) == D2RL::Threads::Result::Unavailable) {
+				if (!receipt.view) StageWithdrawal(widget, cell, unit, player, find.info);
+				return;
+			}
+			if (what == Act::Cube && receipt.view && receipt.source.runtimeId == find.runtimeId) return;
 			if (what == Act::Stash && find.info.container == items::ItemContainer::Inventory && g_deposit != nullptr &&
 			    g_toTabs != nullptr && g_toTabs(unit) != 0) {
 				if (find.info.y >= d2r::CharmFirstRow && inventory_lock::IsLocked()) {

@@ -1,4 +1,4 @@
-#include "binds/guest_stash.h"
+#include "../core-ui/binds/guest_stash.cpp"
 
 namespace {
 using guest_stash::Container;
@@ -31,6 +31,51 @@ bool Check(Container source, bool withdraw, bool special, bool deposit, int chec
 }
 }  // namespace
 
+namespace guest_stash {
+bool Preflight() {
+	static int player, shared;
+	static void* owner = &player;
+	static bool room, held;
+	void* vtable[28] {};
+	void** table = vtable;
+	vtable[25] = reinterpret_cast<void*>(+[](void*, uint64_t* cell) -> void* { return *cell == Cell ? &item : nullptr; });
+	grid.move = [](void*, uint64_t* cell, uint8_t dest) { ++moves; destination = *cell == Cell ? dest : -1; };
+	vtable[27] = reinterpret_cast<void*>(grid.move);
+	grid.enabled = grid.sharedOwner = [](void*) -> uint8_t { return 1; };
+	grid.owner = [](void*) -> void* { return &player; };
+	grid.playerId = []() -> uint32_t { return 1; };
+	grid.player = [](uint32_t) -> void* { return &player; };
+	grid.mode = [] { return 0; };
+	grid.inventory = [](void* p, const char*, int) { return p; };
+	grid.cursor = [](void*) -> void* { return held ? &item : nullptr; };
+	grid.blocked = [](void*) { return 0; };
+	grid.canInteract = []() -> uint8_t { return 1; };
+	grid.otherTarget = [](uint32_t*) -> uint8_t { return 0; };
+	grid.selected = [](uint8_t) { return owner; };
+	grid.special = [](void*) -> uint8_t { return tab; };
+	grid.withdraw = Withdraw;
+	grid.fits = [](uint8_t page, void* unit, uint64_t* local) -> uint8_t {
+		return room && page == 3 && unit == &item && !*local;
+	};
+	auto start = [&] { return StartWithdrawal(&table, Cell, &item, Container::PersonalStash); };
+	moves = 0;
+	take = true;
+	tab = false;
+	if (start()) return false;  // full Cube
+	room = true;
+	take = false;
+	if (start()) return false;  // full backpack or native refusal
+	take = true;
+	held = true;
+	if (start()) return false;
+	held = false;
+	owner = &shared;
+	if (start() || StartWithdrawal(&table, Cell, &item, Container::SharedStash)) return false;
+	owner = &player;
+	return !moves && start() && moves == 1 && destination == 0;
+}
+}  // namespace guest_stash
+
 int main() {
 	return Check(Container::Inventory, false, false, true, 3, 4) &&
 	       Check(Container::Inventory, false, false, false, 3, -1) &&
@@ -39,5 +84,5 @@ int main() {
 	       Check(Container::PersonalStash, true, true, true, 1, 0) &&
 	       Check(Container::SharedStash, true, false, false, 1, 0) &&
 	       Check(Container::SharedStash, false, false, true, 1, -1) &&
-	       Check(Container::Cube, true, false, true, 1, -1) ? 0 : 1;
+	       Check(Container::Cube, true, false, true, 1, -1) && guest_stash::Preflight() ? 0 : 1;
 }
