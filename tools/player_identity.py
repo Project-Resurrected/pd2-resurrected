@@ -14,7 +14,7 @@ import sys
 from uuid import uuid4
 
 APP_ID = 0x50443252
-SCHEMA = 6
+SCHEMA = 7
 MAX_SAVE = 4 * 1024 * 1024
 EXTENSIONS = (".d2s", ".d2rl")
 
@@ -185,6 +185,7 @@ def enroll(db, root, name):
         for table, account, character_id in (("lan_progress", "profile_id", "character_id"),
                                               ("character_time", "account_id", "character_id"),
                                               ("cosmetic_aura", "account_id", "character_id"),
+                                              ("cosmetic_portal", "account_id", "character_id"),
                                               ("progress_mode", "profile_id", "character_id")):
             db.execute(f"UPDATE {table} SET {account}=?, {character_id}=? WHERE {account}='local' AND {character_id}=?",
                        (owner, identity, key))

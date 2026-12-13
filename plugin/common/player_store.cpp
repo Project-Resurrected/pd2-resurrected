@@ -24,7 +24,11 @@ constexpr const char* Migrations[] = {
     AccountStatsMigration,
     "CREATE TABLE cosmetic_aura (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
     "choice INTEGER NOT NULL CHECK(choice IN (0,4,6,8)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;",
+    "CREATE TABLE cosmetic_portal (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (0,2)),"
     "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+    "CREATE TABLE cosmetic_notice (reward TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;"
 };
 constexpr int SchemaVersion = static_cast<int>(std::size(Migrations));
 
@@ -309,6 +313,41 @@ public:
 		return stmt && Bind(stmt.get(), 1, key.account) && Bind(stmt.get(), 2, key.character) &&
 		       sqlite3_bind_int(stmt.get(), 3, choice) == SQLITE_OK && sqlite3_step(stmt.get()) == SQLITE_DONE &&
 		       transaction.Commit();
+	}
+
+	auto ReadPortal(CharacterKey key) noexcept -> std::optional<PortalChoice> override {
+		// The two account reports share these durable, already weighted rows. No active-save
+		// join or mode filter: even a deleted pre-mode file still has its lifetime kills.
+		auto stmt = Prepare(db_.get(),
+		    "SELECT coalesce((SELECT choice FROM cosmetic_portal WHERE account_id=?1 AND character_id=?2),0),"
+		    "coalesce(sum(amount),0), EXISTS(SELECT 1 FROM cosmetic_notice WHERE reward='angelic') "
+		    "FROM lan_progress WHERE counter=?3 AND "
+		    "(profile_id='local' OR profile_id=(SELECT id FROM identity_profile WHERE slot=1))");
+		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character) ||
+		    sqlite3_bind_int(stmt.get(), 3, static_cast<int>(LanCounter::MonsterKills)) != SQLITE_OK ||
+		    sqlite3_step(stmt.get()) != SQLITE_ROW) return std::nullopt;
+		PortalChoice portal {};
+		portal.unlocked = sqlite3_column_int64(stmt.get(), 1) >= PortalChoice::Threshold;
+		portal.notified = sqlite3_column_int(stmt.get(), 2) != 0;
+		if (portal.unlocked && sqlite3_column_int64(stmt.get(), 0) == PortalChoice::Angelic)
+			portal.selected = PortalChoice::Angelic;
+		return portal;
+	}
+
+	auto WritePortal(CharacterKey key, int choice) noexcept -> bool override {
+		Transaction transaction(db_.get());
+		if (!transaction || !Current(db_.get())) return false;
+		const auto portal = ReadPortal(key);
+		if (!portal || !portal->Allows(choice)) return false;
+		auto stmt = Prepare(db_.get(), "INSERT INTO cosmetic_portal VALUES(?1,?2,?3) "
+		    "ON CONFLICT(account_id,character_id) DO UPDATE SET choice=excluded.choice");
+		return stmt && Bind(stmt.get(), 1, key.account) && Bind(stmt.get(), 2, key.character) &&
+		       sqlite3_bind_int(stmt.get(), 3, choice) == SQLITE_OK && sqlite3_step(stmt.get()) == SQLITE_DONE &&
+		       transaction.Commit();
+	}
+
+	auto MarkPortalNotified() noexcept -> bool override {
+		return Current(db_.get()) && Exec(db_.get(), "INSERT OR IGNORE INTO cosmetic_notice VALUES('angelic')");
 	}
 
 	auto ReadHome(CharacterKey key) noexcept -> std::optional<int> override {

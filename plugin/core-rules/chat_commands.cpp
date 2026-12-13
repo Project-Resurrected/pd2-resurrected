@@ -286,7 +286,9 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 		if (client == nullptr || (write.clientId != 0 && !lan::StillBound(game, client, player, write.ticket))) {
 			continue;
 		}
-		if (write.aura >= 0) {
+		if (write.portal >= 0) {
+			Say(client, committed ? "Town portal saved." : "Could not save town portal.");
+		} else if (write.aura >= 0) {
 			Say(client, committed ? "Cosmetic aura saved." : "Could not save cosmetic aura.");
 		} else if (!committed) {
 			Say(client, "Could not save the home town.");
@@ -314,10 +316,18 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 			continue;
 		}
 		if (!command.local) {
-			if (command.size == sizeof("aura-display 0") && std::strncmp(command.text, "aura-display ", 13) == 0) {
+			if (lan::IsCosmeticDisplay(command.text, command.size)) {
 				const int choice = command.text[13] - '0';
-				if (choice == 0 || choice == 4 || choice == 6 || choice == 8)
-					lan::SetGuestAura(command.ticket, choice);
+				if (choice != 0 && choice != 4 && choice != 6 && choice != 8) continue;
+				if (command.size == sizeof("aura-display 0 0 0")) {
+					const int portal = command.text[15] - '0';
+					if (command.text[14] != ' ' || command.text[16] != ' ' ||
+					    (portal != 0 && portal != store::PortalChoice::Angelic) ||
+					    (command.text[17] != '0' && command.text[17] != '1')) continue;
+					if (lan::SetGuestPortal(command.ticket, portal, command.text[17] == '1'))
+						NotifyPortalUnlock(client);
+				}
+				lan::SetGuestAura(command.ticket, choice);
 				continue;
 			}
 			using namespace pd2::combat;
@@ -341,7 +351,7 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 		const bool played = _stricmp(command.text, Played) == 0;
 		const std::string_view text(command.text);
 		const auto verb = text.substr(0, text.find(' '));
-		const bool combat = IsCombatCommand(verb) || verb == "aura";
+		const bool combat = IsCombatCommand(verb) || verb == "aura" || verb == "portal";
 		const char* unavailable = verb == AccountStats ? AccountUnavailable : combat ? CombatUnavailable : TimeUnavailable;
 		if (played || _stricmp(command.text, Age) == 0 || combat) {
 			store::LanWrite clock {};
@@ -416,6 +426,27 @@ void QueryAura(const char* args, store::HomeWrite write, Reply reply) noexcept {
 	else if (!write.gameKey) reply("Saving cosmetic aura.");
 }
 
+template<class Reply>
+void QueryPortal(const char* args, store::HomeWrite write, Reply reply) noexcept {
+	const auto portal = store::ReadPortal(write.identity.View());
+	if (!portal) {
+		reply("Town portals are unavailable.");
+		return;
+	}
+	if (!args || !*args) {
+		reply("/portal default uses your normal or Chronicle portal.");
+		reply(portal->selected ? "/portal angelic (selected)" :
+		      portal->unlocked ? "/portal angelic (unlocked)" : "/portal angelic (requires 1,000,000 kills)");
+		return;
+	}
+	if (_stricmp(args, "default") == 0) write.portal = 0;
+	if (_stricmp(args, "angelic") == 0) write.portal = store::PortalChoice::Angelic;
+	if (write.portal < 0) reply("Use /portal default or /portal angelic.");
+	else if (!portal->Allows(write.portal)) reply("Locked. Reach 1,000,000 account monster kills.");
+	else if (!store::QueueHomeWrite(write)) reply("Could not save town portal.");
+	else if (!write.gameKey) reply("Saving town portal.");
+}
+
 void ReadStatRequests(const D2RL::PluginContext* context) noexcept {
 	decltype(g_statRequests) requests;
 	size_t count = 0;
@@ -435,6 +466,8 @@ void ReadStatRequests(const D2RL::PluginContext* context) noexcept {
 		};
 		if (std::string_view(command) == "aura" || std::string_view(command).starts_with("aura ")) {
 			QueryAura(command[4] ? command + 5 : "", target, append);
+		} else if (std::string_view(command) == "portal" || std::string_view(command).starts_with("portal ")) {
+			QueryPortal(command[6] ? command + 7 : "", target, append);
 		} else if (!ShowCombat(command, target.identity, mode, name, append)) {
 			const auto times = characterTime::ReadCharacterTimes(target.identity.View());
 			char line[96];
@@ -453,9 +486,10 @@ void ReadStatRequests(const D2RL::PluginContext* context) noexcept {
 }
 
 void OnWritten(const store::HomeWrite& write, bool committed) noexcept {
-	if (write.aura >= 0) {
-		if (committed) characterTime::RefreshAura();
-		else plog::Warn("Could not save cosmetic aura");
+	if (write.portalNotice) return;
+	if (write.aura >= 0 || write.portal >= 0) {
+		if (committed) characterTime::RefreshCosmetics();
+		else plog::Warn("Could not save cosmetic choice");
 		if (!write.gameKey) return;  // replica, no local server
 	}
 	bool queued = false;
@@ -566,15 +600,17 @@ void OnCombatCommand(const D2RL::PluginContext* context, const char* args, void*
 	}
 	if (characterTime::IsReplicaSession()) {
 		const auto replica = characterTime::ReadReplicaCharacter();
-		if (std::string_view(verb) == "aura") {
+		if (std::string_view(verb) == "aura" || std::string_view(verb) == "portal") {
 			if (!replica.identity.key[0]) {
 				characterTime::RequestReplicaBinding(context);
-				g_chat->reply(context, "Move to verify your character, then retry /aura.");
+				g_chat->reply(context, "Move to verify your character, then retry the cosmetic command.");
 				return;
 			}
 			store::HomeWrite write {};
 			write.identity = replica.identity;
-			QueryAura(args, write, [&](const char* line) { g_chat->reply(context, line); });
+			const auto reply = [&](const char* line) { g_chat->reply(context, line); };
+			if (std::string_view(verb) == "portal") QueryPortal(args, write, reply);
+			else QueryAura(args, write, reply);
 			return;
 		}
 		pd2::combat::Display report;
@@ -647,6 +683,11 @@ auto InstallHostDispatch(const D2RL::PluginContext* context) noexcept -> bool {
 sigscan::Entry* const ChatCommandUses[4] = {
     &d2r::sig::ClientUnit, &d2r::sig::SendChat, &d2r::sig::GameKey, &d2r::sig::GameById};
 
+void NotifyPortalUnlock(void* client) noexcept {
+	if (d2r::sig::SendChat.state == sigscan::State::Ok)
+		Say(client, "Angelic Portal unlocked! Use /portal angelic to equip it.");
+}
+
 void NotifyGuestTimeBinding(void* client, bool verified) noexcept {
 	if (d2r::sig::SendChat.state == sigscan::State::Ok) {
 		Say(client, verified ? "LAN character verified. Retry /played or /age."
@@ -693,6 +734,9 @@ auto InstallChatCommands(const D2RL::PluginContext* context, char* report, size_
 	                         D2RL::ChatCommands::Result::Success;
 	const bool age = g_timeAvailable && chatAvailable && g_chat->registerCommand(context, Age, OnTimeCommand, nullptr) ==
 	                       D2RL::ChatCommands::Result::Success;
+	static char portalVerb[] = "portal";
+	const bool portal = g_timeAvailable && chatAvailable &&
+	    g_chat->registerCommand(context, portalVerb, OnCombatCommand, portalVerb) == D2RL::ChatCommands::Result::Success;
 	static char auraVerb[] = "aura";
 	const bool aura = g_timeAvailable && chatAvailable &&
 	    g_chat->registerCommand(context, auraVerb, OnCombatCommand, auraVerb) == D2RL::ChatCommands::Result::Success;
@@ -704,9 +748,9 @@ auto InstallChatCommands(const D2RL::PluginContext* context, char* report, size_
 			combat &= result == D2RL::ChatCommands::Result::Success;
 		}
 	}
-	std::snprintf(report, reportSize, "/noexp %s, /set-home %s, /played %s, /age %s, host dispatch %s, persistence %s, clock %s, combat stats %s, /aura %s",
+	std::snprintf(report, reportSize, "/noexp %s, /set-home %s, /played %s, /age %s, host dispatch %s, persistence %s, clock %s, combat stats %s, /aura %s, /portal %s",
 	              noExp ? "on" : "OFF", registered ? "on" : "OFF", played ? "on" : "OFF", age ? "on" : "OFF",
-	              host ? "on" : "OFF", writable ? "on" : "OFF", g_timeAvailable ? "on" : "OFF", combat ? "on" : "OFF", aura ? "on" : "OFF");
+	              host ? "on" : "OFF", writable ? "on" : "OFF", g_timeAvailable ? "on" : "OFF", combat ? "on" : "OFF", aura ? "on" : "OFF", portal ? "on" : "OFF");
 	return registered && host && writable ? 1 : 0;
 }
 

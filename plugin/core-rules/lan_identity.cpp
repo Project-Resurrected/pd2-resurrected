@@ -69,6 +69,8 @@ struct Admission {
 	net::PeerHandle peer {};
 	D2RL::PlayerHandle peerPlayer = D2RL::InvalidPlayerHandle;
 	int aura = -1;
+	int portal = -1;
+	bool portalNotified = false;
 };
 struct Request {
 	net::ChannelHandle channel;
@@ -408,8 +410,7 @@ void ResolvePeer(const D2RL::PluginContext* context, void* token) noexcept {
 			const bool time = std::strncmp(copy.text, TimeDisplayPrefix, sizeof(TimeDisplayPrefix) - 1) == 0;
 			const bool combat = copy.size == pd2::combat::EnvelopeSize &&
 			                    std::memcmp(copy.text, pd2::combat::DisplayPrefix, sizeof(pd2::combat::DisplayPrefix) - 1) == 0;
-			const bool aura = copy.size == sizeof("aura-display 0") && std::strncmp(copy.text, "aura-display ", 13) == 0;
-			if (!time && !combat && !aura) break;
+			if (!time && !combat && !IsCosmeticDisplay(copy.text, copy.size)) break;
 			for (const auto& entry : g_admissions) {
 				if (!entry.retired && entry.unit && entry.peer == copy.peer && entry.peerPlayer == player) {
 					ticket = entry.grant.token;
@@ -725,6 +726,30 @@ auto TicketActive(const Ticket& ticket) noexcept -> bool {
 }
 
 // Cosmetic display only. A guest's profile remains on that guest, as for /accountstats.
+auto IsCosmeticDisplay(const char* text, uint32_t size) noexcept -> bool {
+	return (size == sizeof("aura-display 0") || size == sizeof("aura-display 0 0 0")) &&
+	       std::strncmp(text, "aura-display ", 13) == 0;
+}
+
+auto GuestPortal(Unit* unit) noexcept -> int {
+	std::lock_guard lock(g_lock);
+	for (const auto& entry : g_admissions)
+		if (!entry.retired && entry.unit == unit) return entry.portal;
+	return -1;
+}
+
+auto SetGuestPortal(const Ticket& ticket, int choice, bool notify) noexcept -> bool {
+	std::lock_guard lock(g_lock);
+	for (auto& entry : g_admissions) {
+		if (entry.retired || entry.grant.token != ticket) continue;
+		entry.portal = choice;
+		if (!notify || entry.portalNotified) return false;
+		entry.portalNotified = true;
+		return true;
+	}
+	return false;
+}
+
 auto GuestAura(Unit* unit) noexcept -> int {
 	std::lock_guard lock(g_lock);
 	for (const auto& entry : g_admissions)

@@ -28,6 +28,7 @@ def seed(root):
         db.executescript(
             f"PRAGMA application_id={identity.APP_ID}; PRAGMA user_version={identity.SCHEMA};"
             + "CREATE TABLE account(id TEXT PRIMARY KEY);"
+            "CREATE TABLE cosmetic_portal(account_id TEXT, character_id TEXT, choice INTEGER, PRIMARY KEY(account_id,character_id));"
             "CREATE TABLE cosmetic_aura(account_id TEXT, character_id TEXT, choice INTEGER, PRIMARY KEY(account_id,character_id));"
             "CREATE TABLE character(account_id TEXT, id TEXT, home_act INTEGER, PRIMARY KEY(account_id,id));"
             + (Path(__file__).resolve().parents[2] / "plugin/common/player_identity.sql").read_text()
@@ -67,11 +68,13 @@ class IdentityChecks(unittest.TestCase):
     def test_enrollment_moves_only_the_verified_save_history(self):
         key = identity.file_key(self.root, "First")
         with identity.database(self.root) as db:
+            db.execute("INSERT INTO cosmetic_portal VALUES('local',?,2)", (key,))
             db.execute("INSERT INTO cosmetic_aura VALUES('local',?,6)", (key,))
             db.execute("INSERT INTO character_time VALUES('local',?,123)", (key,))
             db.execute("INSERT INTO character_time VALUES('local','different-save',789)")
             db.execute("INSERT INTO lan_progress VALUES('local',?,zeroblob(16),100,12,NULL)", (key,))
             owner, character = identity.enroll(db, self.root, "First")
+            self.assertEqual(db.execute("SELECT * FROM cosmetic_portal").fetchone()[:], (owner, character, 2))
             self.assertEqual(db.execute("SELECT * FROM cosmetic_aura").fetchone()[:], (owner, character, 6))
             self.assertEqual(db.execute("SELECT created_unix_seconds FROM character_time "
                                         "WHERE account_id=? AND character_id=?", (owner, character)).fetchone()[0], 123)

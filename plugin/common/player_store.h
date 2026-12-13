@@ -45,6 +45,17 @@ struct AuraChoice {
 	}
 };
 
+struct PortalChoice {
+	static constexpr int Angelic = 2;
+	static constexpr int64_t Threshold = 1'000'000;
+	int selected = 0;  // 0 delegates to the game's own blue/Chronicle choice.
+	bool unlocked = false;
+	bool notified = false;
+	auto Allows(int choice) const noexcept -> bool {
+		return choice == 0 || (choice == Angelic && unlocked);
+	}
+};
+
 struct AccountTotals {
 	CombatTotals combat;
 	int64_t playedSeconds;
@@ -91,6 +102,9 @@ public:
 	virtual auto ReadTimes(CharacterKey key, const ProgressSession& session = {}) noexcept -> std::optional<StoredTimes> = 0;
 	virtual auto ReadAura(CharacterKey key) noexcept -> std::optional<AuraChoice> = 0;
 	virtual auto WriteAura(CharacterKey key, int choice) noexcept -> bool = 0;
+	virtual auto ReadPortal(CharacterKey key) noexcept -> std::optional<PortalChoice> = 0;
+	virtual auto WritePortal(CharacterKey key, int choice) noexcept -> bool = 0;
+	virtual auto MarkPortalNotified() noexcept -> bool = 0;
 	virtual auto ReadHome(CharacterKey key) noexcept -> std::optional<int> = 0;
 	virtual auto WriteHome(CharacterKey key, int act, HomeAuthorization authorize = nullptr,
 	                       const void* request = nullptr) noexcept -> bool = 0;
