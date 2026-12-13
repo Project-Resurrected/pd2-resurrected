@@ -49,7 +49,8 @@ Fixed rules:
   A map check proves only: it opens from its item, its properties, the player's entry spot, the boss's spot.
 - Before queuing one, look for an earlier result: merged PRs, and the issue, its parent, sibling and gate issues.
   Drop a check (or issue) that is already proven or moot. A lane posts its result table on the issue it proves.
-- Stop only after 5 minutes with no progress; then unlock and open a `ready-for-human` issue with the steps left.
+- Stop after 5 minutes with no progress. Follow [slot closeout](game-slots.md#closeout-and-forward-refresh)
+  and open a `ready-for-human` issue with the steps left.
 - Tooltips and monster name plates are the owner's.
 - Report in words. Never commit, push or upload a screenshot, to any branch.
 

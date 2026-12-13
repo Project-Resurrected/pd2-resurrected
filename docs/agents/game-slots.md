@@ -61,12 +61,13 @@ The per-check recipe (cheats, shots, unlock) is `docs/agents/game-check.md`; the
    Our plugin logs and `<plugin>-off.txt` files are now in the mod's `d2rloader\logs` and `d2rloader\config`.
    The word `image` in an off list refuses even the expected game image, so every part of that plugin stays off (#2614). It is a wrong-identity control fixture, for test slots only: put it in all four files, `core-rules-off.txt`, `core-maps-off.txt`, `core-ui-off.txt` and `aa-settings-host-off.txt`.
 4. Check the installed data holds the change (the table row in `out/data`).
-5. For a hand test, write the slot, its lock owner and the unlock command into the game-check issue.
+5. For a hand test, write the slot, its lock owner and its closeout command into the game-check issue.
 6. Close out the slot under the same lock. For an owner handoff, give the owner the applicable steps below.
 
 ## Closeout and forward refresh
 
-Keep the verified source build installed on every eligible PD2R test slot. While holding its manual lock, stop
+Keep the verified source build installed on every registry-permitted PD2R test slot used for a source build.
+While holding its manual lock, stop
 only the lane's processes and remove its temporary files or restore the original contents of files it overrode.
 Compare the installed files used by the check with the exact build source. Fetch `origin/next` and use
 `git merge-base --is-ancestor <installed-sha> origin/next` to label the installed SHA as merged (exit 0) or
@@ -75,7 +76,8 @@ candidate (exit 1). Investigate other exits. A squash merge does not change the 
 Run `python <toolkit>/testing/slot_finish.py --slot <N> --sha <installed-sha> --kind <candidate-or-merged> --evidence "<comparison or evidence path>"`
 with the lane environment. Verify the slot is free with `game_slots.py status`. Leave same-parent backups in place.
 Restore the named backup by same-parent renames only after a failed or incomplete install or a requested rollback.
-Published release rehearsals still use their explicit restore procedure.
+After recovery, verify the slot and use `game_slots.py unlock <N> <owner>` with the lane environment.
+Keep the lock if recovery is incomplete. Published release rehearsals still use their explicit restore procedure.
 
 When refreshing a free slot after merge, install only the fetched `origin/next` tip. Use
 `git merge-base --is-ancestor <known-merged-baseline> <new-sha>` and confirm the intended PRs are present.

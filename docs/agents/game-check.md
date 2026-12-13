@@ -70,7 +70,7 @@ Remove a worktree only with toolkit `tools/worktree_remove.ps1 -Path <worktree> 
 
 ## Host + client check (TCP/IP)
 
-Two slots on one PC: a host slot and a client slot (lock each, one attempt each; unlock both right after).
+Two slots on one PC: a host slot and a client slot. Lock each once and follow the retention closeout for both.
 
 - Both slots need identical plugin folders (`<slot>\mods\PD2Resurrected\d2rloader\plugins`), or the join fails with "D2RLoader environment does not match the host". Install on both, then copy the host slot's plugin folder over the client's; restore the client's original afterwards (back it up first, e.g. `C:\D2RTestSlots\backups\<lane>-s5plugins`).
 - Host on LAN (Multiplayer > Host Game, LAN Only, Hell, Create Game); the client joins 127.0.0.1 (Multiplayer > Browse Games > Direct Join; the field is prefilled). Start the host first.
