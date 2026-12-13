@@ -1,0 +1,1 @@
+- TCP/IP guests can use the Sacrifice Altar once per character per Lucion kill.

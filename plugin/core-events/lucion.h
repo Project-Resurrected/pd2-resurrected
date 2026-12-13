@@ -24,6 +24,8 @@ enum class DesecrateResult { Refused, Failed, Desecrated };
 auto Desecrate(d2r::Game* game, d2r::Unit* player, d2r::Unit* item) noexcept -> DesecrateResult;
 // UB7b, after a Failed roll (game thread): swaps the inventory amulet `old` for the brick. False when it did not run.
 auto BrickAmulet(d2r::Game* game, d2r::Unit* playerUnit, D2RL::PlayerHandle player, D2RL::ItemHandle old) noexcept -> bool;
+// A queued guest request cannot follow its player out of the Temple.
+auto AtSacrificeAltar(d2r::Unit* player) noexcept -> bool;
 // The Sacrifice Altar's use: opens the altar panel. Returns 1 (used).
 auto OperateSacrificeAltar(d2r::Game* game, d2r::Unit* player) noexcept -> int32_t;
 // Live counters for the status command.

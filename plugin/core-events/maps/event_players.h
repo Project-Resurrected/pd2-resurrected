@@ -15,13 +15,21 @@ struct Session {
 	uint32_t localId {};
 	D2RL::PlayerHandle local {};
 	std::array<D2RL::Network::PeerHandle, 8> peers {};
+	std::array<uint64_t, 8> connections {};
+	uint64_t sequence {};
+
+	auto Same(const Session& now, size_t i) const noexcept -> bool {
+		return generation && generation == now.generation && peers[i] && peers[i] == now.peers[i] &&
+		       connections[i] == now.connections[i];
+	}
 
 	void Join(D2RL::Network::PeerHandle peer) noexcept {
 		if (!generation || !peer) return;
 		for (auto p : peers) if (p == peer) return;
-		for (auto& p : peers) {
-			if (!p) {
-				p = peer;
+		for (size_t i = 0; i < peers.size(); ++i) {
+			if (!peers[i]) {
+				peers[i] = peer;
+				connections[i] = ++sequence;
 				return;
 			}
 		}
@@ -38,7 +46,7 @@ struct Session {
 		if (!generation || generation != now.generation || localId != now.localId) return {};
 		if (actor == localId) return local && local == now.local && contains(local) ? local : D2RL::InvalidPlayerHandle;
 		for (size_t i = 0; i < peers.size(); ++i) {
-			if (!peers[i] || peers[i] != now.peers[i]) continue;
+			if (!Same(now, i)) continue;
 			const auto player = resolve(peers[i]);
 			if (player && player != now.local && contains(player)) return player;
 		}
@@ -46,6 +54,8 @@ struct Session {
 	}
 };
 
+auto Send(D2RL::Network::PeerHandle peer, uint16_t message, const void* data, uint32_t size) noexcept -> bool;
+auto Guest() noexcept -> bool;
 auto Current() noexcept -> Session;
 auto Resolve(D2RL::Network::PeerHandle peer) noexcept -> D2RL::PlayerHandle;
 auto Install(const D2RL::PluginContext*, const D2RL::InventoryService*, const D2RL::ThreadService*) noexcept -> bool;

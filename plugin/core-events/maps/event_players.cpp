@@ -1,4 +1,5 @@
 #include "event_players.h"
+#include "ubers/altar_session.h"
 
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/lifecycle_events.h>
@@ -21,14 +22,16 @@ unsigned g_attempts;  // UI thread
 constexpr uint16_t Hello = 1;
 
 void OnHello(const D2RL::PluginContext*, net::ChannelHandle, net::PeerHandle peer, uint16_t message,
-             const void*, uint32_t size, void*) noexcept {
-	if (message != Hello || size != 1) return;
+             const void* data, uint32_t size, void*) noexcept {
+	if (message != Hello) return altar::Host(peer, message, data, size);
+	if (!data || size != 1 || *static_cast<const uint8_t*>(data) != 1) return;
 	const std::lock_guard lock(g_lock);
 	g_session.Join(peer);
 }
 
-// This channel carries no commands back to the client.
-void OnClientMessage(const D2RL::PluginContext*, net::ChannelHandle, uint16_t, const void*, uint32_t, void*) noexcept {}
+void OnClientMessage(const D2RL::PluginContext*, net::ChannelHandle, uint16_t message, const void* data, uint32_t size, void*) noexcept {
+	altar::Client(message, data, size);
+}
 
 void OnConnection(const D2RL::PluginContext*, const net::ConnectionEvent* event, void*) noexcept {
 	if (event->state != net::ConnectionState::Disconnected && event->state != net::ConnectionState::Rejected) return;
@@ -68,6 +71,18 @@ void OnSession(const D2RL::PluginContext* context, const life::GameplayEvent* ev
 	if (next.generation && g_network) Connect(context, reinterpret_cast<void*>(next.generation));
 }
 }  // namespace
+
+auto Guest() noexcept -> bool {
+	net::ChannelInfo info {.structSize = net::ChannelInfoSize};
+	return g_network && g_network->getChannelInfo(g_context, g_channel, &info) == net::Result::Success &&
+	       info.connectionState == net::ConnectionState::Connected;
+}
+
+auto Send(net::PeerHandle peer, uint16_t message, const void* data, uint32_t size) noexcept -> bool {
+	if (!g_network) return false;
+	return (peer ? g_network->sendToClient(g_context, g_channel, peer, message, data, size)
+	             : g_network->sendToHost(g_context, g_channel, message, data, size)) == net::Result::Success;
+}
 
 auto Current() noexcept -> Session {
 	const std::lock_guard lock(g_lock);

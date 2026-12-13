@@ -11,10 +11,11 @@
 // Desecrate on it there (lucion.cpp; a failed roll makes the brick) and closes every panel. The X and Escape just
 // close the panel: a frame watcher returns any amulet left on the page, which also covers a save-and-exit with the
 // slot filled.
-// shortcut: host only (the SDK names the local player on the UI thread only), as the brick was; a remote use is refused in the log.
+// TCP guests use the same page. Only the host grants a panel and executes its item transactions.
 #include "altar_panel.h"
 
 #include "altar_page.h"
+#include "ubers/altar_session.h"
 
 #include "pd2_engine.h"
 #include "log.h"
@@ -110,12 +111,16 @@ const D2RL::WidgetService* g_widgets = nullptr;
 D2RL::Panels::RegistrationHandle g_panel = D2RL::Panels::InvalidHandle;
 const uint32_t AmuletCode = items::MakeItemCode('a', 'm', 'u');
 
-struct Use {
-	uint64_t session;
-	uint64_t gameKey;
-	uint16_t gameId;
-	uint32_t playerId;
+using Use = altar::Grant;
+struct Job {
+	uintptr_t serial {};
+	event_players::Session session {};
+	Use use {};
+	altar::Peer peer {};
+	uint16_t message {};
+	altar::Command cmd {};
 };
+std::array<Job, 32> g_jobs {};
 
 struct Selection {
 	Use use;
@@ -148,8 +153,16 @@ auto CurrentSelection() noexcept -> Selection {
 }
 
 void InvalidateSelection() noexcept {
-	const std::lock_guard lock {g_requestMutex};
-	g_selection = {};
+	Selection selected;
+	{
+		const std::lock_guard lock {g_requestMutex};
+		selected = g_selection;
+		g_selection = {};
+	}
+	if (selected.use.ticket && !selected.confirmQueued) {
+		const altar::Command cancel {selected.use.ticket};
+		event_players::Send(0, altar::Cancel, &cancel, sizeof cancel);
+	}
 }
 
 auto PanelState() noexcept -> panels::PresentationState {
@@ -164,6 +177,7 @@ void OnSession(const D2RL::PluginContext*, const life::GameplayEvent* event, voi
 	g_localPlayerId = left ? life::InvalidUnitId : event->playerId;
 	const std::lock_guard lock {g_requestMutex};
 	g_selection = {};
+	g_jobs = {};
 	g_return = {};
 	g_returnFailed = D2RL::InvalidPlayerHandle;
 }
@@ -171,18 +185,22 @@ void OnSession(const D2RL::PluginContext*, const life::GameplayEvent* event, voi
 // The amulet on a custom page. charm-inv's page holds charms only, so the amulet code finds ours.
 auto FindAmulet(const D2RL::PluginContext*, const items::ItemInfo* item, void* user) noexcept -> inv::IterationAction {
 	if (item->code == AmuletCode) {
-		*static_cast<D2RL::ItemHandle*>(user) = item->handle;
+		*static_cast<items::ItemInfo*>(user) = *item;
 		return inv::IterationAction::Stop;
 	}
 	return inv::IterationAction::Continue;
 }
 
-auto SlotAmulet(D2RL::PlayerHandle player) noexcept -> D2RL::ItemHandle {
-	D2RL::ItemHandle amulet = D2RL::InvalidItemHandle;
+auto SlotInfo(D2RL::PlayerHandle player) noexcept -> items::ItemInfo {
+	items::ItemInfo amulet {};
 	const inv::ItemFilter filter {.structSize = inv::ItemFilterSize,
 	                              .containerMask = items::ContainerBit(items::ItemContainer::CustomPage)};
-	g_inventory->forEachInventoryItem(g_context, player, &filter, FindAmulet, &amulet);
+	if (g_inventory->forEachInventoryItem(g_context, player, &filter, FindAmulet, &amulet) != inv::Result::Success) return {};
 	return amulet;
+}
+
+auto SlotAmulet(D2RL::PlayerHandle player) noexcept -> D2RL::ItemHandle {
+	return SlotInfo(player).handle;
 }
 
 // Game thread: the amulet back into the inventory, same handle and identity
@@ -281,6 +299,129 @@ auto ResolveGame(const Use& use) noexcept -> d2r::Game* {
 	return game != nullptr && At<uint16_t>(game, d2r::rva::GameIdField) == use.gameId ? game : nullptr;
 }
 
+// SDK peer resolution is available only in scheduled host game work. Match
+// a carried item against the operating unit's native inventory, just as for stacks.
+struct Witness {
+	d2r::Game* game;
+	void* inventory;
+	bool found {};
+};
+
+auto CheckOwner(const D2RL::PluginContext*, const items::ItemInfo* info, void* user) noexcept -> inv::IterationAction {
+	auto& proof = *static_cast<Witness*>(user);
+	auto* item = d2r::Engine<d2r::Unit* (*)(d2r::Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(proof.game, 4, info->runtimeId);
+	auto* data = item ? At<const uint8_t*>(item, d2r::rva::UnitData) : nullptr;
+	proof.found = data && At<void*>(data, 0xa0) == proof.inventory;
+	return proof.found ? inv::IterationAction::Stop : inv::IterationAction::Continue;
+}
+
+auto Holding(d2r::Game* game, d2r::Unit* unit, D2RL::PlayerHandle player,
+             const items::ItemInfo* selected = nullptr) noexcept -> bool {
+	using C = items::ItemContainer;
+	const inv::ItemFilter filter {.structSize = inv::ItemFilterSize,
+		.containerMask = items::ContainerBit(C::Inventory) | items::ContainerBit(C::Equipment) |
+		                 items::ContainerBit(C::Cursor) | items::ContainerBit(C::CustomPage)};
+	Witness proof {game, d2r::Engine<void* (*)(d2r::Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(unit, __FILE__, __LINE__)};
+	if (!proof.inventory) return false;
+	if (selected) {
+		CheckOwner(g_context, selected, &proof);
+		return proof.found;
+	}
+	return g_inventory->forEachInventoryItem(g_context, player, &filter, CheckOwner, &proof) == inv::Result::Success &&
+	       proof.found;
+}
+
+void RollAmulet(d2r::Game* game, d2r::Unit* unit, D2RL::PlayerHandle player, D2RL::ItemHandle amulet) noexcept {
+	Roll roll {game, unit};
+	if (g_items->editNativeItem(g_context, amulet, RollNative, &roll) == items::Result::Success &&
+	    roll.result == DesecrateResult::Failed) {
+		BrickAmulet(game, unit, player, amulet);
+	}
+}
+
+std::array<altar::Grant, 8> g_grants {};  // host game thread, indexed by peer slot
+uint64_t g_ticket {};
+
+void RemoteOperate(const Job& job, const event_players::Session& now) noexcept {
+	auto use = job.use;
+	auto* game = ResolveGame(use);
+	auto* unit = game ? d2r::Engine<d2r::Unit* (*)(d2r::Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 0, use.playerId) : nullptr;
+	if (!unit || use.playerId == now.localId || !AtSacrificeAltar(unit)) return;
+	for (size_t i = 0; i < now.peers.size(); ++i) {
+		const auto peer = now.peers[i];
+		if (!job.session.Same(now, i)) continue;
+		const auto player = event_players::Resolve(peer);
+		if (!player || player == now.local || !Holding(game, unit, player)) continue;
+		use.peer = peer;
+		use.connection = now.connections[i];
+		use.owner = player;
+		use.ticket = ++g_ticket;
+		g_grants[i] = use;
+		if (!event_players::Send(peer, altar::Open, &use.ticket, sizeof use.ticket)) g_grants[i] = {};
+		return;
+	}
+}
+
+void RunJob(const D2RL::PluginContext*, void* token) noexcept {
+	Job job;
+	{
+		const std::lock_guard lock(g_requestMutex);
+		for (auto& pending : g_jobs) {
+			if (pending.serial == reinterpret_cast<uintptr_t>(token)) {
+				job = pending;
+				pending = {};
+				break;
+			}
+		}
+	}
+	const auto now = event_players::Current();
+	if (!job.serial || !now.generation || now.generation != job.session.generation || now.generation != g_session.load()) return;
+	if (job.message == altar::Open) return RemoteOperate(job, now);
+	for (size_t i = 0; i < now.peers.size(); ++i) {
+		if (job.peer != now.peers[i] || !job.session.Same(now, i)) continue;
+		const auto player = event_players::Resolve(job.peer);
+		if (!player || player == now.local) return;
+		auto& grant = g_grants[i];
+		const auto slot = SlotInfo(player);
+		if (job.message == altar::Recover) {
+			// Saved custom pages belong to the player. Recovery never rolls an item.
+			if (slot.handle && slot.runtimeId == job.cmd.runtimeId && MoveToInventory(player, slot.handle)) ++g_returned;
+			return;
+		}
+		if (!grant.Take(now.generation, now.connections[i], job.peer, player, job.cmd.ticket) || !slot.handle) return;
+		if (job.message == altar::Cancel) {
+			if (MoveToInventory(player, slot.handle)) ++g_returned;
+			return;
+		}
+		auto* game = ResolveGame(grant);
+		auto* unit = game ? d2r::Engine<d2r::Unit* (*)(d2r::Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 0, grant.playerId) : nullptr;
+		if (!unit || !AtSacrificeAltar(unit) || !Holding(game, unit, player, &slot)) return;
+		altar::ConfirmItem(job.cmd.runtimeId, slot.runtimeId,
+		    [&] { return MoveToInventory(player, slot.handle); },
+		    [&] { ++g_confirmed; RollAmulet(game, unit, player, slot.handle); });
+		return;
+	}
+}
+
+// Bounded storage also covers game work discarded by the loader at game leave.
+void Schedule(Job job) noexcept {
+	job.session = event_players::Current();
+	if (!job.session.generation || job.session.generation != g_session.load()) return;
+	{
+		const std::lock_guard lock(g_requestMutex);
+		for (auto& pending : g_jobs) {
+			if (pending.serial) continue;
+			job.serial = ++g_nextSerial;
+			pending = job;
+			break;
+		}
+	}
+	if (job.serial && g_threads->runOnGameThread(g_context, RunJob, reinterpret_cast<void*>(job.serial)) != D2RL::Threads::Result::Success) {
+		const std::lock_guard lock(g_requestMutex);
+		for (auto& pending : g_jobs) if (pending.serial == job.serial) pending = {};
+	}
+}
+
 // Game thread: confirm
 void ConfirmAltar(const D2RL::PluginContext*, void* user) noexcept {
 	const Selection selected = CurrentSelection();
@@ -302,13 +443,7 @@ void ConfirmAltar(const D2RL::PluginContext*, void* user) noexcept {
 		plog::Info("altar: confirm with an empty slot");
 	} else if (SlotAmulet(player) == amulet && CurrentSelection().serial == selected.serial &&
 	           selected.use.session == g_session.load() && MoveToInventory(player, amulet)) {
-		Roll roll {game, unit};
-		const items::Result edited = g_items->editNativeItem(g_context, amulet, RollNative, &roll);
-		if (edited != items::Result::Success) {
-			plog::Info("altar: the amulet could not be read (%u)", static_cast<uint32_t>(edited));
-		} else if (roll.result == DesecrateResult::Failed) {
-			BrickAmulet(game, unit, player, amulet);
-		}
+		RollAmulet(game, unit, player, amulet);
 	}
 	QueueConfirmedClose(user);
 }
@@ -370,7 +505,12 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 	    g_inventory->getLocalPlayer(g_context, &player) != inv::Result::Success || player != selected.player) {
 		return Action::Consume;
 	}
-	const auto amulet = SlotAmulet(player);
+	const auto slot = SlotInfo(player);
+	const auto amulet = slot.handle;
+	if (selected.use.ticket && !amulet) {
+		CloseAll();
+		return Action::Consume;
+	}
 	{
 		const std::lock_guard lock {g_requestMutex};
 		if (g_selection.serial != selected.serial || g_selection.confirmQueued) {
@@ -378,6 +518,12 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 		}
 		g_selection.amulet = amulet;
 		g_selection.confirmQueued = true;
+	}
+	if (selected.use.ticket) {
+		const altar::Command cmd {selected.use.ticket, slot.runtimeId};
+		if (event_players::Send(0, altar::Confirm, &cmd, sizeof cmd)) CloseAll();
+		else ReleaseConfirm(selected.serial);
+		return Action::Consume;
 	}
 	if (g_threads->runOnGameThread(g_context, ConfirmAltar, reinterpret_cast<void*>(selected.serial)) !=
 	    D2RL::Threads::Result::Success) {
@@ -535,8 +681,14 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 	if (g_inventory->getLocalPlayer(g_context, &player) != inv::Result::Success) {
 		return;
 	}
-	const auto amulet = SlotAmulet(player);
+	const auto slot = SlotInfo(player);
+	const auto amulet = slot.handle;
 	if (amulet == D2RL::InvalidItemHandle) {
+		return;
+	}
+	if (event_players::Guest()) {
+		const altar::Command cmd {0, slot.runtimeId};
+		event_players::Send(0, altar::Recover, &cmd, sizeof cmd);
 		return;
 	}
 	uintptr_t serial;
@@ -559,8 +711,8 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 void PickPlayer(const D2RL::PluginContext*, void* user) noexcept {
 	const std::unique_ptr<Use> use {static_cast<Use*>(user)};
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
-	if (use->session != g_session.load() || use->playerId != g_localPlayerId ||
-	    ReadGameKey(use->gameId) != use->gameKey ||
+	if (use->session != g_session.load() || (use->ticket ? !event_players::Guest() :
+	    (use->playerId != g_localPlayerId || ReadGameKey(use->gameId) != use->gameKey)) ||
 	    g_inventory->getLocalPlayer(g_context, &player) != inv::Result::Success) {
 		return;
 	}
@@ -594,6 +746,21 @@ auto Query(const D2RL::PluginContext* context, const Service*& service, bool (*h
 
 }  // namespace
 
+void altar::Host(Peer peer, uint16_t message, const void* data, uint32_t size) noexcept {
+	Command cmd {};
+	if (!g_threads || !peer || !Decode(message, data, size, cmd)) return;
+	Schedule({.peer = peer, .message = message, .cmd = cmd});
+}
+
+void altar::Client(uint16_t message, const void* data, uint32_t size) noexcept {
+	if (!g_threads || message != Open || !data || size != sizeof(uint64_t)) return;
+	uint64_t ticket;
+	std::memcpy(&ticket, data, size);
+	if (!ticket || !g_session.load()) return;
+	auto* use = new (std::nothrow) Use {.session = g_session.load(), .ticket = ticket};
+	if (use && g_threads->runOnUiThread(g_context, PickPlayer, use) != D2RL::Threads::Result::Success) delete use;
+}
+
 auto OpenAltarPanel(d2r::Game* game, d2r::Unit* player) noexcept -> void {
 	if (g_threads == nullptr || g_panel == D2RL::Panels::InvalidHandle) {
 		plog::Info("altar: used, no panel (the SDK panel services are off)");
@@ -605,7 +772,13 @@ auto OpenAltarPanel(d2r::Game* game, d2r::Unit* player) noexcept -> void {
 	if (session == 0 || key == 0) {
 		return;
 	}
-	auto* use = new (std::nothrow) Use {session, key, id, At<uint32_t>(player, d2r::rva::UnitIdField)};
+	const Use request {session, key, id, At<uint32_t>(player, d2r::rva::UnitIdField)};
+	const auto current = event_players::Current();
+	if (current.generation == session && request.playerId != current.localId) {
+		if (d2r::sig::UnitInventory.state == sigscan::State::Ok) Schedule({.use = request, .message = altar::Open});
+		return;
+	}
+	auto* use = new (std::nothrow) Use {request};
 	if (use == nullptr) {
 		return;
 	}
