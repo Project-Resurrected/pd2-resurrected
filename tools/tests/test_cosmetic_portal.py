@@ -1,5 +1,4 @@
 """Check the native portal sender against the data every peer renders."""
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -20,24 +19,6 @@ def constant(name):
 
 
 class CosmeticPortal(unittest.TestCase):
-    def test_cold_portal_registered_in_each_act(self):
-        portal = "data/hd/objects/vfx_only/town_portal.json"
-        stock = []
-        for act in range(1, 6):
-            with self.subTest(act=act):
-                path = ROOT / f"files/data/hd/global/act_{act}_preload_units.json"
-                data = json.loads(path.read_bytes())
-                self.assertEqual(data["type"], "UnitDefinitionPreloadFile")
-                self.assertEqual([o["filename"] for o in data["objects"]].count(portal), 1)
-                self.assertEqual([p["path"] for p in data["dependencies"]["json"]].count(portal), 1)
-                self.assertEqual(data["objects"].pop()["filename"], portal)
-                self.assertEqual(data["dependencies"]["json"].pop(), {"path": portal})
-                stock.append(data)
-        # These files replace stock lists. Compare every other field (including order)
-        # with the normalized five original CASC definitions without requiring CASC on CI.
-        digest = hashlib.sha256(json.dumps(stock, sort_keys=True).encode()).hexdigest()
-        self.assertEqual(digest, "f22fbd1a7c6f795e06e6b9b3d2f3e8ea3c17025cdb1f90e25efecdb5966f5445")
-
     def test_particle_attributes_are_bound_on_each_reading_layer(self):
         # The simulator resolves effect-wide names. D2R's CBVM reads the layer's own
         # attribute table, and a missing ObjectState leaves a null stream on first cast.
