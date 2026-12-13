@@ -40,7 +40,7 @@ namespace {
 // answers 0x10, the result a block gives. D2R's avoid (0x44ef70, (attacker, defender, ranged flag)) only blocks for 13, so
 // this wraps it: a player in class 5 rolls PD2's parry first (PD2 rolls the block before the evade, dodge and avoid
 // rolls), and class 13 (claws) rolls it too in the modes D2R skips (walk, run: #1483); everything else is D2R's own code. PD2's 4-frame no-avoid window after any
-// avoid is kept per player id (AvoidWindow, parry_roll.h). Not ported: its half chance in the PvP arenas (levels 157, 159, 166: cut).
+// avoid is kept per game and player (AvoidWindow, parry_roll.h). Not ported: its half chance in the PvP arenas (levels 157, 159, 166: cut).
 // A class 5 parry plays PD2's sound 4713 (`parry`, row 11926 in our sounds.txt) to the defender (PD2 0x1037f2c0, packet 0x2c).
 // Block chance (0x450070 (unit)), composit weapon class (0x3b6e00 (unit, unit data, int* out, -1, 1)) and the unit
 // data (UnitInventory) are what 0x44ef70 itself calls. Found by signature: the prologue and the first calls, calls masked.
@@ -73,14 +73,19 @@ auto AvoidWithParry(Unit* attacker, Unit* defender, int32_t ranged) noexcept -> 
 	// PD2 keeps the no-avoid window for players only (#1482); the frame is the defender's game's
 	const bool player = defender != nullptr && At<int32_t>(defender, d2r::rva::UnitType) == 0;
 	Game* game = player ? At<Game*>(defender, d2r::rva::UnitGame) : nullptr;
-	const int32_t frame = game != nullptr ? At<int32_t>(game, d2r::rva::GameFrame) : 0;
-	const uint32_t id = player ? At<uint32_t>(defender, d2r::rva::UnitIdField) : 0;
-	if (game != nullptr && g_avoidWindow.Blocked(id, frame)) {
+	if (game == nullptr) {
+		return AvoidRolled(attacker, defender, ranged);
+	}
+	const int32_t frame = At<int32_t>(game, d2r::rva::GameFrame);
+	const pd2::parry::AvoidWindow::Player key {reinterpret_cast<uintptr_t>(game),
+	                                         At<uint16_t>(game, d2r::rva::GameIdField),
+	                                         At<uint32_t>(defender, d2r::rva::UnitIdField)};
+	if (g_avoidWindow.Blocked(key, frame)) {
 		return 0;
 	}
 	const uint32_t result = AvoidRolled(attacker, defender, ranged);
-	if (game != nullptr && (result & pd2::parry::AvoidMask) != 0) {
-		g_avoidWindow.Set(id, frame);
+	if ((result & pd2::parry::AvoidMask) != 0) {
+		g_avoidWindow.Set(key, frame);
 	}
 	return result;
 }
