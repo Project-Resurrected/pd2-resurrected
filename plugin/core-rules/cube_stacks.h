@@ -18,3 +18,8 @@ auto MakeCubeLeftovers() noexcept -> void;
 // cube_rules.cpp: the cube search again and, when it still finds `record`, the executor hook's body. False: nothing ran.
 auto RunCubeRecipe(d2r::Game* game, d2r::Unit* player, const uint8_t* record) noexcept -> bool;
 auto CubeStackCounters(char* out, size_t size) noexcept -> void;
+
+// Shared by deferred stack recipes and Demonic Cube rerolls on the host.
+auto CubeJobLookups() noexcept -> bool;
+auto CubeLocalPlayerId() noexcept -> uint32_t;
+auto CubePresser(uint32_t gameId, uint32_t playerId, d2r::Game*& game) noexcept -> d2r::Unit*;

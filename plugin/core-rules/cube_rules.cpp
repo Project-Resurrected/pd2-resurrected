@@ -15,13 +15,15 @@
 // item level, sockets, socketed items, ethereal and identified state, quantity and durability, as PD2 keeps them. D2R's own
 // once-per-game rule is skipped (AllowDuplicateUnique), as PD2's 0x103841d0 does. The executor is the hook point only
 // because the SDK has no cube event. The SDK refuses item changes inside it (Busy) and names the local player only on
-// the UI thread, so the press goes executor -> UI thread (which player) -> next game update (the transaction).
+// the UI thread, so we keep that handle at LocalPlayerReady and resolve guest handles on the next game update.
 //
 // The merge ships the op-31 rows switched off, so D2R never runs them itself; this file switches them on after each
 // table load, and only when its hook and the SDK services are in.
 #include "cube_rules.h"
 #include "part_registry.h"
 #include "cube_stacks.h"
+#include "cube_leftover.h"
+#include "cube_reroll.h"
 
 #include "pd2_engine.h"
 #include "socket_rules.h"
@@ -33,6 +35,7 @@
 #include <D2RLPlugin/data_tables.h>
 #include <D2RLPlugin/item.h>
 #include <D2RLPlugin/lifecycle.h>
+#include <D2RLPlugin/lifecycle_events.h>
 #include <D2RLPlugin/threads.h>
 
 #include <atomic>
@@ -128,16 +131,16 @@ namespace items = D2RL::Items;
 struct CubeScan {
 	items::ItemInfo target {};
 	items::ItemInfo cubes {};
-	int targets = 0;
+	pd2::reroll::Inputs inputs {};
 };
 
 auto ScanCube(const D2RL::PluginContext*, const items::ItemInfo* item, void* user) noexcept -> D2RL::Inventory::IterationAction {
 	auto* scan = static_cast<CubeScan*>(user);
+	scan->inputs.Add(item->code == CodeDemonicCube, item->runtimeId, item->quantity);
 	if (item->code == CodeDemonicCube) {
 		scan->cubes = *item;
 	} else if (item->quality == items::Quality::Set || item->quality == items::Quality::Unique) {
 		scan->target = *item;
-		++scan->targets;
 	}
 	return D2RL::Inventory::IterationAction::Continue;
 }
@@ -215,20 +218,22 @@ void CountSocketed(const D2RL::PluginContext*, void* native, void* user) noexcep
 	}
 }
 
-Game* g_pressGame = nullptr;  // the executor's game and player, for SendItem (single player: one game at a time)
-Unit* g_pressPlayer = nullptr;
+struct Recipient {
+	Game* game;
+	Unit* player;
+};
 
-void Send(Unit* item, uint32_t itemFlags, uint32_t commandFlags) noexcept {
+void Send(Recipient to, Unit* item, uint32_t itemFlags, uint32_t commandFlags) noexcept {
 	using namespace d2r::rva;
 	d2r::Engine<void (*)(Game*, Unit*, Unit*, uint32_t, uint32_t, int32_t, uint8_t, uint8_t, uint32_t) noexcept>(SendItem)(
-		g_pressGame, g_pressPlayer, item, itemFlags, commandFlags, At<int32_t>(item, UnitMode),
+		to.game, to.player, item, itemFlags, commandFlags, At<int32_t>(item, UnitMode),
 		d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemPage)(item), d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemStorePage)(item),
 		d2r::Engine<uint32_t (*)(Unit*) noexcept>(UnitPackedXY)(item));
 }
 
 struct PutBack {
 	const Socketed* taken;
-	bool send;  // the client saw them leave (the new item); a put-back into the old item tells it nothing
+	Recipient to;  // the client saw them leave (the new item); a put-back into the old item tells it nothing
 	int placed = 0;
 	Socketed rest;  // the ones the parent refused, in order
 };
@@ -259,18 +264,18 @@ void PutSocketed(const D2RL::PluginContext*, void* native, void* user) noexcept 
 			d2r::Engine<uint8_t (*)(Unit*) noexcept>(UnitDataFlag)(parent), s, parent, 0);
 		++put.placed;
 		MarkSocketedCompact(s);  // the hook may be off (bytes differ); gems socketed before #450 still need the flag
-		if (put.send) {
-			Send(s, 0, 2);
+		if (put.to.player != nullptr) {
+			Send(put.to, s, 0, 2);
 		}
 	}
-	if (put.send) {
-		Send(parent, 1, 0);
+	if (put.to.player != nullptr) {
+		Send(put.to, parent, 1, 0);
 	}
 }
 
 // Returns the ones the parent did not take: all of them when the SDK refuses the edit.
-auto Put(D2RL::ItemHandle parent, const Socketed& taken, bool send) noexcept -> Socketed {
-	PutBack put {.taken = &taken, .send = send};
+auto Put(D2RL::ItemHandle parent, const Socketed& taken, Recipient to) noexcept -> Socketed {
+	PutBack put {.taken = &taken, .to = to};
 	if (taken.count > 0 && g_items->editNativeItem(g_context, parent, PutSocketed, &put) != items::Result::Success) {
 		return taken;
 	}
@@ -305,7 +310,7 @@ auto Make(D2RL::PlayerHandle player, const items::TransactionInput* inputs, uint
 // An item with socketed items (#2770). The new item is made first, paid with one Demonic Cube, while the old one still
 // holds them, so a refused press changes nothing. They then move into the new item; any it refuses go back into the old
 // one, which is destroyed only when it is empty, so no step leaves a socketed item outside an item.
-void RerollSocketed(D2RL::PlayerHandle player, const items::ItemInfo& old, D2RL::ItemHandle cubes, items::ItemCreateSpec spec) noexcept {
+void RerollSocketed(Recipient to, D2RL::PlayerHandle player, const items::ItemInfo& old, D2RL::ItemHandle cubes, items::ItemCreateSpec spec) noexcept {
 	const items::TransactionInput pay[] {{.item = cubes, .quantity = 1, .socketedItemPolicy = items::SocketedItemPolicy::RejectIfNotEmpty}};
 	D2RL::ItemHandle newItem = D2RL::InvalidItemHandle;
 	items::Result status = Make(player, pay, 1, spec, newItem);
@@ -324,11 +329,11 @@ void RerollSocketed(D2RL::PlayerHandle player, const items::ItemInfo& old, D2RL:
 		plog::Warn("reroll: could not take out the socketed items; the old item stays beside the new one");
 		return;
 	}
-	const Socketed rest = Put(newItem, taken, true);
+	const Socketed rest = Put(newItem, taken, to);
 	if (rest.count > 0) {
 		// shortcut: the player keeps the old item with the refused ones and the new item with the rest (no loss, one
 		// extra item); unlikely, since the new item has exactly the old one's sockets. Upgrade to an undo if ever seen.
-		const Socketed lost = Put(old.handle, rest, false);
+		const Socketed lost = Put(old.handle, rest, {});
 		plog::Warn("reroll: the new item refused %d of %d socketed items; the old item keeps them (%d not placed)", rest.count,
 		           taken.count, lost.count);
 		return;
@@ -337,6 +342,7 @@ void RerollSocketed(D2RL::PlayerHandle player, const items::ItemInfo& old, D2RL:
 		plog::Warn("reroll: the old item could not be destroyed and stays beside the new one");
 		return;
 	}
+	++g_rerolls;
 	if (spec.destination.container == items::ItemContainer::Inventory) {
 		const items::ExistingItemOperation move {.structSize = items::ExistingItemOperationSize,
 		                                         .kind = items::ExistingItemOperationKind::Move,
@@ -353,9 +359,60 @@ void RerollSocketed(D2RL::PlayerHandle player, const items::ItemInfo& old, D2RL:
 	}
 }
 
-// Op 31 on the game thread: one SDK item transaction for the player the UI thread named.
-void RerollNow(const D2RL::PluginContext*, void* user) noexcept {
-	const auto player = reinterpret_cast<D2RL::PlayerHandle>(user);
+namespace cl = pd2::cubeleftover;
+
+struct Press {
+	uint32_t gameId, playerId;
+	const uint8_t* record;
+	cl::Owner owner;
+	pd2::reroll::Inputs inputs;
+};
+
+Press g_press {};  // executor and job on the same game thread, never retain native units
+cl::Gate g_gate;
+std::atomic<D2RL::PlayerHandle> g_local {D2RL::InvalidPlayerHandle};
+
+void OnSession(const D2RL::PluginContext* context, const D2RL::Lifecycle::GameplayEvent* event, void*) noexcept {
+	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
+	const bool ready = event && event->kind == D2RL::Lifecycle::GameplayEventKind::LocalPlayerReady &&
+	                   g_inventory->getLocalPlayer(context, &player) == D2RL::Inventory::Result::Success;
+	g_local = ready ? player : D2RL::InvalidPlayerHandle;
+	g_gate.Reset();
+}
+
+auto NativeInputs(Unit* player) noexcept -> pd2::reroll::Inputs {
+	using namespace d2r::rva;
+	pd2::reroll::Inputs inputs {};
+	ForCubeItems(player, [&](Unit* item) noexcept {
+		const bool cube = d2r::Engine<uint32_t (*)(Unit*) noexcept>(ItemCode)(item) == CodeDemonicCube;
+		const int32_t qty = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(item, StatQuantity, 0);
+		inputs.Add(cube, At<uint32_t>(item, UnitIdField), cube || qty > 0 ? qty : 1);
+		return inputs.count <= 2;
+	});
+	return inputs;
+}
+
+auto StillMatches(Game* game, Unit* player, const uint8_t* record, MatchOut& out) noexcept -> bool {
+	SearchResult result {};
+	d2r::Engine<SearchFn>(d2r::rva::CubeRecipeSearch)(&result, game, player, &out);
+	return result.found != 0 &&
+	       d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::rva::CubeRecipe)(d2r::DataFlag(game), result.row) == record;
+}
+
+void ApplyReroll(const Press& press, uint32_t ticket) noexcept {
+	Game* game = nullptr;
+	Unit* unit = CubePresser(press.gameId, press.playerId, game);
+	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
+	if (press.owner == cl::Owner::Local) {
+		player = g_local.load();
+	} else if (!RemotePlayerHandle(g_context, press.playerId, &player)) {
+		return;
+	}
+	MatchOut out {};
+	if (!cl::JobRuns(game != nullptr, unit != nullptr, player != D2RL::InvalidPlayerHandle) ||
+	    !press.inputs.Matches(NativeInputs(unit)) || !StillMatches(game, unit, press.record, out)) {
+		return;
+	}
 	CubeScan scan;
 	const D2RL::Inventory::ItemFilter filter {.structSize = D2RL::Inventory::ItemFilterSize,
 	                                          .containerMask = items::ContainerBit(items::ItemContainer::Cube)};
@@ -365,9 +422,10 @@ void RerollNow(const D2RL::PluginContext*, void* user) noexcept {
 		return;
 	}
 	const items::ItemInfo& old = scan.target;
-	if (scan.targets != 1 || scan.cubes.handle == D2RL::InvalidItemHandle) {
-		plog::Info("reroll: the cube holds %d unique or set items and %s Demonic Cube", scan.targets,
-		           scan.cubes.handle != D2RL::InvalidItemHandle ? "a" : "no");
+	// A client-reported id alone cannot authorize a debit. Both SDK handles must
+	// belong to the exact two items in the server presser's cube, even after a reconnect.
+	if (!press.inputs.Matches(scan.inputs) || old.handle == D2RL::InvalidItemHandle ||
+	    scan.cubes.handle == D2RL::InvalidItemHandle || !g_gate.Live(ticket)) {
 		return;
 	}
 	int socketed = 0;
@@ -380,8 +438,7 @@ void RerollNow(const D2RL::PluginContext*, void* user) noexcept {
 		return;
 	}
 	if (socketed > 0) {
-		RerollSocketed(player, old, scan.cubes.handle, RerollSpec(old));
-		++g_rerolls;
+		RerollSocketed({game, unit}, player, old, scan.cubes.handle, RerollSpec(old));
 		return;
 	}
 	const items::TransactionInput inputs[] {
@@ -389,38 +446,36 @@ void RerollNow(const D2RL::PluginContext*, void* user) noexcept {
 		{.item = old.handle, .quantity = static_cast<uint32_t>(old.quantity), .socketedItemPolicy = items::SocketedItemPolicy::RejectIfNotEmpty},
 		{.item = scan.cubes.handle, .quantity = 1, .socketedItemPolicy = items::SocketedItemPolicy::RejectIfNotEmpty}};
 	D2RL::ItemHandle newItem = D2RL::InvalidItemHandle;
-	Make(player, inputs, 2, RerollSpec(old), newItem);
-	++g_rerolls;
-}
-
-// UI thread: the SDK names the local player only here. The pressing player's unit id comes from the executor; a
-// native read of the client's own player checks they are the same, since the SDK cannot name the player who pressed.
-// shortcut: refuses another player's press in a hosted game (the host has no SDK handle for them without a plugin
-// message from their client), upgrade when hosted cube use matters.
-void PickPlayer(const D2RL::PluginContext*, void* user) noexcept {
-	using namespace d2r::rva;
-	const auto pressedBy = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(user));
-	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
-	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
-	if (local == nullptr || At<uint32_t>(local, UnitIdField) != pressedBy) {
-		plog::Info("reroll: refused, pressed by player %u, not this game's own player", pressedBy);
-	} else if (g_inventory->getLocalPlayer(g_context, &player) != D2RL::Inventory::Result::Success) {
-		plog::Info("reroll: no local player");
-	} else if (g_threads->runOnGameThread(g_context, RerollNow, reinterpret_cast<void*>(player)) !=
-	           D2RL::Threads::Result::Success) {
-		plog::Info("reroll: could not queue it");
+	if (Make(player, inputs, 2, RerollSpec(old), newItem) == items::Result::Success) {
+		++g_rerolls;
 	}
 }
 
-// Executor, game thread: never D2R's own row (top of file), so nothing is taken unless the SDK transaction runs.
-auto Reroll(Game* game, Unit* player) noexcept -> uint64_t {
+void RerollNow(const D2RL::PluginContext*, void* user) noexcept {
+	const auto ticket = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(user));
+	if (g_gate.Live(ticket)) {
+		ApplyReroll(g_press, ticket);
+		g_gate.Finish(ticket);
+	}
+}
+
+// The native executor never consumes op 31. Only the deferred host job can pay.
+auto Reroll(Game* game, Unit* player, const uint8_t* record) noexcept -> uint64_t {
+	if (!g_rerollReady || !CubeJobLookups()) {
+		return 0;
+	}
 	const uint32_t id = At<uint32_t>(player, d2r::rva::UnitIdField);
-	g_pressGame = game;
-	g_pressPlayer = player;
-	if (!g_rerollReady ||
-	    g_threads->runOnUiThread(g_context, PickPlayer, reinterpret_cast<void*>(static_cast<uintptr_t>(id))) !=
-	        D2RL::Threads::Result::Success) {
-		plog::Info("reroll: could not queue it");
+	const auto owner = cl::OwnerOf(id, CubeLocalPlayerId(), RemotePlayerNamed(id));
+	const auto inputs = NativeInputs(player);
+	uint32_t ticket = 0;
+	if (owner == cl::Owner::Unknown || (owner == cl::Owner::Local && g_local == D2RL::InvalidPlayerHandle) ||
+	    !inputs.Valid() || !g_gate.Begin(ticket)) {
+		return 0;
+	}
+	g_press = {At<uint16_t>(game, d2r::rva::GameIdField), id, record, owner, inputs};
+	if (g_threads->runOnGameThread(g_context, RerollNow, reinterpret_cast<void*>(static_cast<uintptr_t>(ticket))) !=
+	    D2RL::Threads::Result::Success) {
+		g_gate.Finish(ticket);
 	}
 	return 0;
 }
@@ -537,7 +592,7 @@ auto Transmute(Game* game, Unit* player, const uint8_t* record, MatchOut* out) n
 
 auto CubeExecute(Game* game, Unit* player, const uint8_t* record, MatchOut* out) noexcept -> uint64_t {
 	if (game != nullptr && player != nullptr && record != nullptr && record[d2r::rva::CubeOp] == OpReroll) {
-		return Reroll(game, player);
+		return Reroll(game, player, record);
 	}
 	return Transmute(game, player, record, out);
 }
@@ -549,11 +604,8 @@ auto RunCubeRecipe(Game* game, Unit* player, const uint8_t* record) noexcept -> 
 		return false;
 	}
 	// Through core-events' hook, as D2R's own press runs it
-	SearchResult result {};
 	MatchOut out {};
-	d2r::Engine<SearchFn>(d2r::rva::CubeRecipeSearch)(&result, game, player, &out);
-	if (result.found == 0 ||
-	    d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::rva::CubeRecipe)(d2r::DataFlag(game), result.row) != record) {
+	if (!StillMatches(game, player, record, out)) {
 		return false;
 	}
 	Transmute(game, player, record, &out);
@@ -575,7 +627,14 @@ auto InstallCubeRules(const D2RL::PluginContext* context, char* report, size_t r
 	const D2RL::Lifecycle::DataTablesLoadedListener listener {.structSize = D2RL::Lifecycle::DataTablesLoadedListenerSize,
 	                                                          .callback = EnableRerollRows};
 	D2RL::Lifecycle::ListenerHandle listening = D2RL::Lifecycle::InvalidHandle;
-	g_rerollReady = hook && services &&
+	bool session = hook && services;
+	for (const auto kind : {D2RL::Lifecycle::GameplayEventKind::LocalPlayerReady, D2RL::Lifecycle::GameplayEventKind::GameLeft}) {
+		const D2RL::Lifecycle::GameplayEventListener event {
+			.structSize = D2RL::Lifecycle::GameplayEventListenerSize, .kind = kind, .callback = OnSession};
+		D2RL::Lifecycle::ListenerHandle handle = D2RL::Lifecycle::InvalidHandle;
+		session = session && lifecycle->registerGameplayEventListener(context, &event, &handle) == D2RL::Lifecycle::Result::Success;
+	}
+	g_rerollReady = session &&
 	                lifecycle->registerDataTablesLoadedListener(context, &listener, &listening) == D2RL::Lifecycle::Result::Success;
 	std::snprintf(report, reportSize, "corruption in one press, demonic cube reroll%s%s", hook ? "" : " FAILED (bytes differ)",
 	              g_rerollReady ? "" : " (reroll off: its rows stay off; a service or the table listener is missing)");
