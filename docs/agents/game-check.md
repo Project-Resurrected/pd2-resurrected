@@ -14,6 +14,7 @@ Git Bash: `export MODKIT_PROJECT=pd2-resurrected MODKIT_TESTING_CONFIG=C:/D2RTes
 
 - Slots: Slot2-5 only. Install steps: `docs/agents/game-slots.md`, "Steps" 3-4. `plugin\build.ps1` builds against the toolkit's PluginSDK.
 - No free slot: stop and file a `ready-for-agent` issue with the steps left (not `ready-for-human`).
+- Closeout for every eligible slot follows [the retention policy](game-slots.md#closeout-and-forward-refresh).
 - No DS1 pinning (retired with the converter, #965): skip skill steps 3 and 9's `force_ds1`.
 - Character: reuse a level 99 save already in `%USERPROFILE%\Saved Games\Diablo II Resurrected\mods\PD2Resurrected-Slot<N>`. Only if none exists, make one with the skill's "The test character". No mercenary.
 - Cheats: `cheat god 1`. `nogethit` and `speedup` are unknown commands on loader 1.4 (toolkit `knowledge/cheat-commands.md`). `goto <level>` is typed bare (`goto 2`); `cheat goto` only prints its usage line. Loader 1.3.1 used `cheat goto`. Before spawning an item that must survive Save and Exit, `cheat savecheatitems 1` first (it applies at spawn time).
