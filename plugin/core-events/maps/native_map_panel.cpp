@@ -2,7 +2,7 @@
 // WidgetService supplies the text and visibility operations. The game rebuilds both during its update,
 // so apply them after that update and position the warning stack as the native layout does.
 // HUD contract: Cartographer RE note 30, verified against the Loader 1.4.0 image (0x69a774a9).
-#include "native_map_panel.h"
+#include "native_map_sync.h"
 
 #include "calib.h"
 #include "log.h"
@@ -22,7 +22,6 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
-#include <mutex>
 #include <string>
 
 #define NOMINMAX
@@ -33,8 +32,6 @@ namespace native_map_panel {
 namespace {
 
 using d2r::At;
-using d2r::Game;
-using d2r::Unit;
 using D2RL::Widgets::InvalidHandle;
 using D2RL::Widgets::Result;
 using D2RL::Widgets::WidgetHandle;
@@ -60,23 +57,10 @@ const D2RL::LocalizationService* g_localization = nullptr;
 std::atomic<bool> g_on {false};
 std::atomic<uint32_t> g_shown {0};
 
-struct Map {
-	Game* game {};
-	std::array<Stat, MaxStats> stats {};
-	size_t count {};
-	bool identified {};
-	std::array<bool, native_map::LastLevel - native_map::FirstLevel + 1> levels {};  // the map's own levels (entry, floors)
-};
-
-std::mutex g_lock;
-Map g_map;  // produced by the game thread, consumed by the UI thread
-uint64_t g_revision = 0;  // guarded by g_lock
-
 calib::Txt g_statCost;
 int g_nameColumn, g_funcColumn, g_positionColumn, g_positiveColumn, g_negativeColumn, g_suffixColumn;
 
 int32_t g_level = -1;  // UI thread only
-int32_t g_textLevel = -1;
 uint64_t g_textRevision = 0;
 std::string g_text;
 void* g_hudObject = nullptr;
@@ -145,7 +129,7 @@ auto PropertyText(const Stat& stat) -> std::string {
 }
 
 // The area level is core-ui's zone info row (#2194), not a line here.
-auto Format(const Map& map) -> std::string {
+auto Format(const sync::Properties& map) -> std::string {
 	std::string text;
 	std::array<std::string, MaxStats> monsters, players;
 	std::array<Stat, MaxStats> properties;
@@ -162,7 +146,7 @@ auto Format(const Map& map) -> std::string {
 			density = routed.value;
 		} else if (routed.route == Route::Area && routed.stat == native_area::Rarity) {
 			rarity = routed.value;
-		} else if (ShowsRoll(routed, map.identified)) {
+		} else if (ShowsRoll(routed, map.identified != 0)) {
 			// Old and native map rolls can both carry the same modifier, particularly Magic Find.
 			const auto end = properties.begin() + propertyCount;
 			const auto match = std::find_if(properties.begin(), end, [&](const Stat& prior) { return SameProperty(stat, prior); });
@@ -220,34 +204,25 @@ void ReleaseWidgets() noexcept {
 }
 
 void OnGame(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
-	std::lock_guard lock(g_lock);
-	g_map = {};
-	++g_revision;
+	sync::Travel(true);
 	g_level = -1;
 	ReleaseWidgets();
 }
 
 void OnLevel(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent* event, void*) noexcept {
+	sync::Travel(false);
 	g_level = event->currentValue;
 }
 
 auto CurrentText() -> const std::string& {
 	if (!native_map::IsNativeMapLevel(g_level)) {
 		g_text.clear();
-		g_textLevel = -1;
 		return g_text;
 	}
-	Map map;
-	{
-		std::lock_guard lock(g_lock);
-		if (g_textLevel == g_level && g_textRevision == g_revision) {
-			return g_text;
-		}
-		map = g_map;
-		g_textRevision = g_revision;
+	sync::Properties map;
+	if (sync::Read(g_level, g_textRevision, map)) {
+		g_text = Format(map);
 	}
-	g_textLevel = g_level;
-	g_text = map.levels[g_level - native_map::FirstLevel] ? Format(map) : std::string {};
 	return g_text;
 }
 
@@ -326,13 +301,30 @@ void OnHudUpdate(void* self) noexcept {
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
 	g_context = context;
 	const D2RL::LifecycleService* lifecycle = nullptr;
+	if (context->QueryService(&lifecycle) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize)) {
+		std::snprintf(report, size, "FAILED (lifecycle service missing)");
+		return;
+	}
+	using Kind = D2RL::Lifecycle::GameplayEventKind;
+	const D2RL::Lifecycle::GameplayEventListener listeners[] = {
+		{.structSize = D2RL::Lifecycle::GameplayEventListenerSize, .kind = Kind::GameJoined, .callback = OnGame},
+		{.structSize = D2RL::Lifecycle::GameplayEventListenerSize, .kind = Kind::GameLeft, .callback = OnGame},
+		{.structSize = D2RL::Lifecycle::GameplayEventListenerSize, .kind = Kind::LevelChanged, .callback = OnLevel},
+	};
+	for (const auto& listener : listeners) {
+		D2RL::Lifecycle::ListenerHandle handle = D2RL::Lifecycle::InvalidHandle;
+		if (lifecycle->registerGameplayEventListener(context, &listener, &handle) != D2RL::Lifecycle::Result::Success) {
+			std::snprintf(report, size, "FAILED (a gameplay listener was refused)");
+			return;
+		}
+	}
+	sync::Install(context);
 	if (context->QueryService(&g_widgets) != D2RL::ServiceQueryResult::Success ||
 	    !D2RL::HasWidgetServiceField(g_widgets, D2RL::WidgetServiceReleaseHandleFieldEnd) ||
 	    context->QueryService(&g_localization) != D2RL::ServiceQueryResult::Success ||
-	    !D2RL::HasLocalizationServiceField(g_localization, D2RL::LocalizationServiceRequiredSize) ||
-	    context->QueryService(&lifecycle) != D2RL::ServiceQueryResult::Success ||
-	    !D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize)) {
-		std::snprintf(report, size, "FAILED (widget, localization or lifecycle service missing)");
+	    !D2RL::HasLocalizationServiceField(g_localization, D2RL::LocalizationServiceRequiredSize)) {
+		std::snprintf(report, size, "FAILED (widget or localization service missing)");
 		return;
 	}
 	try {
@@ -365,19 +357,6 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	std::memcpy(&displacement, shiftInstruction + 2, sizeof displacement);
 	g_screenShift = reinterpret_cast<const int32_t*>(shiftInstruction + 6 + displacement);
 
-	using Kind = D2RL::Lifecycle::GameplayEventKind;
-	const D2RL::Lifecycle::GameplayEventListener listeners[] = {
-		{.structSize = D2RL::Lifecycle::GameplayEventListenerSize, .kind = Kind::GameJoined, .callback = OnGame},
-		{.structSize = D2RL::Lifecycle::GameplayEventListenerSize, .kind = Kind::GameLeft, .callback = OnGame},
-		{.structSize = D2RL::Lifecycle::GameplayEventListenerSize, .kind = Kind::LevelChanged, .callback = OnLevel},
-	};
-	for (const auto& listener : listeners) {
-		D2RL::Lifecycle::ListenerHandle handle = D2RL::Lifecycle::InvalidHandle;
-		if (lifecycle->registerGameplayEventListener(context, &listener, &handle) != D2RL::Lifecycle::Result::Success) {
-			std::snprintf(report, size, "FAILED (a gameplay listener was refused)");
-			return;
-		}
-	}
 	constexpr uint8_t entry[] = {0x48, 0x89, 0x5c, 0x24, 0x18, 0x48, 0x89, 0x74, 0x24, 0x20, 0x55, 0x57, 0x41, 0x54, 0x41, 0x56, 0x41, 0x57};
 	if (!sigscan::HookBySignature(context, "HudWarningsUpdate",
 	                             "48 89 5C 24 18 48 89 74 24 20 55 57 41 54 41 56 41 57 48 8D 6C 24 C9 48 81 EC 90 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 1F 48 8B F1 B9 0A 00 00 00",
@@ -393,50 +372,10 @@ void Counters(char* out, size_t size) noexcept {
 	std::snprintf(out, size, "native map panel: %u HUD updates", g_shown.load());
 }
 
-void RememberLevels(Map& map, int32_t entry) noexcept {
-	const auto add = [&map](int32_t level) {
-		if (native_map::IsNativeMapLevel(level)) {
-			map.levels[level - native_map::FirstLevel] = true;
-		}
-	};
-	add(entry);
-	if (const int16_t* floors = native_area::OtherLevels(entry); floors != nullptr) {
-		for (size_t i = 0; i < 3 && floors[i] != 0; ++i) {
-			add(floors[i]);
-		}
-	}
-}
-
 sigscan::Entry* const Uses[] = {&d2r::sig::ItemTestFlag, &d2r::sig::RecordOffsets};
 parts::PartReg r390(390, "nativemappanel", Install, Uses);
 parts::CountersReg c390(390, Counters);
 
 }  // namespace
-
-void Open(Game* game, int32_t level, Unit* item, const Stat* stats, size_t count) noexcept {
-	if (!g_on || !native_map::IsNativeMapLevel(level)) {
-		return;
-	}
-	std::lock_guard lock(g_lock);
-	g_map = {};
-	g_map.game = game;
-	g_map.identified = d2r::Engine<int32_t (*)(Unit*, uint32_t, int32_t, const char*) noexcept>(d2r::sig::ItemTestFlag)(
-		item, d2r::rva::ItemFlagIdentified, __LINE__, __FILE__) != 0;
-	g_map.count = std::min(count, MaxStats);
-	std::copy_n(stats, g_map.count, g_map.stats.begin());
-	RememberLevels(g_map, level);
-	++g_revision;
-}
-
-void AddLevel(Game* game, int32_t level) noexcept {
-	if (!g_on || !native_map::IsNativeMapLevel(level)) {
-		return;
-	}
-	std::lock_guard lock(g_lock);
-	if (g_map.game == game) {
-		RememberLevels(g_map, level);
-		++g_revision;
-	}
-}
 
 }  // namespace native_map_panel
