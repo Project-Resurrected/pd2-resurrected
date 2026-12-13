@@ -9,13 +9,10 @@ core-ui's `hotkeys` part gives the inventory, stash and Cube PD2's mouse binds (
 | `cube` | Ctrl + Shift + right click | Moves the item to the Cube (back from the Cube), even with the Cube closed and any other panel open. A stash stack past its max stack (50; stash tabs hold 255) sends 50 and the rest stays home (#2899): one SDK transaction when the SDK reads the count, else (map currency, boss parts: #1628) 50 made in the Cube and the source cut natively, each read back and undone on failure |
 | `identify` | Shift + left click | With a Horadric Almanac in the inventory, identifies the clicked item plus all unidentified inventory and Cube items. A Tome of Identify (one charge, never its last) or Scroll of Identify identifies only the clicked item |
 
-A move that has no room leaves the item where it was. The stash move still needs the stash panel open (no remote stash). Local actions play their game sounds: the item drop sound for drop and moves, the identify cursor sound for identify. Shift + left click on an identified item is still D2R's own equip.
-
-### TCP/IP guests (#2130)
-
-Ctrl + Shift + right click moves an item between the backpack and a carried Cube. The host resolves the sender on the game thread, checks the source cell, quantity, empty cursor and backpack lock, then runs the same Cube move or capped split. The guest gets no extra move sound. Shift + right click on an eligible backpack item with Maps or Bossing open uses the same deposit request as Ctrl + click (#3322). Native drop and stock tab deposits keep their original paths.
-
-Ordinary stash transfers, stash-to-Cube moves, identify and stack-tab withdrawal top-up still need guest support. Channel 4 accepts only backpack and Cube sources. The guest's selected tab alone cannot establish stash access on the host.
+A full destination leaves the item in place. Stash moves require an open stash panel.
+Local moves and drops play the item drop sound. Local identification plays the identify cursor sound.
+Shift + left click on an identified item still equips it. The sections below describe which shortcuts
+TCP/IP guests can use with the default bindings (#2130).
 
 ## Stack split
 
@@ -44,6 +41,12 @@ entry: the SDK input service binds keys, not mouse chords.
 Left clicks arrive as the SDK's item interaction event. D2R sends none for a right click, so the grid widget's right-click
 handler (93847 `0x2c3310`) is hooked by signature; every other right click goes to D2R unchanged. Moves and identify are SDK
 item transactions (`executeExistingItemTransaction`) on the game thread. The SDK reaches no Gems, Materials or Runes tab, so a stash move of an inventory item those tabs take runs D2R's own Ctrl + click deposit on the UI thread, both found by signature: the gate 93847 `0x15a0b0` (stash open, the item's class in the tabs' table) and the grid's deposit `0x2aaaa0` (sends the tab deposit 0x63), as the grid's left click `0x2c7540` calls them (#1774). A drop blanks D2R's panel-open table around the call so the game takes its inventory-only drop path. Identify sources are Almanac `rid`, tome `ibk` (never its last charge: the SDK cannot set a stack to 0, so D2R's own right-click use spends that one) and scroll `isc`: the first one in the inventory is used.
+
+## Guest Cube moves and reserved deposits (#2130)
+
+Ctrl + Shift + right click moves an item between the backpack and a carried Cube. The host resolves the sender on the game thread, checks the source cell, quantity, empty cursor and backpack lock, then runs the same Cube move or capped split. The guest gets no extra move sound. Shift + right click on an eligible backpack item with Maps or Bossing open uses the same deposit request as Ctrl + click (#3322). Native drop and stock tab deposits keep their original paths.
+
+Stash-to-Cube moves and stack-tab withdrawal top-up still need guest support. Channel 4 accepts only backpack and Cube sources. The guest's selected tab alone cannot establish stash access on the host.
 
 ## Regression check (#2123)
 
