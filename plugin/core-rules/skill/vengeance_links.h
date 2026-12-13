@@ -30,6 +30,7 @@ public:
 
 	auto Add(VengeanceLink link) noexcept -> bool {
 		if (!active) return false;
+		// Shortcut: after 256 insertions a still-pending link in the reused slot is lost.
 		links[next] = link;
 		next = (next + 1) % links.size();
 		return true;
@@ -37,6 +38,8 @@ public:
 
 	auto Take(d2r::Game* game, d2r::Unit* unit, uint32_t id) noexcept -> VengeanceLink {
 		VengeanceLink due {};
+		// Shortcut: without a marker identity, a marker removed without expiry can
+		// leave a link for the same unit's next justhit expiry in this game.
 		// Start at the oldest slot so the newest exact match wins even after wrap.
 		// Retire all records for this address in this game, including superseded IDs.
 		for (size_t i = 0; i < links.size(); ++i) {

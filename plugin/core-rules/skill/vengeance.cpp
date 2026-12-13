@@ -226,9 +226,11 @@ auto Burst(Game* game, Unit* caster, Unit* center, Unit* origin, const uint8_t* 
 
 void VengeanceLinkDue(void* context, Unit* unit, int32_t state) noexcept {
 	using namespace d2r::rva;
-	auto* game = static_cast<Game*>(context);
+	// StateListRequest leaves the expiry context opaque. Forward it unchanged and
+	// match against the game on the expiring server unit, as in Holy Bolt.
+	Game* game = unit != nullptr ? At<Game*>(unit, UnitGame) : nullptr;
 	VengeanceLink due {};
-	if (game != nullptr && unit != nullptr) {
+	if (game != nullptr) {
 		const std::lock_guard<std::mutex> lock(g_linksLock);
 		due = g_links.Take(game, unit, At<uint32_t>(unit, UnitIdField));
 	}
@@ -246,7 +248,7 @@ void VengeanceLinkDue(void* context, Unit* unit, int32_t state) noexcept {
 			++g_vengeanceLinks;
 		}
 	}
-	d2r::Engine<void (*)(void*, Unit*, int32_t) noexcept>(SkillStateExpired)(game, unit, state);
+	d2r::Engine<void (*)(void*, Unit*, int32_t) noexcept>(SkillStateExpired)(context, unit, state);
 }
 
 // One unit in range (PD2's 0x103041f0): it takes the burst; then, unless already marked, within reach of the caster,
