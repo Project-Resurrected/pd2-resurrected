@@ -6,7 +6,7 @@ grimward_bottom	shout
 bash_buff	battlecry
 staticfield_debuff	holyshockhit
 dark_pact_hit	curse_hit
-vengeance_hit	hit_holyfire
+vengeance_hit	lightning	hd/vfx/particles/overlays/common/vengeance_hit/vengeance_hit.particles
 # [CurseEffectGreen]
 poison_weakness	curselowerresist
 # [AuraDefiance]
@@ -16,7 +16,7 @@ maxlevel_aura	aura_fanatic	hd/vfx/particles/overlays/paladin/maxlevel_aura/maxle
 # [AuraWhite]
 dev_aura	aura_prayer_front
 # [evilaura_gold]
-aura_magicgoldfind	fanaticismfront
+aura_magicgoldfind	fanaticismfront	hd/vfx/particles/overlays/paladin/aura_magicgoldfind/aura_magicgoldfind.particles
 # [GolemCast]
 MendelnEvent	cast_undead
 rathma_aura	convictionfront
@@ -26,7 +26,7 @@ disable_tele	conversionaura
 inferno_debuff	aura_resistfire
 arcticblast_debuff	aura_resistcold
 # [CorpseExplodeGuts]
-sacrifice_explosion	fire_explode
+sacrifice_explosion	fire_hit	hd/vfx/particles/overlays/common/sacrifice_explosion/sacrifice_explosion.particles
 # [aurared], [aurablue]
 dclone_t8_aura	aura_might_front
 rathma_t8_aura	holyfreeze
@@ -37,10 +37,10 @@ tpotfire_debuff	progressive_fire_1
 tpotgas_debuff	poisonhit
 tpotcold_debuff	progressive_cold_1
 tpotltng_debuff	progressive_lightning_1
-toppvp_aura	aura_fanatic
-rakanoth_steal_1	progressive_steal_1
-rakanoth_steal_2	progressive_steal_2
-rakanoth_steal_3	progressive_steal_3
+toppvp_aura	aura_fanatic	hd/vfx/particles/overlays/paladin/toppvp_aura/toppvp_aura.particles
+rakanoth_steal_1	progressive_fire_1
+rakanoth_steal_2	progressive_fire_2
+rakanoth_steal_3	progressive_fire_3
 # [AuraWhite], [AuraWhite_invert]
 maxlevel_t8_aura	aura_prayer_front
 lucion_t8_aura	aura_prayer_back

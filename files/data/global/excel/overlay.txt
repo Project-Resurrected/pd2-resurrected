@@ -340,7 +340,7 @@ grimward_bottom		grim_ward_bottom	100		common	1	1	0	0	0	0	0	0	21	0	3	0	0	0	0	0	1
 bash_buff		BattleCry	100		common	0	1	0	0	14	0	-14	-60	8	0	3	0	0	0	0	0	1	0			
 staticfield_debuff		ShockHitSm	100		common	0	1	0	-36	14	0	-14	-60	16	0	3	0	0	20	20	20	1	0			
 dark_pact_hit		dark_pact	0		common	0	1	0	0	0	0	0	0	16	0	3	0	0	255	255	255	1	0			
-vengeance_hit		vengeance	0		paladin	0	1	0	0	0	0	0	0	16	0	3	0	0	255	255	255	1	0			
+vengeance_hit		vengeance	0		common	0	1	0	0	0	0	0	0	16	0	3	0	0	255	255	255	1	0			
 poison_weakness		Extra\CurseEffectGreen	0		common	0	1	0	0	0	0	0	0	16	0	3	0	0	255	255	255	1	0			
 dclone_aura		Extra\AuraDefiance	0		paladin	1	1	0	0	0	0	0	0	16	0	3	0	0	255	120	120	1	0			
 maxlevel_aura		Extra\AuraThorns	0		paladin	1	1	0	0	0	0	0	0	16	0	3	0	0	120	255	120	1	0			
