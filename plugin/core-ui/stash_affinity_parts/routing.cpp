@@ -7,16 +7,16 @@ namespace stash_affinity {
 namespace detail {
 
 // A fixed cell's stack tops up to its cap and the rest stays on the item, in the inventory (Withdraw #1763, quick-move #1771)
-auto Route(D2RL::PlayerHandle player, items::ItemInfo item) noexcept -> bool {
+auto Route(D2RL::PlayerHandle player, items::ItemInfo item, uint32_t base) noexcept -> bool {
 	const aff::Home home = aff::HomeOf(item.code);
-	const bool atHome = aff::AtHome(home, item.code, g_shown, item.container == C::SharedStash, item.sharedStashPage, item.x, item.y);
+	const bool atHome = aff::AtHome(home, item.code, base, item.container == C::SharedStash, item.sharedStashPage, item.x, item.y);
 	if (atHome && home.category != aff::Category::Maps) {
 		return true;
 	}
 	items::Result moved = items::Result::Conflict;
 	bool full = false;  // the shown base's Maps view has no free cell (#2095)
 	if (home.category == aff::Category::Maps) {
-		const bool shown = g_shown != 0 && aff::Normal(item.code) == aff::Normal(g_shown);
+		const bool shown = base != 0 && aff::Normal(item.code) == aff::Normal(base);
 		// A stack of the same map below a full one takes it first (#1759), also a map quick-moved onto a free cell of its
 		// own page, which AtHome already calls home (#2096); a full stack or a failed merge falls through
 		const uint32_t stackPage = shown ? aff::MapsPage : home.page;
@@ -26,6 +26,8 @@ auto Route(D2RL::PlayerHandle player, items::ItemInfo item) noexcept -> bool {
 			    aff::Normal(stack.code) == aff::Normal(item.code) &&
 			    MapRefusal(item, stack, stackPage, aff::InMapView(stack.x, stack.y), shown) == nullptr) {
 				moved = Merge(player, item, stack);
+				// A committed sum left in the bag must never be retried or flashed.
+				if (moved == items::Result::Success && stack.container != C::SharedStash) return false;
 			}
 		}
 		if (moved == items::Result::Success) {
@@ -54,7 +56,9 @@ auto Route(D2RL::PlayerHandle player, items::ItemInfo item) noexcept -> bool {
 				on = -2;  // used by an item this pass did not read
 			}
 		} else if (on >= 0 && aff::Stacks(item.code) && aff::Normal(g_pass.reserved[on].code) == aff::Normal(item.code)) {
-			moved = Merge(player, item, g_pass.reserved[on], true);
+			auto& stack = g_pass.reserved[on];
+			moved = Merge(player, item, stack, true);
+			if (moved == items::Result::Success && stack.container != C::SharedStash) return false;
 		}
 	}
 	if (moved == items::Result::Success) {
@@ -93,7 +97,7 @@ auto Route(D2RL::PlayerHandle player, items::ItemInfo item) noexcept -> bool {
 // rest is made as a new stack (createItem; these currencies and boss parts carry no rolls) and sent home, and the source
 // is cut to WithdrawMax. False with everything put back when a step fails: Withdraw's cursor split then runs. True also when
 // a failed undo left a state that could not be restored (logged), so the cursor split never runs on top of it.
-auto QuickWithdraw(D2RL::PlayerHandle player, const items::ItemInfo& item, int32_t had) noexcept -> bool {
+auto QuickWithdraw(D2RL::PlayerHandle player, const items::ItemInfo& item, int32_t had, uint32_t base) noexcept -> bool {
 	const items::ItemCreateSpec spec {.structSize = items::ItemCreateSpecSize,
 	                                  .code = item.code,
 	                                  .quality = items::Quality::Normal,
@@ -135,7 +139,7 @@ auto QuickWithdraw(D2RL::PlayerHandle player, const items::ItemInfo& item, int32
 		return undo();
 	}
 	ResendCursor(player, item.runtimeId);  // the client still draws the old count: send the cut stack again
-	Route(player, rest);  // a rest that cannot go home stays in the inventory with a new runtimeId; the next pass cuts it into 50s here again
+	Route(player, rest, base);  // a rest that cannot go home stays in the inventory with a new runtimeId; the next pass cuts it into 50s here again
 	return true;
 }
 
@@ -224,7 +228,6 @@ void Swap(D2RL::PlayerHandle player, uint32_t want) noexcept {
 			}
 		}
 	}
-	g_shown = want;
 	++g_swapped;
 }
 

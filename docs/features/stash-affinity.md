@@ -131,4 +131,10 @@ widget service with `setText` (D2RLoader 1.4.0).
 
 For TCP/IP guests ([#2191](https://github.com/synpoox/pd2-resurrected/issues/2191)), the host intercepts a shared-page hand take (0x46) or quick move to the backpack (0x55) before the native transfer. The sender's page owner identifies Maps or Bossing. The host refreshes the stored item and then the actual cursor while the sender handle is valid. It refuses swaps (0x14) against oversized stacks. For a take, the padlock channel supplies the peer even when unlocked. The game thread resolves that peer again and checks the item and server count before transferring anything. A plain stack over 50 gives 50 to the backpack or cursor. A hand take needs a free backpack cell for the split. The tab-open channel and guest backpack watch remain a fallback for alternate moves ([#2186](https://github.com/synpoox/pd2-resurrected/issues/2186)).
 
-Not yet: a chat line when a page is full; routing a remote player's deposits home, the base swap for a remote player, the Gems/Materials/Runes tab top-up (`TopUpNow`) for a remote player, and the tidy pass, the hand-drop merge (`StackNow`) (all host and single player only).
+The host tracks each guest's backpack separately, even on ordinary tabs. It matches a departed item's runtime ID and code
+against that guest's stash before routing it. Channel 1 carries the guest's reserved-tab state and selected Maps tier and
+base. After a successful deposit the host sends the item code to that guest for the tab, tier and base glow. The existing
+UI suppresses glows on already visible destinations. Both sides need the updated channel protocol.
+
+Guests still lack the Gems/Materials/Runes tab top-up (`TopUpNow`), tidy pass and hand-drop merge (`StackNow`).
+Full pages still have no chat notice.

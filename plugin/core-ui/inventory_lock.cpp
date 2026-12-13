@@ -833,6 +833,15 @@ auto QueueTake(void* game, void* sender, const net::ClientCommandRequest& reques
 	return true;
 }
 
+auto RefuseDeposit(void* sender, const net::ClientCommandRequest& request) noexcept -> bool {
+	const auto* bytes = request.bytes;
+	if (!bytes || request.size != 0x1d || bytes[0] != 0x55 || ReadU32(bytes + 9) != 0) return false;
+	const auto page = SharedPageOf(sender, ReadU32(bytes + 5));
+	return page != UINT32_MAX && QuickMoveOnTab(bytes, request.size, page, [&](uint32_t id) noexcept {
+		return stash_affinity::RefuseGuestDeposit(request.player, id, ReadU32(bytes + 0x0d));
+	});
+}
+
 auto OnCommand(const D2RL::PluginContext*, const net::ClientCommandRequest* request, void*) noexcept
 	-> net::ClientCommandOutcome {
 	void* game = HostGame();
@@ -843,7 +852,7 @@ auto OnCommand(const D2RL::PluginContext*, const net::ClientCommandRequest* requ
 		const bool locked = local ? g_locked.load(std::memory_order_relaxed)
 		                          : request->clientId != net::InvalidClientCommandClientId && g_guests.Contains(request->player);
 		if (Refuses(game, player, local, locked, request->bytes, request->size) ||
-		    (!local && QueueTake(game, player, *request))) {
+		    (!local && (RefuseDeposit(player, *request) || QueueTake(game, player, *request)))) {
 			return net::ClientCommandOutcome::Done;
 		}
 	}

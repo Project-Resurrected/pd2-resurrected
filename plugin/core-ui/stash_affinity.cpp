@@ -18,8 +18,7 @@
 // A TCP/IP client has no game thread, so routing and the base swap run in single player and on the host only. Guest commands are handled in
 // inventory_lock.cpp (#2191). Keep the tab-open channel and inventory watcher
 // as a backstop for alternate withdrawals (#2186).
-// shortcut: a remote player's deposits are not routed home and its Maps tab shows no base (its maps go to their storage
-// row); upgrade by sending the shown base to the host.
+// Channel 1 carries each guest's selected base and the host's successful deposit feedback.
 // shortcut: no chat line when a page is full (the item just comes back to the inventory, and the log says why); add
 // one with a string if players miss it.
 #include "stash_affinity_parts/shared.h"
@@ -40,7 +39,7 @@ auto Query(const Service*& service, bool (*has)(const Service*, uint32_t), uint3
 }  // namespace
 
 void ShowBase(uint32_t code) noexcept {
-	g_want.store(code);
+	if (g_want.exchange(code) != code) SendTabOpen(g_open.load());
 }
 
 namespace {
@@ -72,6 +71,18 @@ void SetStashOpen(bool open) noexcept {
 
 auto ViewPage() noexcept -> uint32_t {
 	return g_viewPage.load();
+}
+
+auto RefuseGuestDeposit(D2RL::PlayerHandle player, uint32_t id, uint32_t cell) noexcept -> bool {
+	if (!g_inventory || !g_items || player == D2RL::InvalidPlayerHandle || !id) return true;
+	Find source {.id = id};
+	if (g_inventory->forEachInventoryItem(g_context, player, &InventoryOnly, FindStored, &source) !=
+	        D2RL::Inventory::Result::Success || source.info.runtimeId != id) return true;
+	const auto& item = source.info;
+	if (item.x == static_cast<int32_t>(cell & 0xffff) && item.y == static_cast<int32_t>(cell >> 16) &&
+	    aff::HomeOf(item.code).category != aff::Category::None) return false;
+	ResendCursor(player, id);
+	return true;
 }
 
 auto StackOnto(uint32_t cursorId, uint32_t targetId) noexcept -> bool {

@@ -1,0 +1,1 @@
+- TCP/IP guests can quick-deposit into Maps and Bossing stacks and see the destination glow.
