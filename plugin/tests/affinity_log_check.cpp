@@ -29,6 +29,8 @@ auto HasPage(uint32_t) noexcept -> bool { return true; }
 }  // namespace stash_tabs
 
 namespace stash_affinity::detail {
+auto SplitHeld(D2RL::PlayerHandle, const items::ItemInfo&, int32_t, bool&) noexcept -> items::Result { return items::Result::Conflict; }
+auto CutToStorage(D2RL::PlayerHandle, const items::ItemInfo&, int32_t, int32_t, C) noexcept -> items::Result { return items::Result::Conflict; }
 int32_t g_cell = 0;  // the home cell holds another item, so every route fails
 auto InCell(int32_t, int32_t) noexcept -> bool { return true; }
 auto At(uint32_t, int32_t, int32_t) noexcept -> int32_t& { return g_cell = 0; }
