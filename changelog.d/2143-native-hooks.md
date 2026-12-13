@@ -1,1 +1,1 @@
-- Documented which TCP/IP displays can differ between hosts and guests.
+- Updated the TCP/IP guest audit for item transfers, map displays and game cleanup.

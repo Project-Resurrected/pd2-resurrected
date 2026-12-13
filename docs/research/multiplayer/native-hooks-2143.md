@@ -1,18 +1,51 @@
 # Native hooks in TCP/IP games (#2143)
 
-Source audit at `01a60485` on `feature/tcpip-guest-parity`. A listen host runs the server and one client.
-A joined process runs only the client. A server callback can handle a guest's unit, but dispatching work
-to the UI thread there updates the host's display. The two missing display paths below illustrate this.
+Checkpoint `3a04df25` on `feature/tcpip-guest-parity` extends the [original audit at 01a60485][base].
+Only the intervening changes were reviewed here. A listen host runs S (server) and C (local client).
+A guest runs C alone. Sending work to the host UI thread cannot update a guest display.
 
-## Findings to check in two processes
+## Changes since 01a60485
 
-These are static findings. No live reproduction or new host/guest acceptance is claimed.
+Two new signature hooks appear in the inventory below. **S** `OrmusGroundItem` consumes a thread-local
+grant for the same game's ring before the initial ground broadcast. The executor restores the previous
+grant on return and resends a stored reward to its owner (#2140). **C** `DirectStackGridClick` intercepts
+Ctrl placement and queues an **S** transaction locally or through the split channel (#363). Unsupported
+guest transport falls through to the original click (static coverage only). The image gate, 70 slots
+and 53 routes are unchanged.
 
-- **Map properties #3307.** In core-events, `maps/native_stats.cpp:276` alone calls
-  `native_map_panel::Open` during server stat routing. In `maps/native_map_panel.cpp:222-250,416-437`
-  join/leave clears the snapshot, level change sets only the level and the HUD returns empty text for
-  an unrecorded level. Compare an identified map and its Horazon extension from both seats.
-  #2132 tracks the separate monster ledger.
+### Five new channels
+
+Numbers are local to each plugin. A peer handle identifies a connection. Each mutation also needs
+server-side evidence of ownership. The two display queries cannot change game state.
+
+| Plugin and channel | Authority and lifetime |
+| --- | --- |
+| core-rules 2 · `item/stack_split_network` | C supplies cursor and cell observations. S resolves the peer, rechecks the stack and target, and controls the debit. One pending job per peer, token and serial with cached last outcome. Disconnect/rejection retires peer state and local ready resets all slots. |
+| core-events 1 · `maps/event_players` | Hello registers a peer only. S takes the actor from native UseItem, checks the game, actor and held map again, then matches the runtime item to the local or re-resolved peer inventory. One ticketed stack job, session replaced on local ready/leave, departed peers removed (#2136). |
+| core-events 2 · `maps/native_map_sync` | S answers rate-limited level polls from its read-only map snapshot, including Horazon levels, independently of the host HUD. No proof of player location. C matches serial and level, expires replies and clears on travel or disconnect. Game transitions clear the host copy (#3307). |
+| core-ui 3 · `monsters_remaining` | S verifies a live peer and separately finds the supplied player ID in the requested area. These checks do **not** bind that ID to the peer. Only S supplies the count. Peer jobs end on disconnect, C resets on level changes and join/leave clears the ledger (#2132). |
+| core-ui 4 · `binds/transfer` | C reports the source item. S resolves the peer, verifies the item and row access and chooses the carried Cube or inventory destination. One pending job per peer, host epoch and increasing serial. Disconnect drops peer work and ready/leave resets the session (#2130). |
+
+### Changed paths
+
+- **C/S** Core-ui 1 (`stash_affinity_parts/watch`) now carries reserved Shift deposits and destination
+  glows. Tab/base selection is per peer. S rechecks the source cell, lock and routing, caps withdrawals
+  and sends the item code back for C to highlight. Tab changes invalidate pending requests and game
+  transitions reset peer state. Existing core-ui 2 supplies session locks on the paired core. Protected
+  rows require a synced, unlocked peer. Ordinary guest stash moves call the checked native grid action
+  (`binds/guest_stash`) without installing a hook or adding a channel (#2191, #2130).
+- **S** `cube_rules` re-finds the presser by game and player ID, resolves the local or remote handle
+  and compares both native and SDK Cube inputs before payment. A session ticket guards one pending
+  reroll. Immediate sends take an explicit recipient (#2134).
+- **S** `max_level_aura` scans live in-game clients for eligible level 99 players. Lifecycle events
+  advance a process ticket, invalidating older callbacks. Leave stops requeueing (#2137).
+- **S** Invader death rolls share `common/kill_owner.h` with LAN progression. Follow up to two summon
+  or missile owner links in the current game, falling back to the invader for unowned kills. Held
+  spawn loot is separate. Guest wolf credit was observed twice, missile-only credit has native tests
+  and map bonus attribution remains open (#3181, #3336).
+
+## Remaining display finding
+
 - **Purgatory #3303.** In core-rules, `item/equip.cpp:133-171,219-225` sends durability changes through
   the server callback. The client wrapper handles charged skills. `item/strikes.cpp:196-204,270-292`
   recomputes the bonus on the server and queues the unit ID, stat and value on that process's UI thread.
@@ -21,32 +54,33 @@ These are static findings. No live reproduction or new host/guest acceptance is 
 
 ### Sequential game reuse under #2141
 
-Each row names the state that can outlive its owner and a condition to test. Reuse of an address or ID
-is a precondition where stated. Teardown behavior and allocator reuse need separate verification.
-Start game B in the same process and compare against a fresh process.
+All six baseline risks have mitigations. Links give prior observations on the cited builds.
+The last column records deterministic native regressions separately from what occurred in game.
 
-| Issue and source under core-rules/skill unless marked | Game A to game B |
-| --- | --- |
-| #3299 `royal_fire.cpp:63-99,129` | Cast as the Lucion controller. Both seed maps advance by unit ID alone. On ID reuse the next centre can use a later step than a fresh peer. |
-| #3300 `monster_kits.cpp:111-140` | Reach the Torajan nest cap. The map retains game address and nest ID. If both recur and the first frame is at least the old frame, the rollback check preserves the old count. |
-| #3301 core-events `maps/wanderer.cpp:246,373-388` | Leave the boss alive. A treasure-eligible death with matching game and monster IDs in another Wanderer event passes the recorded-boss test without BossState. |
-| #3304 `holy_sword_parry.cpp:69-83`, common `parry_roll.h:44-78` | Avoid at frame 100. The process window keys only on defender ID. Reuse at frame 101 can block the new player's roll. A large frame rollback alone does not trigger this. |
-| #3305 `lucion_client.cpp:83,116-146` | Exit mid-dash before the arrival clear. Reusing both unit address and target can skip initial velocity and ring setup. Narrower than #1238. |
-| #3306 `vengeance.cpp:211-244,289-291` | Check whether an outstanding marker survives exit. After ring wrap, a stale higher slot matching the victim address wins the scan. Only the unit ID is then checked before looking up the caster through the saved game. |
+| Issue and mitigation | Prior game evidence | Synthetic case |
+| --- | --- | --- |
+| #3299 Royal Fire clears both seed maps on leave | [Matching client centres for 7 then 6 casts][fire] with different controller IDs. Server seeds unobserved. | Same ID after leave across server, host client and fresh guest |
+| #3300 Torajan clears nest counts on leave, retains frame rollback fallback | [Capped at 35, spawned again after recreation][nest]. Elapsed time only approximated frame order. | Same address and ID at equal or later frame |
+| #3301 Wanderer consumes a boss ID once in game counters | [Unrelated reused monster ID yielded zero shards][boss]. New boss paid six once. | Exact game ID reuse |
+| #3304 Holy Sword keys the window by game address, game ID and defender, invalidates on join/leave | [Damage counts consistent with parries][parry] for the same player ID in two games. Indirect only. | First roll inside the previous four-frame window |
+| #3305 Lucion clears client dash state on leave | [Movement resumed within 93 ms after mid-dash recreation][dash]. Landing rings visible, no start missile configured. | Identical address and target dispatch velocity and start callback once |
+| #3306 Vengeance clears links on join/leave and takes the newest game, address and ID match | [Link totals advanced in both games][links]. Marker survival unobserved. | Address reuse and ring wrap with competing entries |
+
+These resets depend on local lifecycle delivery. Vengeance still has 256 slots and no marker identity
+for a removed effect within one game. Recreating one local game cannot establish dedicated-server safety.
 
 ### Concurrent hosting
 
 These cases require isolation before supporting several live games per process. They do not by themselves
 show leakage between successive TCP/IP sessions.
 
-- `cube_rules.cpp:218-224,418` uses one current press for sends. Overlapping executors could overwrite it.
-  `cube_stacks.cpp:211-315` has one pending batch with session checks. `socket_rules.cpp` and
-  `lan_identity.cpp` keep one peer/session or admission context. A session transition is not a partition.
-- In core-events, `maps/invaders.cpp:148-158,590` keys held items by game and invader but clears **all**
-  entries on GameLeft. Leave one game while another has held loot. Separately, #3181 tracks the
-  first-player fallback for missile, pet and cheat kills, which concerns credit even within one game.
+- Reroll, Cube leftovers, stacked map use and aura scheduling still have process-wide jobs or tickets.
+  Socket and admission state, peer tables and HUD snapshots assume one local session. A leave or ready
+  event can invalidate another game's work. A dedicated process may lack those local events entirely.
+- In core-events, `maps/invaders.cpp:148-158,579` keys held items by game and invader but clears **all**
+  entries on GameLeft. Leave one game while another has held loot.
 - `treasure_fallen.cpp:55,103-107` resets one counting array on game pointer, ID or frame rollback.
-  Interleaving games evicts the other game's counts. Wanderer has one recorded boss, a finite delayed
+  Interleaving games evicts the other game's counts. Wanderer has a game-owned boss counter but retains a finite delayed
   queue and a unit-ID spot ring. A mutex around a shared cache cannot establish game ownership.
 - Compare the removed ethereal game pointer (#2788). The deferred recount in `item/equip.cpp` resolves
   a game/unit key. That fix and the separate local UI mirror have different lifetimes.
@@ -101,22 +135,22 @@ installs can partially succeed. Only a grouped transaction couples its writes.
 
 | Role | Installer and affected operation | Owner and retained state |
 | --- | --- | --- |
-| S | cube_ops 103 recipe search, maps/anya_maps 119 gift, maps/ormus_ring 65 reward | Transmuter or quest recipient, ground ring publication #2140 |
-| S | map_events 918-941 RoomPopulate, UseItem, altar operate | Game counters, user and altar. Local panel #2135 and stacked use #2136 |
+| S | cube_ops 103 recipe search, maps/anya_maps 119 gift, maps/ormus_ring 91-93 OrmusGroundItem and reward | Transmuter or quest recipient, ground ring publication #2140 |
+| S | map_events 935-954 RoomPopulate, UseItem, altar operate | Game counters, user and altar. Local panel #2135 and stacked use #2136 |
 | S | map_open 201-207 portal operate, PresetSpawn, SpawnCore | Room, entering player and monster in that game |
 | S | maps/native_open 260-280 consume patch, spell use/check | Using player and map item, open state in game counters |
 | S | maps/native_area 209-211 area level and drop request, maps/native_stats 202 PlayerTick | Game area, drop and ticked player. Map modifiers follow unit state |
 | S | maps/native_zhar 425, lucion_chests 116 operate slots | Interacting player and object |
 | S | uber_entry 422-424 spell check/use and 546 RoomReleasable, uber_tristram 96 stock drop patch | Player, portal room, game completion bits |
 | B | maps/gheed_store 447 price calls B, 573-583 create/fill/buy/keep S | Stock and buying player, each UI computes its quote |
-| C | maps/native_map_panel 382 HUD update | Local level and game snapshot #3307 |
+| C | maps/native_map_panel 361 HUD update | Local level and game snapshot #3307 |
 | C | maps/invader_art 76-78 DCC and both COF paths, maps/legacy_tile_cache 44 DT1 cap | Render request and process cache |
 
 All AI registry swaps are **S**. Toolkit `ai_registry.cpp:63` checks the expected think pointer on the
 first write per row and dispatches by monster class. The actor is the current monster in its game.
 The registrations are dclone_ai 418-421, guardian_ai 129-130, lucion_ai 580-582, nihlathak_ai 245,
-prime_minions 148, rathma_ai 761-768, treasure_fallen 244, maps/gheed_store 577, maps/invaders 565,
-maps/megademon_ai 369-393, maps/wanderer 407, maps/warlord_ai 230 and core-rules skill/blade_sentinel 304.
+prime_minions 148, rathma_ai 761-768, treasure_fallen 244, maps/gheed_store 577, maps/invaders 554,
+maps/megademon_ai 369-393, maps/wanderer 401, maps/warlord_ai 230 and core-rules skill/blade_sentinel 304.
 See the retained-state exceptions above.
 
 ## Core-ui
@@ -124,12 +158,12 @@ See the retained-state exceptions above.
 | Role | Installer and affected operation | Owner and retained state |
 | --- | --- | --- |
 | C | corruption_marks 289-291 properties/socket text, descdam_lines 326 damage table, menu_names 31 NPC line | Hovered item, skill or menu |
-| C | hotkeys 604,649 input/right click, pad_binds 433-435 stack activate/right click | Local selection, deferred inventory actions #2130, #2131, #2191, #363 |
-| C | inventory_lock 851-855 cell/swap preview | Local cursor. S command filter separately resolves sender and tracks peer locks by session (#2133, #2710) |
+| C | hotkeys 634,691 input/right click, pad_binds 439-441 stack activate/right click | Local selection, deferred inventory actions #2130, #2131, #2191, #363 |
+| C | inventory_lock 982-986 cell/swap preview | Local cursor. S command filter separately resolves sender and tracks peer locks by session (#2133, #2710) |
 | C | item_quantity 205-211 GetMaxStack override, stash and grid draw | Shared getter only overridden for the drawing thread's item |
 | C | legacy_cel_cache 304 frame release, optional 244-259 load/upload/reset/destroy traces | Renderer pool and frame lifetime |
 | C | legacy_point_buttons 57 level button, level_automap 260 tile lookup | Local widget and level |
-| B | monsters_remaining 287-294 build/text C, region spawn S | Game ledger copied to local UI, cleared on join/leave #2132 |
+| B | monsters_remaining 395-402 build/text C, region spawn S | Game ledger and guest polls, cleared on join/leave #2132 |
 
 ## Core-rules
 
@@ -149,7 +183,8 @@ The strike-local branch at 63 is **C** for all displayed actors. Check #2138 for
 | S | lan_identity 372-375 endpoint/allocation, set_home 98 SaveRead | Joining client, admission ticket and persistent character identity #2794 |
 | S | almanac 78, item/books 58 spell slots, shrine_rules 197-220 gem upgrade and shrine rows | User, inventory, shrine effect on unit |
 | B | buy_stacks 141-147 finder and type S then C, item_prices 146,282-307 price table, sellability, quantity guard, gamble and repair | Buyer/seller and UI quote |
-| S | cube_rules 573 executor, cube_stacks 352,502 match patch and input hook | Current press, session batch #2129, reroll #2134 |
+| S | cube_rules 625 executor, cube_stacks 338,507 match patch and input hook | Current press, session batch #2129, reroll #2134 |
+| C | item/stack_split 276 DirectStackGridClick | Local cursor, S split transaction #363 |
 | S | stash_stacks 263,315 deposit, count and add relays | Depositor and stack, deferred split #2128, #2616 |
 | S | socket_rules 136,568,646 stackability, classifier, filler mods | Socket user and item, peer/session queue #2119, #3239 |
 | B | loot_rules 192 decoder B, 231,276,309,714,738-752 durability, quantity, imbue, ethereal, affix, staff mods and seal sweep S | Decoded item or generated drop, process imbue RNG |
@@ -176,7 +211,7 @@ The inventory above counts only current plugin-owned mutations.
 | S | raven 155-157 summon/do, revive_events 90,109 event/do, summon_think 89 three delays, unsummon 130 | Owner, pet and unit events |
 | S | blaze_phasing 143 server do | Unit watch pruned by game/frame, separate local prediction callback |
 | S | busy_mode_gate 113,130-136 mode and both recovery windows, dodge_no_mode 57 StartMode, inferno_start 63 | Player command and current mode |
-| S | charge_up 233 AddCharge, holy_sword_smite 95-97 QueueHit/do, holy_sword_parry 224 AvoidRoll | Attacker and defender, avoid window #3304 |
+| S | charge_up 233 AddCharge, holy_sword_smite 95-97 QueueHit/do, holy_sword_parry 258 AvoidRoll | Attacker and defender, avoid window #3304 |
 | S | chilling_armor 32 bolt start, thorns 170-178 aura slot, event and both missile redirects | Wearer, source and reflected hit |
 | S | combat_statistics 24 death, level_xp 74-75 type/factor, noexp 59 recipient test | Victim or XP recipient, character counters |
 | S | dragon_talon_kick 76-78 argument/builder, kick_base 141-143 elemental/fill, fend_splash 122 start/do, frenzy 195-198 helper/swing | Current melee action |
@@ -195,7 +230,20 @@ The inventory above counts only current plugin-owned mutations.
 
 ## Integration check
 
-Before accepting the feature branch, diff A1/B1/B2/C1 against this snapshot. Recheck changed native
-sites, peer resolution, session cleanup and any new publication channels. In particular revisit #2134,
-#2136, #2137 (remote join/respawn aura) and #2191. Keep #2690 as historical same-version evidence.
-A matching hook list cannot prove peer delivery or concurrent hosting safety.
+The [epic record][epic] separates merged work from guest acceptance. Keep #2637, #2653, #2775 and
+#2832 evidence where unchanged. Recheck later A1/B1/B2/C1 changes against this checkpoint, including
+manual stacking #3334, identification #3340, controller #2131, altar recovery #2135/#3341, Purgatory
+#3303, timers #2138 and fragments #2139. Concurrent hosting remains future work under #2141.
+
+Final acceptance stays open. Use matching D2R 3.4.95032 and Loader/Core 1.4.0-beta with independent
+disposable saves. Observe both seats, channel delivery (historical #2690), independent padlocks,
+reconnect, save/reload and a second game in the same process.
+
+[base]: https://github.com/synpoox/pd2-resurrected/blob/01a60485/docs/research/multiplayer/native-hooks-2143.md
+[epic]: https://github.com/synpoox/pd2-resurrected/issues/2127#issuecomment-7667683111
+[fire]: https://github.com/synpoox/pd2-resurrected/pull/3319#issuecomment-7669225579
+[nest]: https://github.com/synpoox/pd2-resurrected/pull/3318#issuecomment-7668508259
+[boss]: https://github.com/synpoox/pd2-resurrected/pull/3314#issuecomment-7668669467
+[parry]: https://github.com/synpoox/pd2-resurrected/pull/3317#issuecomment-7668420967
+[dash]: https://github.com/synpoox/pd2-resurrected/pull/3320#issuecomment-7668670141
+[links]: https://github.com/synpoox/pd2-resurrected/pull/3316#issuecomment-7668353729
