@@ -1,1 +1,1 @@
-Documented the Angelic Portal reward and how characters share cosmetic unlocks.
+- Documented the Angelic Portal reward and how characters share cosmetic unlocks.
