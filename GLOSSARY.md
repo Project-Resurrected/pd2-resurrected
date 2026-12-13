@@ -162,3 +162,12 @@ _Avoid_: online, hosted servers (say multiplayer), TCP/IP co-op
 **TCP/IP co-op**:
 Players joining each other's games directly over TCP/IP, with no hosted server, economy or league.
 _Avoid_: multiplayer, LAN
+
+**Cosmetic unlock**:
+An appearance the player earns for the whole account by completing a specific challenge. Hardcore and Softcore characters choose independently from the same collection.
+
+**Core catalog**:
+The **cosmetic unlocks** every player can earn in single-player. Any rewards exclusive to a **league** fall outside this catalog.
+
+**Cosmetic aura**:
+A visual distinction a character wears for an accomplishment. A character can display one at a time without affecting gameplay auras.
