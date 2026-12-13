@@ -17,6 +17,13 @@ int main() {
 	using items::ItemContainer;
 	int failures = 0;
 	auto check = [&](bool ok) { if (!ok) ++failures; };
+	using D2RL::Inventory::Result;
+	check(!CursorDecision(Result::NotFound, D2RL::InvalidItemHandle));
+	check(CursorDecision(Result::Success, 1) == Decision::Continue);
+	check(CursorDecision(Result::Success, D2RL::InvalidItemHandle) == Decision::Consume);
+	check(CursorDecision(Result::NotFound, 1) == Decision::Consume);
+	check(CursorDecision(Result::Unavailable, D2RL::InvalidItemHandle) == Decision::Consume);
+	check(CursorDecision(Result::StaleHandle, 1) == Decision::Consume);
 	ItemInteractionEvent event {};
 	items::ItemInfo item {};
 	event.container = item.container = ItemContainer::Inventory;

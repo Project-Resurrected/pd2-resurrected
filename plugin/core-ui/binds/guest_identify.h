@@ -33,6 +33,14 @@ constexpr bool Eligible(const ItemInteractionEvent& event, const items::ItemInfo
 	       !(target.stateFlags & items::ItemStateIdentified);
 }
 
+// NotFound is the SDK's empty cursor. Only a confirmed held item belongs to
+// the native cursor path. A failed lookup must not fall through to Shift+equip.
+constexpr std::optional<Decision> CursorDecision(D2RL::Inventory::Result result, D2RL::ItemHandle held) noexcept {
+	if (result == D2RL::Inventory::Result::NotFound && held == D2RL::InvalidItemHandle) return std::nullopt;
+	if (result == D2RL::Inventory::Result::Success && held != D2RL::InvalidItemHandle) return Decision::Continue;
+	return Decision::Consume;
+}
+
 // Only the exact source armed by this click can pass the original click on to the grid.
 // A failed use must never become Shift+equip.
 template<class Native>

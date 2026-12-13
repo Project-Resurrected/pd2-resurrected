@@ -59,7 +59,8 @@ std::optional<Decision> Activate(const D2RL::PluginContext* ctx, const D2RL::Thr
 	if (threads->runOnGameThread(ctx, [](const D2RL::PluginContext*, void*) noexcept {}, nullptr) != D2RL::Threads::Result::Unavailable)
 		return std::nullopt;
 	D2RL::ItemHandle cursor {};
-	if (inventory->getCursorItem(ctx, event.player, &cursor) != inv::Result::NotFound) return Decision::Continue;
+	const auto cursorResult = inventory->getCursorItem(ctx, event.player, &cursor);
+	if (auto decision = CursorDecision(cursorResult, cursor)) return *decision;
 	const inv::ItemFilter filter {.structSize = inv::ItemFilterSize, .containerMask = items::ContainerBit(items::ItemContainer::Inventory)};
 	Source source {};
 	if (inventory->forEachInventoryItem(ctx, event.player, &filter, Visit, &source) != inv::Result::Success) return Decision::Consume;
