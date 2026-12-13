@@ -22,6 +22,14 @@ class GuestLocks {
 	std::array<Entry, 8> entries {};
 
 public:
+	// Includes unlocked guests. Only compare a command handle during its callback.
+	constexpr auto PeerFor(D2RL::PlayerHandle player) const noexcept -> uint64_t {
+		for (const auto& entry : entries) {
+			if (player != D2RL::InvalidPlayerHandle && entry.player == player) return entry.peer;
+		}
+		return 0;
+	}
+
 	constexpr auto Contains(D2RL::PlayerHandle player) const noexcept -> bool {
 		for (const auto& entry : entries) {
 			if (player != D2RL::InvalidPlayerHandle && entry.player == player && (entry.update & 1) != 0) {
@@ -199,6 +207,27 @@ constexpr auto QuickMoveOnTab(const uint8_t* packet, size_t size, uint32_t page,
 // at page: 4" and stacks nothing. So while one of those tabs is open, a stash 0x21 is the plugin's (StackOnto).
 constexpr auto TabStack(const uint8_t* packet, size_t size, uint32_t viewPage) noexcept -> bool {
 	return packet != nullptr && size >= 0x15 && viewPage != 0 && packet[0] == 0x21 && ReadU32(packet + 0x0d) == 4;
+}
+
+struct GuestMove {
+	uint32_t stored, owner;
+	bool swap;
+};
+
+constexpr auto GuestTake(const uint8_t* packet, size_t size, GuestMove& move) noexcept -> bool {
+	if (packet == nullptr) return false;
+	if (size == 0x15 && packet[0] == 0x14) {
+		// +1 is the held item. Only the stored item can be withdrawn.
+		move = {ReadU32(packet + 5), ReadU32(packet + 9), true};
+		return true;
+	}
+	if ((size == 0x0d && packet[0] == 0x46) ||
+	    (size == 0x1d && packet[0] == 0x55 && ReadU32(packet + 9) == 4 &&
+	     ReadU32(packet + 0x11) == 0 && ReadU32(packet + 0x19) == 1)) {
+		move = {ReadU32(packet + 1), ReadU32(packet + 5), false};
+		return true;
+	}
+	return false;
 }
 
 // #1772: a take off a shared page is 0x46 (0x0d bytes: the item +1, the page's owner unit id +5; client 0x2c7080 via

@@ -208,6 +208,15 @@ constexpr uint8_t QuickIn[] = {0x55, 7, 0, 0, 0, 0x31, 0, 0, 0, 0, 0, 0, 0, 1, 0
 constexpr uint8_t QuickOut[] = {0x55, 7, 0, 0, 0, 0x31, 0, 0, 0, 4, 0, 0, 0, 2, 0, 3, 0,
                                 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0};
 static_assert(sizeof QuickIn == 0x1d && sizeof QuickOut == 0x1d);
+static_assert([] {
+	GuestMove move {};
+	return GuestTake(SwapShared, sizeof SwapShared, move) && move.swap && move.stored == 7 && move.owner == 0x31 &&
+	       !GuestTake(SwapShared, sizeof SwapShared - 1, move) && !GuestTake(SwapStash, sizeof SwapStash, move) &&
+	       GuestTake(QuickOut, sizeof QuickOut, move) && !move.swap && move.stored == 7 && move.owner == 0x31 &&
+	       GuestTake(TakeShared, sizeof TakeShared, move) && !move.swap && move.stored == 7 && move.owner == 0x31 &&
+	       !GuestTake(QuickIn, sizeof QuickIn, move) && !GuestTake(QuickOut, sizeof QuickOut - 1, move) &&
+	       !GuestTake(TakeGrid, sizeof TakeGrid, move) && !GuestTake(TakeShared, sizeof TakeShared - 1, move);
+}());
 constexpr auto Homeless7 = [](uint32_t id) { return id == 7; };
 constexpr auto Homed = [](uint32_t) { return false; };
 static_assert(QuickMoveOnTab(QuickIn, sizeof QuickIn, aff::MapsPage, Homeless7));
@@ -252,6 +261,68 @@ std::mutex g_pendingMutex;
 // The game thread owns the authoritative guest state.
 GuestLocks g_guests;
 uint64_t g_guestSession = 0;
+
+// Game thread only. The loader can drop queued work at shutdown. Never pass a
+// pointer into a reusable slot, a command handle or borrowed packet bytes.
+struct PendingTake {
+	uintptr_t ticket;
+	net::PeerHandle peer;
+	uint32_t client, unit, owner;
+	stash_affinity::GuestWithdrawal take;
+};
+struct TakeQueue {
+	std::array<PendingTake, 8> slots {};
+	uintptr_t ticket = 0;
+
+	template <class Schedule>
+	constexpr auto Push(PendingTake job, Schedule schedule) noexcept -> bool {
+		if (job.peer == net::InvalidPeerHandle || job.client == net::InvalidClientCommandClientId) return false;
+		PendingTake* free = nullptr;
+		for (auto& slot : slots) {
+			if (slot.peer == job.peer) return false;
+			if (!slot.ticket) free = &slot;
+		}
+		if (!free) return false;
+		job.ticket = ++ticket;
+		*free = job;
+		if (schedule(job.ticket)) return true;
+		*free = {};
+		return false;
+	}
+
+	constexpr auto Pop(uintptr_t token) noexcept -> PendingTake {
+		for (auto& slot : slots) {
+			if (slot.ticket == token) {
+				const auto job = slot;
+				slot = {};
+				return job;
+			}
+		}
+		return {};
+	}
+
+	constexpr void Forget(net::PeerHandle peer) noexcept {
+		for (auto& slot : slots) {
+			if (slot.peer == peer) slot = {};
+		}
+	}
+};
+TakeQueue g_takes;
+
+static_assert([] {
+	TakeQueue queue;
+	const auto ok = [](uintptr_t) { return true; };
+	const PendingTake a {.peer = 1, .client = 11}, b {.peer = 2, .client = 22};
+	if (queue.Push({}, ok) || queue.Push(a, [](uintptr_t) { return false; }) || !queue.Push(a, ok)) return false;
+	const auto old = queue.ticket;
+	if (queue.Push(a, ok) || !queue.Push(b, ok)) return false;
+	const auto other = queue.ticket;
+	queue.Forget(a.peer);
+	if (!queue.Push(a, ok) || queue.Pop(old).ticket || queue.Pop(other).client != b.client) return false;
+	const auto previous = queue.ticket;
+	queue.slots = {};
+	return queue.Push(b, ok) && !queue.Pop(previous).ticket && queue.Pop(queue.ticket).client == b.client;
+}());
 
 // D2R's PlayerData starts with the character name (16 bytes).
 auto NameOf(void* player) noexcept -> std::string {
@@ -381,15 +452,20 @@ auto SwapOk(void* game, uint32_t a, uint32_t b, int32_t x, int32_t y, uint32_t p
 
 // 0x55: an item with no affinity home (or an unknown one) is refused; a homed one is routed by the watch from any cell
 // #1772: a stored stash item (mode 0, page 4) whose stack holds more than one take gives (aff::WithdrawMax)
-auto BigStashStack(void* game, uint32_t id) noexcept -> bool {
+auto BigStashStack(void* game, uint32_t id, stash_affinity::GuestWithdrawal* take = nullptr) noexcept -> bool {
 	Unit* item = UnitOf(game, id);
 	if (item == nullptr || d2r::At<int32_t>(item, d2r::rva::UnitMode) != 0 ||
 	    d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemPage)(item) != 4) {
 		return false;
 	}
 	const uint32_t code = CodeOf(game, item);
-	return aff::Stacks(code) && aff::StackCap(code) > aff::WithdrawMax &&
-	       d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, d2r::rva::StatQuantity, 0) > aff::WithdrawMax;
+	if (!aff::Stacks(code) || aff::StackCap(code) <= aff::WithdrawMax) return false;
+	const auto count = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, d2r::rva::StatQuantity, 0);
+	if (take) {
+		take->code = code;
+		take->count = count;
+	}
+	return count > aff::WithdrawMax;
 }
 
 auto Homeless(void* game, uint32_t id) noexcept -> bool {
@@ -542,7 +618,8 @@ namespace {
 static_assert([] {
 	GuestLocks locks;
 	if (locks.Set(1, 101, 3) != 3 || locks.Set(2, 102, 2) != 2 ||
-	    !locks.Contains(101) || locks.Contains(102) || locks.Contains(D2RL::InvalidPlayerHandle)) {
+		!locks.Contains(101) || locks.Contains(102) || locks.Contains(D2RL::InvalidPlayerHandle) ||
+		locks.PeerFor(101) != 1 || locks.PeerFor(102) != 2 || locks.PeerFor(D2RL::InvalidPlayerHandle) != 0) {
 		return false;
 	}
 	if (locks.Set(2, 102, 5) != 5 || locks.Set(1, 101, 4) != 4 ||
@@ -550,13 +627,14 @@ static_assert([] {
 		return false;
 	}
 	locks.Remove(2);
-	return locks.Set(3, 103, 7) == 7 && !locks.Contains(102) && locks.Contains(103);
+	return locks.Set(3, 103, 7) == 7 && locks.PeerFor(102) == 0 && !locks.Contains(102) && locks.Contains(103);
 }());
 
 void RefreshGuestSession() noexcept {
 	const uint64_t session = g_session.load();
 	if (g_guestSession != session) {
 		g_guests = {};
+		g_takes.slots = {};  // never reuse a dropped callback's ticket in a new game
 		g_guestSession = session;
 	}
 }
@@ -597,7 +675,9 @@ void ApplyGuestState(const D2RL::PluginContext* context, void* token) noexcept {
 
 void ForgetGuest(const D2RL::PluginContext*, void* token) noexcept {
 	RefreshGuestSession();
-	g_guests.Remove(static_cast<net::PeerHandle>(reinterpret_cast<uintptr_t>(token)));
+	const auto peer = static_cast<net::PeerHandle>(reinterpret_cast<uintptr_t>(token));
+	g_guests.Remove(peer);
+	g_takes.Forget(peer);
 }
 
 auto LockUpdate(const void* data, uint32_t size) noexcept -> uint64_t {
@@ -716,6 +796,43 @@ auto Sender(void* game, uint32_t id) noexcept -> void* {
 	return nullptr;
 }
 
+void RunTake(const D2RL::PluginContext* context, void* token) noexcept {
+	RefreshGuestSession();
+	const auto job = g_takes.Pop(reinterpret_cast<uintptr_t>(token));
+	if (!job.ticket) return;
+	void* game = HostGame();
+	void* sender = game ? Sender(game, job.client) : nullptr;
+	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
+	if (sender && d2r::At<uint32_t>(sender, d2r::rva::UnitIdField) == job.unit &&
+	    SharedPageOf(sender, job.owner) == job.take.page &&
+	    g_network->getPeerPlayer(context, g_channel, job.peer, &player) == net::Result::Success &&
+	    g_guests.PeerFor(player) == job.peer) {
+		stash_affinity::WithdrawGuest(player, job.take);
+	}
+}
+
+// A guest's own shared-page owner identifies the tab, even when the host has
+// no stash open. Consume oversize takes even if the peer is not ready yet.
+auto QueueTake(void* game, void* sender, const net::ClientCommandRequest& request) noexcept -> bool {
+	GuestMove move {};
+	if (!GuestTake(request.bytes, request.size, move)) return false;
+	const auto page = SharedPageOf(sender, move.owner);
+	stash_affinity::GuestWithdrawal take {.id = move.stored, .page = page, .hand = request.bytes[0] == 0x46};
+	if (page == 0 || page == UINT32_MAX || !BigStashStack(game, move.stored, &take)) return false;
+	// Clear pending state while the wrapper still has the authoritative sender.
+	// This covers no link, duplicate requests, queue failure and callbacks that
+	// must be abandoned after disconnect. Never resend through a stale peer.
+	stash_affinity::RefreshGuest(request.player, take);
+	if (move.swap) return true;  // no room on the occupied cursor for a split
+	const auto peer = g_guests.PeerFor(request.player);
+	g_takes.Push({0, peer, request.clientId, d2r::At<uint32_t>(sender, d2r::rva::UnitIdField), move.owner, take},
+	             [](uintptr_t ticket) noexcept {
+		             return g_threads->runOnGameThread(g_context, RunTake, reinterpret_cast<void*>(ticket)) ==
+		                    D2RL::Threads::Result::Success;
+	             });
+	return true;
+}
+
 auto OnCommand(const D2RL::PluginContext*, const net::ClientCommandRequest* request, void*) noexcept
 	-> net::ClientCommandOutcome {
 	void* game = HostGame();
@@ -725,7 +842,8 @@ auto OnCommand(const D2RL::PluginContext*, const net::ClientCommandRequest* requ
 		RefreshGuestSession();
 		const bool locked = local ? g_locked.load(std::memory_order_relaxed)
 		                          : request->clientId != net::InvalidClientCommandClientId && g_guests.Contains(request->player);
-		if (Refuses(game, player, local, locked, request->bytes, request->size)) {
+		if (Refuses(game, player, local, locked, request->bytes, request->size) ||
+		    (!local && QueueTake(game, player, *request))) {
 			return net::ClientCommandOutcome::Done;
 		}
 	}

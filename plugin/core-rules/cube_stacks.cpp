@@ -213,13 +213,6 @@ int g_pendingCount = 0;
 // kept from LocalPlayerReady: the SDK names the local player only on the UI thread
 std::atomic<D2RL::PlayerHandle> g_localPlayer {D2RL::InvalidPlayerHandle};
 
-// server and client unit ids match, in a local or a hosted game
-auto LocalPlayerId() noexcept -> uint32_t {
-	using namespace d2r::rva;
-	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
-	return local != nullptr ? At<uint32_t>(local, UnitIdField) : 0xffffffffu;
-}
-
 // UI thread, a new game or a left one: the SDK dropped any queued job, so the gate opens and the old batch is stale
 void OnSession(const D2RL::PluginContext* context, const D2RL::Lifecycle::GameplayEvent* event, void*) noexcept {
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
@@ -278,12 +271,6 @@ auto Create(D2RL::PlayerHandle player, const Leftover& left, items::ItemContaine
 	return g_items->createItem(g_context, player, &spec, &made);
 }
 
-// The job's lookups; a press that leaves units is refused without them, so no job runs
-auto JobLookups() noexcept -> bool {
-	return d2r::sig::GameKey.state == sigscan::State::Ok && d2r::sig::GameById.state == sigscan::State::Ok &&
-	       d2r::sig::FindUnit.state == sigscan::State::Ok;
-}
-
 auto GameOf(uint32_t gameId) noexcept -> Game* {
 	using namespace d2r::rva;
 	const auto id = static_cast<uint16_t>(gameId);
@@ -299,9 +286,8 @@ void RunDeferred(const D2RL::PluginContext* context, void* user) noexcept {
 		return;  // an earlier session's press (OnSession logged it)
 	}
 	const Request request = g_request;
-	Game* game = GameOf(request.gameId);
-	Unit* player = game != nullptr ? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 0, request.playerId)
-	                               : nullptr;
+	Game* game = nullptr;
+	Unit* player = CubePresser(request.gameId, request.playerId, game);
 	D2RL::PlayerHandle handle = request.local ? g_localPlayer.load() : D2RL::InvalidPlayerHandle;
 	if (!request.local && !g_peers.handle(context, request.playerId, &handle)) {
 		handle = D2RL::InvalidPlayerHandle;
@@ -360,6 +346,25 @@ auto PatchNumInputs(const D2RL::PluginContext* context) noexcept -> bool {
 bool g_ready = false;  // the hook, the patch and the leftover services are in
 
 }  // namespace
+
+// server and client unit ids match, in a local or a hosted game
+auto CubeLocalPlayerId() noexcept -> uint32_t {
+	using namespace d2r::rva;
+	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
+	return local != nullptr ? At<uint32_t>(local, UnitIdField) : 0xffffffffu;
+}
+
+// The job's lookups; a press that leaves units is refused without them, so no job runs
+auto CubeJobLookups() noexcept -> bool {
+	return d2r::sig::GameKey.state == sigscan::State::Ok && d2r::sig::GameById.state == sigscan::State::Ok &&
+	       d2r::sig::FindUnit.state == sigscan::State::Ok;
+}
+
+auto CubePresser(uint32_t gameId, uint32_t playerId, Game*& game) noexcept -> Unit* {
+	game = GameOf(gameId);
+	return game != nullptr ? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 0, playerId)
+	                       : nullptr;
+}
 
 auto KeepCubeLeftovers(Game* game, Unit* player, const uint8_t* record) noexcept -> bool {
 	using namespace d2r::rva;
@@ -427,13 +432,13 @@ auto KeepCubeLeftovers(Game* game, Unit* player, const uint8_t* record) noexcept
 		}
 		return true;
 	}
-	if (!JobLookups()) {
+	if (!CubeJobLookups()) {
 		plog::Info("stacks: refused, a game or unit lookup is not resolved");
 		return false;
 	}
 	// Decided before the executor consumes anything: a leftover nobody can make again refuses the transmute whole
 	const uint32_t id = At<uint32_t>(player, UnitIdField);
-	const cl::Owner owner = cl::OwnerOf(id, LocalPlayerId(), g_peers.named(id));
+	const cl::Owner owner = cl::OwnerOf(id, CubeLocalPlayerId(), g_peers.named(id));
 	if (cl::OnPress(true, false, owner, g_localPlayer != D2RL::InvalidPlayerHandle) == cl::Press::Refuse) {
 		++g_noHandle;
 		plog::Info("stacks: refused, no handle to make player %u's leftovers", id);

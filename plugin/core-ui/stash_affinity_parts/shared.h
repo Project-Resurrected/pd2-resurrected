@@ -80,6 +80,7 @@ constexpr int MaxPeers = 16;
 struct Peer {
 	std::atomic<net::PeerHandle> handle {net::InvalidPeerHandle};
 	std::atomic<bool> open {false};
+	std::atomic<bool> reset {false};  // disconnect and reconnect may reuse the same numeric handle between passes
 	net::PeerHandle seen = net::InvalidPeerHandle;  // the handle the lists belong to (game thread only)
 	NotedList noted, kept;
 };
@@ -132,6 +133,8 @@ void StackNow(const D2RL::PluginContext*, void* user) noexcept;
 void SyncReserved(const items::ItemInfo& item) noexcept;
 auto Route(D2RL::PlayerHandle player, items::ItemInfo item) noexcept -> bool;
 auto QuickWithdraw(D2RL::PlayerHandle player, const items::ItemInfo& item, int32_t had) noexcept -> bool;
+auto SplitHeld(D2RL::PlayerHandle player, const items::ItemInfo& item, int32_t had, bool& sums) noexcept -> items::Result;
+auto CutToStorage(D2RL::PlayerHandle player, const items::ItemInfo& item, int32_t had, int32_t take, C destination) noexcept -> items::Result;
 void Withdraw(D2RL::PlayerHandle player, const Noted& noted) noexcept;
 auto Listed(const NotedList& list, uint32_t runtimeId) noexcept -> bool;
 void Swap(D2RL::PlayerHandle player, uint32_t want) noexcept;

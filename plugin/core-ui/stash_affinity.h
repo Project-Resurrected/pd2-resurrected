@@ -55,6 +55,15 @@ auto CutToCube(D2RL::PlayerHandle player, const D2RL::Items::ItemInfo& item, int
 // (Withdraw). False when nothing could be queued.
 auto TakeOut(uint32_t itemId) noexcept -> bool;
 
+struct GuestWithdrawal {
+	uint32_t id, page, code;
+	int32_t count;
+	bool hand;
+};
+// Re-publish the source and actual cursor before the command's sender handle expires.
+void RefreshGuest(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexcept;
+void WithdrawGuest(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexcept;
+
 // Any thread (#2116): the tabs (GlowMaps, GlowBossing) a quick-moved item went home to since the last call; clears them.
 constexpr uint32_t GlowMaps = 1, GlowBossing = 2;
 auto TakeGlow() noexcept -> uint32_t;
