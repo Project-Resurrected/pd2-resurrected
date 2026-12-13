@@ -66,6 +66,8 @@ d2r::SummonPetFn g_ravenSummon = nullptr;
 struct RavenCast {
 	int32_t index, x, y, hits;
 	uint32_t* seed;
+	Game* game = nullptr;    // set with lifetime: Infernal Descent's timed imps (prototype)
+	int32_t lifetime = 0;    // frames; 0 = the raven's own end (its hits)
 };
 
 thread_local RavenCast* t_raven = nullptr;  // set while SrvDoRaven runs D2R's do
@@ -112,19 +114,17 @@ auto RavenSummon(Game* game, d2r::SummonParams* params) noexcept -> Unit* {
 	if (ai != nullptr) {
 		*reinterpret_cast<int32_t*>(ai + d2r::rva::AiControlParams) = cast->hits;
 	}
+	if (pet != nullptr && cast != nullptr && cast->lifetime > 0) {  // srvdo 49's pet-end event (decoy.cpp)
+		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::rva::AddUnitEvent)(
+			cast->game, pet, 7, At<int32_t>(cast->game, d2r::rva::GameFrame) + cast->lifetime, 0x15, 0, 0);
+	}
 	return pet;
 }
 
 
-auto SrvDoRaven(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept -> int64_t {
+auto RunRavens(Game* game, Unit* unit, int32_t skillId, int32_t level, const uint8_t* skill, RavenCast& cast) noexcept
+    -> int64_t {
 	using namespace d2r::rva;
-	const uint8_t* skill = game != nullptr && unit != nullptr ? d2r::api.getSkillRecord(d2r::DataFlag(game), skillId)
-	                                                          : nullptr;
-	RavenCast cast {};
-	Unit* target = skill != nullptr ? d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, unit) : nullptr;
-	if (skill == nullptr || !d2r::UnitXY(target != nullptr && target != unit ? target : unit, &cast.x, &cast.y)) {
-		return g_srvDoRaven(game, unit, skillId, level);  // D2R's refusals and one raven
-	}
 	const int32_t count = d2r::EvalCalc(game, unit, skill, SkCalc3, skillId, level);
 	cast.hits = level < 1 ? 0 : At<int32_t>(skill, SkParam5) + (level - 1) * At<int32_t>(skill, SkParam6);
 	cast.seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(unit);
@@ -138,6 +138,18 @@ auto SrvDoRaven(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept
 	}
 	t_raven = nullptr;
 	return result;
+}
+
+auto SrvDoRaven(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept -> int64_t {
+	using namespace d2r::rva;
+	const uint8_t* skill = game != nullptr && unit != nullptr ? d2r::api.getSkillRecord(d2r::DataFlag(game), skillId)
+	                                                          : nullptr;
+	RavenCast cast {};
+	Unit* target = skill != nullptr ? d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, unit) : nullptr;
+	if (skill == nullptr || !d2r::UnitXY(target != nullptr && target != unit ? target : unit, &cast.x, &cast.y)) {
+		return g_srvDoRaven(game, unit, skillId, level);  // D2R's refusals and one raven
+	}
+	return RunRavens(game, unit, skillId, level, skill, cast);
 }
 
 // The creator call first: alone it only passes through (no cast is set). False when either is refused.
@@ -163,6 +175,23 @@ auto PatchRavenCount(const D2RL::PluginContext* context) noexcept -> bool {
 // (docs/research/skills/w27-static-field-combustion.md). A ring of calc2 missiles of the skill's missile a around the caster.
 
 }  // namespace
+
+// Infernal Descent prototype: the skill's calc3 summons (Raven AI, Param5 attacks) at x/y for the caster, each removed
+// calc4 frames on. 0 when the raven rule is off or the creator refused.
+auto SummonRavensAt(Game* game, Unit* caster, int32_t skillId, int32_t level, int32_t x, int32_t y) noexcept -> int64_t {
+	const uint8_t* skill = game != nullptr && caster != nullptr && g_ravenSummon != nullptr
+	                           ? d2r::api.getSkillRecord(d2r::DataFlag(game), skillId)
+	                           : nullptr;
+	if (skill == nullptr) {
+		return 0;
+	}
+	RavenCast cast {};
+	cast.x = x;
+	cast.y = y;
+	cast.game = game;
+	cast.lifetime = d2r::EvalCalc(game, caster, skill, d2r::rva::SkCalc4, skillId, level);
+	return RunRavens(game, caster, skillId, level, skill, cast);
+}
 
 auto InstallRaven(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> bool {
 	size_t used = std::strlen(report);
