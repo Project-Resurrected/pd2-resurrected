@@ -124,7 +124,7 @@ Maps or Bossing tab is open, both answer "no" for the cursor item over a stash c
 and the click sends nothing. The message filter above stays as the net. Status: `red cell tests` in the inventory lock counters.
 
 Limits: tabs 15-19 are taken as they are. Items a player already keeps on 16-18 stay and share the space; on 15 and 19 the
-tidy pass moves them to the inventory (a migration for saves with more extra tabs is a later slice); a reserved page's free cells are found from item corners only, so a bigger
+tidy pass returns them to the inventory where safe (see the guest limits below). A reserved page's free cells are found from item corners only, so a bigger
 hand-placed item there can send a map back. A hand move whose pick-up and put-down land in one game update (a lag spike), or
 another plugin's inventory-to-stash move, is routed like a quick-move. The base boxes show no map count: that needs a loader
 widget service with `setText` (D2RLoader 1.4.0).
@@ -143,5 +143,18 @@ deposited on the host to distinguish a missing request from a refused move.
 After a successful deposit the host sends the item code to that guest for the tab, tier and base glow. The existing
 UI suppresses glows on already visible destinations. Both sides need the updated channel protocol.
 
-Guests still lack the Gems/Materials/Runes tab top-up (`TopUpNow`), tidy pass and hand-drop merge (`StackNow`).
-Full pages still have no chat notice.
+A guest hand drop (`0x21`) names a stack and cell but no page owner. The host resolves the sender's channel 1 view,
+checks the actual cursor and stored item on that page, then applies the local stacking rules using native counts.
+Only what fits merges. A refusal or partial merge refreshes the actual cursor. During a reserved tab or base switch,
+a missing target also triggers a refresh. A known ordinary target during the switch stays with D2R.
+Shared puts (`0x45`) and swaps (`0x14`) name the page owner. On Maps and Bossing the host checks the sender's
+confirmed view and the held item's home cell before allowing native placement. Oversized swaps stay blocked.
+
+Guest tidy runs on a confirmed reserved tab with an empty cursor and uses that guest's selected base. An item
+without an affinity home stays in storage if its native count is unreadable or exceeds 50. The backpack watch
+cannot split it later because it only tracks items with homes.
+
+Guests still lack inventory top-ups from Gems, Materials and Runes (`TopUpNow`). The guest backpack watch
+also cannot track native `0x55` quick deposits from the Cube or belt into Maps or Bossing. The host refuses
+those moves and refreshes the source in place. Future support needs source-container and cell validation,
+plus LAN checks for full destinations and unchanged counts after a refusal. Full pages still have no chat notice.

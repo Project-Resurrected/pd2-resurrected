@@ -18,7 +18,7 @@ constexpr PlayerHandle Guest = 21;
 constexpr net::PeerHandle PeerId = 11;
 items::ItemInfo bag, home;
 int32_t incoming, stored;
-bool failReturn, wrong, failDestroy, failBorrow, failRead, failRest, retryReturn, failUndo;
+bool failReturn, wrong, failDestroy, failBorrow, failRead, failRest, retryReturn, failUndo, failQuantity;
 uint32_t refreshed;
 uint32_t feedback;
 int failures;
@@ -124,7 +124,7 @@ int main() {
 		return info->code ? Result::Success : Result::Conflict;
 	};
 	service.editNativeItem = [](const PluginContext*, ItemHandle id, items::NativeItemEditCallback cb, void* out) noexcept {
-		if (cb != ReadQuantity) return Result::Conflict;
+		if (cb != ReadQuantity || failQuantity) return Result::Conflict;
 		*static_cast<int32_t*>(out) = id == 1 ? incoming : stored;
 		return Result::Success;
 	};
@@ -238,6 +238,20 @@ int main() {
 	};
 	refused("stale cell", 2, cell + 1);
 	refused("missing target", 9, cell);
+	const uint8_t switching[] = {1, 0, 0};
+	OnHostMessage(nullptr, g_channel, PeerId, MessageTabOpen, switching, sizeof(switching), nullptr);
+	refused("missing target during reserved tab switch refreshes cursor", 9, cell);
+	home.sharedStashPage = 3;
+	refreshed = 0;
+	Check(!StackGuest(Guest, 1, 2, cell) && !refreshed, "known ordinary target stays native during switch");
+	SendTabOpen(false);
+	Check(!StackGuest(Guest, 1, 9, cell) && !refreshed, "ordinary view leaves missing target to native handling");
+	home.sharedStashPage = aff::MapsPage;
+	const uint8_t changingBase[] = {aff::MapsPage, 2, 1};
+	OnHostMessage(nullptr, g_channel, PeerId, MessageTabOpen, changingBase, sizeof(changingBase), nullptr);
+	refused("missing target during base swap refreshes cursor", 9, cell);
+	refused("pending base cannot merge", 2, cell);
+	SendTabOpen(true);
 	bag.runtimeId = 8;
 	refused("busy cursor is republished", 2, cell);
 	bag.runtimeId = 1;
@@ -299,5 +313,21 @@ int main() {
 	bag.sharedStashPage = 3;
 	UpdatePeers(1);
 	Check(!feedback && bag.sharedStashPage == 3, "reused handle discards the previous backpack snapshot");
+	OnHostMessage(nullptr, g_channel, PeerId, MessageTabOpen, reopened, sizeof(reopened), nullptr);
+	home.code = aff::Code("m41");  // no current affinity home
+	home.quantity = 1;  // misleading SDK count
+	for (int32_t count : {255, 51, 50, 0}) {
+		home.container = C::SharedStash;
+		home.sharedStashPage = aff::MapsPage;
+		stored = count;
+		failQuantity = true;
+		UpdatePeers(1);
+		Check(home.container == C::SharedStash && stored == count, "unreadable homeless item stays put");
+		failQuantity = false;
+		UpdatePeers(1);
+		UpdatePeers(1);
+		Check(home.container == (count > aff::WithdrawMax ? C::SharedStash : C::Inventory) &&
+		      stored == count && incoming == 50 && !wrong, "guest tidy conserves homeless items without exceeding 50");
+	}
 	return failures ? 1 : 0;
 }

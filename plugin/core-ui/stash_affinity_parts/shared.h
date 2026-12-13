@@ -133,6 +133,7 @@ auto Move(D2RL::PlayerHandle player, D2RL::ItemHandle item, const items::ItemDes
 auto MoveTo(D2RL::PlayerHandle player, items::ItemInfo& item, uint32_t page, int32_t x, int32_t y) noexcept -> items::Result;
 auto FreeMapCell() noexcept -> aff::Cell;
 auto ToStorage(D2RL::PlayerHandle player, items::ItemInfo& item) noexcept -> items::Result;
+auto TryQuantity(D2RL::ItemHandle item, int32_t& count) noexcept -> bool;
 auto Quantity(D2RL::ItemHandle item) noexcept -> int32_t;
 auto SetQuantity(D2RL::PlayerHandle player, D2RL::ItemHandle item, int32_t count) noexcept -> items::Result;
 auto MapRefusal(const items::ItemInfo& a, const items::ItemInfo& b, uint32_t stackPage, bool inView, bool shown) noexcept -> const char*;

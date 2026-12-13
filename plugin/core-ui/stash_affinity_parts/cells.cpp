@@ -122,9 +122,13 @@ void ReadQuantity(const D2RL::PluginContext*, void* native, void* user) noexcept
 	    static_cast<d2r::Unit*>(native), d2r::rva::StatQuantity, 0);
 }
 
+auto TryQuantity(D2RL::ItemHandle item, int32_t& count) noexcept -> bool {
+	return g_items->editNativeItem(g_context, item, ReadQuantity, &count) == items::Result::Success;
+}
+
 auto Quantity(D2RL::ItemHandle item) noexcept -> int32_t {
 	int32_t count = 0;
-	return g_items->editNativeItem(g_context, item, ReadQuantity, &count) == items::Result::Success ? count : 0;
+	return TryQuantity(item, count) ? count : 0;
 }
 
 void WriteQuantity(const D2RL::PluginContext*, void* native, void* user) noexcept {

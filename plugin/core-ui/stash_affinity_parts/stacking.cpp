@@ -256,7 +256,10 @@ static auto GuestView(D2RL::PlayerHandle player, uint32_t& base) noexcept -> uin
 		if (handle == net::InvalidPeerHandle ||
 		    g_network->getPeerPlayer(g_context, g_channel, handle, &owner) != net::Result::Success || owner != player) continue;
 		std::lock_guard lock(g_peerLock);
-		if (peer.handle != handle || peer.reset || peer.seen != handle || !peer.open || peer.shown != peer.want) return 0;
+		if (peer.handle != handle || peer.reset || peer.seen != handle || !peer.open) return 0;
+		// Channel 1 uses page 1 for a reserved tab in transition. A pending
+		// base swap also permits a cursor refresh, never a placement or merge.
+		if (peer.shown != peer.want) return 1;
 		base = peer.shown;
 		return peer.page;
 	}
@@ -291,7 +294,8 @@ auto StackGuest(D2RL::PlayerHandle player, uint32_t cursor, uint32_t target, uin
 	const bool ownTab = found && on.container == C::SharedStash && reserved(on.sharedStashPage);
 	uint32_t base = 0;
 	const auto page = GuestView(player, base);
-	if (!ownTab && !reserved(page)) return false;
+	const bool staleDuringSwitch = page == 1 && !found;
+	if (!ownTab && !reserved(page) && !staleDuringSwitch) return false;
 	auto item = Held(player);
 	if (ownTab && cursor && cursor != target && item.runtimeId == cursor && page == on.sharedStashPage &&
 	    on.x == static_cast<int32_t>(cell & 0xffff) && on.y == static_cast<int32_t>(cell >> 16) &&

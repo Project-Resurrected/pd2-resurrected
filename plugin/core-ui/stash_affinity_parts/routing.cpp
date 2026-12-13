@@ -255,6 +255,12 @@ void Tidy(D2RL::PlayerHandle player, uint32_t base, bool guest) noexcept {
 			Route(player, item, base);
 			continue;
 		}
+		// NoteInventory ignores items without a home. Only return one to a guest
+		// when the native read succeeds (zero for a non-stack) and it fits whole.
+		if (guest) {
+			int32_t count = -1;
+			if (!TryQuantity(item.handle, count) || count < 0 || count > aff::WithdrawMax) continue;
+		}
 		const items::ItemDestination back {.structSize = items::ItemDestinationSize, .container = C::Inventory,
 		                                   .placement = items::Placement::Automatic};
 		const items::Result moved = Move(player, item.handle, back);
@@ -263,7 +269,6 @@ void Tidy(D2RL::PlayerHandle player, uint32_t base, bool guest) noexcept {
 			           item.code, item.sharedStashPage, item.x, item.y, static_cast<uint32_t>(moved));
 		}
 		// a stack past the inventory cap is split now, not left whole (#1785)
-		// Guests use their own next inventory pass, never the local hand-take state.
 		if (!guest && moved == items::Result::Success && aff::Stacks(item.code) && Quantity(item.handle) > aff::WithdrawMax) {
 			Withdraw(player, Noted {item.runtimeId, item.code, item.handle});
 		}
