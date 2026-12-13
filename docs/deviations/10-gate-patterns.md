@@ -105,6 +105,7 @@ is thousands of cells), so the cell count shows breadth, not work left.
 | PD2-only overlays draw D2R stand-ins | `overlay.*.character` |
 | Blood Warp uses D2R's Teleport sprite in Legacy | `overlay.blood_warp.Filename` |
 | Teleport debuff uses D2R's Teleport sprite in Legacy | `overlay.teleport_debuff.Filename` |
+| Sacrifice's explosion overlay has a separate Legacy sprite name | `overlay.sacrifice_explosion.Filename` |
 | Bash: the 50% knockback roll | `skills.Bash.srvdofunc` `skills.UberTalicBash.srvdofunc` |
 | Force Move | `skills.Force Move.srvdofunc` `skills.Force Move.cltdofunc` `skills.Force Move.srvstfunc` `skills.Force Move.cltstfunc` |
 | Find Potion, Find Item: do functions | `skills.Find Potion.srvdofunc` `skills.Find Potion.cltdofunc` `skills.Find Potion.srvstfunc` `skills.Find Potion.cltstfunc` `skills.Find Item.srvdofunc` `skills.Find Item.cltdofunc` `skills.Find Item.srvstfunc` `skills.Find Item.cltstfunc` |

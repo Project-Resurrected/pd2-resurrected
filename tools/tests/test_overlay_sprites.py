@@ -60,6 +60,16 @@ class OverlaySprites(unittest.TestCase):
                 self.assertTrue(all(any(frame[-1]) for frame in frames))
                 self.assertGreater(len({frame[-1] for frame in frames}), 1)
 
+    def test_custom_overlay_cache_keys_do_not_alias_missiles(self):
+        # SpriteCache looks up the direction offsets by name before adding
+        # the overlays/ or missiles/ folder. CorpseExplodeGuts has four
+        # missile directions but only one in our overlay (#3337).
+        with (DATA / "global/excel/missiles.txt").open(encoding="latin-1", newline="") as source:
+            missiles = {r["CelFile"].casefold() for r in csv.DictReader(source, delimiter="\t")}
+        for index in CLASSES:
+            with self.subTest(index=index):
+                self.assertNotIn(self.rows[index]["Filename"].casefold(), missiles)
+
     def test_hd_components_match_import_and_dependencies(self):
         rules = pd2_overlays_hd.read_lines(ROOT / "merge/vfx-overlays.tsv")
         for index, (name, _) in CLASSES.items():
