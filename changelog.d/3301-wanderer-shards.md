@@ -1,0 +1,1 @@
+- Leaving a Dark Wanderer boss alive no longer gives an unrelated monster shards in the next game.

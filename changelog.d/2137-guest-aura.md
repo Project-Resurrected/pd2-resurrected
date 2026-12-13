@@ -1,0 +1,1 @@
+- Level 99 guests now receive their aura when they join or respawn in TCP/IP games.
