@@ -66,6 +66,8 @@ d2r::SummonPetFn g_ravenSummon = nullptr;
 struct RavenCast {
 	int32_t index, x, y, hits;
 	uint32_t* seed;
+	void (*onPet)(Game*, Unit*) noexcept = nullptr;  // Infernal Descent prototype: each pet made
+	Game* game = nullptr;
 };
 
 thread_local RavenCast* t_raven = nullptr;  // set while SrvDoRaven runs D2R's do
@@ -111,6 +113,9 @@ auto RavenSummon(Game* game, d2r::SummonParams* params) noexcept -> Unit* {
 	uint8_t* ai = data != nullptr ? At<uint8_t*>(data, MonDataAi) : nullptr;
 	if (ai != nullptr) {
 		*reinterpret_cast<int32_t*>(ai + d2r::rva::AiControlParams) = cast->hits;
+	}
+	if (pet != nullptr && cast != nullptr && cast->onPet != nullptr) {
+		cast->onPet(cast->game, pet);
 	}
 	return pet;
 }
@@ -170,10 +175,10 @@ auto PatchRavenCount(const D2RL::PluginContext* context) noexcept -> bool {
 
 }  // namespace
 
-// Infernal Descent prototype: the skill's calc3 summons (Raven AI: gone after Param5 attacks) at x/y for the caster.
-// 0 when the raven rule is off or the creator refused.
-// shortcut: no timed end; srvdo 49's pet-end event (decoy.cpp) left these pets alive in game. Idle imps stay until replaced.
-auto SummonRavensAt(Game* game, Unit* caster, int32_t skillId, int32_t level, int32_t x, int32_t y) noexcept -> int64_t {
+// Infernal Descent prototype: the skill's calc3 summons (Raven AI: gone after Param5 attacks) at x/y for the caster,
+// each handed to onPet. 0 when the raven rule is off or the creator refused.
+auto SummonRavensAt(Game* game, Unit* caster, int32_t skillId, int32_t level, int32_t x, int32_t y,
+                    void (*onPet)(Game*, Unit*) noexcept) noexcept -> int64_t {
 	const uint8_t* skill = game != nullptr && caster != nullptr && g_ravenSummon != nullptr
 	                           ? d2r::api.getSkillRecord(d2r::DataFlag(game), skillId)
 	                           : nullptr;
@@ -183,6 +188,8 @@ auto SummonRavensAt(Game* game, Unit* caster, int32_t skillId, int32_t level, in
 	RavenCast cast {};
 	cast.x = x;
 	cast.y = y;
+	cast.onPet = onPet;
+	cast.game = game;
 	return RunRavens(game, caster, skillId, level, skill, cast);
 }
 

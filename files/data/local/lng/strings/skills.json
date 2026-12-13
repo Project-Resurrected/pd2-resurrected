@@ -37674,7 +37674,7 @@
   {
     "id": 27510,
     "Key": "BloodBoilLongDesc",
-    "enUS": "Call down a meteor. 3 Wild Imps leap from the impact\nand attack 6 times each (6 imps at most)",
+    "enUS": "Call down a meteor. 3 Wild Imps leap from the impact\nfor 8 seconds or 3 attacks (9 imps at most)",
     "zhTW": "使你的惡魔爆發鮮血，對附近敵人造成傷害",
     "deDE": "Bringt das Blut Eures Dämons zum Bersten, um Gegner in der Nähe zu verletzen.",
     "esES": "Hace estallar la sangre de tu demonio para dañar a los enemigos cercanos.",
