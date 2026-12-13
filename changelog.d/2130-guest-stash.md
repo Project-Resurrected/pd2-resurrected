@@ -1,0 +1,1 @@
+- TCP/IP guests can Shift + right click to move ordinary items into and out of the stash.

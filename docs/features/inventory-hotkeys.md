@@ -33,6 +33,22 @@ with `(resent 0)` after a shared-page split, `(resent 2)` elsewhere.
 `drop` must stay `ctrl+right` or be off. The tooltip labels name the default binds only. There is no Options > Controls
 entry: the SDK input service binds keys, not mouse chords.
 
+## Ordinary TCP/IP stash moves (#2130)
+
+Guests can Shift + right click an ordinary backpack item to send it to the selected personal or shared stash tab.
+The same click on a stored item sends it back to the backpack. Open both panels and leave the cursor empty.
+The inventory padlock still protects the lower rows. Reserved items and pages keep their own routing.
+
+The guest has no authoritative SDK game thread. The right-click handler uses the native grid quick move with the
+clicked cell. D2R sends the request and the host validates it as for Ctrl + left click. This adds no server permission.
+On builds 93847 and 95032 the seven signatures in `guest_stash.cpp` each matched once. The left-click handler
+(`0x2c7540`) checks grid access, owner, cursor, interaction mode, item and target before the stash branch.
+It checks withdrawal (`0x15a2f0`) before special and ordinary deposit (`0x15a0b0`, `0x15a340`).
+Grid slot `+0xd8` (`0x2c73d0`, widget, pointer to packed cell, destination byte 0 or 4) repeats only the deposit check.
+
+For a LAN check, move one ordinary item both ways on each tab and rejoin to verify one copy.
+Repeat with a full destination and a locked lower-row source. Both should leave the item in place.
+
 ## How
 
 Left clicks arrive as the SDK's item interaction event. D2R sends none for a right click, so the grid widget's right-click

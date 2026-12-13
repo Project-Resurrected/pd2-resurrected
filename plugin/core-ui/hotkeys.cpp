@@ -18,6 +18,7 @@
 #include "part_registry.h"
 #include "almanac_identify.h"
 #include "hotkey_gate.h"
+#include "binds/guest_stash.h"
 
 #include "inventory_lock.h"
 
@@ -185,8 +186,8 @@ auto FindItem(const D2RL::PluginContext*, const items::ItemInfo* item, void* use
 
 auto Look(D2RL::PlayerHandle player, uint32_t mask, Find* find) noexcept -> bool {
 	const D2RL::Inventory::ItemFilter filter {.structSize = D2RL::Inventory::ItemFilterSize, .containerMask = mask};
-	g_inventory->forEachInventoryItem(g_context, player, &filter, FindItem, find);
-	return find->found != D2RL::InvalidItemHandle;
+	return g_inventory->forEachInventoryItem(g_context, player, &filter, FindItem, find) == D2RL::Inventory::Result::Success &&
+	       find->found != D2RL::InvalidItemHandle;
 }
 
 // D2R's client sound player (93847 0x1a0780: sound id, unit or null, 0, 0, 0): null unit is a UI sound, as the grid's own item
@@ -526,6 +527,18 @@ void Click(void* widget, uint64_t cell, bool cubeOnly) noexcept {
 			if (Queue(what, player, find.info, what == Act::Identify ? SoundIdentify : g_itemSound != nullptr ? g_itemSound(unit) : 0)) {
 				return;
 			}
+			// Only an ordinary guest stash click can fall back to D2R. Keep the
+			// SDK queue (including reserved deposits) and native tab deposits first.
+			const auto source = find.info.container;
+			if (!cubeOnly && what == Act::Stash && mods == ModifierBit(Modifier::Shift) &&
+			    guest_stash::Ordinary(source, find.info.code, stash_affinity::ViewPage()) &&
+			    g_threads->runOnGameThread(g_context, [](const D2RL::PluginContext*, void*) noexcept {}, nullptr) == D2RL::Threads::Result::Unavailable) {
+				if (PanelOpen(PanelStash) && PanelOpen(PanelInventory) && !PanelOpen(0xb) && !PanelOpen(0x16) &&
+				    !(source == items::ItemContainer::Inventory && find.info.y >= d2r::CharmFirstRow && inventory_lock::IsLocked())) {
+					guest_stash::TryMove(widget, cell, unit, source);
+				}
+				return;
+			}
 		}
 	}
 	native();
@@ -654,6 +667,7 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	                   sigscan::HookBySignature(context, "InventoryRightClick", RightSignature, 0,
 	                                            RightEntry, sizeof RightEntry, OnRightClick, &g_right);
 	if (!InstallCubeMessage(context)) plog::Warn("hotkeys: the Cube grid binds are off (message handler signature not found or changed)");
+	if (right && !guest_stash::Resolve(context->exeBase)) plog::Warn("hotkeys: guest stash moves off (grid signature missing or ambiguous)");
 	uint64_t panel = 0;
 	if (sigscan::ScanUnique(context->exeBase, "48 63 c1 48 8d 0d ?? ?? ?? ?? 0f b6 04 08 c3 cc 48 8b c4 48 89 50 10 4c 89 40 18", 0, &panel) == 1) g_panel = reinterpret_cast<PanelFn>(context->exeBase + panel);
 	uint64_t at = 0;
