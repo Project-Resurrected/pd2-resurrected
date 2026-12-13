@@ -1,7 +1,9 @@
 // The watch's update, remote peers and the host messages.
 // Moved verbatim from stash_affinity.cpp (#2198).
 #include "shared.h"
+#include "../inventory_lock.h"
 #include <cstring>
+#include <utility>
 
 namespace stash_affinity {
 
@@ -119,6 +121,39 @@ void WatchPlayer(D2RL::PlayerHandle player, NotedList& previous, NotedList& save
 	}
 }
 
+// Consume once on the next game update, even when the peer or item can no longer be resolved.
+// No quantity, destination cell or player handle comes from the guest.
+void DepositNow(Peer& peer, net::PeerHandle handle, D2RL::PlayerHandle player, const DepositRequest& request) noexcept {
+	if (!request.id || !peer.open || peer.shown != request.base || peer.want != request.base) return;
+	Find source {.id = request.id};
+	D2RL::ItemHandle held {};
+	if (g_inventory->getCursorItem(g_context, player, &held) != D2RL::Inventory::Result::NotFound ||
+	    g_inventory->forEachInventoryItem(g_context, player, &InventoryOnly, FindStored, &source) != D2RL::Inventory::Result::Success) return;
+	const auto& item = source.info;
+	if (item.runtimeId != request.id || item.container != C::Inventory || item.code != request.code ||
+	    item.x != request.x || item.y != request.y || !inventory_lock::GuestRowAllowed(player, item.y) ||
+	    aff::HomeOf(item.code).category == aff::Category::None) return;
+	g_pass.gone.count = 0;
+	ResetPass();
+	if (g_inventory->forEachInventoryItem(g_context, player, &StashOnly, ReadStash, &g_pass) != D2RL::Inventory::Result::Success) return;
+	{
+		std::lock_guard lock(g_peerLock);
+		if (peer.reset || peer.handle != handle || peer.page != request.page || peer.want != request.base) return;
+	}
+	if (!Route(player, item, peer.shown)) return;
+	// The watch already sampled this backpack. Do not route the same move again next tick.
+	for (uint32_t i = 0; i < peer.noted.count; ++i) {
+		if (peer.noted.item[i].runtimeId == item.runtimeId) {
+			peer.noted.item[i] = peer.noted.item[--peer.noted.count];
+			break;
+		}
+	}
+	++g_deposited;
+	if (!peer.reset && peer.handle == handle) {
+		g_network->sendToClient(g_context, g_channel, handle, MessageGlow, &item.code, sizeof(item.code));
+	}
+}
+
 // Keep the #2186 inventory backstop for alternate moves. Intercepted guest
 // takes finish on the game thread before this pass and leave at most 50.
 void UpdatePeers(D2RL::PlayerHandle local) noexcept {
@@ -127,18 +162,25 @@ void UpdatePeers(D2RL::PlayerHandle local) noexcept {
 	}
 	for (Peer& peer : g_peers) {
 		const net::PeerHandle handle = peer.handle.load();
+		if (handle == net::InvalidPeerHandle) continue;
+		DepositRequest request {};
+		{
+			std::lock_guard lock(g_peerLock);
+			if (peer.handle != handle) continue;
+			request = std::exchange(peer.pending, DepositRequest {});
+		}
 		if (peer.reset.exchange(false) || handle != peer.seen) {
 			peer.seen = handle;
 			peer.noted.count = peer.kept.count = 0;
 			peer.shown = 0;
 		}
 		D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
-		if (handle == net::InvalidPeerHandle ||
-		    g_network->getPeerPlayer(g_context, g_channel, handle, &player) != net::Result::Success ||
+		if (g_network->getPeerPlayer(g_context, g_channel, handle, &player) != net::Result::Success ||
 		    player == D2RL::InvalidPlayerHandle || player == local) {
 			continue;  // the host's own in-process connection is the local player, handled by Update
 		}
 		WatchPlayer(player, peer.noted, peer.kept, peer.shown, 0, &peer, handle);
+		DepositNow(peer, handle, player, request);
 	}
 }
 
@@ -170,15 +212,30 @@ void Update(const D2RL::PluginContext*, void* user) noexcept {
 	WatchPlayer(player, g_noted, g_kept, g_shown, update);
 }
 
-// Only UI selection travels to the host. Tier zero means no base. Other tiers are one-based.
+// Tier zero means no base. Other tiers are one-based. Page 1 denotes a pending tab switch.
 void OnHostMessage(const D2RL::PluginContext*, net::ChannelHandle, net::PeerHandle peer, uint16_t id, const void* data,
                    uint32_t size, void*) noexcept {
-	if (id != MessageTabOpen || !data || size != 3 || peer == net::InvalidPeerHandle) {
+	if (!data || peer == net::InvalidPeerHandle) return;
+	if (id == MessageDeposit && size == sizeof(DepositRequest)) {
+		++g_received;
+		DepositRequest request;
+		std::memcpy(&request, data, size);
+		if (!request.id || (request.page != aff::MapsPage && request.page != aff::BossingPage) ||
+		    request.x < 0 || request.x >= 10 || request.y < 0 || request.y >= 8) return;
+		std::lock_guard lock(g_peerLock);
+		for (Peer& p : g_peers) {
+			if (p.handle == peer && p.page == request.page && p.want == request.base && !p.pending.id) {
+				p.pending = request;
+				break;
+			}
+		}
 		return;
 	}
+	if (id != MessageTabOpen || size != 3) return;
 	const auto* state = static_cast<const uint8_t*>(data);
 	const uint32_t want = aff::BaseCode(state[1] - 1, state[2]);
-	if (state[0] > 1 || (state[1] == 0 ? state[2] != 0 : want == 0)) return;
+	if (state[0] > 1 && state[0] != aff::MapsPage && state[0] != aff::BossingPage) return;
+	if (state[1] == 0 ? state[2] != 0 : want == 0) return;
 	std::lock_guard<std::mutex> lock(g_peerLock);
 	Peer* slot = nullptr;
 	for (Peer& p : g_peers) {
@@ -191,6 +248,8 @@ void OnHostMessage(const D2RL::PluginContext*, net::ChannelHandle, net::PeerHand
 		}
 	}
 	if (slot != nullptr) {
+		if (slot->page != state[0] || slot->want != want) slot->pending = {};
+		slot->page = state[0];
 		slot->want = want;
 		slot->open = state[0] != 0;
 		slot->handle = peer;
@@ -207,7 +266,8 @@ void OnClientMessage(const D2RL::PluginContext*, net::ChannelHandle, uint16_t id
 void SendTabOpen(bool open) noexcept {
 	if (g_network != nullptr && g_connected.load()) {
 		const auto base = aff::BaseOf(g_want.load());
-		const uint8_t value[] = {static_cast<uint8_t>(open), static_cast<uint8_t>(base.tier + 1),
+		const auto page = g_viewPage.load();
+		const uint8_t value[] = {static_cast<uint8_t>(open && page ? page : open), static_cast<uint8_t>(base.tier + 1),
 		                         static_cast<uint8_t>(base.tier < 0 ? 0 : base.index)};
 		// a host or single player is not connected, so has no one to tell; a failed send is retried by the next SetTabOpen
 		const net::Result sent = g_network->sendToHost(g_context, g_channel, MessageTabOpen, value, sizeof(value));
@@ -241,6 +301,8 @@ void OnConnection(const D2RL::PluginContext* context, const net::ConnectionEvent
 		std::lock_guard<std::mutex> lock(g_peerLock);
 		for (Peer& p : g_peers) {
 			if (p.handle.load() == event->peer) {
+				p.pending = {};
+				p.page = 0;
 				p.want = 0;
 				p.open = false;
 				p.reset = true;
@@ -264,6 +326,8 @@ void __cdecl StartWatch(const D2RL::PluginContext* context, const D2RL::Lifecycl
 	{
 		std::lock_guard<std::mutex> lock(g_peerLock);  // a new game: the host makes it before any client joins
 		for (Peer& p : g_peers) {
+			p.pending = {};
+			p.page = 0;
 			p.want = 0;
 			p.open = false;
 			p.reset = true;
@@ -280,5 +344,14 @@ void __cdecl StartWatch(const D2RL::PluginContext* context, const D2RL::Lifecycl
 }
 
 }  // namespace detail
+
+auto SendGuestDeposit(uint32_t id, uint32_t code, int32_t x, int32_t y) noexcept -> bool {
+	const auto page = g_viewPage.load();
+	if (!g_network || !g_connected || (page != aff::MapsPage && page != aff::BossingPage)) return false;
+	const DepositRequest request {id, code, page, g_want.load(), x, y};
+	if (g_network->sendToHost(g_context, g_channel, MessageDeposit, &request, sizeof(request)) != net::Result::Success) return false;
+	++g_sent;
+	return true;
+}
 
 }  // namespace stash_affinity

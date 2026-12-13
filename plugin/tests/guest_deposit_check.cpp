@@ -60,7 +60,7 @@ void State(uint8_t tier, uint8_t base) {
 	OnHostMessage(nullptr, g_channel, PeerId, MessageTabOpen, data, sizeof(data), nullptr);
 }
 
-void Deposit(uint32_t code, int32_t was, bool fail = false) {
+void Prepare(uint32_t code, int32_t was, bool fail = false) {
 	feedback = 0;
 	failReturn = fail;
 	incoming = 50;
@@ -80,15 +80,40 @@ void Deposit(uint32_t code, int32_t was, bool fail = false) {
 		home.y = cell.row;
 	}
 	UpdatePeers(1);
+}
+
+void Deposit(uint32_t code, int32_t was, bool fail = false) {
+	Prepare(code, was, fail);
 	bag.container = C::SharedStash;
 	bag.sharedStashPage = 3;
 	UpdatePeers(1);
+}
+
+void Direct(uint32_t code, uint32_t page, int32_t x, int32_t was) {
+	Prepare(code, was);
+	bag.x = x;
+	g_viewPage = page;
+	SendTabOpen(true);
+	Check(SendGuestDeposit(bag.runtimeId, code, x, 0), "Ctrl request sent");
+	Check(!feedback && bag.container == C::Inventory, "no predicted move or glow");
+	UpdatePeers(1);
+	Check(feedback == code, "host confirmed direct deposit");
+	feedback = 0;
+	UpdatePeers(1);
+	Check(!feedback, "watch does not route a direct deposit twice");
+}
+}
+
+namespace inventory_lock {
+auto GuestRowAllowed(D2RL::PlayerHandle player, int32_t row) noexcept -> bool {
+	return player == Guest && row < d2r::CharmFirstRow;
 }
 }
 
 int main() {
 	InventoryService inventory {};
 	inventory.forEachInventoryItem = Each;
+	inventory.getCursorItem = [](const PluginContext*, PlayerHandle, ItemHandle*) noexcept { return Inventory::Result::NotFound; };
 	g_inventory = &inventory;
 	ItemService service {};
 	service.executeExistingItemTransaction = Transfer;
@@ -110,6 +135,10 @@ int main() {
 	};
 	g_items = &service;
 	NetworkService network {};
+	network.sendToHost = [](const PluginContext*, net::ChannelHandle channel, uint16_t id, const void* data, uint32_t size) noexcept {
+		OnHostMessage(nullptr, channel, PeerId, id, data, size, nullptr);
+		return net::Result::Success;
+	};
 	network.getPeerPlayer = [](const PluginContext*, net::ChannelHandle, net::PeerHandle peer, PlayerHandle* player) noexcept {
 		*player = peer + 10;
 		return net::Result::Success;
@@ -149,6 +178,31 @@ int main() {
 	State(3, 0);
 	UpdatePeers(1);
 	Check(bag.sharedStashPage == aff::StoragePage(1) && bag.y == 1, "base switch stores old view");
+	g_want = aff::BaseCode(2, 3);
+	Direct(aff::Code("irra"), aff::MapsPage, 0, 200);
+	Check(stored == 250 && !incoming && home.sharedStashPage == aff::MapsPage, "Maps direct 200 + 50 from 0,0");
+	Direct(aff::Code("dcbl"), aff::BossingPage, 2, 200);
+	Check(stored == 250 && !incoming && home.sharedStashPage == aff::BossingPage, "Bossing direct 200 + 50 from 2,0");
+	g_want = aff::BaseCode(0, 0);
+	Direct(aff::Code("m12"), aff::MapsPage, 3, 0);
+	Check(bag.sharedStashPage == aff::StoragePage(2) && bag.y == 3, "m12 tier III base 4");
+	Direct(aff::Code("m02"), aff::MapsPage, 4, 0);
+	Check(bag.sharedStashPage == aff::StoragePage(1) && bag.y == 0 && !wrong, "m02 tier II base 1");
+	Prepare(aff::Code("irra"), 200);
+	SendGuestDeposit(1, bag.code, 1, 0);
+	UpdatePeers(1);
+	SendGuestDeposit(2, bag.code, 0, 0);
+	UpdatePeers(1);
+	bag.y = 4;
+	SendGuestDeposit(1, bag.code, 0, 4);
+	UpdatePeers(1);
+	bag.y = 0;
+	SendGuestDeposit(1, bag.code, 0, 0);
+	SendTabOpen(false);
+	UpdatePeers(1);
+	Check(!feedback && stored == 200 && incoming == 50 && bag.container == C::Inventory, "stale cell, ID, lock and close refuse");
+	g_viewPage = 0;
+	Check(!SendGuestDeposit(1, bag.code, 0, 0), "Personal keeps native routing");
 	feedback = 0;
 	bag.container = C::Inventory;
 	UpdatePeers(1);

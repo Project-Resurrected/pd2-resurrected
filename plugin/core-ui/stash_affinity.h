@@ -65,6 +65,7 @@ void RefreshGuest(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexce
 void WithdrawGuest(D2RL::PlayerHandle player, const GuestWithdrawal& take) noexcept;
 // During dispatch, verify the backpack source on the sender before allowing a reserved quick deposit.
 auto RefuseGuestDeposit(D2RL::PlayerHandle player, uint32_t id, uint32_t cell) noexcept -> bool;
+auto SendGuestDeposit(uint32_t id, uint32_t code, int32_t x, int32_t y) noexcept -> bool;
 
 // Any thread (#2116): the tabs (GlowMaps, GlowBossing) a quick-moved item went home to since the last call; clears them.
 constexpr uint32_t GlowMaps = 1, GlowBossing = 2;

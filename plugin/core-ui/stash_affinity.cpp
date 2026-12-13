@@ -50,10 +50,11 @@ std::atomic<uint32_t> g_tabPage {0};
 // A reserved tab counts as open only while the stash shows it (#2620): a closed stash keeps its tab, so it opens again with it
 void ApplyOpen() noexcept {
 	const bool open = g_tabOpen.load() && g_stashShown.load();
-	if (g_open.exchange(open) != open || g_tabDirty.load()) {
+	const uint32_t page = open ? g_tabPage.load() : 0;
+	const bool changed = g_viewPage.exchange(page) != page;
+	if (g_open.exchange(open) != open || changed || g_tabDirty.load()) {
 		SendTabOpen(open);
 	}
-	g_viewPage.store(open ? g_tabPage.load() : 0);
 }
 
 }  // namespace
@@ -202,8 +203,9 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 
 void Counters(char* out, size_t size) noexcept {
 	std::snprintf(out, size,
-	              "affinity: %u routed (%u merged, %u hand stacks), %u base swaps, %u sent back to the inventory, %u stuck in the stash; %u updates",
-	              g_routed.load(), g_merged.load(), g_handStacked.load(), g_swapped.load(), g_returned.load(), g_failed.load(), g_updates.load());
+	              "affinity: %u routed (%u merged, %u hand stacks), %u base swaps, %u sent back to the inventory, %u stuck in the stash; %u updates; guest Ctrl %u sent, %u received, %u deposited",
+	              g_routed.load(), g_merged.load(), g_handStacked.load(), g_swapped.load(), g_returned.load(), g_failed.load(), g_updates.load(),
+	              g_sent.load(), g_received.load(), g_deposited.load());
 }
 
 }  // namespace stash_affinity

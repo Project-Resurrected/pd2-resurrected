@@ -249,6 +249,7 @@ auto HostGame() noexcept -> void*;
 
 // True while the padlock is on (hotkeys.cpp refuses its own moves from the charm rows then).
 auto IsLocked() noexcept -> bool;
+auto GuestRowAllowed(D2RL::PlayerHandle player, int32_t row) noexcept -> bool;
 
 // Hooks the server's message dispatch and listens for the padlock. Returns the report for the log.
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept;

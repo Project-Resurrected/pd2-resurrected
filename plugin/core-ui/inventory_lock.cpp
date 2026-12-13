@@ -236,6 +236,7 @@ const D2RL::WidgetService* g_widgets = nullptr;
 std::atomic<bool> g_locked {false};
 std::atomic<uint32_t> g_localId {0xffffffffU};
 std::atomic<uint32_t> g_refused {0}, g_toggles {0};
+std::atomic<uint32_t> g_guestQuick {0}, g_guestQuickRefused {0};
 uint32_t g_frames = 0;
 // The UI thread owns the preference file and sync retry timer.
 std::string g_name;
@@ -838,7 +839,10 @@ auto RefuseDeposit(void* sender, const net::ClientCommandRequest& request) noexc
 	if (!bytes || request.size != 0x1d || bytes[0] != 0x55 || ReadU32(bytes + 9) != 0) return false;
 	const auto page = SharedPageOf(sender, ReadU32(bytes + 5));
 	return page != UINT32_MAX && QuickMoveOnTab(bytes, request.size, page, [&](uint32_t id) noexcept {
-		return stash_affinity::RefuseGuestDeposit(request.player, id, ReadU32(bytes + 0x0d));
+		++g_guestQuick;
+		const bool refused = stash_affinity::RefuseGuestDeposit(request.player, id, ReadU32(bytes + 0x0d));
+		if (refused) ++g_guestQuickRefused;
+		return refused;
 	});
 }
 
@@ -1025,9 +1029,16 @@ auto IsLocked() noexcept -> bool {
 	return g_locked.load();
 }
 
+// Game thread, same lower-row guard as the #2115 hotkey. Fail closed there until lock sync.
+auto GuestRowAllowed(D2RL::PlayerHandle player, int32_t row) noexcept -> bool {
+	RefreshGuestSession();
+	return row < d2r::CharmFirstRow || (g_guests.PeerFor(player) && !g_guests.Contains(player));
+}
+
 void Counters(char* out, size_t size) noexcept {
-	std::snprintf(out, size, "inventory lock: %s, %u toggles, %u moves refused, %u red cell tests",
-	              g_locked.load() ? "locked" : "unlocked", g_toggles.load(), g_refused.load(), g_redCells.load());
+	std::snprintf(out, size, "inventory lock: %s, %u toggles, %u moves refused, %u red cell tests, guest reserved 0x55 %u seen, %u refused",
+	              g_locked.load() ? "locked" : "unlocked", g_toggles.load(), g_refused.load(), g_redCells.load(),
+	              g_guestQuick.load(), g_guestQuickRefused.load());
 }
 
 }  // namespace inventory_lock

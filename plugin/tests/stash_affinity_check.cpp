@@ -6,6 +6,10 @@
 
 #include <cstdio>
 
+namespace inventory_lock {
+auto GuestRowAllowed(D2RL::PlayerHandle, int32_t) noexcept -> bool { return false; }
+}
+
 namespace {
 
 using D2RL::Inventory::IterationAction;

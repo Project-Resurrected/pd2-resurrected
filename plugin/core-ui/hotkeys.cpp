@@ -427,11 +427,12 @@ auto __cdecl OnActivate(const D2RL::PluginContext*, const D2RL::ItemInteractions
 	if (act < 0) return Decision::Continue;
 	items::ItemInfo info {.structSize = items::ItemInfoSize};
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
-	if (g_items->getItemInfo(g_context, event->item, &info) != items::Result::Success ||
-	    g_inventory->getLocalPlayer(g_context, &player) != D2RL::Inventory::Result::Success) {
-		return Decision::Continue;
-	}
+	if (g_items->getItemInfo(g_context, event->item, &info) != items::Result::Success) return Decision::Continue;
 	if (quick && pd2::affinity::HomeOf(info.code).category == pd2::affinity::Category::None) return Decision::Continue;
+	// Joined clients cannot queue #2115 on a local game thread. Only consume a reserved Ctrl-click
+	// once the host transport accepts it. Other tabs and all explicit binds keep their existing path.
+	if (quick && stash_affinity::SendGuestDeposit(info.runtimeId, info.code, info.x, info.y)) return Decision::Consume;
+	if (g_inventory->getLocalPlayer(g_context, &player) != D2RL::Inventory::Result::Success) return Decision::Continue;
 	if (!Queue(static_cast<Act>(act), player, info, quick ? ClickedItemSound(event, info.runtimeId) : SoundIdentify)) return Decision::Continue;
 	return Decision::Consume;
 }

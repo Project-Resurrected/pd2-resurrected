@@ -133,7 +133,14 @@ For TCP/IP guests ([#2191](https://github.com/synpoox/pd2-resurrected/issues/219
 
 The host tracks each guest's backpack separately, even on ordinary tabs. It matches a departed item's runtime ID and code
 against that guest's stash before routing it. Channel 1 carries the guest's reserved-tab state and selected Maps tier and
-base. After a successful deposit the host sends the item code to that guest for the tab, tier and base glow. The existing
+base. The Ctrl-click fallback (#2115) on a confirmed Maps or Bossing page cannot queue a local game job on a joined
+client. It sends the item ID, code, backpack cell and current view over channel 1. The host accepts one pending click
+per peer and checks the view again on the next update. It resolves the peer, checks the actual backpack item, empty
+cursor and padlock, then routes using server counts. Personal keeps the native move and watch. Native 0x55 deposits
+still check the sender's page owner and packed source cell. Compare the guest Ctrl sent counter with received and
+deposited on the host to distinguish a missing request from a refused move.
+
+After a successful deposit the host sends the item code to that guest for the tab, tier and base glow. The existing
 UI suppresses glows on already visible destinations. Both sides need the updated channel protocol.
 
 Guests still lack the Gems/Materials/Runes tab top-up (`TopUpNow`), tidy pass and hand-drop merge (`StackNow`).
