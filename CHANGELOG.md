@@ -25,7 +25,7 @@ Player-facing changes, newest first. Entries follow PD2 unless noted. Until mult
 - Boost Goatman damage, rebalance Tainted Fire Ball, and trim Blood Oath pet bonuses (#2990).
 - Lower the upper damage brackets for Tainted Fire Ball (#2990).
 - Let grimoires roll Warlock charges and exclude throwing knives from tree affixes (#2991).
-- Raise Warlock mana per level to 9 and give higher-tier grimoires 3 sockets (#2991).
+- Warlocks gain 2.25 mana per level, up from 1.5, and higher-tier grimoires get 3 sockets (#2991).
 - Give Dreadfang splash and trim Ars Al'Diablolos and Horazon set bonuses (#2991).
 - Warlock Bind Demon can no longer bind bosses, boss-fight summons or event spawns (#2992).
 - Allow Bind Demon to bind eligible PD2-only demons, including map Goatmen (#3013).
