@@ -4,6 +4,7 @@
 #include <cassert>
 #include "off_switch.h"
 #include <iostream>
+#include <future>
 #ifdef NDEBUG
 #error Assertions required
 #endif
@@ -122,6 +123,7 @@ int main() {
         return D2RL::Threads::Result::Success;
     };
     Threads = &t;
+    AcceptCallbacks = true;
     Network = &n;
     Channel = 9;
     ReadReady = true;
@@ -217,9 +219,30 @@ int main() {
     for (unsigned i = 1; i <= 20; ++i)
         subscribe(i);
     assert(HostEntries.size() == MaxPeers);
-    Channel = net::InvalidChannelHandle;
-    Shutdown();
+    // Hold a real flush in the SDK while unload shuts admission. The loader
+    // drops queued callbacks, but a send in progress must retain its channel.
+    static std::promise<void> sending, resume;
+    n.sendToClient = [](auto *, auto, auto, auto, const void *, uint32_t) noexcept {
+        sending.set_value();
+        resume.get_future().wait();
+        assert(Network && Channel == 9);
+        return net::Result::Success;
+    };
+    HostEntries[0].bound = HostEntries[0].pending = true;
+    std::thread flush([] { FlushLan(nullptr, nullptr); });
+    using namespace std::chrono_literals;
+    assert(sending.get_future().wait_for(5s) == std::future_status::ready);
+    auto unload = std::async(std::launch::async, Shutdown);
+    const auto timeout = std::chrono::steady_clock::now() + 5s;
+    while (ReadReady && std::chrono::steady_clock::now() < timeout) std::this_thread::yield();
+    assert(!ReadReady && unload.wait_for(10ms) == std::future_status::timeout);
+    resume.set_value();
+    flush.join();
+    assert(unload.wait_for(5s) == std::future_status::ready);
+    unload.get();
+    assert(!Network && !Threads);
     FlushLan(nullptr, nullptr);
+    ClientTickOnUiThread(nullptr, nullptr);
     HostScanOnGameThread(nullptr, nullptr);
     assert(!ReadReady && HostEntries.empty());
     std::cout << "PASS isolation, spoof, queue coalescing, refresh, drift, removal, retry, heartbeat, cyclic roster, "

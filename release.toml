@@ -25,7 +25,7 @@ fragments = "changelog.d"
 github = "synpoox/pd2-resurrected"
 
 [stage]
-plugins = ["core-rules", "core-events", "core-ui", "aa-settings-host", "pd2r-buffhud"]
+plugins = ["core-rules", "core-events", "core-ui", "aa-settings-host", "d2rl-buffhud"]
 companions = true
 item_type_check = false   # not checked before the toolkit either: a mod table's item type ids are its own
 loader_from_game = true   # pin --game's official D2RLoader.exe in the catalog: it must be [d2rloader] version
@@ -120,5 +120,5 @@ groups = [
   {name = "release-meta", paths = ["d2rloader/metadata.json"]},
   # the [stage] plugins this repo builds: byte-reproducible (#2537), so this pack moves only when the DLL bytes do (a version bump stamps the core DLLs) (companions stay in core)
   {name = "plugins", paths = ["d2rloader/plugins/aa-settings-host.dll", "d2rloader/plugins/core-events.dll",
-                              "d2rloader/plugins/core-rules.dll", "d2rloader/plugins/core-ui.dll", "d2rloader/plugins/pd2r-buffhud.dll"]},
+                              "d2rloader/plugins/core-rules.dll", "d2rloader/plugins/core-ui.dll", "d2rloader/plugins/d2rl-buffhud.dll"]},
 ]

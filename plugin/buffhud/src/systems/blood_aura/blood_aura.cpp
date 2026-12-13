@@ -48,8 +48,29 @@ const D2RL::InventoryService* Inventory{};
 std::atomic<unsigned> Bound{};
 namespace net = D2RL::Network;
 std::atomic<bool> ReadReady{};
-// Shutdown waits only for an active game-thread sample, never for queued work.
-std::mutex ScanMutex;
+// ThreadService discards queued work on unload, but a callback may already be
+// using the channel or tracker. Stop admission and drain those calls before
+// releasing either. Never hold the admission or roster lock across SDK calls.
+std::mutex CallbackMutex;
+std::condition_variable Drained;
+bool AcceptCallbacks{};
+unsigned ActiveCallbacks{};
+
+struct CallbackScope final {
+    bool active;
+    CallbackScope() noexcept {
+        std::lock_guard lock(CallbackMutex);
+        active = AcceptCallbacks;
+        if (active) ++ActiveCallbacks;
+    }
+    CallbackScope(const CallbackScope&) = delete;
+    ~CallbackScope() {
+        if (!active) return;
+        std::lock_guard lock(CallbackMutex);
+        if (!--ActiveCallbacks) Drained.notify_all();
+    }
+};
+
 std::array<net::ClientCommandWrapperHandle, 2> Bindings{};
 struct HostEntry final {
     std::uint32_t unitId{}; // always read from the server roster
@@ -147,6 +168,8 @@ net::ClientCommandOutcome __cdecl BindClient(const D2RL::PluginContext*, const n
 }
 
 void __cdecl FlushLan(const D2RL::PluginContext*, void*) noexcept {
+    CallbackScope callback;
+    if (!callback.active) return;
     OutboxQueued.store(false);
     if (!InGame.load() || !ReadReady.load()) return;
     std::array<OutgoingBuffs, MaxPeers> sending{};
@@ -207,7 +230,6 @@ struct Guest {
 };
 
 void ScanLan() noexcept {
-    std::lock_guard scan(ScanMutex);
     if (!ReadReady || !InGame.load() || RemoteClient.load()) return;
     auto* game = d2r::FindHostGame().game;
     if (!game) return;
@@ -297,6 +319,8 @@ void ScanLan() noexcept {
 }
 
 void __cdecl HostScanOnGameThread(const D2RL::PluginContext*, void*) noexcept {
+    CallbackScope callback;
+    if (!callback.active) return;
     ScanLan();
     ScanQueued.store(false, std::memory_order_release);
 }
@@ -310,6 +334,8 @@ void QueueHostScan() noexcept {
 void __cdecl OnHostMessage(
     const D2RL::PluginContext*, D2RL::Network::ChannelHandle, D2RL::Network::PeerHandle peer,
     std::uint16_t messageId, const void* data, std::uint32_t size, void*) noexcept {
+    CallbackScope callback;
+    if (!callback.active) return;
     bool wants{};
     if (!InGame.load() || !ReadReady || RemoteClient.load()) return;
     if (messageId != Policy::PreferenceMessage || !peer || !Policy::DecodePreference(data, size, wants)) return;
@@ -380,6 +406,8 @@ void ConnectToHost() noexcept {
 }
 
 void __cdecl ClientTickOnUiThread(const D2RL::PluginContext*, void*) noexcept {
+    CallbackScope callback;
+    if (!callback.active) return;
     ClientTickQueued.store(false, std::memory_order_release);
     if (!InGame.load(std::memory_order_acquire)) return;
     ConnectToHost();
@@ -407,6 +435,8 @@ void QueueClientTick() noexcept {
 }
 
 void __cdecl OnConnectionState(const D2RL::PluginContext*, const D2RL::Network::ConnectionEvent* event, void*) noexcept {
+    CallbackScope callback;
+    if (!callback.active) return;
     if (!D2RL::Network::HasConnectionEventField(event, D2RL::Network::ConnectionEventRequiredSize)) return;
     switch (event->state) {
     case D2RL::Network::ConnectionState::Connected:
@@ -437,6 +467,8 @@ void __cdecl OnConnectionState(const D2RL::PluginContext*, const D2RL::Network::
 void __cdecl OnClientMessage(
     const D2RL::PluginContext*, D2RL::Network::ChannelHandle, std::uint16_t messageId, const void* data,
     std::uint32_t size, void*) noexcept {
+    CallbackScope callback;
+    if (!callback.active) return;
     if (!InGame.load() || messageId != Core::RemoteBuffsMessage || !RemoteClient.load(std::memory_order_acquire)) return;
     Core::RemoteBuffList buffs{};
     if (!Core::DecodeRemoteBuffs(data, size, buffs)) return;
@@ -463,6 +495,8 @@ void ResetClientSession() noexcept {
 }
 
 void __cdecl OnGameplayEvent(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent* event, void*) noexcept {
+    CallbackScope callback;
+    if (!callback.active) return;
     if (!D2RL::Lifecycle::HasGameplayEventField(event, D2RL::Lifecycle::GameplayEventRequiredSize)) return;
     switch (event->kind) {
     case D2RL::Lifecycle::GameplayEventKind::LocalPlayerReady:
@@ -635,6 +669,10 @@ void Initialize(const D2RL::PluginContext* context) noexcept {
         if (DedicatedServer || !Policy::VerifiedBuild(context->buildVersion)) return;
         HostEntries.reserve(MaxPeers);
         if (!RegisterChannel()) return;
+        {
+            std::lock_guard lock(CallbackMutex);
+            AcceptCallbacks = true;
+        }
         if (!RegisterLifecycle()) {
             LogLine(true, "Buff HUD: could not listen for game start; LAN timers unavailable.");
             Shutdown();
@@ -670,15 +708,21 @@ void Initialize(const D2RL::PluginContext* context) noexcept {
 }
 
 void Shutdown() noexcept {
+    {
+        std::lock_guard lock(CallbackMutex);
+        AcceptCallbacks = false;
+    }
     InGame.store(false);
     ReadReady.store(false);
     StopWorker();
+    {
+        std::unique_lock lock(CallbackMutex);
+        Drained.wait(lock, [] { return ActiveCallbacks == 0; });
+    }
     if (Lifecycle && Lifecycle->unregisterGameplayEventListener) {
         for (auto handle : GameplayListeners)
             if (handle) Lifecycle->unregisterGameplayEventListener(Context, handle);
     }
-    // No new scans can start. Drain a running one before releasing its services.
-    { std::lock_guard drain(ScanMutex); }
     for (auto& handle : Bindings) {
         if (handle && Network) Network->unwrapClientCommand(Context, handle);
         handle = {};

@@ -1,6 +1,6 @@
 # Compile the reviewed MIT source subset directly. The manifest supplies the stock MPQ.
 set(hud buffhud/src)
-add_library(pd2r-buffhud SHARED
+add_library(d2rl-buffhud SHARED
     ${hud}/plugin.cpp ${hud}/plugin.rc
     ${hud}/core/services.cpp ${hud}/core/hook_registry.cpp
     ${hud}/core/stat_list_post_bus.cpp ${hud}/core/stat_read_bus.cpp ${hud}/core/buff_display_bus.cpp
@@ -15,7 +15,7 @@ function(buffhud_options target)
     target_compile_features(${target} PRIVATE cxx_std_20)
     target_compile_definitions(${target} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endfunction()
-buffhud_options(pd2r-buffhud)
+buffhud_options(d2rl-buffhud)
 
 if(MODKIT_BUILD_TESTS)
     enable_testing()

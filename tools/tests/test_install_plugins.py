@@ -50,6 +50,11 @@ elif a[:3] == ["-m", "modkit", "build"]:
         raise RuntimeError("validator crashed")
 elif head.endswith("companions.py") and "install" in a:
     base_install()
+    if os.environ.get("HUD_OVERLAY"):
+        sys.path.insert(0, str(Path(head).parents[1]))
+        from release.companions import overlay
+        mod = Path(a[a.index("--game") + 1]) / "mods" / os.environ["FAKE_MOD"]
+        overlay(Path.cwd(), mod, prune=True)
     sys.exit(1 if fail == "companions" else 0)
 elif head.endswith("pd2_25d_install.py"):
     if "--unlink" in a:   # as the real one: MOD_DATA's image folder and files/data's
@@ -71,10 +76,14 @@ class KnownPlugins(unittest.TestCase):
         data = json.loads((root / "companions/manifest.json").read_text("utf-8"))
         hud = next(c for c in data["companions"] if c["repo"] == "Pyre-Flies/d2rl-buff-hud")
         self.assertEqual(hud["sha256"], "f6f65a0d257fb95e9feaf1f997503fb200332d40febe20aa347f9a9341f283ea")
-        self.assertEqual(hud["files"], {"d2rloader/plugins/d2rl-buffhud.mpq": "d2rloader/plugins/pd2r-buffhud.mpq"})
+        self.assertEqual(hud["files"], {"d2rloader/plugins/d2rl-buffhud.mpq": "d2rloader/plugins/d2rl-buffhud.mpq"})
         release = tomllib.loads((root / "release.toml").read_text("utf-8"))
-        self.assertEqual([p for p in release["stage"]["plugins"] if "buffhud" in p], ["pd2r-buffhud"])
-        self.assertIn("d2rloader/plugins/pd2r-buffhud.dll", str(release["packs"]))
+        self.assertEqual([p for p in release["stage"]["plugins"] if "buffhud" in p], ["d2rl-buffhud"])
+        packs = [group["name"] for group in release["packs"]["groups"] if "d2rloader/plugins/d2rl-buffhud.dll" in group["paths"]]
+        self.assertEqual(packs, ["plugins"])
+        src = root / "plugin/buffhud/src"
+        self.assertIn('.id = "buffhud"', (src / "plugin.cpp").read_text("utf-8"))
+        self.assertIn('"OriginalFilename", "d2rl-buffhud.dll"', (src / "plugin.rc").read_text("utf-8"))
         for name in ("Buff-HUD", "PD2R", "PluginSDK", "toolkit"):
             self.assertEqual(data["project_files"][f"plugin/buffhud/licenses/{name}.txt"], f"licenses/pd2r-buffhud/{name}.txt")
 
@@ -118,7 +127,7 @@ class InstallHarness(unittest.TestCase):
         shutil.copytree(TOOLS.parent / "plugin/buffhud/licenses", repo / "plugin/buffhud/licenses")
         release = repo / "plugin" / "build" / "Release"
         release.mkdir(parents=True)
-        for name in ("core-rules", "core-events", "core-ui", "aa-settings-host", "pd2r-buffhud"):
+        for name in ("core-rules", "core-events", "core-ui", "aa-settings-host", "d2rl-buffhud"):
             (release / f"{name}.dll").write_bytes(b"x")
         self.game = self.tmp / "game"
         self.game.mkdir()
@@ -209,7 +218,7 @@ class DroppedCompanionCleanup(InstallHarness):
     MOVED = ("plugins/Item Roll Ranges.dll", "plugins/d2rl-mercenary-drop-on-hire.dll", "plugins/BindAndSummon.dll",
              "plugins/someone-else.dll", "config/someone-else.toml", "config/mercenary-drop-on-hire.toml",
              "config/item-roll-ranges.toml", "config/celestialrayone.left-click-auras.toml")
-    KEPT = ("plugins/pd2r-buffhud.dll", "plugins/core-rules.dll", "plugins/aa-settings-host.dll", "plugins/pyre-lootfilter.dll",
+    KEPT = ("plugins/d2rl-buffhud.dll", "plugins/core-rules.dll", "plugins/aa-settings-host.dll", "plugins/pyre-lootfilter.dll",
             "plugins/bind-and-summon.dll", "config/d2rloader.toml", "config/pyre-lootfilter.toml",
             "config/bindandsummon.toml")  # still read by the retained Bind And Summon
 
@@ -233,17 +242,42 @@ class DroppedCompanionCleanup(InstallHarness):
             self.assertFalse((loader / rel).exists(), rel)
             self.assertEqual((self.tmp / "backup" / "d2rloader" / rel).read_text(encoding="utf-8"), rel)
 
-    def test_hud_replaces_both_stock_copies_even_with_keep_extras(self):
+    def check_hud_install(self, previous=None, *extra):
         mod = self.game / "mods" / MOD
-        for root in (self.game, mod):
-            plugins = root / "d2rloader/plugins"
-            plugins.mkdir(parents=True, exist_ok=True)
-            for ext in ("dll", "mpq"):
-                (plugins / f"d2rl-buffhud.{ext}").write_bytes(b"stock")
-        result = self.run_install("", "-KeepExtras")
+        dll = "d2rloader/plugins/d2rl-buffhud.dll"
+        mpq = "d2rloader/plugins/d2rl-buffhud.mpq"
+        if previous:
+            for root in (self.game, mod):
+                (root / dll).parent.mkdir(parents=True, exist_ok=True)
+                (root / dll).write_bytes(b"old dll")
+                (root / mpq).write_bytes(b"stock")
+            (mod / "d2rloader/plugins/pd2r-buffhud.dll").write_bytes(b"prior candidate")
+        record = mod / "d2rloader/companions-installed.json"
+        if previous == "tracked":
+            record.write_text(json.dumps([dll, mpq]), encoding="utf-8")
+        # Run the pin's real overlay/prune on a fake download in the test repo.
+        self.env["HUD_OVERLAY"] = "1"
+        cached = self.repo / "generated/companions" / mpq
+        cached.parent.mkdir(parents=True)
+        cached.write_bytes(b"stock")
+        result = self.run_install("", *extra)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(list(self.game.rglob("*buffhud.dll")), [mod / "d2rloader/plugins/pd2r-buffhud.dll"])
-        self.assertFalse(list(self.game.rglob("d2rl-buffhud.mpq")))
+        self.assertEqual(list(self.game.rglob("*buffhud.dll")), [mod / dll])
+        self.assertEqual(list(self.game.rglob("*buffhud.mpq")), [mod / mpq])
+        self.assertEqual((mod / dll).read_bytes(), b"x")
+        self.assertEqual((mod / mpq).read_bytes(), b"stock")
+        tracked = json.loads(record.read_text("utf-8"))
+        self.assertNotIn(dll, tracked)
+        self.assertIn(mpq, tracked)
+
+    def test_hud_fresh_install(self):
+        self.check_hud_install()
+
+    def test_hud_tracked_upgrade(self):
+        self.check_hud_install("tracked")
+
+    def test_hud_untracked_upgrade_keep_extras(self):
+        self.check_hud_install("untracked", "-KeepExtras")
 
     def test_keep_extras_moves_nothing(self):  # review point 1
         loader = self.lay(self.game / "mods" / MOD)

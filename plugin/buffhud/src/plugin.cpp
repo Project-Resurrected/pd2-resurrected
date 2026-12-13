@@ -22,7 +22,7 @@ static_assert(D2RL_PLUGIN_ABI_VERSION == 5,
 constexpr D2RL::PluginInfo Info{
     .infoSize = D2RL::PluginInfoSize,
     .abiVersion = D2RL_PLUGIN_ABI_VERSION,
-    .id = "pd2r-buffhud",
+    .id = "buffhud",
     .name = "PD2R Buff HUD",
     .version = "1.3.2-pd2r.1",
     .author = "MindH1ve / PD2R",

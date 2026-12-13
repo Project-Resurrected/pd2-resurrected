@@ -14,8 +14,8 @@ BEGIN
       VALUE "LegalCopyright", "Copyright (C) MindH1ve"
       VALUE "FileDescription", "D2RLoader configurable buff HUD and timer plugin"
       VALUE "FileVersion", "1.3.2-pd2r.1"
-      VALUE "InternalName", "pd2r-buffhud"
-      VALUE "OriginalFilename", "pd2r-buffhud.dll"
+      VALUE "InternalName", "buffhud"
+      VALUE "OriginalFilename", "d2rl-buffhud.dll"
       VALUE "ProductName", "PD2R Buff HUD"
       VALUE "ProductVersion", "1.3.2-pd2r.1"
     END
