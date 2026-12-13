@@ -1,7 +1,7 @@
 # Inventory hotkeys
 
 core-ui's `hotkeys` part gives the inventory, stash and Cube PD2's mouse binds (#1567).
-The table describes local play. For joined clients see [guest identify](#guest-identify-2130).
+The table describes local play. Guest shortcuts are covered below.
 
 | Action | Default | What it does |
 |---|---|---|
@@ -42,12 +42,19 @@ report mode 5 and the selected client item. The original click then supplies the
 and spends the source on the host, including removal of a lone scroll. No plugin debit or destroy runs.
 The use signature and the mode/source call pair each matched once in the 95032 image.
 
-LAN check with a host and one guest (pending). Give the guest an unidentified backpack item, a Cube
+The cursor mode also tracks mouse animation. On 95032 the cursor update (`0x14e1d0`) enters mode 1
+after five idle seconds. Mouse motion (`0x14fae0` → `0x14f380`) reverses the hand animation in mode 2.
+The cursor table sends mode 2 back to 0. These three modes require an empty SDK cursor and no active
+source for the shortcut. Mode 3 can carry an item. Modes 5 and 6 are targeting. All other modes
+keep their native action.
+
+LAN check with a host and one guest. Give the guest an unidentified backpack item, a Cube
 item and a stash control, plus an Almanac, a two-charge tome and a scroll. Click the Cube item and
 check the sweep and unchanged supplies. Stash the Almanac and repeat on two fresh targets. Expect one
 tome charge spent, then the scroll gone with one charge still in the tome. Try another unidentified
-item with only the last charge and check that it stays unidentified. Verify both inventories after
-rejoining, including the unchanged host and stash controls.
+item with only the last charge and check that it stays unidentified. Keep the inventory open between
+clicks. Retrieve the Almanac with Shift + right click and repeat the sweep with the stash open.
+Verify both inventories after rejoining, including the unchanged host and stash controls.
 
 ## Rebinding
 

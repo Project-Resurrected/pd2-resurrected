@@ -45,7 +45,10 @@ constexpr std::optional<Decision> CursorDecision(D2RL::Inventory::Result result,
 // A failed use must never become Shift+equip.
 template<class Native>
 Decision Use(const Source& source, Native& native) noexcept {
-	if (native.mode() != 0 || native.active()) return Decision::Continue;
+	// The mouse hand idles from 0 into 1. Movement reverses that animation
+	// through 2 back to 0. Mode 3 can carry an item, and 5/6 are targeting.
+	const int mode = native.mode();
+	if ((mode != 0 && mode != 1 && mode != 2) || native.active()) return Decision::Continue;
 	auto* unit = native.resolve(source);
 	if (!unit) return Decision::Consume;
 	// Inventory use gates on bit (keep + 1). Spell 18 keeps the Almanac and has no target.

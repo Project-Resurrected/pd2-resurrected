@@ -4,11 +4,11 @@
 using namespace hotkeys::guest_identify;
 struct Fake {
 	int unit {}, other {};
-	bool available = true, mismatch = false;
+	bool available = true, mismatch = false, armed = false;
 	int before {}, after = 5;
 	uint32_t mask {};
 	int mode() const { return mask ? after : before; }
-	int* active() { return mask ? (mismatch ? &other : &unit) : nullptr; }
+	int* active() { return mask ? (mismatch ? &other : &unit) : (armed ? &other : nullptr); }
 	int* resolve(const Source& source) { return source.code && available ? &unit : nullptr; }
 	void use(int* value, uint32_t bits) { if (value == &unit) mask = bits; }
 };
@@ -68,9 +68,17 @@ int main() {
 	fake = {};
 	fake.after = 0;
 	check(Use(source, fake) == Decision::Consume);
-	fake = {};
-	fake.before = 5;
-	check(Use(source, fake) == Decision::Continue && !fake.mask);
+	for (int mode : {-1, 3, 4, 5, 6, 7, 8, 9, 10}) {
+		fake = {};
+		fake.before = mode;
+		check(Use(source, fake) == Decision::Continue && !fake.mask);
+	}
+	for (int mode : {0, 1, 2, 5}) {
+		fake = {};
+		fake.before = mode;
+		fake.armed = true;
+		check(Use(source, fake) == Decision::Continue && !fake.mask);
+	}
 	fake = {};
 	fake.available = false;
 	check(Use(source, fake) == Decision::Consume && !fake.mask);
@@ -78,6 +86,29 @@ int main() {
 	add(Tome, 9, 5);
 	fake = {};
 	check(source.id == 8 && Use(source, fake) == Decision::Consume && fake.mask == 2);
+
+	// #2130: consecutive clicks without reopening inventory. The host updates
+	// the backpack between clicks and mouse movement reverses the hand animation.
+	source = {};
+	add(Tome, 5, 2);
+	add(Scroll, 7, 1);
+	fake = {};
+	check(source.code == Tome && Use(source, fake) == Decision::Continue && fake.mask == 1);
+	source = {};
+	add(Tome, 5, 1);
+	add(Scroll, 7, 1);
+	fake.mask = 0;
+	fake.before = 2;
+	check(source.code == Scroll && Use(source, fake) == Decision::Continue && fake.mask == 1);
+	source = {};
+	add(Tome, 5, 1);
+	fake.mask = 0;
+	check(Use(source, fake) == Decision::Consume && !fake.mask);
+	add(Almanac, 8, 1);  // retrieved from stash with the panels still open
+	check(Use(source, fake) == Decision::Consume && fake.mask == 2);
+	fake = {};
+	fake.before = 1;
+	check(Use(source, fake) == Decision::Consume && fake.mask == 2);
 	std::printf("Guest identify: %d failures\n", failures);
 	return failures != 0;
 }
