@@ -12,19 +12,21 @@ on a disposable Warlock.
 ## How it works
 
 - `skills.txt` Blood Boil: cast like Meteor (srvdo/cltdo 28) with the new missile `infernalmeteorcenter`. The impact is
-  one hit of the skill's fire damage, set to a quarter of Blood Boil's.
+  one hit of the skill's fire damage, set to a quarter of Blood Boil's. `srvmissileb`/`c` are `meteorexplode` and
+  `meteorfire`: srvhit 14 makes them at the landing. When they were a second centre (as on stock Meteor's row in this
+  data), that centre fell again about 2 s later as a second blast. Stock Meteor is unchanged.
 - On landing, core-rules (`plugin/core-rules/missile/infernal_descent.cpp`, a wrap of srvhit 14) calls the Raven
   creator (`SummonRavensAt` in `skill/raven.cpp`) at the impact point. This includes empty ground.
 - Tunable values: `calc3` = 3 imps per cast. `petmax` = 9 per player: the creator replaces the oldest only when a new
-  imp spawns. `Param5` = 3 attacks per imp. `calc4` = 150 frames: the imp is told to end 6 s after it appears, and D2R's
-  raven exit takes about 1-5 s more, so idle imps are gone about 8 s after landing.
+  imp spawns. `Param5` = 3 attacks per imp. `calc4` = 200 frames (8 s) of life.
 - The imps use `monstats.txt` `wildimp`: the Druid's raven row (Raven AI) drawn as `imp1`. Each imp hit deals
   `firemindam`/`firemaxdam` = 4 x the skill's fire damage (`aurastat1-2`). 3 imps x 3 attacks give up to 36 times
   the impact.
 - Lifetime and attack budget: the rule wraps monai row 107's (Raven) think. It counts each attack that the think
-  starts (mode A1). After the last attack, or at the end frame, it sets the imp's raven attack count to 0, and D2R's
-  raven think ends the imp the way it ends a raven with no attacks left. In game, D2R's own count never ran down for
-  these imps. The pet-end event that ends a Decoy does not end them either.
+  starts (mode A1). After the last attack, or at the end frame, D2R's `RemovePet` takes the imp off the owner's pet list
+  and kills it, as the cap replacement does. Two other ways to end an imp failed in game: D2R's raven attack count
+  never ran down for these imps, and a zeroed count let an idle imp linger 1-5 s longer. The pet-end event that ends a
+  Decoy does not end them either.
 
 ## Limitations
 

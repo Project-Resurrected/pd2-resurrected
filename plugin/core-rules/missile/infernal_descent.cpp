@@ -4,12 +4,13 @@
 // comes first. srvhit 14 (the meteor centre's landing) is wrapped: D2R's landing runs as before, then a centre whose Skill
 // column is Blood Boil summons. No free srvhit slot is left (61-70 are taken). The lifetime: monai row 107's (Raven)
 // think is wrapped. It counts each attack the think starts (mode A1 after it); at the last one's end, or at the end
-// frame, the imp's attack count (AI params +0x44) is set to 0, and D2R's raven think ends it as it ends a raven with
-// no attacks left (knowledge/engine-limits.md: an empty count kills on the next think). Seen in game: D2R's own count
-// never ran down for these imps, so the wrapper counts.
+// frame, the imp is taken off its owner's pet list and killed at once by D2R's RemovePet (0x4ffd30, as wolves.cpp and
+// the petmax replacement do). Seen in game: D2R's raven count never ran down for these imps, and a zeroed count let an
+// idle imp linger 1-5 s more, so the wrapper counts and removes.
 #include "shared.h"
 
 #include "../skill/registry.h"
+#include "../skill_functions.h"  // AiOwnerGetter
 #include "sig.h"
 
 auto SummonRavensAt(d2r::Game* game, d2r::Unit* caster, int32_t skillId, int32_t level, int32_t x, int32_t y,
@@ -20,13 +21,13 @@ namespace {
 constexpr int StockSlot = 14;          // srvhit 14: meteorcenter's landing
 constexpr int16_t SkillDescent = 380;  // Blood Boil's row, the prototype's Infernal Descent
 constexpr int RavenAiRow = 107;        // monai Raven
-constexpr int MonDataAi = 0x30;        // skill/common.h
 constexpr int32_t ModeAttack1 = 4;     // monmode A1
 
 using ThinkFn = void (*)(Game*, Unit*, uint8_t*) noexcept;
 
 MissileSrvHitFn g_stock = nullptr;
 ThinkFn g_ravenThink = nullptr;
+AiOwnerFn g_aiOwner = nullptr;
 std::atomic<uint32_t> g_casts {0}, g_expired {0}, g_spent {0};
 
 // shortcut: one game's imps in a fixed ring (solo prototype); an entry is matched by pointer and unit id, so a
@@ -40,11 +41,6 @@ struct Timed {
 Timed g_timed[64] {};
 uint32_t g_next = 0;
 int32_t g_lifetime = 0, g_attacks = 0;  // calc4 and Param5 of the landing being summoned (game thread)
-
-auto AiBlock(Unit* unit) noexcept -> uint8_t* {
-	uint8_t* data = At<uint8_t*>(unit, d2r::rva::UnitData);
-	return data != nullptr ? At<uint8_t*>(data, MonDataAi) : nullptr;
-}
 
 void OnImp(Game* game, Unit* pet) noexcept {
 	if (g_lifetime > 0) {
@@ -65,13 +61,13 @@ void RavenThink(Game* game, Unit* unit, uint8_t* tick) noexcept {
 	}
 	if (imp != nullptr) {
 		const bool timedOut = At<int32_t>(game, d2r::rva::GameFrame) >= imp->end;
-		if (timedOut || imp->attacksLeft <= 0) {  // a think runs once the last attack's animation is over
-			if (uint8_t* ai = AiBlock(unit); ai != nullptr) {
-				*reinterpret_cast<int32_t*>(ai + d2r::rva::AiControlParams) = 0;  // no attacks left
-			}
+		Unit* owner = g_aiOwner(unit);
+		if (owner != nullptr && (timedOut || imp->attacksLeft <= 0)) {  // a think runs once the last attack is over
 			++(timedOut ? g_expired : g_spent);
 			*imp = {};
-			imp = nullptr;
+			d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::rva::RemovePet)(
+			    game, owner, static_cast<int32_t>(At<uint32_t>(unit, d2r::rva::UnitIdField)), 1);
+			return;  // removed: no think for it
 		}
 	}
 	g_ravenThink(game, unit, tick);
@@ -122,11 +118,12 @@ auto InstallInfernalDescent(const D2RL::PluginContext* context, char* report, si
 	                  d2r::sig::MissileLevel.state == sigscan::State::Ok && d2r::sig::AiTable.state == sigscan::State::Ok;
 	// The AI table's think column is d2r::sig::AiTable (blade_sentinel.cpp); each stock pointer is set before its slot moves
 	const uint64_t thinkSlot = d2r::sig::AiTable.rva + static_cast<uint64_t>(RavenAiRow) * d2r::rva::AiRowSize;
+	g_aiOwner = AiOwnerGetter();
 	g_ravenThink = sigs ? *reinterpret_cast<ThinkFn const*>(context->exeBase + thinkSlot) : nullptr;
 	g_stock = sigs ? *reinterpret_cast<MissileSrvHitFn const*>(
 	                     context->exeBase + d2r::rva::MissileSrvHitTable + StockSlot * 8)
 	               : nullptr;
-	const bool ok = sigs && g_ravenThink != nullptr && g_stock != nullptr &&
+	const bool ok = sigs && g_aiOwner != nullptr && g_ravenThink != nullptr && g_stock != nullptr &&
 	                Swap(context, thinkSlot, &think, reinterpret_cast<uint64_t>(&RavenThink)) &&
 	                Swap(context, d2r::rva::MissileSrvHitTable + StockSlot * 8, &hit,
 	                     reinterpret_cast<uint64_t>(&SrvHitDescent));
