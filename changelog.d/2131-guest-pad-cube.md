@@ -1,0 +1,1 @@
+- TCP/IP guests can send stash stacks to the Cube with LB + RB + A, and RB + A merges its five.

@@ -29,7 +29,8 @@ inline void Dispatch(Container source, void* widget, uint64_t cell, void* item, 
 bool Resolve(uint64_t base) noexcept;
 void TryMove(void* widget, uint64_t cell, void* item, Container source) noexcept;
 // Only an attempted withdrawal. The UI must observe replication before proceeding.
-bool StartWithdrawal(void* widget, uint64_t cell, void* item, Container source) noexcept;
+// tabItems also takes a Gems, Materials or Runes class item (D2R's own withdrawal ignores that check).
+bool StartWithdrawal(void* widget, uint64_t cell, void* item, Container source, bool tabItems = false) noexcept;
 bool Selected(Container source, uint32_t& ownerId) noexcept;
 
 }  // namespace guest_stash

@@ -1,5 +1,5 @@
-// #2191. Native stock withdrawals always run. Only a mouse click can
-// confirm consolidation of an observed, already completed withdrawal.
+// #2191. Native stock withdrawals always run. Only a local mouse click or
+// pad RB+A (#2131) can confirm consolidation of an observed, completed withdrawal.
 #pragma once
 #include <D2RLPlugin/inventory.h>
 #include <array>
@@ -19,7 +19,7 @@ struct Click {
 	uint64_t serial, lock;
 	uint32_t slot, cls, bank, wanted;
 	constexpr bool Valid() const noexcept {
-		return serial && lock >= 2 && bank && bank <= 255 && wanted == (bank < Cap ? bank : Cap);
+		return serial && lock >= 2 && bank && bank <= 255 && wanted && wanted <= (bank < Cap ? bank : Cap);
 	}
 };
 struct Challenge {

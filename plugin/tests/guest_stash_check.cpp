@@ -72,7 +72,11 @@ bool Preflight() {
 	owner = &shared;
 	if (start() || StartWithdrawal(&table, Cell, &item, Container::SharedStash)) return false;
 	owner = &player;
-	return !moves && start() && moves == 1 && destination == 0;
+	tab = true;
+	if (start()) return false;  // a stack-tab class item only with tabItems
+	if (!StartWithdrawal(&table, Cell, &item, Container::PersonalStash, true) || moves != 1 || destination != 0) return false;
+	tab = false;
+	return start() && moves == 2 && destination == 0;
 }
 }  // namespace guest_stash
 

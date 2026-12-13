@@ -1,5 +1,5 @@
 // #2191. Share the verified lock channel's peer mapping and lifecycle.
-// The native command alone cannot distinguish mouse take-five from RB+A.
+// Mouse takes and pad RB+A (five) arm the same native command (#2131).
 namespace stock_impl {
 using namespace stock;
 #include "stock_native.inl"

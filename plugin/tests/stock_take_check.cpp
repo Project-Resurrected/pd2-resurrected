@@ -171,6 +171,22 @@ bool FourFree() {
 	return !plan.Build(old, full, 640, true, 4) && Delta(full, full, c, true, delta) && !Paid(c, 60, delta);
 }
 
+// #2131: pad RB+A arms five from a larger bank and merges them like a mouse take.
+static_assert(Click {1, 2, 7, 640, 60, 5}.Valid() && Click {1, 2, 7, 640, 3, 3}.Valid() &&
+              !Click {1, 2, 7, 640, 60, 0}.Valid() && !Click {1, 2, 7, 640, 3, 5}.Valid() &&
+              !Click {1, 2, 7, 640, 60, 51}.Valid());
+bool PadFive() {
+	constexpr Click c {30, 2, 7, 640, 60, 5};
+	Bag before;
+	before.Add({8, 640, 0, 0, 3});
+	auto after = before;
+	Arrivals ids;
+	Plan plan;
+	if (!Arrive(after, 9, 5) || !Delta(before, after, c, true, ids) || ids.count != 5 || !Paid(c, 55, ids) ||
+	    Paid(c, 60, ids) || !plan.Build(before, after, 640, false, 4) || plan.final[0] != 8) return false;
+	return !Arrive(after, 14, 1) || !Delta(before, after, c, true, ids);  // a sixth arrival is not this take
+}
+
 Bag sdkBag;
 int calls;
 bool refuse, badDetails, valid;
@@ -226,5 +242,5 @@ int main() {
 	return Regression(8, 9, 5) && Regression(9, 0x10, 5) && Regression(9, 0x15, 5) &&
 	       Regression(8, 0xe, 5) && Regression(0, 0x18, 5) && Regression(0xb, 0x3f, 50) &&
 	       Regression(0xa, 0xb, 50) && FourFree() && Conflicts() && Atomic() &&
-	       ReplicatedPrefix() && OfferChecks() ? 0 : 1;
+	       ReplicatedPrefix() && OfferChecks() && PadFive() ? 0 : 1;
 }

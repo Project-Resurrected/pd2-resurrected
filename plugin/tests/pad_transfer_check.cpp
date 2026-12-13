@@ -20,6 +20,68 @@ bool controller_split::RbAloneHeld() noexcept { return false; }
 void stash_tabs::CancelBaseStep() noexcept {}
 bool hotkeys::StashBindIsShiftRight() noexcept { return false; }
 bool hotkeys::CubeSplit(PlayerHandle, const Items::ItemInfo&, Items::Result*, bool) noexcept { return false; }
+namespace {
+hotkeys::binds::ConnectionId guest {};
+Items::ItemInfo sent {}, backpack[2] {};
+unsigned withdrawals {}, natives {}, backpackCount {};
+Threads::Callback ui {};
+void* uiToken {};
+}
+hotkeys::binds::ConnectionId hotkeys::binds::CurrentGuest() noexcept { return guest; }
+bool hotkeys::binds::Send(const Items::ItemInfo& item, ConnectionId expected) noexcept {
+	if (expected != guest) return false;
+	sent = item;
+	return true;
+}
+bool guest_stash::StartWithdrawal(void*, uint64_t, void*, Container from, bool tabItems) noexcept {
+	++withdrawals;
+	return from == C::SharedStash && tabItems;
+}
+
+constexpr bool ArrivalCases() {
+	using namespace pad_binds::stage;
+	Bag a, b;
+	a.Add({3, 640, 0, 0, 3});
+	b = a;
+	if (Arrival(a, b, 640) != Wait) return false;
+	b.Add({11, 640, 1, 0, 50});
+	auto two = b, merged = a;
+	two.Add({12, 640, 2, 0, 1});
+	merged.cells[0].quantity = 53;
+	return Arrival(a, b, 640) == 1 && Arrival(a, two, 640) == Reject && Arrival(a, b, 641) == Reject &&
+	       Arrival(a, merged, 640) == Reject && Arrival(b, a, 640) == Reject;
+}
+static_assert(ArrivalCases());
+
+// #2131: a joined client withdraws natively, then sends only the one new backpack stack to the Cube.
+int Guest() {
+	using namespace pad_binds;
+	guest = {1, 9};
+	source = {.code = 42, .classId = 640, .runtimeId = 7, .container = C::SharedStash, .quantity = 250};
+	const ItemInteractionEvent event {.player = 21, .item = 17, .action = Action::Activate,
+	    .inputSource = InputSource::Controller, .container = C::SharedStash};
+	const auto before = scheduled;
+	if (OnActivate(nullptr, &event, nullptr) != Decision::Consume || scheduled != before) return 20;  // no grid hook: stays inert
+	g_grid = [](void*, uint64_t) noexcept { ++natives; };
+	if (OnActivate(nullptr, &event, nullptr) != Decision::Continue || g_chord.runtimeId != 7 || scheduled != before) return 21;
+	alignas(8) static uint8_t unit[16] {};
+	unit[8] = 7;
+	static void* table[0x100 / sizeof(void*)] {};
+	table[SlotItemAt / sizeof(void*)] = reinterpret_cast<void*>(+[](void*, uint64_t*) noexcept -> void* { return unit; });
+	void* widget = table;
+	backpack[0] = {.classId = 640, .runtimeId = 3, .container = C::Inventory, .quantity = 3};
+	backpackCount = 1;
+	OnGrid(&widget, 0x600000001);
+	if (natives || withdrawals != 1 || !ui || g_chord.runtimeId) return 22;
+	ui(nullptr, uiToken);  // nothing arrived yet
+	if (sent.runtimeId || !g_stage.deadline) return 23;
+	backpack[1] = {.classId = 640, .runtimeId = 11, .container = C::Inventory, .x = 1, .quantity = 50};
+	backpackCount = 2;
+	ui(nullptr, uiToken);
+	if (sent.runtimeId != 11 || sent.quantity != 50 || g_stage.deadline) return 24;
+	OnGrid(&widget, 0x600000001);  // a later plain A is D2R's
+	return natives == 1 && withdrawals == 1 ? 0 : 25;
+}
 
 int main() {
 	using namespace pad_binds;
@@ -55,7 +117,17 @@ int main() {
 		visit(ctx, &source, user);
 		return Inventory::Result::Success;
 	};
+	inventory.getLocalPlayer = [](const PluginContext*, PlayerHandle* out) noexcept {
+		*out = 21;
+		return Inventory::Result::Success;
+	};
+	inventory.getCursorItem = [](const PluginContext*, PlayerHandle, ItemHandle*) noexcept { return Inventory::Result::NotFound; };
 	g_inventory = &inventory;
+	threads.runOnUiThread = [](const PluginContext*, Threads::Callback fn, void* token) noexcept {
+		ui = fn;
+		uiToken = token;
+		return Threads::Result::Success;
+	};
 	const ItemInteractionEvent event {.player = 21, .item = 17, .action = Action::Activate,
 	    .inputSource = InputSource::Controller, .container = C::PersonalStash};
 	auto activate = [&] { return OnActivate(nullptr, &event, nullptr) == Decision::Consume; };
@@ -74,5 +146,11 @@ int main() {
 	busy = false;
 	if (!activate() || scheduled != 4) return 7;
 	callback(nullptr, queued);
-	return lookups == 2 && moves == 2 ? 0 : 8;
+	if (lookups != 2 || moves != 2) return 8;
+	inventory.forEachInventoryItem = [](const PluginContext* ctx, PlayerHandle, const Inventory::ItemFilter*,
+	                                    Inventory::ItemCallback visit, void* user) noexcept {
+		for (unsigned i = 0; i < backpackCount; ++i) visit(ctx, &backpack[i], user);
+		return Inventory::Result::Success;
+	};
+	return Guest();
 }

@@ -110,11 +110,11 @@ bool Selected(Container source, uint32_t& ownerId) noexcept {
 	return true;
 }
 
-bool StartWithdrawal(void* widget, uint64_t cell, void* item, Container source) noexcept {
+bool StartWithdrawal(void* widget, uint64_t cell, void* item, Container source, bool tabItems) noexcept {
 	void* owner = CheckedOwner(widget, cell, item);
 	uint64_t local = 0;
 	if (!owner || !grid.fits || SelectedOwner(source) != owner ||
-	    grid.special(item) || !grid.withdraw(item) || !grid.fits(3, item, &local)) return false;
+	    (!tabItems && grid.special(item)) || !grid.withdraw(item) || !grid.fits(3, item, &local)) return false;
 	grid.move(widget, &cell, 0);
 	return true;
 }
