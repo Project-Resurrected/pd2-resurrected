@@ -9,7 +9,10 @@ core-ui's `hotkeys` part gives the inventory, stash and Cube PD2's mouse binds (
 | `cube` | Ctrl + Shift + right click | Moves the item to the Cube (back from the Cube), even with the Cube closed and any other panel open. A stash stack past its max stack (50; stash tabs hold 255) sends 50 and the rest stays home (#2899): one SDK transaction when the SDK reads the count, else (map currency, boss parts: #1628) 50 made in the Cube and the source cut natively, each read back and undone on failure |
 | `identify` | Shift + left click | With a Horadric Almanac in the inventory, identifies the clicked item plus all unidentified inventory and Cube items. A Tome of Identify (one charge, never its last) or Scroll of Identify identifies only the clicked item |
 
-A move that has no room leaves the item where it was. The stash move still needs the stash panel open (no remote stash). Every action plays its game sound: the item drop sound for drop and moves, the identify cursor sound for identify. Shift + left click on an identified item is still D2R's own equip. Host and single player only.
+A full destination leaves the item in place. Stash moves require an open stash panel.
+Local moves and drops play the item drop sound. Local identification plays the identify cursor sound.
+Shift + left click on an identified item still equips it. The sections below describe which shortcuts
+TCP/IP guests can use with the default bindings (#2130).
 
 ## Stack split
 
