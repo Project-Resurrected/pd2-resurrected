@@ -1,4 +1,4 @@
-"""pd2_objects_hd on synthetic data (no PD2 or D2R data)."""
+"""pd2_objects_hd on synthetic data and the shipped portal bindings."""
 import json
 import sys
 import tempfile
@@ -27,6 +27,28 @@ def run(rule: str, merged: str) -> Path:
 
 
 class ObjectHdTests(unittest.TestCase):
+    def test_portal_effects_match_merge_rules(self):
+        root = Path(__file__).resolve().parents[2]
+        rules = H.read_lines(root / "merge/objects-hd.tsv")
+        objects = root / "files/data/hd/objects/vfx_only"
+        effects = set()
+        for name in ("xactportal_green", "xactportal_purple", "xactportal_grey", "xactportal_ghostly",
+                     "xactdarkportal_grey", "zharportal_blue", "xactportal_red", "zharportal_red"):
+            with self.subTest(name=name):
+                doc = json.loads((objects / f"{name}.json").read_bytes())
+                path, = [p["path"] for p in doc["dependencies"]["particles"]]
+                self.assertEqual([path], [c["filename"] for e in doc["entities"] for c in e["components"]
+                                          if c["type"] == "VfxDefinitionComponent"])
+                if name.endswith("_red"):
+                    self.assertEqual(rules[name], ("portal_permanent", ""))
+                    self.assertEqual(Path(path).name, "vfx_town_portal_NewStuff_NewRed.particles")
+                    self.assertFalse((root / "files" / path).exists())
+                else:
+                    self.assertEqual(rules[name], ("portal_permanent", path))
+                    self.assertNotIn(path, effects)
+                    effects.add(path)
+                    self.assertTrue((root / "files" / path).is_file())
+
     def test_new_object_copies_like(self):
         hd = run("# class\tlike\nxactdarkportal_grey\tportal_permanent\n",
                  D2R_OBJECTS + "xactdarkportal_grey\txactdarkportal_grey\r\n")

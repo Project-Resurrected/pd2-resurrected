@@ -1,14 +1,14 @@
 # class	like	[particles]: the D2R objects.json key whose HD json a PD2 object copies; tools/pd2_objects_hd.py
-# PD2's cross-act portals draw D2R's red permanent portal until their own art is ported (#431)
+# Keep the permanent portal model. Only the red variants use its default effect (#1715).
 xactportal_red	portal_permanent
-xactportal_ghostly	portal_permanent
+xactportal_ghostly	portal_permanent	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_xactportal_ghostly.particles
 # PD2 draws xactportal_gold gold (#461): it takes the gold effect of D2R's Chronicle town portal
 xactportal_gold	portal_permanent	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal_chronicle.particles
-xactportal_grey	portal_permanent
-xactportal_green	portal_permanent
-xactportal_purple	portal_permanent
-xactdarkportal_grey	portal_permanent
-zharportal_blue	portal_permanent
+xactportal_grey	portal_permanent	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_xactportal_grey.particles
+xactportal_green	portal_permanent	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_xactportal_green.particles
+xactportal_purple	portal_permanent	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_xactportal_purple.particles
+xactdarkportal_grey	portal_permanent	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_xactdarkportal_grey.particles
+zharportal_blue	portal_permanent	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_zharportal_blue.particles
 zharportal_red	portal_permanent
 # ZharTomeObject keeps D2R's tome token (TT): it draws the Arcane Sanctuary's tower tome
 ZharTomeObject	tower_tome
