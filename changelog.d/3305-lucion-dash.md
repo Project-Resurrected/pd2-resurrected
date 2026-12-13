@@ -1,0 +1,1 @@
+- Lucion now starts his dash correctly after you leave a game mid-dash and rejoin.
