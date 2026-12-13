@@ -1,0 +1,1 @@
+- TCP/IP guests can Shift + left click to identify items in their backpack or Cube.

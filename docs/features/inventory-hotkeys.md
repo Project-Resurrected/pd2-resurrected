@@ -1,6 +1,7 @@
 # Inventory hotkeys
 
-core-ui's `hotkeys` part gives the inventory, stash and Cube PD2's mouse binds (#1567):
+core-ui's `hotkeys` part gives the inventory, stash and Cube PD2's mouse binds (#1567).
+The table describes local play. For joined clients see [guest identify](#guest-identify-2130).
 
 | Action | Default | What it does |
 |---|---|---|
@@ -26,6 +27,28 @@ The move back home took over the client's cursor, so the rest was held but not d
 own count sends it again, as `ResendCursor` does for the stash ([stash-affinity](stash-affinity.md)); the `split:` line ends
 with `(resent 0)` after a shared-page split, `(resent 2)` elsewhere.
 
+## Guest identify (#2130)
+
+With an empty cursor, Shift + left click an unidentified item in your backpack or Cube.
+Keep the source in your backpack. A Horadric Almanac identifies the backpack and Cube together.
+Otherwise the shortcut uses a Tome of Identify with at least two charges, then a loose scroll.
+It skips the last tome charge. Stash targets, custom pages and other binds are outside this guest shortcut.
+The Almanac's host spell only sweeps the backpack and Cube. An identified item keeps its normal click.
+
+On build 95032 (Loader 1.4.0), the grid's left-click slot calls `ActivateInventoryGridWidget`.
+Its item listener runs before the original grid action. The guest calls native inventory use once
+and consumes the Almanac click. For a tome or scroll it returns Continue only after the grid's getters
+report mode 5 and the selected client item. The original click then supplies the target. D2R checks
+and spends the source on the host, including removal of a lone scroll. No plugin debit or destroy runs.
+The use signature and the mode/source call pair each matched once in the 95032 image.
+
+LAN check with a host and one guest (pending). Give the guest an unidentified backpack item, a Cube
+item and a stash control, plus an Almanac, a two-charge tome and a scroll. Click the Cube item and
+check the sweep and unchanged supplies. Stash the Almanac and repeat on two fresh targets. Expect one
+tome charge spent, then the scroll gone with one charge still in the tome. Try another unidentified
+item with only the last charge and check that it stays unidentified. Verify both inventories after
+rejoining, including the unchanged host and stash controls.
+
 ## Rebinding
 
 `<game>\mods\<mod>\d2rloader\config\core-ui-hotkeys.toml` is written on first run. Each line is `action = "modifiers+button"`
@@ -36,7 +59,7 @@ entry: the SDK input service binds keys, not mouse chords.
 ## How
 
 Left clicks arrive as the SDK's item interaction event. D2R sends none for a right click, so the grid widget's right-click
-handler (93847 `0x2c3310`) is hooked by signature; every other right click goes to D2R unchanged. Moves and identify are SDK
+handler (93847 `0x2c3310`) is hooked by signature; every other right click goes to D2R unchanged. Local moves and identify are SDK
 item transactions (`executeExistingItemTransaction`) on the game thread. The SDK reaches no Gems, Materials or Runes tab, so a stash move of an inventory item those tabs take runs D2R's own Ctrl + click deposit on the UI thread, both found by signature: the gate 93847 `0x15a0b0` (stash open, the item's class in the tabs' table) and the grid's deposit `0x2aaaa0` (sends the tab deposit 0x63), as the grid's left click `0x2c7540` calls them (#1774). A drop blanks D2R's panel-open table around the call so the game takes its inventory-only drop path. Identify sources are Almanac `rid`, tome `ibk` (never its last charge: the SDK cannot set a stack to 0, so D2R's own right-click use spends that one) and scroll `isc`: the first one in the inventory is used.
 
 ## Regression check (#2123)
