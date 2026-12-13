@@ -15,6 +15,7 @@
 // map currency and bossing items to their reserved shared page (stash affinity).
 // shortcut: identify never spends a tome's last charge (SDK limit); other items go to the personal stash (no tab pick).
 #include "hotkeys.h"
+#include "binds/transfer.h"
 #include "part_registry.h"
 #include "almanac_identify.h"
 #include "hotkey_gate.h"
@@ -185,8 +186,8 @@ auto FindItem(const D2RL::PluginContext*, const items::ItemInfo* item, void* use
 
 auto Look(D2RL::PlayerHandle player, uint32_t mask, Find* find) noexcept -> bool {
 	const D2RL::Inventory::ItemFilter filter {.structSize = D2RL::Inventory::ItemFilterSize, .containerMask = mask};
-	g_inventory->forEachInventoryItem(g_context, player, &filter, FindItem, find);
-	return find->found != D2RL::InvalidItemHandle;
+	return g_inventory->forEachInventoryItem(g_context, player, &filter, FindItem, find) == D2RL::Inventory::Result::Success &&
+	       find->found != D2RL::InvalidItemHandle;
 }
 
 // D2R's client sound player (93847 0x1a0780: sound id, unit or null, 0, 0, 0): null unit is a UI sound, as the grid's own item
@@ -263,11 +264,21 @@ auto CubeSplit(D2RL::PlayerHandle player, const items::ItemInfo& item, items::Re
 
 namespace {
 
-void Run(const Job& job) noexcept {
+void Run(const Job& job, const binds::Request* guest = nullptr) noexcept {
 	Find find {job.code, job.runtimeId};
 	if (!Look(job.player, items::ContainerBit(job.container), &find)) {
-		plog::Info("hotkeys: %s failed: item not found", ActName[static_cast<int>(job.act)]);
+		if (!guest) plog::Info("hotkeys: %s failed: item not found", ActName[static_cast<int>(job.act)]);
 		return;
+	}
+	if (guest) {
+		// The host's panel and guest's selected tab cannot prove access to stored items.
+		D2RL::ItemHandle held {};
+		Find box {binds::Box, 0, 0};
+		if (!binds::Matches(*guest, find.info) ||
+		    g_inventory->getCursorItem(g_context, job.player, &held) != D2RL::Inventory::Result::NotFound ||
+		    !Look(job.player, items::ContainerBit(items::ItemContainer::Inventory), &box) ||
+		    box.info.container != items::ItemContainer::Inventory ||
+		    (job.container == items::ItemContainer::Inventory && !inventory_lock::GuestRowAllowed(job.player, find.info.y))) return;
 	}
 	items::ExistingItemOperation ops[2] {};
 	uint32_t count = 1;
@@ -313,7 +324,7 @@ void Run(const Job& job) noexcept {
 		if (job.act == Act::Cube && find.info.code == items::MakeItemCode('b', 'o', 'x', ' ')) return;  // the Horadric Cube never goes into itself
 		const items::ItemContainer from = job.container;
 		// the padlock (#1727) also keeps charm-row items put: this move never reaches the hooked message dispatch
-		if (from == items::ItemContainer::Inventory && find.info.y >= d2r::CharmFirstRow && inventory_lock::IsLocked()) {
+		if (!guest && from == items::ItemContainer::Inventory && find.info.y >= d2r::CharmFirstRow && inventory_lock::IsLocked()) {
 			plog::Info("hotkeys: %s refused: inventory lock, charm row %d", ActName[static_cast<int>(job.act)], find.info.y + 1);
 			return;
 		}
@@ -381,10 +392,11 @@ constexpr uint32_t Ours = items::ContainerBit(items::ItemContainer::Inventory) |
                           items::ContainerBit(items::ItemContainer::CustomPage);
 
 // UI thread. True when the action was queued or deliberately swallowed (the caller then drops D2R's own click).
-auto Queue(Act act, D2RL::PlayerHandle player, const items::ItemInfo& info, int sound) noexcept -> bool {
+auto Queue(Act act, D2RL::PlayerHandle player, const items::ItemInfo& info, int sound, bool quick = false) noexcept -> bool {
 	// Equipment, belt and the like are not ours: let D2R act
 	if ((items::ContainerBit(info.container) & Ours) == 0) return false;
 	if (act == Act::Identify && (info.stateFlags & items::ItemStateIdentified) != 0) return false;  // nothing to identify: D2R's own Shift + left click equips
+	if (!quick && SendGuestTransfer(act, info)) return true;
 	if (g_busy.exchange(true)) return true;
 	g_job = {act, player, info.code, info.runtimeId, info.container, sound};
 	if (g_threads->runOnGameThread(g_context, GameThreadJob, nullptr) != D2RL::Threads::Result::Success) {
@@ -433,7 +445,7 @@ auto __cdecl OnActivate(const D2RL::PluginContext*, const D2RL::ItemInteractions
 	// once the host transport accepts it. Other tabs and all explicit binds keep their existing path.
 	if (quick && stash_affinity::SendGuestDeposit(info.runtimeId, info.code, info.x, info.y)) return Decision::Consume;
 	if (g_inventory->getLocalPlayer(g_context, &player) != D2RL::Inventory::Result::Success) return Decision::Continue;
-	if (!Queue(static_cast<Act>(act), player, info, quick ? ClickedItemSound(event, info.runtimeId) : SoundIdentify)) return Decision::Continue;
+	if (!Queue(static_cast<Act>(act), player, info, quick ? ClickedItemSound(event, info.runtimeId) : SoundIdentify, quick)) return Decision::Continue;
 	return Decision::Consume;
 }
 
@@ -613,6 +625,17 @@ bool InstallCubeMessage(const D2RL::PluginContext* context) noexcept {
 
 }  // namespace
 
+void binds::Execute(D2RL::PlayerHandle player, const binds::Request& request) noexcept {
+	if (binds::Valid(request)) Run({Act::Cube, player, request.code, request.id, request.from, 0}, &request);
+}
+
+auto SendGuestTransfer(Act act, const items::ItemInfo& item) noexcept -> bool {
+	if (act == Act::Cube) return binds::Send(item);
+	return act == Act::Stash && item.container == items::ItemContainer::Inventory &&
+	       pd2::affinity::HomeOf(item.code).category != pd2::affinity::Category::None &&
+	       stash_affinity::SendGuestDeposit(item.runtimeId, item.code, item.x, item.y);
+}
+
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
 	g_context = context;
 	const D2RL::ItemInteractionService* interactions = nullptr;
@@ -643,6 +666,7 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 		std::snprintf(report, size, "FAILED (no item interaction listener)");
 		return;
 	}
+	if (!binds::Install(context, g_threads)) plog::Warn("hotkeys: guest Cube transfers unavailable");
 	uint64_t key = 0, rightRva = 0;
 	constexpr const char* RightSignature = "48 89 54 24 10 53 48 83 ec 20 48 8b d9 e8 ?? ?? ?? ?? 84 c0 74 5c 48 8b 03 48 8d 54 24 38 48 8b cb";
 	if (sigscan::ScanUnique(context->exeBase, RightSignature, 0, &rightRva) == 1) g_rightTarget = reinterpret_cast<void*>(context->exeBase + rightRva);
