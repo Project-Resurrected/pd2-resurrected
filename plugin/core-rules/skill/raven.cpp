@@ -109,7 +109,8 @@ auto RavenSummon(Game* game, d2r::SummonParams* params) noexcept -> Unit* {
 		params->y = cast->y + at.y;
 	}
 	Unit* pet = g_ravenSummon(game, params);
-	uint8_t* data = pet != nullptr && cast != nullptr ? At<uint8_t*>(pet, d2r::rva::UnitData) : nullptr;
+	// Infernal Descent's imps (onPet set) run the Imp AI, whose params are not a raven's hit count
+	uint8_t* data = pet != nullptr && cast != nullptr && cast->onPet == nullptr ? At<uint8_t*>(pet, d2r::rva::UnitData) : nullptr;
 	uint8_t* ai = data != nullptr ? At<uint8_t*>(data, MonDataAi) : nullptr;
 	if (ai != nullptr) {
 		*reinterpret_cast<int32_t*>(ai + d2r::rva::AiControlParams) = cast->hits;
