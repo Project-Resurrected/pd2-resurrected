@@ -7,7 +7,7 @@
 #include <D2RLPlugin/api.h>
 
 // Queues `cmd` on the game thread; false (and why, in `why`) when it cannot be queued
-// The first live game (the local player's, single player), or null. Shared with test_item.cpp.
+// The first live game (the local player's, single player), or null.
 auto FirstGame() noexcept -> d2r::Game*;
 // `corrupt` / `desecrate` (test_item.cpp): hops UI thread -> game thread, acts on the cursor item or inventory (0,0).
 auto QueueItemCommand(const D2RL::PluginContext* context, pd2::test_cmd::Cmd::Kind kind, char* why, size_t whySize) noexcept -> bool;

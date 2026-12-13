@@ -1,6 +1,6 @@
 // Game-check aids: `core-events corrupt` and `core-events desecrate` act on the cursor item, else the inventory item at
-// cell (0,0), so a check needs no cube or altar-panel clicks (#1369). Both call the code the cube and the altar call
-// (CorruptFreshItem, Desecrate): no second copy of the rolls. The SDK names the local player on the UI thread only and
+// cell (0,0), so a check needs no cube or altar-panel clicks (#1369). CorruptFreshItem rolls directly, unlike the
+// cube's two recipe rows. Desecrate uses the altar roll. The SDK names the local player on the UI thread only and
 // the rolls write the item, so the command hops UI thread -> game thread (item reads and editNativeItem).
 // shortcut: single player only (the local player), like test_kill.cpp.
 #include "corruption_roll.h"
@@ -28,11 +28,12 @@ const D2RL::InventoryService* g_inventory = nullptr;
 const D2RL::ItemService* g_items = nullptr;
 const D2RL::ThreadService* g_threads = nullptr;
 
-struct Job {
+struct Pending {
 	Kind kind;
-	Game* game;
-	Unit* player;
+	D2RL::PlayerHandle handle;
+	uint32_t playerId;
 };
+Pending g_pending {};
 
 auto FindCellZero(const D2RL::PluginContext*, const items::ItemInfo* item, void* user) noexcept -> inv::IterationAction {
 	if (item->x == 0 && item->y == 0) {
@@ -45,10 +46,18 @@ auto FindCellZero(const D2RL::PluginContext*, const items::ItemInfo* item, void*
 // Game thread: on the native item
 void Act(const D2RL::PluginContext*, void* native, void* user) noexcept {
 	using namespace d2r::rva;
-	const auto* job = static_cast<const Job*>(user);
+	const auto* job = static_cast<const Pending*>(user);
 	auto* item = static_cast<Unit*>(native);
+	// SendItem checks the player's server client and its back-pointer (InvMode.cpp:313).
+	// The SDK supplies the native item only. Resolve the UI player's id in that item's game.
+	Game* game = At<Game*>(item, UnitGame);
+	Unit* player = game != nullptr ? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 0, job->playerId) : nullptr;
+	if (player == nullptr) {
+		plog::Info("test aid: item command: no server player for this item");
+		return;
+	}
 	if (job->kind == Kind::Corrupt) {
-		const bool done = CorruptFreshItem(job->game, item);
+		const bool done = CorruptFreshItem(game, item);
 		plog::Info("test aid: corrupt: item %d %s", At<int32_t>(item, UnitClassId),
 		           done ? "corrupted (the normal roll)" : "NOT corrupted (already corrupted, or no row matches)");
 		if (!done) {
@@ -57,9 +66,9 @@ void Act(const D2RL::PluginContext*, void* native, void* user) noexcept {
 	} else {
 		// Desecrate wants Lucion dead (stage 8) and sets 9 itself; a repeat attempt on the same game needs 8 again
 		const uint32_t key = LucionStageKey;
-		*d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(GameCounter)(reinterpret_cast<uint8_t*>(job->game) + GameCounters,
+		*d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(GameCounter)(reinterpret_cast<uint8_t*>(game) + GameCounters,
 		                                                                   const_cast<uint32_t*>(&key)) = LucionDeadStage;
-		const DesecrateResult result = Desecrate(job->game, job->player, item);
+		const DesecrateResult result = Desecrate(game, player, item);
 		plog::Info("test aid: desecrate: item %d %s", At<int32_t>(item, UnitClassId),
 		           result == DesecrateResult::Desecrated ? "desecrated" : result == DesecrateResult::Failed ? "roll failed (no brick here)"
 		                                                                                                    : "refused, see the line above");
@@ -67,26 +76,12 @@ void Act(const D2RL::PluginContext*, void* native, void* user) noexcept {
 	}
 	// As Desecrate does for its success: refresh the item on the client
 	d2r::Engine<void (*)(Game*, Unit*, Unit*, uint32_t, uint32_t, int32_t, uint8_t, uint8_t, uint32_t) noexcept>(SendItem)(
-		job->game, job->player, item, 1, 0, At<int32_t>(item, UnitMode), d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemPage)(item),
+		game, player, item, 1, 0, At<int32_t>(item, UnitMode), d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemPage)(item),
 		d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemStorePage)(item), d2r::Engine<uint32_t (*)(Unit*) noexcept>(UnitPackedXY)(item));
 }
 
-// Game thread: `user` is the Kind and the local player handle was captured on the UI thread (see UiStep)
-struct Pending {
-	Kind kind;
-	D2RL::PlayerHandle handle;
-};
-Pending g_pending {};
-
 void GameStep(const D2RL::PluginContext*, void*) noexcept {
-	using namespace d2r::rva;
-	const Pending pending = g_pending;
-	Game* game = FirstGame();
-	Unit* player = d2r::Engine<Unit* (*)(uint32_t) noexcept>(ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
-	if (game == nullptr || player == nullptr) {
-		plog::Info("test aid: item command: no game or player");
-		return;
-	}
+	Pending pending = g_pending;
 	D2RL::ItemHandle item = D2RL::InvalidItemHandle;
 	if (g_inventory->getCursorItem(g_context, pending.handle, &item) != inv::Result::Success) {
 		item = D2RL::InvalidItemHandle;
@@ -99,8 +94,7 @@ void GameStep(const D2RL::PluginContext*, void*) noexcept {
 		plog::Info("test aid: %s: no item on the cursor and none at inventory (0,0)", pending.kind == Kind::Corrupt ? "corrupt" : "desecrate");
 		return;
 	}
-	Job job {pending.kind, game, player};
-	const items::Result edited = g_items->editNativeItem(g_context, item, Act, &job);
+	const items::Result edited = g_items->editNativeItem(g_context, item, Act, &pending);
 	if (edited != items::Result::Success) {
 		plog::Info("test aid: the item could not be read (%u)", static_cast<uint32_t>(edited));
 	}
@@ -108,12 +102,14 @@ void GameStep(const D2RL::PluginContext*, void*) noexcept {
 
 // UI thread: the SDK names the local player here
 void UiStep(const D2RL::PluginContext*, void* user) noexcept {
+	using namespace d2r::rva;
+	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
-	if (g_inventory->getLocalPlayer(g_context, &player) != inv::Result::Success) {
+	if (local == nullptr || g_inventory->getLocalPlayer(g_context, &player) != inv::Result::Success) {
 		plog::Info("test aid: item command: no local player");
 		return;
 	}
-	g_pending = {static_cast<Kind>(reinterpret_cast<uintptr_t>(user)), player};
+	g_pending = {static_cast<Kind>(reinterpret_cast<uintptr_t>(user)), player, At<uint32_t>(local, UnitIdField)};
 	if (g_threads->runOnGameThread(g_context, GameStep, nullptr) != D2RL::Threads::Result::Success) {
 		plog::Info("test aid: item command: could not queue it on the game thread");
 	}
