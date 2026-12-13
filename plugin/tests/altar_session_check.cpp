@@ -27,32 +27,42 @@ int main() {
 	    grant.Take(7, now.connections[0], 2, 42)) return 6;
 	if (!grant.Take(7, 1, 2, 42) || grant.Take(7, 1, 2, 42)) return 7;
 
+	// The same unit has distinct client and server handles, even on a listen host.
+	using D2RL::Items::ItemInfo;
+	const ItemInfo client {.handle = 101, .runtimeId = 9};
+	const ItemInfo server {.handle = 202, .runtimeId = 9};
+	const ItemInfo replacement {.handle = 303, .runtimeId = 10};
+	const auto selected = SlotId(client);
 	int moves = 0, rolls = 0;
-	auto move = [&] { return ++moves == 2; };
-	auto roll = [&] { ++rolls; };
-	if (ConfirmItem(123, 456, move, roll) || moves || rolls) return 8;
-	if (ConfirmItem(123, 123, move, roll) || rolls) return 9;
-	if (!ConfirmItem(123, 123, move, roll) || rolls != 1) return 10;
+	auto move = [&](auto handle) { return handle == server.handle && ++moves == 2; };
+	auto roll = [&](auto handle) { if (handle == server.handle) ++rolls; };
+	if (ConfirmItem(selected, replacement, move, roll) || moves || rolls) return 8;
+	if (ConfirmItem(selected, server, move, roll) || rolls) return 9;
+	if (!ConfirmItem(selected, server, move, roll) || rolls != 1) return 10;
 	// Both SP and a connected listen host can queue the local return. A busy
 	// queue must never redirect an item to the network.
 	using Result = D2RL::Threads::Result;
 	if (Remote(Result::Success) || Remote(Result::Busy) || Remote(Result::OwnerInactive) ||
 	    !Remote(Result::Unavailable)) return 11;
 	for (auto result : {Result::Success, Result::Unavailable}) {
-		int item = 123, transfers = 0;
+		ItemInfo item = server;
+		int transfers = 0;
 		bool full = true;
 		auto recover = [&] {
-			return ReturnItem(123, item, [&] {
-				if (full) return false;
-				item = 0;
+			return ReturnItem(selected, item, [&](auto handle) {
+				if (full || handle != server.handle) return false;
+				item = {};
 				++transfers;
 				return true;
 			});
 		};
-		if (Remote(result) != (result == Result::Unavailable) || recover() || item != 123) return 17;
+		if (Remote(result) != (result == Result::Unavailable) || recover() || item.handle != server.handle) return 17;
 		full = false;
 		if (!recover() || recover() || transfers != 1) return 18;
 	}
+	auto unexpected = [](auto) { return true; };
+	if (ReturnItem(selected, replacement, unexpected) || ReturnItem(SlotId({}), {}, unexpected) ||
+	    ReturnItem(selected, ItemInfo {.runtimeId = 9}, unexpected)) return 19;
 
 	// Both panels were granted before either player confirmed. The game thread
 	// returns each original before trying to take the shared roll. Test both
@@ -62,11 +72,11 @@ int main() {
 			int32_t stage = 8;
 			int returned[2] {}, successes[2] {}, bricks[2] {};
 			auto confirm = [&](int who, bool space) {
-				return ConfirmItem(123, 123, [&] {
+				return ConfirmItem(selected, server, [&](auto) {
 					if (!space) return false;
 					++returned[who];
 					return true;
-				}, [&] {
+				}, [&](auto) {
 					if (!ClaimAttempt(stage, 8, 9)) return;
 					if (wins) ++successes[who];
 					else ++bricks[who];

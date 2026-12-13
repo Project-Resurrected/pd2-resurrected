@@ -2,6 +2,7 @@
 
 #include "maps/event_players.h"
 
+#include <D2RLPlugin/item.h>
 #include <D2RLPlugin/threads.h>
 #include <cstring>
 
@@ -50,10 +51,15 @@ inline auto Remote(D2RL::Threads::Result queued) noexcept -> bool {
 	return queued == D2RL::Threads::Result::Unavailable;
 }
 
-// Local recovery compares SDK handles, remote recovery compares runtime IDs.
-template<class Id, class Move>
-auto ReturnItem(Id expected, Id current, Move move) noexcept -> bool {
-	return expected == current && move();
+// Even in SP the UI sees the client item. Carry only its unit id across
+// threads and use the freshly enumerated server slot's handle (stack_split.cpp).
+inline auto SlotId(const D2RL::Items::ItemInfo& slot) noexcept -> uint32_t {
+	return slot.handle ? slot.runtimeId : UINT32_MAX;
+}
+
+template<class Move>
+auto ReturnItem(uint32_t expected, const D2RL::Items::ItemInfo& current, Move move) noexcept -> bool {
+	return expected != UINT32_MAX && expected == SlotId(current) && move(current.handle);
 }
 
 // Both local and guest confirms run serially on the authoritative game thread.
@@ -65,9 +71,9 @@ inline auto ClaimAttempt(int32_t& stage, int32_t ready, int32_t spent) noexcept 
 }
 
 template<class Move, class Roll>
-auto ConfirmItem(uint32_t requested, uint32_t current, Move move, Roll roll) noexcept -> bool {
+auto ConfirmItem(uint32_t requested, const D2RL::Items::ItemInfo& current, Move move, Roll roll) noexcept -> bool {
 	if (!ReturnItem(requested, current, move)) return false;
-	roll();
+	roll(current.handle);
 	return true;
 }
 

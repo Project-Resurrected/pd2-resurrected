@@ -126,13 +126,13 @@ struct Selection {
 	Use use;
 	D2RL::PlayerHandle player;
 	uintptr_t serial;
-	D2RL::ItemHandle amulet = D2RL::InvalidItemHandle;
+	uint32_t runtimeId = UINT32_MAX;
 	bool confirmQueued = false;
 };
 
 struct ReturnRequest {
 	D2RL::PlayerHandle player;
-	D2RL::ItemHandle amulet;
+	uint32_t runtimeId;
 	uintptr_t serial;
 };
 
@@ -145,6 +145,9 @@ std::atomic<uint64_t> g_session {0};
 uint32_t g_localPlayerId = life::InvalidUnitId;  // UI thread only
 uint32_t g_frames = 0;
 std::atomic<uint32_t> g_opened {0}, g_confirmed {0}, g_returned {0};
+// Read only by the explicit status command. No logging from the watcher.
+std::atomic<uint32_t> g_closedChecks {0}, g_seen {0}, g_returnRuns {0}, g_moves {0};
+std::atomic<int> g_lastQueue {-1}, g_lastMove {-1};
 
 auto CurrentSelection() noexcept -> Selection {
 	const std::lock_guard lock {g_requestMutex};
@@ -197,10 +200,6 @@ auto SlotInfo(D2RL::PlayerHandle player) noexcept -> items::ItemInfo {
 	return amulet;
 }
 
-auto SlotAmulet(D2RL::PlayerHandle player) noexcept -> D2RL::ItemHandle {
-	return SlotInfo(player).handle;
-}
-
 // Game thread: the amulet back into the inventory, same handle and identity
 auto MoveToInventory(D2RL::PlayerHandle player, D2RL::ItemHandle item) noexcept -> bool {
 	items::ExistingItemOperation op {};
@@ -214,6 +213,8 @@ auto MoveToInventory(D2RL::PlayerHandle player, D2RL::ItemHandle item) noexcept 
 		.structSize = items::ExistingItemTransactionSize, .player = player, .operationCount = 1, .operations = &op};
 	items::ExistingItemTransactionResult result {.structSize = items::ExistingItemTransactionResultSize};
 	const items::Result status = g_items->executeExistingItemTransaction(g_context, &transaction, &result);
+	++g_moves;
+	g_lastMove = static_cast<int>(status);
 	return status == items::Result::Success;
 }
 
@@ -382,8 +383,8 @@ void RunJob(const D2RL::PluginContext*, void* token) noexcept {
 		const auto slot = SlotInfo(player);
 		if (job.message == altar::Recover) {
 			// Saved custom pages belong to the player. Recovery never rolls an item.
-			if (slot.handle && altar::ReturnItem(job.cmd.runtimeId, slot.runtimeId,
-			    [&] { return MoveToInventory(player, slot.handle); })) ++g_returned;
+			if (altar::ReturnItem(job.cmd.runtimeId, slot,
+			    [&](auto item) { return MoveToInventory(player, item); })) ++g_returned;
 			return;
 		}
 		if (!grant.Take(now.generation, now.connections[i], job.peer, job.cmd.ticket) || !slot.handle) return;
@@ -394,9 +395,9 @@ void RunJob(const D2RL::PluginContext*, void* token) noexcept {
 		auto* game = ResolveGame(grant);
 		auto* unit = game ? d2r::Engine<d2r::Unit* (*)(d2r::Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 0, grant.playerId) : nullptr;
 		if (!unit || !AtSacrificeAltar(unit) || !Holding(game, unit, player, &slot)) return;
-		altar::ConfirmItem(job.cmd.runtimeId, slot.runtimeId,
-		    [&] { return MoveToInventory(player, slot.handle); },
-		    [&] { ++g_confirmed; RollAmulet(game, unit, player, slot.handle); });
+		altar::ConfirmItem(job.cmd.runtimeId, slot,
+		    [&](auto item) { return MoveToInventory(player, item); },
+		    [&](auto item) { ++g_confirmed; RollAmulet(game, unit, player, item); });
 		return;
 	}
 }
@@ -436,12 +437,11 @@ void ConfirmAltar(const D2RL::PluginContext*, void* user) noexcept {
 		return;
 	}
 	++g_confirmed;
-	const auto amulet = selected.amulet;
-	if (amulet == D2RL::InvalidItemHandle) {
-		plog::Info("altar: confirm with an empty slot");
-	} else if (SlotAmulet(player) == amulet && CurrentSelection().serial == selected.serial &&
-	           selected.use.session == g_session.load() && MoveToInventory(player, amulet)) {
-		RollAmulet(game, unit, player, amulet);
+	const auto slot = SlotInfo(player);
+	if (CurrentSelection().serial == selected.serial && selected.use.session == g_session.load()) {
+		altar::ConfirmItem(selected.runtimeId, slot,
+		    [&](auto item) { return MoveToInventory(player, item); },
+		    [&](auto item) { RollAmulet(game, unit, player, item); });
 	}
 	QueueConfirmedClose(user);
 }
@@ -457,15 +457,16 @@ void ReturnAltarItem(const D2RL::PluginContext*, void* user) noexcept {
 		}
 		request = g_return;
 	}
-	const auto current = SlotAmulet(request.player);
+	++g_returnRuns;
+	const auto current = SlotInfo(request.player);
 	{
 		const std::lock_guard lock {g_requestMutex};
 		if (g_return.serial != serial) {
 			return;
 		}
 	}
-	const bool moved = altar::ReturnItem(request.amulet, current,
-	    [&] { return MoveToInventory(request.player, request.amulet); });
+	const bool moved = altar::ReturnItem(request.runtimeId, current,
+	    [&](auto item) { return MoveToInventory(request.player, item); });
 	{
 		const std::lock_guard lock {g_requestMutex};
 		if (g_return.serial == serial) {
@@ -498,8 +499,7 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 		return Action::Consume;
 	}
 	const auto slot = SlotInfo(player);
-	const auto amulet = slot.handle;
-	if (selected.use.ticket && !amulet) {
+	if (selected.use.ticket && !slot.handle) {
 		CloseAll();
 		return Action::Consume;
 	}
@@ -508,7 +508,7 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 		if (g_selection.serial != selected.serial || g_selection.confirmQueued) {
 			return Action::Consume;
 		}
-		g_selection.amulet = amulet;
+		g_selection.runtimeId = altar::SlotId(slot);
 		g_selection.confirmQueued = true;
 	}
 	if (selected.use.ticket) {
@@ -669,15 +669,16 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 	if (++g_frames % WatchFrames != 0 || state != panels::PresentationState::Closed) {
 		return;
 	}
+	++g_closedChecks;
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 	if (g_inventory->getLocalPlayer(g_context, &player) != inv::Result::Success) {
 		return;
 	}
 	const auto slot = SlotInfo(player);
-	const auto amulet = slot.handle;
-	if (amulet == D2RL::InvalidItemHandle) {
+	if (altar::SlotId(slot) == UINT32_MAX) {
 		return;
 	}
+	++g_seen;
 	uintptr_t serial;
 	{
 		const std::lock_guard lock {g_requestMutex};
@@ -686,9 +687,10 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 			return;
 		}
 		serial = ++g_nextSerial;
-		g_return = {player, amulet, serial};
+		g_return = {player, slot.runtimeId, serial};
 	}
 	const auto queued = g_threads->runOnGameThread(g_context, ReturnAltarItem, reinterpret_cast<void*>(serial));
+	g_lastQueue = static_cast<int>(queued);
 	if (queued == D2RL::Threads::Result::Success) return;
 	{
 		const std::lock_guard lock {g_requestMutex};
@@ -850,6 +852,8 @@ auto InstallAltarPanel(const D2RL::PluginContext* context, char* report, size_t 
 }
 
 auto AltarCounters(char* out, size_t size) noexcept -> void {
-	std::snprintf(out, size, "altar panel: %u opened, %u confirmed, %u amulets returned", g_opened.load(), g_confirmed.load(),
-	              g_returned.load());
+	std::snprintf(out, size, "altar panel: %u opened, %u confirmed, %u amulets returned, closed checks %u, occupied %u, "
+	              "last queue %d, local runs %u, moves %u, last move %d", g_opened.load(), g_confirmed.load(),
+	              g_returned.load(), g_closedChecks.load(), g_seen.load(), g_lastQueue.load(), g_returnRuns.load(),
+	              g_moves.load(), g_lastMove.load());
 }
