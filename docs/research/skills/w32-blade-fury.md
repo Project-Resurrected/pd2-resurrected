@@ -28,7 +28,7 @@ ProjectDiablo.dll reaches 1.13c through lazy thunks ([druid-w23](druid-w23.md)).
 | `0x10311b20` / `0x10328ee0` | D2Game `0x6f930` / D2Client `0xb30f0` | missile create | `0x5371a0` / `0x1b7760` |
 | `0x103a5470` / `0x103a2ad0` | | missile owner, server / client | `0x490300` / `0x9a7b0` |
 | `[0x105e1918]`, `[0x105e1974]` (and the client's copies) | D2Game `0xfb870`, `0xfb770` | D2's 64 directions, radius 30: x = cos, y = sin | DirectionX `0x1d1b650`, DirectionY `0x1d1b750`, the same values |
-| `0x1037fe90 (missile, game)` | D2Game `0x7b0a0 (client, unit)` per player | sends the missile to every player's client in the game (`+0x1120` hash, player data `+0x9c` client in state 4) | not found |
+| `0x1037fe90 (missile, game)` | D2Game `0x7b0a0 (client, unit)` per player | sends the missile to every player's client in the game (`+0x1120` hash, player data `+0x9c` client in state 4) | `0x537bc0 (client, game, missile, 1)` per watcher of the room (#2139) |
 
 Constants: `0x1044fa48` 1.0, `0x1044fbd0` 64 / 2π, `0x1044fc9c` 64.0. Create flags `0x22`: from the origin unit (the
 fragment), aimed at an offset (D2R's create reads them the same way).
@@ -78,9 +78,11 @@ wraps the index (docs/pd2/origin-bugs.md).
 `plugin/core-rules/missile/`; the wall bounce is one template both halves run. Deviations (approximated,
 docs/deviations.md):
 
-- The split fragments are created on the server only: D2R's send of a missile to a client is not found (1.13c's room
-  entry, D2Game `0x9dcd0`, never sends a missile, so the send must be explicit). They hit; another client draws them
-  only if D2R syncs them.
+- The split fragments are created on the server; neither client draws them by itself (#2139): D2R's unit assign
+  `0x538690` skips a missile's owner, and the room change sync `0x48f4f0` sends a unit only to a room's new watchers.
+  core-rules sends each fragment once with D2R's missile send `0x537bc0 (client, game, missile, 1)` (packet 0x73, as
+  the debug missile command does after its create) to every in-game client in the room's watcher list (room `+0x68`,
+  count `+0x70`). The packet has no generation, so a client's copy wall-bounces as generation 0 (drawing only).
 - The wall test uses 1.13c's single subtile and plus patterns (sizes 0-2); bladefragment1 is size 1.
 - Two guards PD2 lacks: a zero owner-to-fragment length (PD2 divides by it) and an invalid sub-missile row skip the
   bounce.

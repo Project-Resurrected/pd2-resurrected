@@ -36,6 +36,7 @@ extern std::atomic<uint32_t> g_fragmentWalls;
 extern std::atomic<uint32_t> g_fragmentSplits;
 extern std::atomic<uint32_t> g_fragmentDamage;
 extern std::atomic<uint32_t> g_fragmentClientWalls;
+extern std::atomic<uint32_t> g_fragmentSends;
 extern std::atomic<uint32_t> g_hammerFrames;
 extern std::atomic<uint32_t> g_hammerHits;
 extern std::atomic<uint32_t> g_hammerKept;

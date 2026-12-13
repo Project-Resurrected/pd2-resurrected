@@ -2,12 +2,18 @@
 // Moved verbatim from missile_functions.cpp (#2198).
 #include "shared.h"
 
+#include "../skill/registry.h"
+#include "kick_base.h"  // CallTarget
+#include "off_switch.h"
+#include "room_send.h"
+
 namespace missiles {
 
 std::atomic<uint32_t> g_fragmentWalls {0};
 std::atomic<uint32_t> g_fragmentSplits {0};
 std::atomic<uint32_t> g_fragmentDamage {0};
 std::atomic<uint32_t> g_fragmentClientWalls {0};
+std::atomic<uint32_t> g_fragmentSends {0};
 std::atomic<uint32_t> g_hammerFrames {0};
 std::atomic<uint32_t> g_hammerHits {0};
 std::atomic<uint32_t> g_hammerKept {0};
@@ -146,13 +152,38 @@ auto LastHitId(Unit* missile) noexcept -> uint32_t {
 
 }  // namespace
 
+namespace {
+
+// D2R 93847 0x537bc0 (client, game, missile, 1): builds and sends the missile packet 0x73 to one client, as PD2's
+// 0x1037fe90 (1.13c D2Game 0x7b0a0) does per player. Resolved from its call in the unit assign 0x538690 (at 0x538817),
+// which skips the owner's client, and the room change sync 0x48f4f0 sends a unit only to a room's new watchers: a
+// fragment the server makes at the hit reaches no client by itself. The debug missile command sends with 1 right after
+// its create, as here. Null when the call is not found or core-rules-off.txt names "fragmentsend".
+constexpr const char* SendMissileCall = "49 8b cf e8 ?? ?? ?? ?? 44 8b c8 4c 8b c6 48 8b d7 49 8b ce e8";
+constexpr uint32_t SendMissileAt = 20;
+using SendMissileFn = void (*)(void* client, Game* game, Unit* missile, int32_t flag) noexcept;
+SendMissileFn g_sendMissile = nullptr;
+
+// Sends a split fragment once to each client watching its room (a client that sees it later gets it from D2R's own
+// room change sync; a repeat assign of the same id replaces the client's unit). No retries.
+// shortcut: the packet has no generation, so a client's copy is generation 0 and its wall bounces draw with PD2's
+// first-bounce frames; the server's hits and damage are unchanged. Upgrade if a check shows extra drawn bounces.
+void SendSplit(Game* game, Unit* child) noexcept {
+	const SendMissileFn send = g_sendMissile;
+	if (send == nullptr) {
+		return;
+	}
+	const auto* room = static_cast<const uint8_t*>(d2r::Engine<void* (*)(Unit*) noexcept>(d2r::rva::UnitRoom)(child));
+	g_fragmentSends += pd2::room_send::ToWatchers(room, [&](void* client) { send(client, game, child, 1); });
+}
+
+}  // namespace
+
 // shit 69 (PD2 34, 0x103a7c70; bladefragment1): a fragment of generation cHitPar3 or more only deals its damage (3).
 // Otherwise a wall hit bounces it (WallBounce, HitSubMissile1) and returns 0; a unit hit splits it with Param1% chance
 // into sHitPar1 - 1 fragments sHitPar2 directions apart from a random one, with the parent's frames less sHitPar3 (0
 // under cHitPar2), and returns 3.
-// shortcut: PD2 also sends each split fragment to every client (0x1037fe90, 1.13c D2Game 0x7b0a0); D2R's send is not
-// found, so another player sees split fragments only if D2R syncs them (docs/deviations.md). Upgrade when D2R's send of a
-// missile to a client is found.
+// Each split fragment then goes to every in-game client watching its room, the shooter's too (SendSplit, #2139).
 // shortcut: the roll is the owner's seed, where PD2 calls the C runtime's rand(); the odds are the same. Upgrade only if
 // a check needs PD2's exact sequence.
 auto SrvHitBladeFragment(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
@@ -201,6 +232,7 @@ auto SrvHitBladeFragment(Game* game, Unit* missile, Unit* hit) noexcept -> int32
 		if (Unit* child = create(tx[d], ty[d])) {
 			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileBounces)(child, generation + 1);
 			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileFramesLeft)(child, frames);
+			SendSplit(game, child);
 			++created;
 		}
 	}
@@ -303,3 +335,16 @@ void CltDoBlessedHammer(Unit* missile, float partFrame) noexcept {
 	d2r::Engine<MissileCltDoFn>(d2r::rva::MissileCltDoDefault)(missile, partFrame);
 	++g_hammerClientFrames;
 }
+
+auto InstallFragmentSend(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> bool {
+	const bool off = off_switch::Off("fragmentsend");
+	const uint64_t send = off ? 0 : kick_base::CallTarget(context->exeBase, SendMissileCall, SendMissileAt);
+	g_sendMissile = reinterpret_cast<SendMissileFn>(send);
+	const size_t used = std::strlen(report);
+	if (used < reportSize) {
+		std::snprintf(report + used, reportSize - used, "; blade fragment send%s", off ? " off" : send != 0 ? "" : " FAILED");
+	}
+	return off || send != 0;
+}
+
+PD2R_RULE(InstallFragmentSend, 600)
