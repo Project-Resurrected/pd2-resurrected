@@ -51,6 +51,7 @@ is thousands of cells), so the cell count shows breadth, not work left.
 | The Identify scroll and tome keep D2R's spellicon (0) | `misc.isc.spellicon` `misc.ibk.spellicon` |
 | The Scroll of Inifuss and the Key to the Cairn Stones keep D2R's read flags | `misc.bks.useable` `misc.bkd.useable` `misc.bkd.pSpell` `misc.bkd.spelldesc` `misc.bkd.spelldescstr` |
 | The Potion of Life, Scroll of Resistance and Book of Skill keep D2R's item spell | `misc.xyz.pSpell` `misc.xyz.spelldesc` `misc.xyz.spelldescstr` `misc.tr2.pSpell` `misc.tr2.spelldesc` `misc.tr2.spelldescstr` `misc.ass.pSpell` `misc.ass.spelldesc` `misc.ass.spelldescstr` |
+| The small Rejuvenation Potion uses D2R's percentage formatter | `misc.rvs.spelldesc` `misc.rvs.spelldesccalc` |
 | The Token of Absolution keeps D2R's respec item spell | `misc.toa.pSpell` |
 | Object graphics: objects keep D2R's Token | `objects.*.token` |
 | Hireling descriptions: D2R's hirelings keep D2R's HireDesc | `hireling.*.hiredesc` `hiredesc.*` |
