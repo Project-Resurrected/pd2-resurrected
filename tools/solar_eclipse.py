@@ -357,8 +357,27 @@ def bind():
     (DATA / logical).write_text(json.dumps(definition, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
 
 
+def preload():
+    # A cold cast can select the third stream before its particle asset is ready.
+    # Use the same per-act unit list as the stock river objects, without spawning a portal.
+    fs = api.make_fs(["casc"])
+    portal = "data/hd/objects/vfx_only/town_portal.json"
+    for act in range(1, 6):
+        logical = f"hd/global/act_{act}_preload_units.json"
+        data = json.loads(fs.read(logical))
+        entries = data["objects"]
+        if not any(item["filename"] == portal for item in entries):
+            entries.append({"type": "UnitDefinitionListEntry", "name": f"act_{act}_preload_units_objects_{len(entries)}",
+                            "filename": portal})
+        dependencies = data["dependencies"]["json"]
+        if not any(item["path"] == portal for item in dependencies):
+            dependencies.append({"path": portal})
+        (DATA / logical).write_text(json.dumps(data, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+
+
 if __name__ == "__main__":
     data = particles()
     write_masks()
     OUTPUT.write_bytes(data)
     bind()
+    preload()
