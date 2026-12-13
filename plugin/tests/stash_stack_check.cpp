@@ -34,27 +34,22 @@ int main() {
 		int32_t slot, source, rest, updates;
 	};
 	struct Faults {
-		bool discarded = false, fullInventory = false, addFails = false;
+		bool discarded = false, fullInventory = false, addFails = false, rejected = false;
 		int32_t coreCap = 255;  // where D2RCore's add refuses
 	};
 	const auto click = [](World& w, int32_t limit, Faults f) {
 		const TopUp t = TopUpOf(static_cast<uint8_t>(w.slot), w.source, limit);
 		if (!Takes(static_cast<uint8_t>(w.slot), w.source, limit)) {  // refused before the source moves
 			if (!f.discarded && t.added > 0) {
-				pd2::socketstack::SplitOff(
-				    w.source, t.added,
-				    [&](int32_t left) {
-					    if (f.fullInventory) {
-						    return false;
-					    }
-					    w.rest += left;
-					    return true;
-				    },
-				    [&](int32_t keep) {
-					    w.source = keep;
-					    return true;
-				    },
-				    [&]() {});
+				namespace items = D2RL::Items;
+				const items::ItemInfo source {.structSize = items::ItemInfoSize, .handle = 42, .quantity = w.source};
+				pd2::socketstack::SplitOff(7, source, t.added, [&](const items::Transaction& tx) {
+					if (f.fullInventory) return items::Result::Conflict;
+					if (f.rejected) return items::Result::PolicyRejected;
+					w.source -= static_cast<int32_t>(tx.inputs->quantity);
+					w.rest += static_cast<int32_t>(tx.outputs->quantity);
+					return items::Result::Success;
+				});
 			}
 			return false;
 		}
@@ -89,6 +84,14 @@ int main() {
 	const auto split = run(250, 50, 255, {});
 	check("a stack that does not fit is split: five into the tab, 45 back in the inventory",
 	      split.slot == 255 && split.source == 0 && split.rest == 45);
+	World retry {251, 10, 0, 0};
+	for (int i = 0; i < 2; ++i) {
+		check("keep four: rejected exchanges leave all ten recoverable",
+		      !click(retry, 255, {.rejected = true}) && retry.slot == 251 && retry.source == 10 && retry.rest == 0);
+	}
+	check("keep four: retry splits once and deposits exactly four",
+	      !click(retry, 255, {}) && retry.source == 4 && retry.rest == 6 && click(retry, 255, {}) &&
+	          retry.slot == 255 && retry.source == 0 && retry.rest == 6);
 	const auto review = run(4, 3, 5, {});
 	check("limit 5: four in the tab plus three gives five and two back", review.slot == 5 && review.rest == 2 && review.source == 0);
 	const auto discarded = run(250, 50, 255, {.discarded = true}, false);

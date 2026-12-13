@@ -14,8 +14,11 @@ the stack: one stays on the cursor, and N-1 go to the inventory. The second clic
    `RefusesHeldStack`). The handler then logs (`0x4dacb0`, behind a feature flag) and returns before its keep/remove
    transaction, so nothing moves and the insert never runs.
 2. **The split** is queued for the next game update (`QueueStackSplit`, shared with the stash deposit). It finds the stack
-   again on that player's cursor (else in its inventory), makes the N-1 rest in the inventory first, then cuts the source
-   to 1; a failed cut takes the rest back (`socket_stack.h` `SplitOff`).
+   again on that player's cursor or in their inventory. `SplitOff` submits one `executeTransaction` for that player.
+   It debits N-1 from the source and creates exactly N-1 in inventory. For a partial stash deposit it debits and
+   creates N minus the amount that fits. The pinned PluginSDK's `D2RLPlugin/item.h` documents both guarantees under
+   `TransactionInput` and `Transaction`. A partial debit updates the source in place. Failed validation, creation,
+   placement or capacity checks commit nothing and the loader rolls back staged items. A retry reads the stack anew.
    - The local player's handle comes from `LocalPlayerReady`.
    - A joined player's handle comes from its peer (`getPeerPlayer`). Each client's core-rules opens a private SDK network
      channel (`ChannelId` 1, token `PD2R2119`) once its player is ready, and names its player unit id to the host. The host
@@ -35,8 +38,9 @@ H socket clicks of a held stack refused with a split queued, Q refused with none
   reporter at `0x4fa2a4` (`BC_ASSERT: added`, PlrMsg.cpp:5589) before its put-back; D2RLoader 1.4.x ends the game on it.
   The first #2616 design refused there. Refuse at the classifier: its non-3 branch (`0x4f9f8d`) logs and returns.
 - **Never write the cursor stack's quantity and let the insert run (#3239's first fix, reverted).** The rest then exists
-  only as queued work: a disconnect, a session reset or no room after the insert committed loses N-1. The split must make
-  the rest before it cuts the source, while all N are still on the cursor.
+  only as queued work: a disconnect, a session reset or no room after the insert committed loses N-1. Commit the split
+  together. Separate creation, edit and removal calls could leave two stacks totaling 2N-1 if both edit and removal
+  failed ([#3262](https://github.com/synpoox/pd2-resurrected/issues/3262)).
 - **Gate on the cursor mode.** The classifier only answers this handler, but the source is checked to be mode 4 before a
   split is queued; the split job checks the cursor and inventory again.
 - **`createItem` needs `qualityRecordId = RandomQualityRecord`.** 0 is refused with `InvalidArgument` on every container.
