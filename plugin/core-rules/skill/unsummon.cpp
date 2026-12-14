@@ -78,7 +78,16 @@ sigscan::Entry ItemFree {"ItemFree", "unsummon", sigscan::Kind::Code, 0, 0,
                          "48 89 5c 24 08 57 48 83 ec 20 48 8b f9 48 8b da 48 8b ca e8 ?? ?? ?? ?? 48 85 c0 74 14 48 8d 4c "
                          "24 40 c6 44 24 40 00 e8 ?? ?? ?? ?? 84 c0 74 01 cc 48 8b cb e8 ?? ?? ?? ?? 48 85 c0 74 14"};  // 0x43ec10
 
-sigscan::Entry* const UnsummonEntries[] = {&UnsummonD2R, &PetTypeOf, &ItemCopy, &GolemDropSpot, &GolemDropOnFloor};
+// (item, body location): the item's equipped slot (item data +0x54). The golem wears its item, and the copy keeps that
+// slot; a floor item with one fails the pickup's test (0x471950 refuses a non-zero +0x54), so the copy gets 0
+sigscan::Entry ItemSetBodyLoc {"ItemSetBodyLoc", "unsummon", sigscan::Kind::Code, 0, 0,
+                               "48 89 5c 24 10 57 48 83 ec 20 0f b6 fa 48 8b d9 48 85 c9 74 0a e8 ?? ?? ?? ?? 83 f8 04 74 19 48 "
+                               "8d 4c 24 30 c6 44 24 30 00 e8 ?? ?? ?? ?? 84 c0 74 01 cc 48 85 db 74 3c 48 8b cb e8 ?? ?? ?? ?? "
+                               "83 f8 04 75 2f 48 8b cb e8 ?? ?? ?? ?? 48 85 c0 75 1e 48 8d 4c 24 30 88 44 24 30 e8 ?? ?? ?? ?? "
+                               "84 c0 74 10 cc 48 8b 5c 24 38 48 83 c4 20 5f c3 40 88 78 54"};  // 0x36d730
+
+sigscan::Entry* const UnsummonEntries[] = {&UnsummonD2R,   &PetTypeOf,        &ItemCopy,
+                                           &GolemDropSpot, &GolemDropOnFloor, &ItemSetBodyLoc};
 
 sigscan::Entry* const ReplaceEntries[] = {&IronGolemD2R, &ItemFree};
 
@@ -116,6 +125,7 @@ auto FindGolemItem(Game* game, Unit* golem) noexcept -> GolemItem {
 }
 
 void DropCopy(Game* game, Unit* copy, const GolemItem& held) noexcept {
+	d2r::Engine<void (*)(Unit*, uint8_t) noexcept>(ItemSetBodyLoc)(copy, 0);
 	d2r::Engine<void (*)(Game*, Unit*, Unit*, void*, int32_t, int32_t) noexcept>(GolemDropOnFloor)(game, nullptr, copy, held.spot,
 	                                                                                                held.at[0], held.at[1]);
 }
