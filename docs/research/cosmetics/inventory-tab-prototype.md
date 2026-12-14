@@ -19,24 +19,37 @@ tab and drawn with PD2R and D2R art. It is not yet filed as an issue or PR.
 ## Files
 
 `plugin/core-rules/cosmetics/tab.cpp` and `tab_view.h`, the host check `plugin/tests/cosmetics_tab_check.cpp`,
-the widgets at the end of `playerinventoryoriginallayouthd.json` (the expansion layout inherits them) and four
+the widgets at the end of `playerinventoryoriginallayouthd.json` (listed by name in the expansion layout, which
+drops base children it does not list) and four
 `panel/pd2r/cosmetics_*` sprites from `tools/make_cosmetics_tab_art.py`.
 
 ## Coverage
 
 | Case | State |
 |---|---|
-| Mouse HD, Classic and Expansion inventory | built; not yet checked in game |
-| Controller layouts | not offered: the widgets are inherited hidden and stay hidden (`InventoryLockOnArt` marks these layouts). Pad navigation still needs a design. |
-| Legacy (G) view | not offered: that layout has no tab widgets |
+| Mouse HD, Expansion inventory | checked in game (below) |
+| Mouse HD, Classic inventory | same layout file, but not checked in game |
+| Controller layouts | not offered and not checked: `InventoryLockOnArt` keeps the tab off there. Pad navigation still needs a design. |
+| Legacy (G) view | not offered and not checked: that layout has no tab widgets |
 | TCP/IP guest | uses the existing replica path of `/portal` and `/aura`; not checked in game |
 
-## Pending game check (Loader 1.4.0-beta, disposable profile)
+## Game check
 
-1. The tabs replace the title; the panel opens on Inventory; the Cosmetics view hides the grid.
-2. Locked Angelic and boss options are disabled, and clicking them does nothing. Default always works.
-3. Selections persist per character across Save and Exit, reload and a second character.
-4. Item handling is unchanged: moving items, Ctrl/Shift clicks, equipment slots, gold and the padlock. Reopening the
-   panel restores the grid. Check that an item held on the cursor cannot be dropped or placed while the Cosmetics view
-   is open.
-5. Look: the text fits, the selection frame lines up and the lowend textures work.
+Loader 1.4.0-beta, Slot 4, a disposable save folder holding copies of two level 99 Expansion characters.
+The unlocks came from fixture rows in that folder's player database: 1,000,000 kills plus solo Tier 2 Diablo Clone
+and Rathma. Lucion stayed locked.
+
+| Check | Result |
+|---|---|
+| The tabs replace the title; the panel opens on Inventory and reopens on Inventory | pass |
+| Cosmetics hides the grid and shows both rows, the current choice, the requirements and the selection frame | pass |
+| A locked option (Angelic, then Lucion) does nothing: no write, no message, no change | pass |
+| Default restores the native portal and the green level 99 aura, with the existing chat confirmations | pass |
+| Owned choices apply at once: Diablo Clone turns the glow red and Rathma turns it blue | pass |
+| Unlocks are shared; choices stay separate for each character and persist across Save and Exit and a restart | pass |
+| An item held on the cursor stays held when the backdrop is clicked; it goes back into the grid normally | pass |
+| Ctrl/Shift clicks, equipment swaps, gold and the padlock with the tab open | not checked |
+| Angelic Portal cast while selected | not checked (#3330 checked the effect) |
+
+Finding: locked buttons look nearly the same as owned ones. Only the requirement note marks them. Make the disabled
+frame much darker before review.

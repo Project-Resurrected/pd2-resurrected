@@ -223,8 +223,8 @@
                 "backgroundFilename": "PANEL\\Inventory\\Inventory_Paperdoll_Glove",
             }
         },
-        // PD2R Cosmetics tab prototype (core-rules/cosmetics/tab.cpp): hidden until core-rules shows it; the controller
-        // layouts inherit these hidden and the plugin never shows them there
+        // PD2R Cosmetics tab prototype (core-rules/cosmetics/tab.cpp): hidden until core-rules shows it;
+        // playerinventoryexpansionlayouthd.json lists each by name
         {"type": "ButtonWidget", "name": "CosmeticsTabInventory", "fields": {"rect": {"x": 262, "y": 70}, "filename": "PANEL\\pd2r\\cosmetics_tab", "normalFrame": 0, "hoveredFrame": 1, "pressedFrame": 2, "disabledFrame": 0, "visible": false, "textString": "@strpanel4", "pointSize": "$MediumLargeFontSize", "textColor": "$TabsInactiveTextColor", "onClickMessage": "PanelManager:OpenPanel:core-rules/Cosmetics/Inventory"}},
         {"type": "ButtonWidget", "name": "CosmeticsTabInventoryOn", "fields": {"rect": {"x": 262, "y": 70}, "filename": "PANEL\\pd2r\\cosmetics_tab", "normalFrame": 2, "hoveredFrame": 2, "pressedFrame": 2, "disabledFrame": 2, "visible": false, "textString": "@strpanel4", "pointSize": "$MediumLargeFontSize", "textColor": "$TabsActiveTextColor", "onClickMessage": "PanelManager:OpenPanel:core-rules/Cosmetics/Inventory"}},
         {"type": "ButtonWidget", "name": "CosmeticsTabCosmetics", "fields": {"rect": {"x": 592, "y": 70}, "filename": "PANEL\\pd2r\\cosmetics_tab", "normalFrame": 0, "hoveredFrame": 1, "pressedFrame": 2, "disabledFrame": 0, "visible": false, "textString": "Cosmetics", "pointSize": "$MediumLargeFontSize", "textColor": "$TabsInactiveTextColor", "onClickMessage": "PanelManager:OpenPanel:core-rules/Cosmetics/Cosmetics"}},
