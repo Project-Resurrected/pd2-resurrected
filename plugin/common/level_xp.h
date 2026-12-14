@@ -5,6 +5,7 @@
 //   d = min(monster - player, 10); factor = clamp((3p / (p + 5d)) * 256 - 64, 13, 256)   (integer division first)
 //   xp = trunc(xp * factor / 256.0)                                                         (0x1037c530)
 // Every other case keeps 1.13c's tables, and at level 25 and up its p/m, which D2R's own factor (0x44fef0) still does.
+// Hirelings get no factor: PD2's hireling XP copy 0x10373c30 calls only 0xda9e0 (via 0x103a4470), never 0xdaa40 (#3383).
 #pragma once
 
 #include <algorithm>
@@ -20,6 +21,16 @@ inline constexpr int32_t Full = 256;       // PD2 0x10374620
 
 constexpr auto Applies(int32_t playerLevel, int32_t monsterLevel) noexcept -> bool {
 	return playerLevel >= FirstLevel && playerLevel <= LastLevel && monsterLevel > playerLevel;
+}
+
+// Which factor a recipient of D2R's XP function gets: none for a hireling, PD2's where Applies(), else the stock one.
+enum class Route { None, Pd2, Stock };
+
+constexpr auto RouteFor(bool player, int32_t playerLevel, int32_t monsterLevel) noexcept -> Route {
+	if (!player) {
+		return Route::None;
+	}
+	return Applies(playerLevel, monsterLevel) ? Route::Pd2 : Route::Stock;
 }
 
 // Out of 256: 256, 192 or 13. Only meaningful where Applies().
