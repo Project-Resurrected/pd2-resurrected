@@ -1,6 +1,6 @@
-// The DPS Counter companion's credit service (synpoox/d2r-tools dps-counter, src/credit_service.h), and PD2's open
-// wounds credit to the damage meter (#3386). Pure C++ with no engine or SDK headers, so a host check exercises it
-// (plugin/tests/dps_credit_check.cpp).
+// core-rules: the DPS Counter companion's credit service (synpoox/d2r-tools dps-counter, src/credit_service.h), and
+// PD2's open wounds and crushing blow credits to the damage meter (#3386). Pure C++ with no engine or SDK headers, so a
+// host check exercises it (plugin/tests/dps_credit_check.cpp).
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,17 @@ inline auto OpenWoundsCredit(int32_t damage, bool refresh, uint32_t framesLeft, 
 	}
 	const int32_t life = targetLife / 256;
 	return credit > life ? life : credit;
+}
+
+// PD2's crushing blow credit (event 16, 0x10346d3f to 0x10346dc3): after the life is set down, when the blow (1/256
+// life, after damageresist) is above 0, min(the target's life now, the blow) / 256, truncated. The life is read after
+// the blow, so a blow that kills credits nothing.
+inline auto CrushingBlowCredit(double blow, int32_t lifeAfter) noexcept -> int32_t {
+	if (!(blow > 0.0)) {
+		return 0;
+	}
+	const double credited = (static_cast<double>(lifeAfter) < blow ? static_cast<double>(lifeAfter) : blow) / 256.0;
+	return credited > 0.0 ? static_cast<int32_t>(credited) : 0;
 }
 
 }  // namespace pd2r::dps

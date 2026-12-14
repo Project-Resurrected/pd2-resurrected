@@ -3,6 +3,7 @@
 #include "shared.h"
 #include "../../core-events/maps/native_area.h"
 #include "dps_credit_v1.h"
+#include "kill_owner.h"
 
 namespace itemrules {
 
@@ -13,6 +14,51 @@ constexpr uint32_t StatCbEfficiency = 394;  // item_crushingblow_efficiency (PD2
 constexpr int32_t OverlayCrushingBlow = 147;  // PD2's 0x93
 
 std::atomic<uint32_t> g_blows {0};
+
+// --- PD2's damage meter (#3386): credits go to the DPS Counter companion's service ---
+// Leased on first use: the companion may load after core-rules, or not at all.
+const D2RL::PluginContext* g_dpsContext = nullptr;
+D2RL::PluginCommunication::ServiceLease<pd2r::dps::CreditServiceV1> g_dpsLease;
+uint32_t g_dpsMisses = 0;  // server thread only
+
+auto DpsCredit() noexcept -> const pd2r::dps::CreditServiceV1* {
+	// shortcut: without the companion it asks again every 64th credit, not on each; fine at proc rates
+	if (!g_dpsLease && g_dpsContext != nullptr && g_dpsMisses++ % 64 == 0) {
+		const D2RL::PluginCommunicationService* communication = nullptr;
+		if (g_dpsContext->QueryService(&communication) == D2RL::ServiceQueryResult::Success &&
+		    D2RL::HasPluginCommunicationServiceField(communication, D2RL::PluginCommunicationServiceRequiredSize)) {
+			D2RL::PluginCommunication::Acquire(g_dpsContext, communication, pd2r::dps::CreditProvider, pd2r::dps::CreditName,
+			                                   pd2r::dps::CreditVersion, sizeof(pd2r::dps::CreditServiceV1), &g_dpsLease);
+		}
+	}
+	return g_dpsLease.Get();
+}
+
+// Credits `life` to player unit `player`'s meter; the companion keeps only its own machine's player.
+auto CreditPlayer(Unit* player, int32_t life) noexcept -> void {
+	const pd2r::dps::CreditServiceV1* service = life > 0 ? DpsCredit() : nullptr;
+	if (service != nullptr && service->credit != nullptr) {
+		const auto id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::rva::UnitId)(player, __FILE__, __LINE__);
+		service->credit(static_cast<uint32_t>(id), life);
+	}
+}
+
+// PD2 credits a blow from event 16 itself (0x10346d59): to the player the attacker resolves to through its owner walk
+// (0x10374a60, here pd2::lan::PlayerOwner), so a hireling's or a summon's blow counts for its player. Monster targets
+// only, as the counter's own hits.
+auto CreditBlow(Game* game, Unit* unit, Unit* target, double blow) noexcept -> void {
+	using namespace d2r::rva;
+	const int32_t credit = pd2r::dps::CrushingBlowCredit(blow, Stat(target, StatLife));
+	if (credit <= 0 || At<int32_t>(target, UnitType) != 1) {
+		return;
+	}
+	const auto id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(unit, __FILE__, __LINE__);
+	const D2RL::Lifecycle::UnitIdentity attacker {static_cast<D2RL::Lifecycle::UnitType>(At<int32_t>(unit, UnitType)),
+	                                              static_cast<uint32_t>(id), 0, 0};
+	if (Unit* player = pd2::lan::PlayerOwner(game, attacker)) {
+		CreditPlayer(player, credit);
+	}
+}
 
 // PD2's divisor: 10 on a player or hireling; on a prime evil (monstats flag) 30 when it is a map boss (installed
 // 0x10371300, PD2.gpr 0x10371290: PD2's six boss sets, native_area::IsMapBoss), else 70 + 10 per missing life percent
@@ -116,6 +162,7 @@ auto CrushingBlow(Game* game, Unit* unit, Unit* target, d2r::CrushingBlowArgs* a
 	if (after < 1 && args->damage != nullptr) {
 		*reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(args->damage) + DamageResult) |= 2;  // killed
 	}
+	CreditBlow(game, unit, target, blow);
 	if (blow > 0) {
 		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetOverlay)(target, OverlayCrushingBlow, 0);
 	}
@@ -520,24 +567,6 @@ auto ApplyOwnWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_
 	return list;
 }
 
-// The DPS Counter companion's credit service (#3386), leased on first use: it may load after core-rules, or not at all.
-const D2RL::PluginContext* g_dpsContext = nullptr;
-D2RL::PluginCommunication::ServiceLease<pd2r::dps::CreditServiceV1> g_dpsLease;
-uint32_t g_dpsMisses = 0;  // server thread only
-
-auto DpsCredit() noexcept -> const pd2r::dps::CreditServiceV1* {
-	// shortcut: without the companion it asks again every 64th open wounds roll, not on each; fine at proc rates
-	if (!g_dpsLease && g_dpsContext != nullptr && g_dpsMisses++ % 64 == 0) {
-		const D2RL::PluginCommunicationService* communication = nullptr;
-		if (g_dpsContext->QueryService(&communication) == D2RL::ServiceQueryResult::Success &&
-		    D2RL::HasPluginCommunicationServiceField(communication, D2RL::PluginCommunicationServiceRequiredSize)) {
-			D2RL::PluginCommunication::Acquire(g_dpsContext, communication, pd2r::dps::CreditProvider, pd2r::dps::CreditName,
-			                                   pd2r::dps::CreditVersion, sizeof(pd2r::dps::CreditServiceV1), &g_dpsLease);
-		}
-	}
-	return g_dpsLease.Get();
-}
-
 // PD2 credits its meter from event 15 itself (0x1034681b: the attacker must be a player, no owner walk). The counter
 // shows damage to monsters only, so a hostile player target credits nothing here either.
 auto CreditWounds(Unit* unit, Unit* target, int32_t damage, uint32_t refreshLeft) noexcept -> void {
@@ -545,12 +574,7 @@ auto CreditWounds(Unit* unit, Unit* target, int32_t damage, uint32_t refreshLeft
 	if (At<int32_t>(unit, UnitType) != 0 || At<int32_t>(target, UnitType) != 1) {
 		return;
 	}
-	const int32_t credit = pd2r::dps::OpenWoundsCredit(damage, refreshLeft != NoRefresh, refreshLeft, Stat(target, StatLife));
-	const pd2r::dps::CreditServiceV1* service = credit > 0 ? DpsCredit() : nullptr;
-	if (service != nullptr && service->credit != nullptr) {
-		const auto id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(unit, __FILE__, __LINE__);
-		service->credit(static_cast<uint32_t>(id), credit);
-	}
+	CreditPlayer(unit, pd2r::dps::OpenWoundsCredit(damage, refreshLeft != NoRefresh, refreshLeft, Stat(target, StatLife)));
 }
 
 // PD2's open wounds on a hit, one roll per event node of the stat (PD2's dispatcher runs each node):

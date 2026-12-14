@@ -1,4 +1,4 @@
-// PD2's open wounds credit to the damage meter (#3386; ProjectDiablo.dll event 15, 0x10346760 to 0x10346846).
+// PD2's open wounds and crushing blow credits to the damage meter (#3386; ProjectDiablo.dll events 15 and 16).
 #include "dps_credit_v1.h"
 
 #include <cstdio>
@@ -30,6 +30,12 @@ int main() {
 	// Never more than the target's life.
 	Expect(OpenWoundsCredit(1483, false, 0, 10 * 256), 10, "capped at the target's life");
 	Expect(OpenWoundsCredit(1483, false, 0, 0), 0, "a dead target: nothing");
+	using pd2r::dps::CrushingBlowCredit;
+	Expect(CrushingBlowCredit(256000.0, 1000000), 1000, "blow below the life left: the blow");
+	Expect(CrushingBlowCredit(256000.0, 2560), 10, "life left below the blow: the life left");
+	Expect(CrushingBlowCredit(256000.0, 0), 0, "a killing blow: nothing (PD2 reads the life after it)");
+	Expect(CrushingBlowCredit(0.0, 1000000), 0, "no blow (100% damage resist): nothing");
+	Expect(CrushingBlowCredit(511.9, 1000000), 1, "truncated");
 	if (g_failed != 0) {
 		return EXIT_FAILURE;
 	}
