@@ -86,6 +86,9 @@ def apply(rule: Path, pd2_data: Path, d2r_data: Path, out_data: Path) -> None:
         raise SkillIconError(f"PD2 sheets not listed: {', '.join(extra)}")
     palette = dc6.palette((d2r_data / "global" / "palette" / "units" / "pal.dat").read_bytes())
     sheets = [(c, *paths[c]) for c in classes]
+    # A glyph-only class (Amazon) has no PD2 sheet. Preserve every other native pair.
+    sheets.extend((c, *(Path(p).relative_to("data") for p in hd.icon_paths(c)))
+                  for c in glyphs if c != "shared" and c not in classes)
     shared = Path("hd") / "global" / "ui" / "spells" / "submenu" / "skillicon.sprite"
     generic = Path("global") / "ui" / "spells" / "skillicon.dc6"
     if (pd2_data / generic).is_file():
@@ -98,9 +101,10 @@ def apply(rule: Path, pd2_data: Path, d2r_data: Path, out_data: Path) -> None:
         strip, fw, n_hd = images.read_sprite(d2r_data / sprite)
         return [images.crop(strip, j * (strip[0] // n_hd), 0, fw, strip[1]) for j in range(kind, n_hd, 2)]
     for c, sprite, classic in sheets:
-        if not (pd2_data / classic).is_file():
+        source = pd2_data if c == "shared" or c in classes else d2r_data
+        if not (source / classic).is_file():
             raise SkillIconError(f"{c}: no {classic.as_posix()} in pd2-data: run tools/pd2_extract.py")
-        pd2, d2r = dc6.read(pd2_data / classic), dc6.read(d2r_data / classic)
+        pd2, d2r = dc6.read(source / classic), dc6.read(d2r_data / classic)
         n_hd = images.read_sprite(d2r_data / sprite)[2]
         n = len(pd2)
         while n > n_hd and n <= len(d2r) and pd2[n - 1] == d2r[n - 1]:

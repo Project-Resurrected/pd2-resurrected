@@ -150,7 +150,9 @@ class ApplyTests(unittest.TestCase):
                 continue
             _, owner, number, name = line.split()
             cel = int(number)
-            self.assertEqual(icons[name.replace("-", " ")], number, name)
+            # Slot 22 keeps its permanent table key so PD2 imports and saves still resolve it.
+            key = "guided arrow" if name == "tornado-shot" else name.replace("-", " ")
+            self.assertEqual(icons[key], number, name)
             if owner == "shared":
                 self.assertGreaterEqual(cel, 40)
                 self.assertEqual(cells[name.replace("-", " ").title() if cel != 40 else "force move"]["IconCel"], number)
@@ -167,7 +169,7 @@ class ApplyTests(unittest.TestCase):
                 self.assertLess(cel + 1, count)
                 pair = [images.crop(strip, k * (size + 2), 0, size, size) for k in (cel, cel + 1)]
                 self.assertNotEqual(*pair)
-        self.assertEqual(len(occupied), 40)
+        self.assertEqual(len(occupied), 42)
 
     def test_force_move_has_its_own_pressed_pair(self):
         root = Path(__file__).resolve().parents[2]

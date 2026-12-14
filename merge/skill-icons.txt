@@ -1,5 +1,5 @@
 # Classes whose skill icon sheets are rebuilt from PD2's DC6 (charclass codes); tools/pd2_skill_icons.py
-# Amazon keeps D2R's: PD2 ships no Amazon sheet (its game reads vanilla's). Warlock keeps D2R's: PD2 has no Warlock.
+# Amazon uses D2R as the base sheet: PD2 ships no Amazon sheet (its game reads vanilla's). Warlock keeps D2R's: PD2 has no Warlock.
 ass
 bar
 dru
@@ -43,6 +43,7 @@ pressed 33
 pressed 35
 
 # Original transparent glyphs. Class, PD2R normal cel, art/skill-glyphs filename.
+glyph ama 32 tornado-shot
 glyph ass 60 chain-lightning-sentry
 glyph bar 60 deep-wounds
 glyph bar 62 split-throw
