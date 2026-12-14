@@ -176,8 +176,8 @@ The port (`OpenWounds`, `item_rules.cpp`): the crushing blow dispatch wrap also 
 event copy and runs PD2's event once per hidden node after the dispatch, through D2R's `NewStateList` (its request has
 the same stat and value fields; D2R's own event 15 passes `hpregen` there). A splash item event hits more units inside
 the outer dispatch, where the nodes are hidden: those hits find the outer call's hidden nodes (a thread-local event) and
-roll too, as in PD2. Approximated: D2R keeps one open wounds list per target (`UnitStateList`), so all attackers share
-its stacks, where PD2 keys it by attacker. Not ported: the PD2-only levels, Rathma's clone split (core-maps'
+roll too, as in PD2. One list per attacker, as PD2 (#3366): the other attackers' lists are hidden from `NewStateList`
+for the call, and a list's end keeps the state while another attacker's list runs. Not ported: the PD2-only levels, Rathma's clone split (core-maps'
 `rathma_life.cpp` owns the pair) and the damage meter.
 
 ## Game check
