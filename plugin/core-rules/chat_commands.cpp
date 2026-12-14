@@ -489,7 +489,7 @@ void ReadStatRequests(const D2RL::PluginContext* context) noexcept {
 
 void OnWritten(const store::HomeWrite& write, bool committed) noexcept {
 	if (write.portalNotice) return;
-	if (write.aura >= 0 || write.portal >= 0) {
+	if (write.aura >= 0 || write.portal >= 0 || write.footsteps >= 0) {
 		if (committed) characterTime::RefreshCosmetics();
 		else plog::Warn("Could not save cosmetic choice");
 		if (!write.gameKey) return;  // replica, no local server
@@ -687,7 +687,7 @@ sigscan::Entry* const ChatCommandUses[4] = {
 
 void NotifyPortalUnlock(void* client) noexcept {
 	if (d2r::sig::SendChat.state == sigscan::State::Ok)
-		Say(client, "Angelic Portal unlocked! Use /portal angelic to equip it.");
+		Say(client, "Angelic Portal unlocked! Equip it in Inventory > Cosmetics.");
 }
 
 void NotifyGuestTimeBinding(void* client, bool verified) noexcept {
@@ -763,11 +763,11 @@ auto CosmeticCommandsAvailable() noexcept -> bool { return g_cosmeticCommands; }
 
 // The Cosmetics tab and the Chronicle sync save a choice here, with no chat: the bound character's row (a host's own
 // character, or a guest's replica on the guest's store), checked by the store, then the read that sends it to the host.
-auto EquipCosmetic(bool portal, int choice) noexcept -> bool {
+auto EquipCosmetic(Cosmetic category, int choice) noexcept -> bool {
 	if (!g_cosmeticCommands) return false;
 	store::HomeWrite write {};
 	write.identity = characterTime::CosmeticIdentity();
-	(portal ? write.portal : write.aura) = choice;
+	(category == Cosmetic::Portal ? write.portal : category == Cosmetic::Aura ? write.aura : write.footsteps) = choice;
 	return write.identity.key[0] && store::QueueHomeWrite(write);
 }
 

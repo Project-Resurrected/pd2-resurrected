@@ -21,6 +21,7 @@ namespace {
 
 using d2r::Unit;
 using persistence::AuraChoice;
+using persistence::FootstepsChoice;
 using persistence::PortalChoice;
 
 // 1.4.0 (image 0x69a774a9) RVAs in comments. (name, int* out) -> found; (name, value) -> stored.
@@ -38,7 +39,7 @@ sigscan::Entry* const Own[] = {&SettingGet, &SettingSet, &SendToServer, &Complet
 constexpr int ChronicleData = 0x220;  // in the player's unit data, as D2RCore's restore reads it
 
 std::atomic<bool> g_ready {false};
-Mirror g_backlight, g_portal;
+Mirror g_backlight, g_portal, g_footsteps;
 persistence::HomeIdentity g_bound {};
 
 auto LocalPlayer() noexcept -> Unit* {
@@ -69,12 +70,12 @@ void Send(const Reward& reward, bool on) noexcept {
 	d2r::Engine<void (*)(void*, int) noexcept>(SendToServer)(&packet, sizeof(packet));
 }
 
-void Run(Mirror& m, const Reward& reward, Unit* player, Input in, bool portal) noexcept {
+void Run(Mirror& m, const Reward& reward, Unit* player, Input in, Cosmetic category) noexcept {
 	in.unlocked = Complete(player, reward);
 	in.setting = ReadSetting(reward);
 	in.stateOn = d2r::Engine<int (*)(Unit*, int) noexcept>(d2r::sig::UnitHasState)(player, reward.state) != 0;
 	const auto step = Decide(m, in, GetTickCount64());
-	if (step.adopt >= 0 && !EquipCosmetic(portal, step.adopt)) m.adoptUntil = 0;  // retried on the next tick
+	if (step.adopt >= 0 && !EquipCosmetic(category, step.adopt)) m.adoptUntil = 0;  // retried on the next tick
 	if (step.setting >= 0) d2r::Engine<bool (*)(const char*, int) noexcept>(SettingSet)(reward.setting, step.setting);
 	if (step.send >= 0) Send(reward, step.send != 0);
 }
@@ -101,13 +102,16 @@ void Tick() noexcept {
 	const auto& [identity, c] = *choices;
 	if (std::strcmp(identity.account, g_bound.account) != 0 || std::strcmp(identity.key, g_bound.key) != 0) {  // another character: its choice drives the profile
 		g_bound = identity;
-		g_backlight = g_portal = {};
+		g_backlight = g_portal = g_footsteps = {};
 	}
 	Run(g_backlight, Backlight, player,
-	    {.choice = c.aura, .stored = c.auraStored, .native = AuraChoice::Chronicle, .off = AuraChoice::None}, false);
+	    {.choice = c.aura, .stored = c.auraStored, .native = AuraChoice::Chronicle, .off = AuraChoice::None}, Cosmetic::Aura);
 	Run(g_portal, Portal, player,
 	    {.choice = c.portal, .stored = c.portal != PortalChoice::Follow, .native = PortalChoice::Chronicle,
-	     .off = PortalChoice::Blue, .hostOwned = c.portal == PortalChoice::Angelic}, true);
+	     .off = PortalChoice::Blue, .hostOwned = c.portal == PortalChoice::Angelic}, Cosmetic::Portal);
+	Run(g_footsteps, Footsteps, player,
+	    {.choice = c.footsteps, .stored = c.footstepsStored, .native = FootstepsChoice::Chronicle,
+	     .off = FootstepsChoice::None}, Cosmetic::Footsteps);
 }
 
 auto ClassLetter() noexcept -> char {
@@ -121,7 +125,7 @@ auto ReadProgress() noexcept -> Progress {
 	auto* player = g_ready ? LocalPlayer() : nullptr;
 	if (!player) return {};
 	return {true, d2r::Engine<int (*)(Unit*, int, int) noexcept>(d2r::sig::UnitStat)(player, 12, 0),
-	        Complete(player, Backlight), Complete(player, Portal)};
+	        Complete(player, Backlight), Complete(player, Portal), Complete(player, Footsteps)};
 }
 
 }  // namespace pd2::chronicle

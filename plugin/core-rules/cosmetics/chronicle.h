@@ -1,9 +1,10 @@
-// D2R's own Chronicle rewards in the Cosmetics tab: the backlight (state 218) and the gold town portal (state 220,
-// variant 1). docs/research/cosmetics/inventory-tab-prototype.md ("Native Chronicle rewards") has the engine chain.
+// D2R's own Chronicle rewards in the Cosmetics tab: the backlight (state 218), the footsteps (state 219) and the gold
+// town portal (state 220, variant 1). docs/research/cosmetics/inventory-tab-prototype.md ("Native Chronicle rewards") has the engine chain.
 // D2R keeps each reward as a profile setting that the stock client sends to the server as command 0x65; the server
 // sets the state only for a player with that Chronicle category complete. PD2R keeps one choice per character, so the setting follows the bound character:
-// the client writes the setting when the choice changes and sends 0x65 when the state differs. A change made in the
-// stock Chronicle panel becomes the character's choice. Pure, so a host check covers it (cosmetics_tab_check.cpp).
+// the client writes the setting when the choice changes and sends 0x65 when the state differs. The Cosmetics tab is the
+// one place to equip: the stock Chronicle panel's reward ticks are hidden (tab.cpp), and a setting changed anyway is
+// written back to the stored choice. Pure, so a host check covers it (cosmetics_tab_check.cpp).
 #pragma once
 
 #include <cstdint>
@@ -17,6 +18,7 @@ struct Reward {
 	const char* setting;
 };
 inline constexpr Reward Backlight {1, 218, "Uniques Reward"};
+inline constexpr Reward Footsteps {0, 219, "Sets Reward"};
 inline constexpr Reward Portal {2, 220, "Runewords Reward"};
 
 // One reward's state for the bound character. adopted: a choice saved but not yet read back.
@@ -70,10 +72,8 @@ inline auto Decide(Mirror& m, const Input& in, uint64_t now) noexcept -> Step {
 		if (in.unlocked && in.setting != static_cast<int>(want)) step.setting = want;
 		m.seen = in.unlocked ? want : in.setting;
 	} else if (in.unlocked && in.setting != m.seen) {
-		m.seen = in.setting;
-		m.adopted = step.adopt = in.setting ? in.native : in.off;
-		m.adoptUntil = now + RetryMs;
-		return step;
+		step.setting = want;  // changed outside the tab: the stored choice wins
+		m.seen = want;
 	}
 	if (!in.hostOwned && in.unlocked && in.stateOn != want && now >= m.sendAfter) {
 		step.send = want;
@@ -82,7 +82,7 @@ inline auto Decide(Mirror& m, const Input& in, uint64_t now) noexcept -> Step {
 	return step;
 }
 
-// The UI thread, while a character is bound: run both rewards (chronicle.cpp).
+// The UI thread, while a character is bound: run the three rewards (chronicle.cpp).
 void Tick() noexcept;
 // The class letter of D2R's per-class reward animations (ChronicleReward_Aura_<letter>), or 0 without a player.
 auto ClassLetter() noexcept -> char;
@@ -92,6 +92,7 @@ struct Progress {
 	int level = 0;
 	bool backlight = false;
 	bool portal = false;
+	bool footsteps = false;
 };
 auto ReadProgress() noexcept -> Progress;
 auto Resolve(uintptr_t exeBase, char* report, size_t size) noexcept -> bool;

@@ -14,19 +14,20 @@ int main() {
 	using namespace pd2::persistence;
 	pd2::playtime::CosmeticChoices choices;
 	char display[sizeof(choices.Message)];
-	choices.Update(AuraChoice{4, 0, true}, std::nullopt);
+	choices.Update(AuraChoice{4, 0, true}, std::nullopt, FootstepsChoice{});
 	if (choices.aura != 4 || choices.portal != -1 || !choices.refresh ||
 	    choices.Display(display, false) != sizeof("aura-display 4") ||
 	    std::string_view(display) != "aura-display 4") return 2;
-	choices.Update(AuraChoice{4}, PortalChoice{Angelic, true, false});
+	choices.Update(AuraChoice{4}, PortalChoice{Angelic, true, false}, FootstepsChoice{FootstepsChoice::Chronicle, true});
 	if (choices.refresh || choices.Display(display, true) != sizeof(display) ||
-	    std::string_view(display) != "aura-display 4 2 1") return 3;
-	choices.Update(AuraChoice{6}, std::nullopt);
+	    std::string_view(display) != "aura-display 4 2 1" || choices.footsteps != FootstepsChoice::Chronicle ||
+	    !choices.footstepsStored) return 3;
+	choices.Update(AuraChoice{6}, std::nullopt, FootstepsChoice{});
 	if (!choices.refresh || choices.portal != Angelic || !choices.unlocked || choices.aura != 6) return 4;
-	choices.Update(std::nullopt, PortalChoice{0, true, true});
+	choices.Update(std::nullopt, PortalChoice{0, true, true}, std::nullopt);
 	if (!choices.refresh || choices.portal != 0 || choices.aura != 6) return 5;
 	choices = {};
-	choices.Update(std::nullopt, PortalChoice{Angelic, true, true});
+	choices.Update(std::nullopt, PortalChoice{Angelic, true, true}, FootstepsChoice{});
 	if (choices.portal != Angelic || choices.Display(display, false) != 0) return 6;
 	for (int choice = -1; choice <= 256; ++choice) {
 		const int index = Variant(choice, VariantCount);

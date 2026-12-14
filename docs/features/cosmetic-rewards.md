@@ -25,6 +25,7 @@ Rathma's reward should be blue. Preserve the original PD2 looks for all three bo
 Each character can display one cosmetic aura at a time, independently of its portal and gameplay auras.
 A character with no choice shows no backlight, even at level 99. Inventory > Cosmetics offers None first, then the native
 Chronicle backlight, the level 99 glow (level 99 only) and the unlocked boss auras. None stays off until the player picks another one.
+Footsteps offer None and the native Chronicle footsteps, chosen per character apart from portal and backlight.
 
 [Issue #3325](https://github.com/synpoox/pd2-resurrected/issues/3325) tracks restoring the boss rewards.
 The [original port omitted the trophy flags](../pd2/uber-bosses-dll.md#6-guaranteed-drops-and-rolls)

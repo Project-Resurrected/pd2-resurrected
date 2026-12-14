@@ -15,7 +15,9 @@ struct Unit;
 auto InstallChatCommands(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int;
 auto LanChatHostAvailable() noexcept -> bool;
 auto CosmeticCommandsAvailable() noexcept -> bool;
-auto EquipCosmetic(bool portal, int choice) noexcept -> bool;
+// The Cosmetics tab's categories, in its order (cosmetics/tab_view.h).
+enum class Cosmetic : int { Portal, Aura, Footsteps };
+auto EquipCosmetic(Cosmetic category, int choice) noexcept -> bool;
 void StopChatCommands() noexcept;
 void NotifyPortalUnlock(void* client) noexcept;
 void NotifyGuestTimeBinding(void* nativeClient, bool verified) noexcept;

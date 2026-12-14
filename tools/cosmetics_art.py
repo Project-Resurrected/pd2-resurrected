@@ -15,6 +15,9 @@ lacks it.
   rewards panel (Chronicle_RewardsMenu_BG), with the inner shadow that panel throws.
 - The scroll track: the stock Chronicle rewards scroll track (Rewards_ScrollBar), cut to the picker's height.
 - The header tab underline (drawn in code).
+- The legacy view's DC6 twins (LEGACY, in the colours all five act palettes share): the backdrop, the reward slot at the card size, the
+  toggle beside the padlock, and one still per preview (its middle frame). D2R has no legacy reward animations, so the
+  stock Chronicle rows get their still at the stock path (PANEL\\Chronicle\\RewardAnims), which only legacy reads as DC6.
 
 Renders are cached by their inputs (PD2R_CACHE\\cosmetics, else .cache/cosmetics). Needs numpy, Pillow, the toolkit
 and its AssetKit renderer (a GPU). Run: py -3 tools/cosmetics_art.py --game <D2R folder>
@@ -54,6 +57,11 @@ FRAMES, BLEND, FPS = 48, 12, 30  # a 1.6 s loop at the stock reward animations' 
 CORNER = 72  # the Chronicle panel's border and corner ornament, in its own pixels
 STONES = [(322, 165, 462, 745), (700, 470, 842, 745)]  # bare stone beside the inventory's torso slot
 RENDER = (700, 800)  # wide enough that every effect fades out inside it (checked per render)
+SLOT = "data:data/hd/global/ui/panel/chronicle/slot_reward.sprite"
+LEGACY = "global/ui/panel"
+# legacy sizes, in the 320 x 502 legacy inventory (its grid: 290 x 232 at 15, 224); the layouts and tab.cpp match them
+SD_BACKDROP, SD_CARD, SD_PREVIEW, SD_TOGGLE = (290, 232), (52, 73), (46, 67), (28, 28)  # legacy draws DC6 unscaled
+STOCK: dict[str, np.ndarray] = {}  # the stock reward animations' stills, by preview name
 CLASSES = "asnpbdiw"  # the stock per-class reward animations' letters, in class id order
 
 
@@ -74,7 +82,9 @@ def quilt(sources: list[np.ndarray], size: tuple[int, int], patch=(96, 160), fea
     rng = np.random.default_rng(7)
     acc, weight = np.zeros((h, w, 3)), np.zeros((h, w, 1))
     pw, ph = patch[0] + feather, patch[1] + feather
-    ramp = lambda n: np.clip(np.minimum(np.arange(n) + 1, n - np.arange(n)) / feather, 0, 1)
+    def ramp(n: int) -> np.ndarray:
+        return np.clip(np.minimum(np.arange(n) + 1, n - np.arange(n)) / feather, 0, 1)
+
     fade = (ramp(ph)[:, None] * ramp(pw)[None, :])[..., None]
     for y in range(-feather, h, patch[1]):
         for x in range(-feather, w, patch[0]):
@@ -279,12 +289,15 @@ def main() -> None:
     try:
         panel = sprite(storage.read(CHRONICLE))
         bar = sprite(storage.read(SCROLLBAR))
+        slot = storage.read(SLOT)
+        pals = [storage.read(f"data:data/global/palette/act{n}/pal.dat") for n in range(1, 6)]
         stills = {}
         for row in rows(a.table):
             if row["Effect"].startswith("data:"):
                 for letter in CLASSES if row["Preview"].endswith("_") else [""]:
                     effect = row["Effect"].replace("_.sprite", f"_{letter}.sprite") if letter else row["Effect"]
                     stills[row["Preview"] + letter] = stock_still(storage.read(effect))
+        STOCK.update(stills)
     finally:
         storage.close()
     inv = sprite(INVENTORY.read_bytes())
@@ -316,6 +329,53 @@ def main() -> None:
     for name, (img, fw, n) in art.items():
         images.write_sprite(out / f"{name}.sprite", img, fw, n)
     print(f"cosmetics art: {len(art)} sprites in {out}")
+    print(f"cosmetics art: {legacy(a.out, art, slot, pals)} legacy DC6 in {a.out / LEGACY}")
+
+
+def legacy(data: Path, art: dict, slot: bytes, pals: list[bytes]) -> int:
+    """The legacy view's DC6 files from the HD art: each sprite's middle frame, sized for the legacy inventory."""
+    from modkit import dc6, images
+    # legacy UI art draws with the current act's palette: only the colours every act shares are used
+    acts = [dc6.palette(p) for p in pals]
+    pal = [c if all(a[i] == c for a in acts) else acts[0][1] for i, c in enumerate(acts[0])]
+    def frame(name: str) -> np.ndarray:
+        (w, h, raw), fw, n = art[name]
+        return np.frombuffer(raw, np.uint8).reshape(h, w, 4)[:, fw * (n // 2):fw * (n // 2 + 1)].astype(float)
+    def enc(a: np.ndarray, size: tuple[int, int]):
+        return dc6.encode((*size, np.clip(resize(a, size), 0, 255).astype(np.uint8).tobytes()), pal)
+    _, _, fw, width, height, *_ = images.SPRITE_HEAD.unpack_from(slot)
+    slots = np.frombuffer(slot[images.SPRITE_HEAD.size:images.SPRITE_HEAD.size + width * height * 4], np.uint8)
+    slots = slots.reshape(height, width, 4).astype(float)
+    normal, gold = slots[:, :fw], slots[:, fw:2 * fw]  # frame 0 the slot, frame 1 its gold hover frame
+    icon = np.full((*SD_TOGGLE[::-1], 4), 255.0)
+    icon[..., :3] = resize(frame("cosmetics_preview_portal_default")[..., :3], SD_TOGGLE)
+    border = np.zeros(SD_TOGGLE[::-1], bool)
+    border[[0, -1], :] = border[:, [0, -1]] = True
+    icon[border, :3] = GOLD * 0.8
+    pressed = icon.copy()
+    pressed[..., :3] *= 0.65
+    half = SD_BACKDROP[0] // 2
+    back = np.ascontiguousarray(np.clip(resize(frame("cosmetics_backdrop"), SD_BACKDROP), 0, 255).astype(np.uint8))
+    files = {
+        # two halves, as stock legacy panels split their art into frames under 256 px (a GridImageWidget)
+        "pd2r/cosmetics_backdrop": [dc6.encode((half, SD_BACKDROP[1], back[:, k * half:(k + 1) * half].tobytes()), pal)
+                                    for k in (0, 1)],
+        "pd2r/cosmetics_card": [enc(normal, SD_CARD), enc(gold, SD_CARD)],
+        "pd2r/cosmetics_toggle": [enc(icon, SD_TOGGLE), enc(pressed, SD_TOGGLE)],
+    }
+    for name in art:
+        if name.startswith("cosmetics_preview_"):
+            files[f"pd2r/{name}"] = [enc(frame(name), SD_PREVIEW)]
+    for row in rows():
+        if row["Effect"].startswith("data:"):  # the stock animation's still, unlocked, where legacy looks for it
+            for letter in CLASSES if row["Preview"].endswith("_") else [""]:
+                name = row["Preview"] + letter
+                files[f"chronicle/rewardanims/chroniclereward_{name[len('chronicle_'):]}"] = [enc(STOCK[name], SD_PREVIEW)]
+    for name, frames in files.items():
+        path = data / LEGACY / f"{name}.dc6"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        dc6.write(path, frames)
+    return len(files)
 
 
 if __name__ == "__main__":

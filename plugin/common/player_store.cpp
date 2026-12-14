@@ -39,7 +39,11 @@ constexpr const char* Migrations[] = {
     "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3)),"
     "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
     "INSERT INTO cosmetic_portal_v8 SELECT * FROM cosmetic_portal; DROP TABLE cosmetic_portal;"
-    "ALTER TABLE cosmetic_portal_v8 RENAME TO cosmetic_portal;"
+    "ALTER TABLE cosmetic_portal_v8 RENAME TO cosmetic_portal;",
+    // Footsteps: None (1) or the Chronicle footsteps (2)
+    "CREATE TABLE cosmetic_footsteps (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (1,2)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;",
 };
 constexpr int SchemaVersion = static_cast<int>(std::size(Migrations));
 
@@ -351,6 +355,28 @@ public:
 		const auto portal = ReadPortal(key);
 		if (!portal || !portal->Allows(choice)) return false;
 		auto stmt = Prepare(db_.get(), "INSERT INTO cosmetic_portal VALUES(?1,?2,?3) "
+		    "ON CONFLICT(account_id,character_id) DO UPDATE SET choice=excluded.choice");
+		return stmt && Bind(stmt.get(), 1, key.account) && Bind(stmt.get(), 2, key.character) &&
+		       sqlite3_bind_int(stmt.get(), 3, choice) == SQLITE_OK && sqlite3_step(stmt.get()) == SQLITE_DONE &&
+		       transaction.Commit();
+	}
+
+	auto ReadFootsteps(CharacterKey key) noexcept -> std::optional<FootstepsChoice> override {
+		auto stmt = Prepare(db_.get(), "SELECT choice FROM cosmetic_footsteps WHERE account_id=?1 AND character_id=?2");
+		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character)) return std::nullopt;
+		const int step = sqlite3_step(stmt.get());
+		if (step == SQLITE_DONE) return FootstepsChoice {};
+		if (step != SQLITE_ROW) return std::nullopt;
+		FootstepsChoice footsteps {FootstepsChoice::None, true};
+		if (FootstepsChoice::Allows(sqlite3_column_int(stmt.get(), 0))) footsteps.selected = sqlite3_column_int(stmt.get(), 0);
+		return footsteps;
+	}
+
+	auto WriteFootsteps(CharacterKey key, int choice) noexcept -> bool override {
+		if (!FootstepsChoice::Allows(choice)) return false;
+		Transaction transaction(db_.get());
+		if (!transaction || !Current(db_.get())) return false;
+		auto stmt = Prepare(db_.get(), "INSERT INTO cosmetic_footsteps VALUES(?1,?2,?3) "
 		    "ON CONFLICT(account_id,character_id) DO UPDATE SET choice=excluded.choice");
 		return stmt && Bind(stmt.get(), 1, key.account) && Bind(stmt.get(), 2, key.character) &&
 		       sqlite3_bind_int(stmt.get(), 3, choice) == SQLITE_OK && sqlite3_step(stmt.get()) == SQLITE_DONE &&

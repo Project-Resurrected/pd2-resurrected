@@ -16,7 +16,7 @@ namespace pd2::cosmetics {
 
 // One table row, as the loader's custom table copies it (Ascii cells end in NUL).
 struct Row {
-	char category[16];     // "portal" or "aura": the stored choice it sets
+	char category[16];     // "portal", "aura" or "footsteps": the stored choice it sets
 	uint32_t choice;       // the stored value; a value the store never allows stays locked
 	char name[40];
 	char note[64];         // what the preview cannot say; usually empty
@@ -28,12 +28,14 @@ struct Category {
 	const char* key;
 	const char* name;
 };
-inline constexpr Category Categories[] = {{"portal", "Town Portal"}, {"aura", "Backlight"}};
+// In Cosmetic's order (chat_commands.h).
+inline constexpr Category Categories[] = {{"portal", "Town Portal"}, {"aura", "Backlight"}, {"footsteps", "Footsteps"}};
 
 struct Snapshot {
 	bool valid = false;  // false: no bound character or a failed read; nothing can be equipped
 	persistence::AuraChoice aura;
 	persistence::PortalChoice portal;
+	persistence::FootstepsChoice footsteps;
 	chronicle::Progress progress;  // the UI thread's read of the local player: level and Chronicle completion
 	char classLetter = 0;
 };
@@ -56,7 +58,7 @@ inline auto Count(std::span<const Row> rows, size_t category) noexcept -> size_t
 }
 
 inline auto Selected(const Snapshot& s, size_t category) noexcept -> int {
-	return category == 0 ? s.portal.selected : s.aura.selected;
+	return category == 0 ? s.portal.selected : category == 1 ? s.aura.selected : s.footsteps.selected;
 }
 
 // Chronicle options need the category complete (D2R's server checks it again), the level 99 aura level 99; the store
@@ -66,6 +68,7 @@ inline auto Allows(const Snapshot& s, size_t category, uint32_t choice) noexcept
 	const int c = choice > 0xffff ? -1 : static_cast<int>(choice);
 	if (!s.valid) return false;
 	if (category == 0) return c == PortalChoice::Chronicle ? s.progress.portal : c != PortalChoice::Follow && s.portal.Allows(c);
+	if (category == 2) return c == persistence::FootstepsChoice::Chronicle ? s.progress.footsteps : persistence::FootstepsChoice::Allows(c);
 	if (c == AuraChoice::Chronicle) return s.progress.backlight;
 	return c == AuraChoice::MaxLevel ? s.progress.level >= 99 : s.aura.Allows(c);
 }

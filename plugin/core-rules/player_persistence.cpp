@@ -144,6 +144,8 @@ void RunWriter() noexcept {
 			    ? write.clientId == 0 && g_writer->WritePortal(write.identity.View(), write.portal)
 			    : write.aura >= 0
 			    ? write.clientId == 0 && g_writer->WriteAura(write.identity.View(), write.aura)
+			    : write.footsteps >= 0
+			    ? write.clientId == 0 && g_writer->WriteFootsteps(write.identity.View(), write.footsteps)
 			    : g_writer->WriteHome(write.identity.View(), write.act, authorize, &write);
 			changed |= committed;
 			g_complete(write, committed);
@@ -320,6 +322,16 @@ auto ReadAura(CharacterKey key) noexcept -> std::optional<AuraChoice> {
 	try {
 		auto reader = ReadPlayerStore(g_database);
 		return reader ? reader->ReadAura(key) : std::nullopt;
+	} catch (...) {
+		return std::nullopt;
+	}
+}
+
+auto ReadFootsteps(CharacterKey key) noexcept -> std::optional<FootstepsChoice> {
+	if (g_database.empty()) return std::nullopt;
+	try {
+		auto reader = ReadPlayerStore(g_database);
+		return reader ? reader->ReadFootsteps(key) : std::nullopt;
 	} catch (...) {
 		return std::nullopt;
 	}

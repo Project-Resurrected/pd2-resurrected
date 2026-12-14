@@ -1,16 +1,17 @@
-# Inventory Cosmetics tab prototype
+# Inventory Cosmetics tab
 
-Prototype for an **Inventory | Cosmetics** header in the inventory panel. It is placed like Path of Exile 1's Cosmetics
-tab and drawn with PD2R and D2R art. It is not yet filed as an issue or PR.
+An **Inventory | Cosmetics** header in the inventory panel ([#3424](https://github.com/synpoox/pd2-resurrected/issues/3424)),
+the one place to equip a cosmetic. It is placed like Path of Exile 1's Cosmetics tab and drawn with PD2R and D2R art.
+The same options and state work with the mouse, a controller and the Legacy (G) view.
 
 ## What it does
 
 - The panel title is replaced by two header tabs, Inventory and Cosmetics. The panel always opens on Inventory.
 - Cosmetics covers the backpack grid with an inset panel: charcoal stone from the PD2R inventory background inside the
-  border, corners and inner shadow of the stock Chronicle rewards panel. One framed preview per category, Town Portal
-  and Backlight (the cosmetic aura), shows the equipped option. Names show in hover tooltips only.
-- Closed, the two equipped previews (a stock reward slot at 0.7 scale) sit side by side in the middle of the panel.
-  Clicking one moves both into a column on the left and opens a picker to their right: a native scroll view
+  border, corners and inner shadow of the stock Chronicle rewards panel. One framed preview per category, Town Portal,
+  Backlight (the cosmetic aura) and Footsteps, shows the equipped option. Names show in hover tooltips only.
+- Closed, the three equipped previews (a stock reward slot at 0.7 scale) sit side by side in the middle of the panel.
+  Clicking one moves them into a column on the left and opens a picker to their right: a native scroll view
   (`ScrollViewWidget`) of cards at 0.55 scale, three across. It clips to about two and a half rows, so the next row
   shows cut off when there is more to see. The mouse wheel and the stock arrows scroll it,
   and the stock Chronicle scroll track appears only when the options overflow. One short row is centred, so two
@@ -44,12 +45,22 @@ tab and drawn with PD2R and D2R art. It is not yet filed as an issue or PR.
   command and prints nothing.
 - Backlight options, in order: **None** (always available, a bronze no-entry tile, tooltip "No backlight"), the native
   **Chronicle Backlight**, **Level 99** (unlocked at level 99) and the Diablo Clone, Rathma and Lucion auras.
-  Town Portal: Default (blue), the native **Chronicle Portal** (gold) and Angelic. See
+  Town Portal: Default (blue), the native **Chronicle Portal** (gold) and Angelic. Footsteps: **None** and the native
+  **Chronicle Footsteps**. See
   [Chronicle rewards](#native-chronicle-rewards).
 - A character with no stored backlight shows nothing, also at level 99. None is a stored choice (1): it stays off
   through restarts, level-ups and later unlocks, and never erases an unlock.
 - While Cosmetics shows, the grid is hidden and disabled (a hidden grid still took clicks between tiles and picked up
   items). Equipment slots, gold and the padlock stay usable.
+- Controller: the pad layouts have one **Cosmetics** toggle left of the gold, reached like the padlock on its right
+  (see [controller.md](../../controller.md)). A switches the view and focus follows: Town Portal on entry, the
+  equipped option when a picker opens, the category when it closes. The tooltip shows the option and its rule.
+- Legacy (G): the legacy inventory has a small toggle left of the padlock (tooltip Cosmetics or Inventory). Its view
+  is the same, at legacy size: the category row over the backpack grid, then a column of three beside a picker of up
+  to nine cards (three rows, no scroll), each DC6 still drawn by `tools/cosmetics_art.py` in the colours every act
+  palette shares. The equipped card is framed gold (legacy has no check mark). With a controller, the Legacy view
+  uses the HD controller layouts, so the toggle above applies.
+- The Chronicle rewards panel stays informational: progress and reward art show, its reward ticks are hidden.
 
 ## Files
 
@@ -60,7 +71,11 @@ tab and drawn with PD2R and D2R art. It is not yet filed as an issue or PR.
 - Art: `tools/cosmetics_art.py`, with its test `tools/tests/test_cosmetics_art.py`.
 - Chronicle sync: `plugin/core-rules/cosmetics/chronicle.h` (pure `Decide`, checked by `cosmetics_tab_check`) and
   `chronicle.cpp`.
-- Saves: `cosmetic_aura` and `cosmetic_portal` in `plugin/common/player_store.cpp` (schema 8 widens both choice lists).
+- Legacy data: the widgets at the end of `playerinventoryoriginallayout.json`, listed (and the picker repeated) in the
+  expansion layout. Their sizes are `LegacySizes` in `tab.cpp`.
+- Saves: `cosmetic_aura`, `cosmetic_portal` and `cosmetic_footsteps` in `plugin/common/player_store.cpp` (schema 8
+  widens the first two choice lists, schema 9 adds footsteps: 1 None, 2 Chronicle). A character with no footsteps row
+  shows None and adopts the native setting on first load, as the other two do.
 
 ## Coverage
 
@@ -68,10 +83,11 @@ tab and drawn with PD2R and D2R art. It is not yet filed as an issue or PR.
 |---|---|
 | Mouse HD, Expansion inventory | checked in game (below) |
 | Mouse HD, Classic inventory | same layout file, but not checked in game |
-| Controller layouts | not offered and not checked: `InventoryLockOnArt` keeps the tab off there. Pad navigation still needs a design. **Fallback:** `/aura` and `/portal` stay until then; they cannot pick None or a Chronicle reward |
-| Legacy (G) view | not offered and not checked: that layout has no tab widgets. Same `/aura` and `/portal` fallback |
-| TCP/IP guest | `EquipCosmetic` uses the existing replica path; native Chronicle state is sent by each client for itself; not checked in game |
-| Footsteps (native Chronicle "Sets" reward, state 219) | not wired: it needs a third category, its layout and art. The Chronicle panel still toggles it on its own |
+| Controller layouts (HD and Legacy) | checked in game (below) |
+| Legacy (G) view, mouse | checked in game (below) |
+| TCP/IP guest | host to guest visuals checked. A guest saves only after [authenticated admission](../../player-persistence.md#authenticated-direct-tcpip) binds its character; the tab asks for that binding as `/aura` does. Unauthenticated, the tiles stay inactive with no explanation (#3427). The authenticated path was not run |
+| Footsteps (native Chronicle "Sets" reward, state 219) | a third category: None and Chronicle Footsteps, independent of portal and backlight |
+| A completed Chronicle category | not reachable offline: ladder-season set and unique rows never drop (#3425). `Decide` is covered by the host check |
 | More than 24 options in a category | cut to 24 with a log line |
 | Size | about 150 MB of local preview sprites (10 flipbooks and their low-end copies) |
 
@@ -92,13 +108,37 @@ D2R's Chronicle panel toggles three rewards. D2RCore 1.4.0 keeps them in a table
   `PANEL\Chronicle\RewardAnims` sprites (per class for the backlight). Locked, they show a grey still.
 - One choice per category: the stored PD2R choice is the truth, and the native setting mirrors it. Picking Chronicle
   sets the setting to 1 and sends `0x65 on`; picking anything else (None included) sets it to 0 and sends off. A
-  change made in the Chronicle panel is adopted as the stored choice (on = Chronicle, off = None or Blue), so the two
-  never disagree or stack.
+  setting changed outside the tab is written back to the stored choice, so the two never disagree or stack, and the
+  Chronicle panel's ticks are hidden.
 - First load of a character with no stored choice adopts the current native setting: Chronicle if it is on and earned,
   else None (backlight) or Default (portal). `/portal default` clears the portal choice and adopts again.
 - Angelic stays host-applied (stat 364); while it is equipped the client leaves state 220 to the host.
 - D2R functions, found by unique signatures in `chronicle.cpp`: setting get `0xa07480`, setting set `0xa07d10`, send to
   server `0xee2a0`, Chronicle completion `0x3d8870` (D2R 1.4.0 image `0x69a774a9`).
+
+## Qualification game check (#3424, 2026-12-14)
+
+Loader 1.4.0-beta on D2R 3.4 (95032), Slot 4, the installed build, a disposable copy of a save folder (two level 99
+Warlocks, an old schema 7 player database with fixture unlocks: 1,000,000 kills, solo Tier 2 Diablo Clone and Rathma).
+Slot 5 for the TCP/IP host and guest check.
+
+| Check | Result |
+|---|---|
+| Old database: schema 7 to 9 with a backup; old aura and portal rows kept; footsteps rows start at None | pass |
+| Mouse HD: three tiles (blue Default, None, None); Footsteps picker shows None (equipped) and grey Chronicle Footsteps; its tooltip reads "Chronicle: identify all Set items"; the click equips nothing | pass |
+| Chronicle rewards panel: progress and reward art, no ticks | pass |
+| Controller (HD): START, D-pad to the toggle, A to Cosmetics with focus on Town Portal; Backlight picker opens on the equipped None; locked Chronicle Backlight shows its rule and A does nothing; Level 99 then Rathma equip and show in the world; the toggle returns to Inventory and an item moves | pass |
+| Legacy (G), mouse: toggle beside the padlock; row, column and picker; locked tooltip; None equips and the aura goes; Footsteps picker; back to Inventory with items intact | pass |
+| Legacy with a controller: the HD controller layouts, toggle and Cosmetics view work | pass |
+| Renderer switching: None picked in Legacy shows in HD; Rathma picked in HD shows in Legacy, in the world too | pass |
+| Save and Exit, second character keeps its own choices; game restart keeps Rathma | pass |
+| Walking with Footsteps None leaves no prints | pass |
+| TCP/IP: the guest sees the host's Rathma | pass |
+| TCP/IP guest equips | not run: needs authenticated admission (#3427) |
+| Chronicle Footsteps or Backlight on, native and PD2R exclusivity in game | not reachable: identifying every set item reached 97% (#3425) |
+
+The Chronicle progress came from the real path: set items spawned into the inventory and identified (`cheat idall`),
+with the Chronicle recording each one.
 
 ## Game check (backlight None and Chronicle, 2026-12-14)
 

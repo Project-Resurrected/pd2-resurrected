@@ -1,9 +1,9 @@
-// Inventory | Cosmetics header tabs in the mouse HD inventory panel (prototype). The Cosmetics view covers the backpack
-// grid with an inset panel. Its top row holds one stationary tile per category, Town Portal and Backlight (the
-// cosmetic aura), showing the equipped option. A tile opens the picker below it: the category's options from
-// data/global/excel/d2rloader/core-rules/cosmetics.txt as a grid in a native scroll view (wheel, arrows and bar),
-// clipped, so a part row shows that more follow. Each tile is a stock Chronicle reward slot with a preview of the
-// effect alone (tools/cosmetics_art.py renders them at install); a locked option shows the same still in grey,
+// Inventory | Cosmetics header tabs in the HD inventory panel: the one place to equip a cosmetic. The Cosmetics view
+// covers the backpack grid with an inset panel. Its row holds one tile per category, Town Portal, Backlight (the
+// cosmetic aura) and Footsteps, showing the equipped option. A tile opens the picker beside them: the category's
+// options from data/global/excel/d2rloader/core-rules/cosmetics.txt as a grid in a native scroll view (wheel, arrows
+// and bar), clipped, so a part row shows that more follow. Each tile is a stock Chronicle reward slot with a preview
+// of the effect alone (tools/cosmetics_art.py renders them at install); a locked option shows the same still in grey,
 // ignores clicks, and names its unlock rule in its tooltip. The equipped option carries the Chronicle check mark. A
 // picker tooltip opens below its tile, so it covers neither that tile nor the stationary row. The grid is hidden
 // while the view shows, so no click reaches an item under it. Every view opens on Inventory, picker closed.
@@ -14,9 +14,9 @@
 // The clock thread reads the stored choices for the view while it is open (PollTab), never the UI thread.
 //
 // Layout: playerinventoryoriginallayouthd.json, with each top-level widget listed by name in the expansion layout (a
-// basedOn layout drops base children it does not list). Every widget starts hidden, so without this part the panel
-// is stock. The tab stays off where InventoryLockOnArt marks a controller layout, and in the legacy view.
-// shortcut: no controller navigation or legacy view; add them after the mouse design is approved.
+// basedOn layout drops base children it does not list), the controller layouts with pad navigation and one toggle
+// beside the gold (CosmeticsPadTab), and the legacy layouts with a toggle beside the padlock (CosmeticsLegacyTab) and
+// their own sizes (LegacySizes). Every widget starts hidden, so without this part the panel is stock.
 #include "tab.h"
 #include "tab_view.h"
 #include "chronicle.h"
@@ -56,17 +56,20 @@ constexpr char Prefix[] = "core-rules/Cosmetics/";
 constexpr const char* Panels[] = {"PlayerInventoryExpansionLayout", "PlayerInventoryOriginalLayout"};
 // A tile is a stock Chronicle reward slot (the frame button), <name>On (the slot's gold frame), <name>Art (the
 // preview) and, in the picker, <name>Check (the equipped check mark).
-constexpr const char* EquipTiles[] = {"CosmeticsEquip0", "CosmeticsEquip1"};
-static_assert(std::size(EquipTiles) == std::size(Categories));
-constexpr size_t PoolSize = 24;  // picker cards in the layout: 8 rows of 3
-constexpr int PickerView = 672;  // CosmeticsPicker height in the layout
-// layout units: a stock reward slot (300 x 421) at the layout's 0.55 (cards) and 0.7 (equipped) scale
-constexpr Grid PickerGrid {.columns = 3, .tileWidth = 165, .tileHeight = 232, .gap = 18, .viewWidth = 546};
-constexpr int CardInset = 8;     // between a card's edge and its preview
-constexpr int EquipWidth = 210, EquipHeight = 295, EquipInset = 10;
-// equipped slots: side by side in the middle of the panel, or a column left of an open picker
-constexpr int EquipClosedX[] = {343, 613}, EquipClosedY = 1142, EquipOpenX = 163, EquipOpenY[] = {979, 1304};
-constexpr int CheckSize = 29;    // the check mark, at its 0.42 scale
+// The equipped tiles: a row (0.7) while no picker shows, else a column (0.55, as the cards) left of the picker.
+constexpr const char* EquipTiles[] = {"CosmeticsEquip0", "CosmeticsEquip1", "CosmeticsEquip2"};
+constexpr const char* SideTiles[] = {"CosmeticsSide0", "CosmeticsSide1", "CosmeticsSide2"};
+static_assert(std::size(EquipTiles) == std::size(Categories) && std::size(SideTiles) == std::size(Categories));
+constexpr size_t PoolSize = 24;  // picker cards in the HD layouts: 8 rows of 3 (the legacy one has 9 cards)
+// The tiles' sizes in a layout's units. HD: a stock reward slot (300 x 421) at the layout's 0.55 (cards) and 0.7
+// (equipped) scale. Legacy (no scroll view, its picker fits 3 rows): one DC6 card size, as legacy draws DC6 unscaled.
+struct Sizes {
+	Grid picker;
+	int pickerView, cardInset, equipWidth, equipHeight, equipInset;
+};
+constexpr Sizes HdSizes {{.columns = 3, .tileWidth = 165, .tileHeight = 232, .gap = 18, .viewWidth = 546}, 672, 8, 210, 295, 10};
+constexpr Sizes LegacySizes {{.columns = 3, .tileWidth = 52, .tileHeight = 73, .gap = 6, .viewWidth = 225}, 231, 3, 52, 73, 3};
+constexpr int CheckSize = 29;    // the check mark, at its 0.42 scale (HD only: legacy marks the equipped card gold)
 constexpr size_t MaxRows = 64;
 constexpr uint32_t WatchFrames = 10;
 constexpr ULONGLONG PollMs = 1000;
@@ -88,11 +91,16 @@ std::atomic<bool> g_want {false};
 bool g_cosmetics = false;
 int g_open = -1;
 uint32_t g_frames = 0;
-uint64_t g_drawn = ~0ull;
+// Per panel: what was drawn. The pad and mouse layouts are separate widget trees that D2R swaps when the input changes,
+// so the key holds which one, and a swap draws the new tree whole (its layout's "visible": false hides nothing).
+uint64_t g_drawn[2] = {~0ull, ~0ull};
 chronicle::Progress g_progress;
 char g_class = 0;
 ULONGLONG g_nextPoll = 0;
 bool g_overflowLogged = false;
+// The pad's next focus: a click hides the widget it came from (a tab, a tile), so the view focuses what replaces it.
+char g_focus[32] = "";
+uint32_t g_focusTries = 0;
 
 // The table holds the shipped options; without one (or with a bad one) the header alone loads and the tab stays off.
 constexpr char EmptyTable[] = "Category\tChoice\tName\tNote\tRequirement\tPreview\n";
@@ -162,7 +170,7 @@ struct TileState {
 	bool checked = false;  // the equipped option (picker only)
 	bool enabled = true;
 	int x = -1, y = -1;    // picker tiles: their place in the scroll view
-	int width = PickerGrid.tileWidth, height = PickerGrid.tileHeight, inset = CardInset;  // the slot as scaled
+	int width = 0, height = 0, inset = 0;  // the slot as scaled
 };
 
 void Tile(WidgetHandle panel, const char* tile, const TileState& t) noexcept {
@@ -195,14 +203,21 @@ void Tile(WidgetHandle panel, const char* tile, const TileState& t) noexcept {
 // Draw everything that depends on the options, the snapshot and the open picker.
 void Draw(WidgetHandle panel, std::span<const Row> rows, const Snapshot& s) noexcept {
 	const bool on = g_cosmetics;
+	WidgetHandle label {};
+	if (Find(panel, "CosmeticsPadTabText", label)) g_widgets->setText(g_context, label, on ? "Inventory" : "Cosmetics");
+	// the legacy layout's toggle beside the padlock names the view it switches to
+	const bool legacy = Find(panel, "CosmeticsLegacyTab", label);
+	if (legacy) g_widgets->setTooltipText(g_context, label, on ? "Inventory" : "Cosmetics");
+	const Sizes& z = legacy ? LegacySizes : HdSizes;
+	const Grid& grid = z.picker;
 	const bool picking = on && g_open >= 0;
 	for (size_t c = 0; c < std::size(EquipTiles); ++c) {
 		const auto box = Box(rows, s, c);
-		Tile(panel, EquipTiles[c], {.shown = on && *box.art, .art = box.art, .tooltip = box.tooltip,
-		                            .gold = g_open == static_cast<int>(c), .enabled = s.valid,
-		                            .x = picking ? EquipOpenX : EquipClosedX[c], .y = picking ? EquipOpenY[c] : EquipClosedY,
-		                            .width = EquipWidth,
-		                            .height = EquipHeight, .inset = EquipInset});
+		Tile(panel, EquipTiles[c], {.shown = on && !picking && *box.art, .art = box.art, .tooltip = box.tooltip,
+		                            .enabled = s.valid, .width = z.equipWidth, .height = z.equipHeight, .inset = z.equipInset});
+		Tile(panel, SideTiles[c], {.shown = picking && *box.art, .art = box.art, .tooltip = box.tooltip,
+		                           .gold = g_open == static_cast<int>(c), .enabled = s.valid,
+		                           .width = grid.tileWidth, .height = grid.tileHeight, .inset = z.cardInset});
 	}
 	const size_t count = picking ? Count(rows, static_cast<size_t>(g_open)) : 0;
 	if (count > PoolSize && !g_overflowLogged) {
@@ -214,13 +229,13 @@ void Draw(WidgetHandle panel, std::span<const Row> rows, const Snapshot& s) noex
 	if (Find(panel, "CosmeticsPickerContent", content)) {
 		D2RL::Widgets::Rect r {};
 		if (g_widgets->getWidgetRect(g_context, content, &r) == Result::Success) {
-			r.height = PickerGrid.ContentHeight(shown);
+			r.height = grid.ContentHeight(shown);
 			g_widgets->setWidgetRect(g_context, content, &r);
 		}
 	}
 	Show(panel, "CosmeticsPicker", picking);
 	// the scrollbar only appears when the options overflow the viewport, as in stock lists
-	const bool overflow = picking && PickerGrid.ContentHeight(shown) > PickerView;
+	const bool overflow = picking && grid.ContentHeight(shown) > z.pickerView;
 	Show(panel, "CosmeticsPickerTrack", overflow);
 	Show(panel, "CosmeticsPickerScroll", overflow);
 	char tile[32];
@@ -229,7 +244,8 @@ void Draw(WidgetHandle panel, std::span<const Row> rows, const Snapshot& s) noex
 		std::snprintf(tile, sizeof(tile), "CosmeticsPick%zu", i);
 		// a disabled button shows no tooltip in game, so a locked tile stays enabled and Equip refuses it
 		Tile(panel, tile, {.shown = cell.shown, .art = cell.art, .tooltip = cell.tooltip, .gold = cell.equipped,
-		                   .checked = cell.equipped, .x = PickerGrid.X(shown, i), .y = PickerGrid.Y(i)});
+		                   .checked = cell.equipped, .x = grid.X(shown, i), .y = grid.Y(i),
+		                   .width = grid.tileWidth, .height = grid.tileHeight, .inset = z.cardInset});
 	}
 }
 
@@ -251,10 +267,19 @@ bool ArtInstalled(const D2RL::PluginContext* context) noexcept {
 	return false;
 }
 
-void Sync(WidgetHandle panel) noexcept {
+// The pad layouts move focus by their navigation fields; a mouse layout needs none.
+void Focus(WidgetHandle panel) noexcept {
+	WidgetHandle target {};
+	D2RL::Widgets::State state {};
+	if (!*g_focus || g_widgets->getWidgetState(g_context, panel, &state) != Result::Success || !state.visible) return;
+	if (!Find(panel, "InventoryLockOnArt", target)) *g_focus = '\0';  // only the controller layouts have it
+	else if ((Find(panel, g_focus, target) && g_widgets->focusWidget(g_context, target) == Result::Success) || ++g_focusTries > 30)
+		*g_focus = '\0';
+}
+
+void Sync(WidgetHandle panel, size_t slot) noexcept {
 	WidgetHandle probe {};
-	const bool supported = g_art && CosmeticCommandsAvailable() && g_rowCount > 0 && Find(panel, "CosmeticsBackdrop", probe) &&
-	                       !Find(panel, "InventoryLockOnArt", probe);
+	const bool supported = g_art && CosmeticCommandsAvailable() && g_rowCount > 0 && Find(panel, "CosmeticsBackdrop", probe);
 	if (!supported) g_cosmetics = false;
 	// no early return when unsupported: the layout's "visible": false does not hide these widgets, so this does
 	const bool on = g_cosmetics;
@@ -264,6 +289,10 @@ void Sync(WidgetHandle panel) noexcept {
 	Show(panel, "CosmeticsTabInventoryOn", supported && !on, 1);
 	Show(panel, "CosmeticsTabCosmetics", supported && !on, 1);
 	Show(panel, "CosmeticsTabCosmeticsOn", supported && on, 1);
+	// the pad layouts have one toggle beside the gold instead, shown in both views so it keeps the pad focus
+	Show(panel, "CosmeticsPadTab", supported, 1);
+	Show(panel, "CosmeticsPadTabText", supported);
+	Show(panel, "CosmeticsLegacyTab", supported, 1);
 	// the hidden grid would still take clicks that fall between the Cosmetics tiles and pick up items
 	Show(panel, "grid", !on, 1);
 	Show(panel, "CosmeticsBackdrop", on);
@@ -287,18 +316,41 @@ void Sync(WidgetHandle panel) noexcept {
 	}
 	// Redraw only on a change: icons and tooltips are not set every frame.
 	const uint64_t drawn = static_cast<uint64_t>(seq) << 32 | static_cast<uint64_t>(static_cast<uint8_t>(g_class)) << 16 |
+	                       static_cast<uint64_t>(Find(panel, "CosmeticsLegacyTab", probe)) << 13 |  // the legacy layout
+	                       static_cast<uint64_t>(Find(panel, "InventoryLockOnArt", probe)) << 12 |  // the pad layout
+	                       static_cast<uint64_t>(snapshot.progress.footsteps) << 11 |
 	                       static_cast<uint64_t>(snapshot.progress.level >= 99) << 10 |
 	                       static_cast<uint64_t>(snapshot.progress.portal) << 9 |
 	                       static_cast<uint64_t>(snapshot.progress.backlight) << 8 | static_cast<uint64_t>(g_open + 1) << 2 |
 	                       static_cast<uint64_t>(supported) << 1 | static_cast<uint64_t>(on);
-	if (drawn == g_drawn) return;
-	g_drawn = drawn;
-	Draw(panel, std::span<const Row>(rows, count), snapshot);
+	if (drawn != g_drawn[slot]) {
+		g_drawn[slot] = drawn;
+		Draw(panel, std::span<const Row>(rows, count), snapshot);
+	}
+	Focus(panel);
+}
+
+// The stock Chronicle rewards panel keeps its progress and reward art, but its reward ticks are hidden: the Cosmetics
+// tab is the one place to equip, and chronicle::Decide writes a setting changed anyway back to the stored choice.
+void HideChronicleTicks() noexcept {
+	WidgetHandle panel {}, entry {}, tick {};
+	D2RL::Widgets::State state {};
+	if (g_widgets->findPanel(g_context, "ChronicleRewardsPanel", &panel) != Result::Success ||
+	    g_widgets->getWidgetState(g_context, panel, &state) != Result::Success || !state.visible) return;
+	for (const char* name : {"UniquesRewards", "SetsRewards", "RunewordsRewards"}) {
+		if (!Find(panel, name, entry) || !Find(entry, "ToggleSkillCheck", tick)) continue;
+		g_widgets->setWidgetVisible(g_context, tick, false);
+		g_widgets->setWidgetEnabled(g_context, tick, false);
+	}
 }
 
 void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noexcept {
 	if (++g_frames % WatchFrames != 0) return;
-	chronicle::Tick();
+	// Without the tab (no art or no store) the stock Chronicle panel stays the way to toggle D2R's rewards.
+	if (g_art && CosmeticCommandsAvailable()) {
+		chronicle::Tick();
+		HideChronicleTicks();
+	}
 	g_progress = chronicle::ReadProgress();
 	g_class = chronicle::ClassLetter();
 	WidgetHandle found[std::size(Panels)] {};
@@ -308,9 +360,22 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 		D2RL::Widgets::State state {};
 		open |= g_widgets->getWidgetState(g_context, found[i], &state) != Result::Success || state.visible;
 	}
-	if (!open) g_cosmetics = false;  // a closed panel reopens on Inventory, with the grid shown
-	for (const WidgetHandle panel : found)
-		if (panel != D2RL::Widgets::InvalidHandle) Sync(panel);
+	if (!open) {  // a closed panel reopens on Inventory, with the grid shown
+		g_cosmetics = false;
+		*g_focus = '\0';
+	}
+	for (size_t i = 0; i < std::size(Panels); ++i)
+		if (found[i] != D2RL::Widgets::InvalidHandle) Sync(found[i], i);
+}
+
+// The picker cell of the category's equipped option, else the first.
+auto EquippedIndex(size_t category) noexcept -> size_t {
+	std::lock_guard lock(g_lock);
+	const std::span<const Row> rows(g_rows, g_rowCount.load());
+	for (size_t i = 0; i < PoolSize; ++i)
+		if (const Row* r = Option(rows, category, i); r && g_snapshot.valid && static_cast<int>(r->choice) == Selected(g_snapshot, category))
+			return i;
+	return 0;
 }
 
 // A cell click equips an unlocked option; the store checks the unlock again. A locked cell stays clickable only for its
@@ -328,7 +393,7 @@ void Equip(size_t index) noexcept {
 		snapshot = g_snapshot;
 	}
 	snapshot.progress = g_progress;
-	if (Allows(snapshot, category, row.choice)) EquipCosmetic(category == 0, static_cast<int>(row.choice));
+	if (Allows(snapshot, category, row.choice)) EquipCosmetic(static_cast<Cosmetic>(category), static_cast<int>(row.choice));
 }
 
 auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessageEvent* event, void*) noexcept
@@ -341,16 +406,23 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 	const char* what = event->text + sizeof(Prefix) - 1;
 	if (std::strcmp(what, "Inventory") == 0) {
 		g_cosmetics = false;
-	} else if (std::strcmp(what, "Cosmetics") == 0) {
+		std::snprintf(g_focus, sizeof(g_focus), "grid");
+	} else if (std::strcmp(what, "Cosmetics") == 0 || (std::strcmp(what, "Toggle") == 0 && !g_cosmetics)) {
 		g_cosmetics = CosmeticCommandsAvailable();
 		g_nextPoll = 0;
+		std::snprintf(g_focus, sizeof(g_focus), "%s", EquipTiles[0]);
+	} else if (std::strcmp(what, "Toggle") == 0) {
+		g_cosmetics = false;  // the pad keeps its focus on the toggle
 	} else if (std::strncmp(what, "Box", 3) == 0 && what[3] >= '0' && what[3] < '0' + static_cast<char>(std::size(EquipTiles))) {
 		const int category = what[3] - '0';
 		g_open = g_open == category ? -1 : category;  // the open tile closes its picker
+		if (g_open < 0) std::snprintf(g_focus, sizeof(g_focus), "%s", EquipTiles[category]);
+		else std::snprintf(g_focus, sizeof(g_focus), "CosmeticsPick%zu", EquippedIndex(static_cast<size_t>(category)));
 	} else if (std::strncmp(what, "Cell", 4) == 0 && what[4] >= '0' && what[4] <= '9') {
 		Equip(static_cast<size_t>(std::atoi(what + 4)));
 		g_nextPoll = GetTickCount64() + 500;  // the write commits on the store thread, then RefreshCosmetics
 	}
+	g_focusTries = 0;
 	g_frames = WatchFrames - 1;  // show the change on the next frame
 	return D2RL::SharedEvents::UiMessageAction::Consume;
 }
@@ -429,7 +501,11 @@ void PollTab() noexcept {
 	if (identity.key[0]) {
 		const auto aura = persistence::ReadAura(identity.View());
 		const auto portal = persistence::ReadPortal(identity.View());
-		if (aura && portal) next = {true, *aura, *portal};
+		const auto footsteps = persistence::ReadFootsteps(identity.View());
+		if (aura && portal && footsteps) next = {true, *aura, *portal, *footsteps};
+	} else if (playtime::IsReplicaSession() && g_context) {
+		// a TCP/IP guest knows its character only once the host binds it: ask, as the cosmetic chat commands do
+		playtime::RequestReplicaBinding(g_context);
 	}
 	std::lock_guard lock(g_lock);
 	g_snapshot = next;

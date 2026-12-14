@@ -221,10 +221,11 @@ void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 		if (!g_choices.refresh && (!portal || !portal->unlocked) && (g_local.game || !g_displayRetries)) return;
 	}
 	const auto choice = store::ReadAura(identity.View());
+	const auto footsteps = store::ReadFootsteps(identity.View());
 	std::lock_guard lock(g_lock);
 	if (!g_ready || revision != g_cosmeticRevision) return;
 	auto next = g_choices;
-	next.Update(choice, portal);
+	next.Update(choice, portal, footsteps);
 	const bool notify = portal && portal->unlocked && !portal->notified;
 	if (!g_local.game) {
 		// RequestChat has one pending slot per peer. Send the two selections atomically.
@@ -418,7 +419,7 @@ auto CosmeticIdentity() noexcept -> store::HomeIdentity {
 auto LoadedCosmetics() noexcept -> std::optional<std::pair<store::HomeIdentity, CosmeticChoices>> {
 	std::lock_guard lock(g_lock);
 	if (!g_ready || (g_local.game && g_local.unit != g_readyUnit) || g_choices.refresh || g_choices.aura < 0 ||
-	    g_choices.portal < 0) return std::nullopt;
+	    g_choices.portal < 0 || g_choices.footsteps < 0) return std::nullopt;
 	auto identity = g_local.game ? g_local.identity : g_replica;
 	if (!identity.key[0]) return std::nullopt;
 	return std::pair {identity, g_choices};

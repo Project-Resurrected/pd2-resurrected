@@ -52,6 +52,8 @@ class GeneratedArt(unittest.TestCase):
     def test_derived_art_is_gitignored(self):
         # derived from Blizzard art: rendered for the release package, never committed
         names = [f"files/data/{cosmetics_art.PANEL}/cosmetics_{n}.sprite" for n in ("backdrop", "tab", "preview_aura_rathma")]
+        names += ["files/data/global/ui/panel/pd2r/cosmetics_card.dc6",
+                  "files/data/global/ui/panel/chronicle/rewardanims/chroniclereward_footsteps_a.dc6"]
         out = subprocess.run(["git", "check-ignore", *names], cwd=ROOT, capture_output=True, text=True).stdout.split()
         self.assertEqual(sorted(out), sorted(names))
 

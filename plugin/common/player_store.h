@@ -61,6 +61,14 @@ struct PortalChoice {
 	}
 };
 
+// D2R's Chronicle footsteps (state 219) or none: no PD2R footsteps exist, so both choices are always allowed.
+struct FootstepsChoice {
+	static constexpr int None = 1, Chronicle = 2;
+	int selected = None;
+	bool stored = false;  // false: never chosen; the first Chronicle sync records one
+	static auto Allows(int choice) noexcept -> bool { return choice == None || choice == Chronicle; }
+};
+
 struct AccountTotals {
 	CombatTotals combat;
 	int64_t playedSeconds;
@@ -109,6 +117,8 @@ public:
 	virtual auto WriteAura(CharacterKey key, int choice) noexcept -> bool = 0;
 	virtual auto ReadPortal(CharacterKey key) noexcept -> std::optional<PortalChoice> = 0;
 	virtual auto WritePortal(CharacterKey key, int choice) noexcept -> bool = 0;
+	virtual auto ReadFootsteps(CharacterKey key) noexcept -> std::optional<FootstepsChoice> = 0;
+	virtual auto WriteFootsteps(CharacterKey key, int choice) noexcept -> bool = 0;
 	virtual auto MarkPortalNotified() noexcept -> bool = 0;
 	virtual auto ReadHome(CharacterKey key) noexcept -> std::optional<int> = 0;
 	virtual auto WriteHome(CharacterKey key, int act, HomeAuthorization authorize = nullptr,

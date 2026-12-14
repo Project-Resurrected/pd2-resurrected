@@ -279,7 +279,7 @@ int main() {
 	      reopened->ReadLanTotal(local, clock) == 20 && reopened->ReadTimes(local)->createdUnixSeconds == 1000);
 	reopened.reset();
 	check("future version is preserved", execute("PRAGMA user_version=999") && !OpenPlayerStore(path) &&
-	      !BackupPlayerStore(path) && execute("PRAGMA user_version=8"));
+	      !BackupPlayerStore(path) && execute("PRAGMA user_version=9"));
 	const auto unrelated = root / "unrelated.sqlite3";
 	{
 		std::ofstream file(unrelated, std::ios::binary);
@@ -291,7 +291,7 @@ int main() {
 	check("restored backup recovers the preference", restored && restored->ReadHome(local) == 5);
 	restored.reset();
 	check("version five history includes solo, incomplete and unrelated guest records",
-	      execute("DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; PRAGMA user_version=5;"
+	      execute("DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; PRAGMA user_version=5;"
 	              "INSERT INTO lan_progress VALUES('local','retro',zeroblob(16),3,2,NULL),"
 	              "('local','retro',zeroblob(16),4,1,NULL),('local','retro',zeroblob(16),5,1,NULL),"
 	              "('local','other',zeroblob(16),6,1,NULL),('local','retro',randomblob(16),6,1,NULL),"
@@ -313,7 +313,7 @@ int main() {
 	      upgraded->ReadAura(local)->selected == 0 && upgraded->ReadHome(local) == 5 &&
 	      upgraded->ReadLanTotal({"local","retro"}, LanCounter::DiabloClone) == 2);
 	check("simulate a v6 profile with 999,999 kills, including a deleted file and retired HC character",
-	      execute("DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; PRAGMA user_version=6;"
+	      execute("DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; PRAGMA user_version=6;"
 	              "UPDATE identity_character SET locator=NULL;"
 	              "INSERT INTO lan_progress VALUES('local','deleted',zeroblob(16),1,999972,NULL);"));
 	upgraded.reset();
@@ -348,10 +348,17 @@ int main() {
 	      upgraded->ReadAura(host)->selected == AuraChoice::None && upgraded->ReadAura(host)->stored &&
 	      upgraded->WriteAura(host, AuraChoice::Chronicle) && upgraded->ReadAura(host)->selected == AuraChoice::Chronicle &&
 	      !upgraded->WriteAura(host, 3) && (upgraded->ReadAura(host)->unlocked & (1 << 8)) && upgraded->WriteAura(host, 8));
+	check("footsteps: unchosen reads None unstored; None and Chronicle store per character; nothing else",
+	      upgraded->ReadFootsteps(unchosen)->selected == FootstepsChoice::None && !upgraded->ReadFootsteps(unchosen)->stored &&
+	      upgraded->WriteFootsteps(host, FootstepsChoice::Chronicle) && !upgraded->WriteFootsteps(host, 0) &&
+	      !upgraded->WriteFootsteps(host, 3) && upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Chronicle &&
+	      upgraded->ReadFootsteps(host)->stored && !upgraded->ReadFootsteps(local)->stored &&
+	      upgraded->WriteFootsteps(host, FootstepsChoice::None) && upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None &&
+	      upgraded->ReadAura(host)->selected == 8);
 	upgraded.reset();
 
 	check("version three fixture retains a committed LAN event",
-	      execute("DELETE FROM lan_progress WHERE profile_id='local'; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; DROP TABLE progress_mode; DROP TABLE character_time; PRAGMA user_version=3;"));
+	      execute("DELETE FROM lan_progress WHERE profile_id='local'; DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; DROP TABLE progress_mode; DROP TABLE character_time; PRAGMA user_version=3;"));
 	auto migratedV3 = OpenPlayerStore(path);
 	check("version four migration retains committed LAN progress",
 	      migratedV3 && migratedV3->ReadLanTotal(firstGuest, counter) == 4 &&
@@ -359,7 +366,7 @@ int main() {
 	      migratedV3->ReadAccountTotals(ProgressMode::Hardcore)->combat[1] == 12);
 	migratedV3.reset();
 	check("version two fixture retains an enrolled character and its preference",
-	      execute("DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; DROP TABLE progress_mode; DROP TABLE character_time; DROP TABLE lan_progress; DROP TABLE lan_event; PRAGMA user_version=2;"));
+	      execute("DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; DROP TABLE progress_mode; DROP TABLE character_time; DROP TABLE lan_progress; DROP TABLE lan_event; PRAGMA user_version=2;"));
 	auto migrated = OpenPlayerStore(path);
 	check("version two migration keeps the identity and backs up the old schema",
 	      migrated && migrated->ResolveIdentity("Example", "known", &digest, owner, id) == ManagedIdentity::Verified &&

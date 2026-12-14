@@ -4,9 +4,11 @@ PD2 Resurrected creates a SQLite database named **pd2r-player.sqlite3** in the a
 
 ## Town portals
 
-Inventory > Cosmetics is the place to equip portals and backlights, including the native Chronicle rewards; see
-[the prototype notes](research/cosmetics/inventory-tab-prototype.md). The chat commands below remain only as the
-controller and Legacy fallback until those layouts have the tab.
+Inventory > Cosmetics is the place to equip portals, backlights and footsteps, including the native Chronicle
+rewards, with the mouse, a controller or the Legacy (G) view; see
+[the tab notes](research/cosmetics/inventory-tab-prototype.md). Each character keeps one choice per category
+(`cosmetic_portal`, `cosmetic_aura` and, from schema 9, `cosmetic_footsteps`: None or Chronicle Footsteps).
+The chat commands below still work; #3426 tracks retiring them.
 
 Use **/portal** to check the Angelic Portal reward. At one million tracked monster kills across
 Hardcore and Softcore, the account unlocks it automatically. Retired and deleted saves still count,
