@@ -23,11 +23,13 @@ tab and drawn with PD2R and D2R art. It is not yet filed as an issue or PR.
   more are logged and cut. The unlock rules stay in code (`AuraChoice::Allows`, `PortalChoice::Allows`); a row the code
   does not know never equips.
 - Previews work the way the stock Chronicle reward animations do: pre-rendered flipbook sprites (the stock ones are
-  291 x 410, 54 frames, in `PANEL\\Chronicle\\RewardAnims`) played by an `AnimatedImageWidget` at 30 fps, looping.
-  Ours are 48 frames at 210 x 296. They are derived from Blizzard art, so they stay out of git, in a local folder
-  (`PD2R_COSMETICS_ART`, default `%LOCALAPPDATA%\pd2r\cosmetics-art`, outside the repo). `install.ps1` copies them into the mod; it renders nothing
-  and warns when the folder is missing.
-- `tools/cosmetics_art.py` writes that folder. Rerun it when an option or its effect changes.
+  291 x 410, 54 frames, in `PANEL\Chronicle\RewardAnims`) played by an `AnimatedImageWidget` at 30 fps, looping.
+  Ours are 48 frames at 210 x 296.
+- They are derived from Blizzard art, so they are not in git (`.gitignore`). They ship the way the 2.5D maps do
+  (#2418): the release workflow runs `tools/cosmetics_art.py` on the owner's runner, and the release package carries
+  the finished sprites. Players run nothing and need no toolkit or GPU work. A dev install without them renders them
+  once (`install.ps1`, cached); without them the plugin keeps the tab off.
+- How `tools/cosmetics_art.py` makes them:
   - It renders 60 frames of each row's effect alone with the toolkit's AssetKit effect renderer, from the mod's and
     the game's files, and cross-fades them into a 48-frame loop.
   - It renders with no ground, so the ground plane does not cut off the effect, in a 700 x 800 field that every

@@ -17,5 +17,7 @@ pd2_merge.lock
 files/data/hd/env/model/pd2r25d/
 files/data/hd/env/texture/pd2r25d/
 files/data/hd/pd2r_model_lod_records.json
+# Cosmetics tab art, derived from Blizzard art: tools/cosmetics_art.py renders it for the release package and dev installs
+files/data/hd/global/ui/panel/pd2r/cosmetics_*.sprite
 # their cache when neither PD2R_25D_CACHE nor PD2R_CACHE is set (#2558)
 .cache/

@@ -1,7 +1,8 @@
 """Art for the inventory Cosmetics tab, pre-rendered as the stock Chronicle ships its reward animations
-(PANEL\\Chronicle\\RewardAnims: 30 fps flipbook sprites). It is derived from Blizzard art, so it stays out of git: it
-is written to a local folder (PD2R_COSMETICS_ART, default %LOCALAPPDATA%\\pd2r\\cosmetics-art) that install.ps1 copies.
-Rerun it when an option or its effect changes; installs only copy the result.
+(PANEL\\Chronicle\\RewardAnims: 30 fps flipbook sprites). It is derived from Blizzard art, so it is not in git
+(.gitignore): like the 2.5D maps (#2418), the release workflow renders it into files/data on the owner's runner and the
+release package carries it. Players get finished sprites and run nothing. install.ps1 runs it for a dev install that
+lacks it.
 
 - One animated preview per row of data/global/excel/d2rloader/core-rules/cosmetics.txt: the row's effect (Effect, on
   Unit with Attr when given) drawn alone by the toolkit's offline effect renderer (AssetKit `python -m assetkit.view
@@ -12,8 +13,8 @@ Rerun it when an option or its effect changes; installs only copy the result.
 - The scroll track: the stock Chronicle rewards scroll track (Rewards_ScrollBar), cut to the picker's height.
 - The header tab underline (drawn in code).
 
-Renders are cached by their inputs under ART/render-cache/. Needs numpy, Pillow, the toolkit and its AssetKit
-renderer (a GPU). Run: py -3 tools/cosmetics_art.py --game <D2R folder>
+Renders are cached by their inputs (PD2R_CACHE\\cosmetics, else .cache/cosmetics). Needs numpy, Pillow, the toolkit
+and its AssetKit renderer (a GPU). Run: py -3 tools/cosmetics_art.py --game <D2R folder>
 """
 from __future__ import annotations
 
@@ -40,9 +41,7 @@ CHRONICLE = "data:data/hd/global/ui/panel/chronicle/chronicle_rewardsmenu_bg.spr
 SCROLLBAR = "data:data/hd/global/ui/panel/chronicle/rewards_scrollbar.sprite"
 TRACK = 672  # CosmeticsPickerTrack height in the inventory layouts
 PANEL = "hd/global/ui/panel/pd2r"
-# Outside the repo: installs rebuild out/, and a worktree's removal must not lose the art
-ART = Path(os.environ.get("PD2R_COSMETICS_ART") or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "pd2r/cosmetics-art")
-CACHE = ART / "render-cache"
+CACHE = Path(os.environ["PD2R_CACHE"]) / "cosmetics" if os.environ.get("PD2R_CACHE") else ROOT / ".cache/cosmetics"
 GOLD = np.array([226, 182, 104], float)
 BRONZE = np.array([120, 92, 60], float)
 TAB = (300, 60)  # within $InGamePanelTitleRect (972 x 71)
@@ -237,7 +236,7 @@ def track(bar: np.ndarray, height: int = TRACK, cap: int = 60) -> np.ndarray:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--game", required=True, type=Path, help="the D2R folder whose CASC holds the stock files")
-    ap.add_argument("--out", type=Path, default=ART / "data", help="the data folder to write (default: ART/data)")
+    ap.add_argument("--out", type=Path, default=DATA, help="the data folder to write (default: files/data)")
     ap.add_argument("--table", type=Path, default=TABLE, help="the options table (default: the shipped one)")
     ap.add_argument("--toolkit", type=Path, default=None)
     a = ap.parse_args()

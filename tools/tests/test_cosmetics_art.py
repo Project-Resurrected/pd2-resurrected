@@ -2,6 +2,7 @@
 the test-only many-option fixture, the local-only art, and the art tool's pure steps (tools/cosmetics_art.py)."""
 import csv
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -53,11 +54,15 @@ class OptionsTable(unittest.TestCase):
         self.assertFalse((ROOT / "files/data").joinpath(*FIXTURE.parts[-2:]).exists())
 
 
-class LocalArt(unittest.TestCase):
-    def test_derived_art_stays_out_of_the_repo_data(self):
-        self.assertNotIn(ROOT, [cosmetics_art.ART, *cosmetics_art.ART.parents])
-        shipped = list((ROOT / "files/data" / cosmetics_art.PANEL).glob("cosmetics_*.sprite"))
-        self.assertEqual(shipped, [], "Cosmetics art is derived from Blizzard art: keep it in the local folder")
+class GeneratedArt(unittest.TestCase):
+    def test_derived_art_is_gitignored(self):
+        # derived from Blizzard art: rendered for the release package, never committed
+        names = [f"files/data/{cosmetics_art.PANEL}/cosmetics_{n}.sprite" for n in ("backdrop", "tab", "preview_aura_rathma")]
+        out = subprocess.run(["git", "check-ignore", *names], cwd=ROOT, capture_output=True, text=True).stdout.split()
+        self.assertEqual(sorted(out), sorted(names))
+
+    def test_the_release_renders_it(self):
+        self.assertIn("tools/cosmetics_art.py", (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))
 
 
 class Art(unittest.TestCase):
