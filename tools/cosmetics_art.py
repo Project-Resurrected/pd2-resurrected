@@ -1,0 +1,252 @@
+"""Install-time art for the inventory Cosmetics tab, built from the local D2R install. Nothing it writes is kept in git.
+
+- One preview per row of data/global/excel/d2rloader/core-rules/cosmetics.txt: the row's effect (Effect, on Unit with
+  Attr when given) drawn alone by the toolkit's offline effect renderer (AssetKit `python -m assetkit.view fx`) over a
+  depth-only floor, read from the mod's files and the game's CASC. It is framed like the stock Chronicle reward
+  previews: the effect centred and filling most of the slot, on a dark vignette. A grey twin shows a locked option.
+- The backdrop: the stone of the PD2R inventory background inside the border and corners of the stock Chronicle
+  rewards panel (Chronicle_RewardsMenu_BG), with the inner shadow that panel throws.
+- The scroll track: the stock Chronicle rewards scroll track (Rewards_ScrollBar), cut to the picker's height.
+- The header tab underline (drawn in code).
+
+Renders are cached by their inputs under out/cosmetics-render/. Needs numpy, Pillow, the toolkit and its AssetKit
+renderer (a GPU). Run: py -3 tools/cosmetics_art.py --game <D2R folder> --out <mod>.mpq/data
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pd2_strings  # noqa: E402
+import pd2_table  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "files/data"
+TABLE = DATA / "global/excel/d2rloader/core-rules/cosmetics.txt"
+INVENTORY = DATA / "hd/global/ui/panel/pd2r/inventory_background.sprite"
+CHRONICLE = "data:data/hd/global/ui/panel/chronicle/chronicle_rewardsmenu_bg.sprite"
+SCROLLBAR = "data:data/hd/global/ui/panel/chronicle/rewards_scrollbar.sprite"
+TRACK = 465  # CosmeticsPickerTrack height in the inventory layouts
+PANEL = "hd/global/ui/panel/pd2r"
+CACHE = ROOT / "out/cosmetics-render"
+GOLD = np.array([226, 182, 104], float)
+BRONZE = np.array([120, 92, 60], float)
+TAB = (300, 60)  # within $InGamePanelTitleRect (972 x 71)
+BACKDROP = (980, 784)  # the backpack grid's area
+PREVIEW = (290, 410)  # the opening of a stock Chronicle reward slot (Slot_Reward, 300 x 425)
+CORNER = 72  # the Chronicle panel's border and corner ornament, in its own pixels
+STONES = [(322, 165, 462, 745), (700, 470, 842, 745)]  # bare stone beside the inventory's torso slot
+RENDER = (420, 590)
+
+
+def sprite(data: bytes) -> np.ndarray:
+    """The first frame strip of a D2R .sprite (version 31: 40-byte header, then RGBA)."""
+    w, h = int.from_bytes(data[8:12], "little"), int.from_bytes(data[12:16], "little")
+    return np.frombuffer(data[40:40 + w * h * 4], np.uint8).reshape(h, w, 4).astype(float)
+
+
+def rows(table: Path = TABLE) -> list[dict[str, str]]:
+    with table.open(encoding="utf-8", newline="") as f:
+        return [r for r in csv.DictReader(f, delimiter="\t") if r.get("Category")]
+
+
+def quilt(sources: list[np.ndarray], size: tuple[int, int], patch=(96, 160), feather=30) -> np.ndarray:
+    """Cover size with random flipped patches of the sources, cross-faded, so the stone shows no repeat or seam."""
+    w, h = size
+    rng = np.random.default_rng(7)
+    acc, weight = np.zeros((h, w, 3)), np.zeros((h, w, 1))
+    pw, ph = patch[0] + feather, patch[1] + feather
+    ramp = lambda n: np.clip(np.minimum(np.arange(n) + 1, n - np.arange(n)) / feather, 0, 1)
+    fade = (ramp(ph)[:, None] * ramp(pw)[None, :])[..., None]
+    for y in range(-feather, h, patch[1]):
+        for x in range(-feather, w, patch[0]):
+            s = sources[rng.integers(len(sources))]
+            oy, ox = rng.integers(0, s.shape[0] - ph + 1), rng.integers(0, s.shape[1] - pw + 1)
+            p = s[oy:oy + ph, ox:ox + pw, :3][::rng.choice([1, -1]), ::rng.choice([1, -1])]
+            y0, x0, y1, x1 = max(y, 0), max(x, 0), min(y + ph, h), min(x + pw, w)
+            acc[y0:y1, x0:x1] += (p * fade)[y0 - y:y1 - y, x0 - x:x1 - x]
+            weight[y0:y1, x0:x1] += fade[y0 - y:y1 - y, x0 - x:x1 - x]
+    return acc / np.maximum(weight, 1e-6)
+
+
+def resize(a: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+    return np.asarray(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize(size, Image.LANCZOS), float)
+
+
+def inset_frame(panel: np.ndarray, size: tuple[int, int], c: int = CORNER) -> np.ndarray:
+    """The Chronicle panel's border at size: its bottom corners (the top ones carry a title band) and straight edges,
+    the edges stretched along their length only."""
+    w, h = size
+    bl = panel[-c:, :c]
+    br = panel[-c:, -c:]
+    out = np.zeros((h, w, 4))
+    out[-c:, :c], out[-c:, -c:] = bl, br
+    out[:c, :c], out[:c, -c:] = bl[::-1], br[::-1]
+    mid = panel.shape[0] // 2
+    left, right = panel[mid:mid + 1, :c], panel[mid:mid + 1, -c:]
+    out[c:h - c, :c] = np.repeat(left, h - 2 * c, axis=0)
+    out[c:h - c, -c:] = np.repeat(right, h - 2 * c, axis=0)
+    bottom = panel[-c:, panel.shape[1] // 2:panel.shape[1] // 2 + 1]
+    out[-c:, c:w - c] = np.repeat(bottom, w - 2 * c, axis=1)
+    out[:c, c:w - c] = np.repeat(bottom[::-1], w - 2 * c, axis=1)
+    out[c:h - c, c:w - c] = panel[mid, panel.shape[1] // 2]
+    return out
+
+
+def opening(frame: np.ndarray, dark: float = 16) -> np.ndarray:
+    """The frame's open interior: the dark region connected to its centre (scanline flood fill)."""
+    lum = frame[..., :3].mean(2)
+    h, w = lum.shape
+    inside = np.zeros((h, w), bool)
+    stack = [(h // 2, w // 2)]
+    while stack:
+        y, x = stack.pop()
+        if inside[y, x] or lum[y, x] >= dark:
+            continue
+        x0 = x
+        while x0 > 0 and not inside[y, x0 - 1] and lum[y, x0 - 1] < dark:
+            x0 -= 1
+        x1 = x
+        while x1 < w - 1 and not inside[y, x1 + 1] and lum[y, x1 + 1] < dark:
+            x1 += 1
+        inside[y, x0:x1 + 1] = True
+        for ny in (y - 1, y + 1):
+            if 0 <= ny < h:
+                run = (~inside[ny, x0:x1 + 1]) & (lum[ny, x0:x1 + 1] < dark)
+                stack.extend((ny, x0 + int(i)) for i in np.flatnonzero(run))
+    return inside
+
+
+def backdrop(panel: np.ndarray, stone: np.ndarray) -> np.ndarray:
+    """Stone inside the Chronicle border, shaded darker towards the border as the stock panel's recess is."""
+    frame = inset_frame(panel, BACKDROP)
+    inside = opening(frame)
+    # distance from the border, as a blurred mask: 0 at the border, 1 some 24 pixels in
+    soft = np.asarray(Image.fromarray((inside * 255).astype(np.uint8)).resize(
+        (BACKDROP[0] // 8, BACKDROP[1] // 8), Image.BILINEAR).resize(BACKDROP, Image.BICUBIC), float) / 255
+    shade = (0.35 + 0.65 * np.clip((soft - 0.5) * 2, 0, 1))[..., None]
+    out = frame.copy()
+    charcoal = (stone.mean() + (stone - stone.mean()) * 0.55) * 0.72  # the stone, quieter and darker
+    out[inside, :3] = (charcoal * shade)[inside]
+    out[..., 3] = 255
+    return out
+
+
+def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE) -> np.ndarray:
+    """The row's effect alone on black at the game camera, from AssetKit's effect renderer (cached by its inputs)."""
+    args = [row["Effect"], "--ground", "depth", "--bg", "#000000", "--t", "2.0", "--size", "x".join(map(str, RENDER)),
+            "--scale", "1.5", "--root", f"mod={DATA}", "--root", f"casc={game}"]
+    if row.get("Unit"):
+        args += ["--unit", row["Unit"]]
+    if row.get("Attr"):
+        args += ["--attr", row["Attr"]]
+    local = DATA / row["Effect"].removeprefix("data/")
+    key = hashlib.sha1("\0".join([*args, str(game)]).encode() + (local.read_bytes() if local.is_file() else b"")).hexdigest()[:16]
+    png = cache / f"{row['Preview']}-{key}.png"
+    if not png.is_file():
+        out = cache / key
+        subprocess.run([sys.executable, "-m", "assetkit.view", "fx", *args, "--out", str(out)], cwd=toolkit,
+                       check=True, stdout=subprocess.DEVNULL)
+        (next(out.glob("*.png"))).replace(png)
+    return np.asarray(Image.open(png).convert("RGB"), float)
+
+
+def frame_effect(effect: np.ndarray, fill: float = 0.8) -> np.ndarray:
+    """Centre the lit part of a render in a Chronicle-sized preview at fill of its height, on a dark vignette. A wide
+    effect is cut at the sides rather than shrunk, as the Chronicle backlight fills its slot."""
+    lum = effect.mean(2)
+    ys, xs = np.nonzero(lum > 6)
+    if not len(ys):
+        raise ValueError("the render is empty")
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    pw, ph = PREVIEW
+    k = min(fill * ph / (y1 - y0), 1.25 * pw / (x1 - x0))
+    crop = resize(effect[y0:y1, x0:x1], (max(1, round((x1 - x0) * k)), max(1, round((y1 - y0) * k))))
+    side = max(0, (crop.shape[1] - pw) // 2)
+    crop = crop[:, side:side + pw]
+    yy, xx = np.mgrid[0:ph, 0:pw]
+    r = np.hypot((xx - pw / 2) / (pw * 0.62), (yy - ph * 0.55) / (ph * 0.62))
+    out = np.empty((ph, pw, 3))
+    out[:] = (np.array([26, 22, 19]) * np.clip(1 - r, 0, 1)[..., None] ** 1.4 + np.array([6, 5, 5]))
+    cy, cx = (ph - crop.shape[0]) // 2, (pw - crop.shape[1]) // 2
+    out[cy:cy + crop.shape[0], cx:cx + crop.shape[1]] += crop  # additive, as the effect draws in game
+    return np.dstack([np.clip(out, 0, 255), np.full((ph, pw), 255.0)])
+
+
+def locked(a: np.ndarray) -> np.ndarray:
+    """The same picture in grey, its contrast kept so the effect still reads."""
+    grey = a[..., :3] @ np.array([0.3, 0.59, 0.11])
+    lo, hi = np.percentile(grey, (1, 99.7))
+    grey = np.clip((grey - lo) / max(hi - lo, 1), 0, 1) ** 1.05 * 215 + 6
+    return np.dstack([grey, grey, grey, a[..., 3]])
+
+
+def underline(w: int, h: int, colour: np.ndarray, alpha: float) -> np.ndarray:
+    a = np.zeros((h, w, 4))
+    fade = np.clip(1 - np.abs(np.arange(w) - w / 2) / (w / 2), 0, 1) ** 0.6
+    a[h - 5:h - 2, :, :3] = colour
+    a[h - 5:h - 2, :, 3] = 255 * alpha * fade
+    return a
+
+
+def strip(parts: list[np.ndarray]) -> tuple[int, int, bytes]:
+    s = np.clip(np.concatenate(parts, axis=1), 0, 255).astype(np.uint8)
+    return s.shape[1], s.shape[0], s.tobytes()
+
+
+def track(bar: np.ndarray, height: int = TRACK, cap: int = 60) -> np.ndarray:
+    """The stock track at another height: its end caps kept, its uniform middle shortened."""
+    return np.concatenate([bar[:height - cap], bar[-cap:]])
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--game", required=True, type=Path, help="the D2R folder whose CASC holds the stock files")
+    ap.add_argument("--out", required=True, type=Path, help="the installed mod's data folder (<mod>.mpq/data)")
+    ap.add_argument("--table", type=Path, default=TABLE, help="the options table (default: the shipped one)")
+    ap.add_argument("--toolkit", type=Path, default=None)
+    a = ap.parse_args()
+    pd2_strings.modkit()
+    from modkit import casc, images
+    toolkit = a.toolkit or pd2_table.toolkit(ROOT)
+    os.environ.setdefault("MODKIT_CASCLIB", str(toolkit / "build/CascLib/Release/CascLib.dll"))
+    storage = casc.Storage(a.game)
+    try:
+        panel = sprite(storage.read(CHRONICLE))
+        bar = sprite(storage.read(SCROLLBAR))
+    finally:
+        storage.close()
+    inv = sprite(INVENTORY.read_bytes())
+    stone = quilt([inv[y0:y1, x0:x1] for x0, y0, x1, y1 in STONES], BACKDROP)
+    out = a.out / PANEL
+    out.mkdir(parents=True, exist_ok=True)
+    tw, th = TAB
+    art = {
+        "cosmetics_tab": (strip([underline(tw, th, BRONZE, 0.35), underline(tw, th, GOLD, 0.6),
+                                 underline(tw, th, GOLD, 1.0)]), tw, 3),  # 0 inactive, 1 hovered, 2 active
+        "cosmetics_backdrop": (strip([backdrop(panel, stone)]), BACKDROP[0], 1),
+        "cosmetics_track": (strip([track(bar)]), bar.shape[1], 1),
+    }
+    for row in rows(a.table):
+        name = "cosmetics_preview_" + row["Preview"]
+        if name in art:
+            continue
+        colour = frame_effect(render(row, a.game, toolkit))
+        art[name] = (strip([colour]), PREVIEW[0], 1)
+        art[name + "_locked"] = (strip([locked(colour)]), PREVIEW[0], 1)
+    for name, (img, fw, n) in art.items():
+        images.write_sprite(out / f"{name}.sprite", img, fw, n)
+    print(f"cosmetics art: {len(art)} sprites in {out}")
+
+
+if __name__ == "__main__":
+    main()

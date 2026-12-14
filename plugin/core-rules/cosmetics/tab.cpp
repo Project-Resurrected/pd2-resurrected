@@ -1,33 +1,44 @@
 // Inventory | Cosmetics header tabs in the mouse HD inventory panel (prototype). The Cosmetics view covers the backpack
-// grid with one icon box per category, Town Portal and Backlight (the cosmetic aura), each showing the equipped option.
-// A box opens a picker row of icon cells, paged when a category outgrows it. An unlocked cell equips; a locked one is
-// dimmed under a padlock, ignores clicks, and names its unlock rule in its tooltip. Names show only on hover. The grid is
-// hidden while the view shows, so no click reaches an item under it. Every view opens on Inventory, picker closed.
+// grid with an inset panel. Its top row holds one stationary tile per category, Town Portal and Backlight (the
+// cosmetic aura), showing the equipped option. A tile opens the picker below it: the category's options from
+// data/global/excel/d2rloader/core-rules/cosmetics.txt as a grid in a native scroll view (wheel, arrows and bar),
+// clipped, so a part row shows that more follow. Each tile is a stock Chronicle reward slot with a preview of the
+// effect alone (tools/cosmetics_art.py renders them at install); a locked option shows the same still in grey,
+// ignores clicks, and names its unlock rule in its tooltip. The equipped option carries the Chronicle check mark. A
+// picker tooltip opens below its tile, so it covers neither that tile nor the stationary row. The grid is hidden
+// while the view shows, so no click reaches an item under it. Every view opens on Inventory, picker closed.
 //
 // No new state: a click runs the /portal or /aura command path (chat_commands.cpp), so the account unlock check, the
 // per-character row, guest routing and the chat confirmations are the existing ones. The clock thread reads the stored
 // choices for the view while it is open (PollTab), never the UI thread.
 //
-// Layout: playerinventoryoriginallayouthd.json, with each widget listed by name in the expansion layout (a basedOn
-// layout drops base children it does not list). Every widget starts hidden, so without this part the panel is stock.
-// The tab stays off where InventoryLockOnArt marks a controller layout, and in the legacy view, which has no widgets.
+// Layout: playerinventoryoriginallayouthd.json, with each top-level widget listed by name in the expansion layout (a
+// basedOn layout drops base children it does not list). Every widget starts hidden, so without this part the panel
+// is stock. The tab stays off where InventoryLockOnArt marks a controller layout, and in the legacy view.
 // shortcut: no controller navigation or legacy view; add them after the mouse design is approved.
 #include "tab.h"
 #include "tab_view.h"
 
 #include "../character_time.h"
 #include "../chat_commands.h"
+#include "log.h"
 #include "part_registry.h"
 #include "../player_persistence.h"
 
+#include <D2RLPlugin/custom_tables.h>
+#include <D2RLPlugin/lifecycle.h>
 #include <D2RLPlugin/overlay.h>
+#include <D2RLPlugin/resources.h>
 #include <D2RLPlugin/shared_events.h>
 #include <D2RLPlugin/widgets.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <span>
 
 #include <windows.h>
 
@@ -40,30 +51,78 @@ using D2RL::Widgets::WidgetHandle;
 
 constexpr char Prefix[] = "core-rules/Cosmetics/";
 constexpr const char* Panels[] = {"PlayerInventoryExpansionLayout", "PlayerInventoryOriginalLayout"};
-struct BoxNames { const char *box, *icon, *open; };
-constexpr BoxNames Boxes[] = {{"CosmeticsPortalBox", "CosmeticsPortalIcon", "CosmeticsPortalOpen"},
-                              {"CosmeticsBacklightBox", "CosmeticsBacklightIcon", "CosmeticsBacklightOpen"}};
-static_assert(std::size(Boxes) == std::size(Categories));
-constexpr int IconInset = 8;  // layout units between a slot's edge and its icon
+// A tile is a stock Chronicle reward slot (the frame button), <name>On (the slot's gold frame), <name>Art (the
+// preview) and, in the picker, <name>Check (the equipped check mark).
+constexpr const char* EquipTiles[] = {"CosmeticsEquip0", "CosmeticsEquip1"};
+static_assert(std::size(EquipTiles) == std::size(Categories));
+constexpr size_t PoolSize = 24;  // picker tiles in the layout: 4 rows of 6
+constexpr int PickerView = 465;  // CosmeticsPicker height in the layout
+constexpr Grid PickerGrid {.columns = 6, .tileWidth = 126, .tileHeight = 179, .gap = 14, .viewWidth = 828};
+constexpr int ArtInset = 6;     // layout units between a slot's edge and its preview
+constexpr int CheckSize = 29;   // the check mark, at the slots' 0.42 scale
+constexpr size_t MaxRows = 64;
 constexpr uint32_t WatchFrames = 10;
 constexpr ULONGLONG PollMs = 1000;
 
 const D2RL::PluginContext* g_context = nullptr;
 const D2RL::WidgetService* g_widgets = nullptr;
+const D2RL::CustomTableService* g_tables = nullptr;
+D2RL::CustomTables::TableHandle g_table = D2RL::CustomTables::InvalidHandle;
 
-// The clock thread writes, the UI thread reads.
+// The clock thread and the table loader write, the UI thread reads.
 std::mutex g_lock;
 Snapshot g_snapshot;
+Row g_rows[MaxRows] {};
+std::atomic<size_t> g_rowCount {0};
 uint32_t g_seq = 0;
 std::atomic<bool> g_want {false};
 
 // UI thread only. g_open: the category whose picker shows, or -1.
 bool g_cosmetics = false, g_touched = false;
 int g_open = -1;
-size_t g_page = 0;
 uint32_t g_frames = 0;
 uint64_t g_drawn = ~0ull;
 ULONGLONG g_nextPoll = 0;
+bool g_overflowLogged = false;
+
+// The table holds the shipped options; without one (or with a bad one) the header alone loads and the tab stays off.
+constexpr char EmptyTable[] = "Category\tCommand\tChoice\tName\tNote\tRequirement\tPreview\n";
+constexpr const char* TablePath = "data/global/excel/d2rloader/core-rules/cosmetics.txt";
+#define COSMETIC_TEXT(n, f) \
+	D2RL::CustomTables::ColumnDefinition {.structSize = D2RL::CustomTables::ColumnDefinitionSize, .name = n, \
+	                                      .type = D2RL::CustomTables::ColumnType::Ascii, \
+	                                      .offset = static_cast<uint32_t>(offsetof(Row, f)), \
+	                                      .length = static_cast<uint32_t>(sizeof(Row::f))}
+const D2RL::CustomTables::ColumnDefinition Columns[] = {
+	COSMETIC_TEXT("Category", category), COSMETIC_TEXT("Command", command),
+	D2RL::CustomTables::ColumnDefinition {.structSize = D2RL::CustomTables::ColumnDefinitionSize, .name = "Choice",
+	                                      .type = D2RL::CustomTables::ColumnType::Dword,
+	                                      .offset = static_cast<uint32_t>(offsetof(Row, choice))},
+	COSMETIC_TEXT("Name", name), COSMETIC_TEXT("Note", note), COSMETIC_TEXT("Requirement", requirement),
+	COSMETIC_TEXT("Preview", preview),
+};
+#undef COSMETIC_TEXT
+
+void __cdecl OnTablesLoaded(const D2RL::PluginContext* context, const D2RL::Lifecycle::DataTablesLoadedEvent*,
+                            void*) noexcept {
+	using namespace D2RL::CustomTables;
+	TableInfo info {.structSize = TableInfoSize};
+	Row rows[MaxRows];
+	size_t count = 0;
+	if (g_tables->getTableInfo(context, g_table, TableBank::Rotw, &info) == D2RL::CustomTables::Result::Success &&
+	    info.state == TableState::Ready && info.rowSize == sizeof(Row) && info.rowCount <= MaxRows &&
+	    (info.rowCount == 0 || g_tables->copyRows(context, g_table, TableBank::Rotw, info.revision, rows,
+	                                              static_cast<uint64_t>(info.rowCount) * sizeof(Row)) == D2RL::CustomTables::Result::Success)) {
+		count = info.rowCount;
+	} else {
+		plog::Warn("cosmetics tab: the options table did not load (state %u, %u rows)", static_cast<uint32_t>(info.state),
+		           info.rowCount);
+	}
+	std::lock_guard lock(g_lock);
+	std::copy_n(rows, count, g_rows);
+	g_rowCount = count;
+	++g_seq;
+}
 
 auto Find(WidgetHandle panel, const char* name, WidgetHandle& out) noexcept -> bool {
 	return g_widgets->findWidget(g_context, panel, name, &out) == Result::Success;
@@ -77,62 +136,95 @@ void Show(WidgetHandle panel, const char* name, bool on, int enabled = -1) noexc
 	if (enabled >= 0) g_widgets->setWidgetEnabled(g_context, w, on && enabled);
 }
 
-void Tooltip(WidgetHandle panel, const char* name, const char* text) noexcept {
-	WidgetHandle w {};
-	if (Find(panel, name, w)) g_widgets->setTooltipText(g_context, w, text);
-}
-
-// The icon fills its slot, inset; an empty icon clears it.
-void Icon(WidgetHandle panel, const char* slot, const char* image, const char* icon) noexcept {
-	WidgetHandle s {}, i {};
+// Moves a widget to x, y (keeping its size); x < 0 keeps it where it is.
+void Place(WidgetHandle w, int x, int y) noexcept {
 	D2RL::Widgets::Rect r {};
-	if (!Find(panel, slot, s) || !Find(panel, image, i) || g_widgets->getWidgetRect(g_context, s, &r) != Result::Success)
-		return;
-	const D2RL::Widgets::Rect box {r.x + IconInset, r.y + IconInset, r.width - 2 * IconInset, r.height - 2 * IconInset};
-	g_widgets->setImageSprite(g_context, i, icon, &box);
-	g_widgets->setWidgetVisible(g_context, i, *icon != '\0');
+	if (x < 0 || g_widgets->getWidgetRect(g_context, w, &r) != Result::Success || (r.x == x && r.y == y)) return;
+	r.x = x;
+	r.y = y;
+	g_widgets->setWidgetRect(g_context, w, &r);
 }
 
-void CellName(char* out, size_t size, const char* part, size_t slot) noexcept {
-	std::snprintf(out, size, "CosmeticsCell%s%zu", part, slot);
+struct TileState {
+	bool shown = false;
+	const char* art = "";
+	const char* tooltip = "";
+	bool gold = false;     // the open category, or the equipped option
+	bool checked = false;  // the equipped option (picker only)
+	bool enabled = true;
+	int x = -1, y = -1;    // picker tiles: their place in the scroll view
+};
+
+void Tile(WidgetHandle panel, const char* tile, const TileState& t) noexcept {
+	char name[48];
+	WidgetHandle frame {}, gold {}, art {}, check {};
+	const bool found = Find(panel, tile, frame) && (std::snprintf(name, sizeof(name), "%sOn", tile), Find(panel, name, gold)) &&
+	                   (std::snprintf(name, sizeof(name), "%sArt", tile), Find(panel, name, art));
+	std::snprintf(name, sizeof(name), "%sCheck", tile);
+	const bool hasCheck = Find(panel, name, check);
+	if (!found) return;
+	D2RL::Widgets::Rect r {};
+	if (t.shown) {
+		Place(frame, t.x, t.y);
+		Place(gold, t.x, t.y);
+		if (hasCheck) Place(check, t.x < 0 ? -1 : t.x + PickerGrid.tileWidth - CheckSize - ArtInset,
+		                     t.y + PickerGrid.tileHeight - CheckSize - ArtInset);
+		if (g_widgets->getWidgetRect(g_context, frame, &r) == Result::Success) {
+			// the rect is the slot sprite's own size: the layout's 0.42 scale is not in it
+			const D2RL::Widgets::Rect box {r.x + ArtInset, r.y + ArtInset, PickerGrid.tileWidth - 2 * ArtInset,
+			                               PickerGrid.tileHeight - 2 * ArtInset};
+			g_widgets->setImageSprite(g_context, art, t.art, &box);
+		}
+		g_widgets->setTooltipText(g_context, frame, t.tooltip);
+	}
+	g_widgets->setWidgetVisible(g_context, frame, t.shown);
+	g_widgets->setWidgetEnabled(g_context, frame, t.shown && t.enabled);
+	g_widgets->setWidgetVisible(g_context, gold, t.shown && t.gold);
+	g_widgets->setWidgetVisible(g_context, art, t.shown);
+	if (hasCheck) g_widgets->setWidgetVisible(g_context, check, t.shown && t.checked);
 }
 
-// Draw everything that depends on the snapshot, the open picker and its page.
-void Draw(WidgetHandle panel, const Snapshot& s) noexcept {
+// Draw everything that depends on the options, the snapshot and the open picker.
+void Draw(WidgetHandle panel, std::span<const Row> rows, const Snapshot& s) noexcept {
 	const bool on = g_cosmetics;
-	for (size_t c = 0; c < std::size(Boxes); ++c) {
-		const auto box = Box(s, c);
-		Show(panel, Boxes[c].box, on, s.valid);
-		Tooltip(panel, Boxes[c].box, box.tooltip);
-		if (on) Icon(panel, Boxes[c].box, Boxes[c].icon, box.icon);
-		else Show(panel, Boxes[c].icon, false);
-		Show(panel, Boxes[c].open, on && g_open == static_cast<int>(c));
+	for (size_t c = 0; c < std::size(EquipTiles); ++c) {
+		const auto box = Box(rows, s, c);
+		Tile(panel, EquipTiles[c], {.shown = on && *box.art, .art = box.art, .tooltip = box.tooltip,
+		                            .gold = g_open == static_cast<int>(c), .enabled = s.valid});
 	}
-	char name[40];
-	for (size_t slot = 0; slot < PageSize; ++slot) {
-		const auto cell = on && g_open >= 0 ? Cell(s, static_cast<size_t>(g_open), g_page, slot) : CellView {};
-		CellName(name, sizeof(name), "", slot);
-		Show(panel, name, cell.shown, 1);  // a disabled button shows no tooltip in game: Equip refuses locked cells
-		if (cell.shown) Tooltip(panel, name, cell.tooltip);
-		char icon[40];
-		CellName(icon, sizeof(icon), "Icon", slot);
-		if (cell.shown) Icon(panel, name, icon, cell.icon);
-		else Show(panel, icon, false);
-		CellName(name, sizeof(name), "Dim", slot);
-		Show(panel, name, cell.shown && !cell.unlocked);
-		CellName(name, sizeof(name), "Lock", slot);
-		Show(panel, name, cell.shown && !cell.unlocked);
-		CellName(name, sizeof(name), "On", slot);
-		Show(panel, name, cell.equipped);
+	const bool picking = on && g_open >= 0;
+	const size_t count = picking ? Count(rows, static_cast<size_t>(g_open)) : 0;
+	if (count > PoolSize && !g_overflowLogged) {
+		g_overflowLogged = true;
+		plog::Warn("cosmetics tab: %zu options, the picker shows the first %zu", count, PoolSize);
 	}
-	const size_t pages = on && g_open >= 0 ? Pages(static_cast<size_t>(g_open)) : 0;
-	Show(panel, "CosmeticsPagePrev", pages > 1, g_page > 0);
-	Show(panel, "CosmeticsPageNext", pages > 1, g_page + 1 < pages);
+	const size_t shown = count < PoolSize ? count : PoolSize;
+	WidgetHandle content {};
+	if (Find(panel, "CosmeticsPickerContent", content)) {
+		D2RL::Widgets::Rect r {};
+		if (g_widgets->getWidgetRect(g_context, content, &r) == Result::Success) {
+			r.height = PickerGrid.ContentHeight(shown);
+			g_widgets->setWidgetRect(g_context, content, &r);
+		}
+	}
+	Show(panel, "CosmeticsPicker", picking);
+	// the scrollbar only appears when the options overflow the viewport, as in stock lists
+	const bool overflow = picking && PickerGrid.ContentHeight(shown) > PickerView;
+	Show(panel, "CosmeticsPickerTrack", overflow);
+	Show(panel, "CosmeticsPickerScroll", overflow);
+	char tile[32];
+	for (size_t i = 0; i < PoolSize; ++i) {
+		const auto cell = i < shown ? Cell(rows, s, static_cast<size_t>(g_open), i) : CellView {};
+		std::snprintf(tile, sizeof(tile), "CosmeticsPick%zu", i);
+		// a disabled button shows no tooltip in game, so a locked tile stays enabled and Equip refuses it
+		Tile(panel, tile, {.shown = cell.shown, .art = cell.art, .tooltip = cell.tooltip, .gold = cell.equipped,
+		                   .checked = cell.equipped, .x = PickerGrid.X(shown, i), .y = PickerGrid.Y(i)});
+	}
 }
 
 void Sync(WidgetHandle panel) noexcept {
 	WidgetHandle probe {};
-	const bool supported = CosmeticCommandsAvailable() && Find(panel, "CosmeticsBackdrop", probe) &&
+	const bool supported = CosmeticCommandsAvailable() && g_rowCount > 0 && Find(panel, "CosmeticsBackdrop", probe) &&
 	                       !Find(panel, "InventoryLockOnArt", probe);
 	if (!supported) g_cosmetics = false;
 	if (!supported && !g_touched) return;
@@ -144,7 +236,8 @@ void Sync(WidgetHandle panel) noexcept {
 	Show(panel, "CosmeticsTabInventoryOn", supported && !on, 1);
 	Show(panel, "CosmeticsTabCosmetics", supported && !on, 1);
 	Show(panel, "CosmeticsTabCosmeticsOn", supported && on, 1);
-	Show(panel, "grid", !on);
+	// the hidden grid would still take clicks that fall between the Cosmetics tiles and pick up items
+	Show(panel, "grid", !on, 1);
 	Show(panel, "CosmeticsBackdrop", on);
 	const ULONGLONG now = GetTickCount64();
 	if (on && now >= g_nextPoll) {
@@ -152,18 +245,22 @@ void Sync(WidgetHandle panel) noexcept {
 		g_nextPoll = now + PollMs;
 	}
 	Snapshot snapshot;
+	Row rows[MaxRows];
+	size_t count;
 	uint32_t seq;
 	{
 		std::lock_guard lock(g_lock);
 		snapshot = g_snapshot;
+		count = g_rowCount;
+		std::copy_n(g_rows, count, rows);
 		seq = g_seq;
 	}
 	// Redraw only on a change: icons and tooltips are not set every frame.
-	const uint64_t drawn = static_cast<uint64_t>(seq) << 32 | static_cast<uint64_t>(g_page) << 8 |
-	                       static_cast<uint64_t>(g_open + 1) << 1 | static_cast<uint64_t>(on);
+	const uint64_t drawn = static_cast<uint64_t>(seq) << 32 | static_cast<uint64_t>(g_open + 1) << 1 |
+	                       static_cast<uint64_t>(on);
 	if (drawn == g_drawn) return;
 	g_drawn = drawn;
-	Draw(panel, snapshot);
+	Draw(panel, std::span<const Row>(rows, count), snapshot);
 }
 
 void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noexcept {
@@ -182,19 +279,20 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 
 // A cell click equips an unlocked option through the chat command path, which checks the unlock again. A locked cell
 // stays clickable only for its tooltip, so its click does nothing.
-void Equip(size_t slot) noexcept {
-	if (g_open < 0 || slot >= PageSize) return;
+void Equip(size_t index) noexcept {
+	if (g_open < 0) return;
 	const auto category = static_cast<size_t>(g_open);
-	const auto& c = Categories[category];
-	const size_t index = g_page * PageSize + slot;
-	if (index >= c.count) return;
 	Snapshot snapshot;
+	Row row;
 	{
 		std::lock_guard lock(g_lock);
+		const Row* r = Option(std::span<const Row>(g_rows, g_rowCount.load()), category, index);
+		if (!r) return;
+		row = *r;
 		snapshot = g_snapshot;
 	}
-	if (Allows(snapshot, category, c.options[index].choice))
-		SelectCosmetic(g_context, c.options[index].verb, c.options[index].arg);
+	if (Allows(snapshot, category, row.choice))
+		SelectCosmetic(g_context, Categories[category].key, row.command);
 }
 
 auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessageEvent* event, void*) noexcept
@@ -210,17 +308,12 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 	} else if (std::strcmp(what, "Cosmetics") == 0) {
 		g_cosmetics = CosmeticCommandsAvailable();
 		g_nextPoll = 0;
-	} else if (std::strncmp(what, "Box", 3) == 0 && what[3] >= '0' && what[3] < '0' + static_cast<char>(std::size(Boxes))) {
+	} else if (std::strncmp(what, "Box", 3) == 0 && what[3] >= '0' && what[3] < '0' + static_cast<char>(std::size(EquipTiles))) {
 		const int category = what[3] - '0';
-		g_open = g_open == category ? -1 : category;  // the open box closes its picker
-		g_page = 0;
-	} else if (std::strncmp(what, "Cell", 4) == 0 && what[4] >= '0' && what[4] < '0' + static_cast<char>(PageSize)) {
-		Equip(static_cast<size_t>(what[4] - '0'));
+		g_open = g_open == category ? -1 : category;  // the open tile closes its picker
+	} else if (std::strncmp(what, "Cell", 4) == 0 && what[4] >= '0' && what[4] <= '9') {
+		Equip(static_cast<size_t>(std::atoi(what + 4)));
 		g_nextPoll = GetTickCount64() + 500;  // the write commits on the store thread, then RefreshCosmetics
-	} else if (std::strcmp(what, "PagePrev") == 0) {
-		if (g_page) --g_page;
-	} else if (std::strcmp(what, "PageNext") == 0) {
-		if (g_open >= 0 && g_page + 1 < Pages(static_cast<size_t>(g_open))) ++g_page;
 	}
 	g_frames = WatchFrames - 1;  // show the change on the next frame
 	return D2RL::SharedEvents::UiMessageAction::Consume;
@@ -230,14 +323,44 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	g_context = context;
 	const D2RL::SharedEventService* events = nullptr;
 	const D2RL::OverlayService* overlay = nullptr;
+	const D2RL::ResourceService* resources = nullptr;
+	const D2RL::LifecycleService* lifecycle = nullptr;
 	const bool widgets = context->QueryService(&g_widgets) == D2RL::ServiceQueryResult::Success &&
 	                     D2RL::HasWidgetServiceField(g_widgets, D2RL::WidgetServiceSetWidgetRectFieldEnd);
 	const bool shared = context->QueryService(&events) == D2RL::ServiceQueryResult::Success &&
 	                    D2RL::HasSharedEventServiceField(events, D2RL::SharedEventServiceRequiredSize);
 	const bool frames = context->QueryService(&overlay) == D2RL::ServiceQueryResult::Success &&
 	                    D2RL::HasOverlayServiceField(overlay, D2RL::OverlayServiceRequiredSize);
-	if (!(widgets && shared && frames)) {
-		std::snprintf(report, size, "FAILED (service missing: widget %d, event %d, overlay %d)", widgets, shared, frames);
+	const bool tables = context->QueryService(&g_tables) == D2RL::ServiceQueryResult::Success &&
+	                    D2RL::HasCustomTableServiceField(g_tables, D2RL::CustomTableServiceRequiredSize) &&
+	                    context->QueryService(&resources) == D2RL::ServiceQueryResult::Success &&
+	                    D2RL::HasResourceServiceField(resources, D2RL::ResourceServiceRequiredSize) &&
+	                    context->QueryService(&lifecycle) == D2RL::ServiceQueryResult::Success &&
+	                    D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize);
+	if (!(widgets && shared && frames && tables)) {
+		std::snprintf(report, size, "FAILED (service missing: widget %d, event %d, overlay %d, table %d)", widgets, shared,
+		              frames, tables);
+		return;
+	}
+	const D2RL::Resources::ResourceRegistration empty {.structSize = D2RL::Resources::ResourceRegistrationSize,
+	                                                   .path = TablePath,
+	                                                   .bytes = EmptyTable,
+	                                                   .byteCount = sizeof(EmptyTable) - 1};
+	D2RL::Resources::RegistrationHandle resource = D2RL::Resources::InvalidHandle;
+	const D2RL::CustomTables::TableRegistration table {.structSize = D2RL::CustomTables::TableRegistrationSize,
+	                                                   .name = "cosmetics",
+	                                                   .banks = D2RL::CustomTables::TableBank::Rotw,
+	                                                   .rowSize = sizeof(Row),
+	                                                   .columns = Columns,
+	                                                   .columnCount = static_cast<uint32_t>(std::size(Columns)),
+	                                                   .columnStride = D2RL::CustomTables::ColumnDefinitionSize};
+	const D2RL::Lifecycle::DataTablesLoadedListener loaded {.structSize = D2RL::Lifecycle::DataTablesLoadedListenerSize,
+	                                                        .callback = OnTablesLoaded};
+	D2RL::Lifecycle::ListenerHandle loadedHandle = D2RL::Lifecycle::InvalidHandle;
+	if (resources->registerResource(context, &empty, &resource) != D2RL::Resources::Result::Success ||
+	    g_tables->registerTable(context, &table, &g_table) != D2RL::CustomTables::Result::Success ||
+	    lifecycle->registerDataTablesLoadedListener(context, &loaded, &loadedHandle) != D2RL::Lifecycle::Result::Success) {
+		std::snprintf(report, size, "FAILED (the options table was refused)");
 		return;
 	}
 	const D2RL::SharedEvents::UiMessageListener listener {.structSize = D2RL::SharedEvents::UiMessageListenerSize,

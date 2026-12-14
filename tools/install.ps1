@@ -182,6 +182,12 @@ if ($Data) {
             py -3 -m modkit --game $Game install $Data
             if ($LASTEXITCODE -ne 0) { throw "modkit install failed ($LASTEXITCODE)" }
         }
+        # The Cosmetics tab's previews and inset frame are drawn from this D2R's own files, not kept in git
+        $cosmeticsArt = Join-Path $Data "tools\cosmetics_art.py"
+        if (Test-Path $cosmeticsArt) {
+            py -3 $cosmeticsArt --game $Game --out $modData --toolkit $Toolkit
+            if ($LASTEXITCODE -ne 0) { throw "cosmetics_art failed ($LASTEXITCODE)" }
+        }
         if (Test-Path $maps25d) {
             # Link maps that are already built; building them is pd2_25d_install.py's job (#3054)
             py -3 (Join-Path $Data "tools\link_maps.py") $modData
