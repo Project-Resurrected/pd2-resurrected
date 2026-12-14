@@ -52,14 +52,19 @@ The same options and state work with the mouse, a controller and the Legacy (G) 
   through restarts, level-ups and later unlocks, and never erases an unlock.
 - While Cosmetics shows, the grid is hidden and disabled (a hidden grid still took clicks between tiles and picked up
   items). Equipment slots, gold and the padlock stay usable.
-- Controller: the pad layouts have one **Cosmetics** toggle left of the gold, reached like the padlock on its right
-  (see [controller.md](../../controller.md)). A switches the view and focus follows: Town Portal on entry, the
-  equipped option when a picker opens, the category when it closes. The tooltip shows the option and its rule.
+- Controller: a first-class **Cosmetics** page in the native menu tab strip, after Inventory, with the inventory
+  paired on the right as on the Mercenary page (see [controller.md](../../controller.md)). The plugin registers the
+  panel `core-rules/CosmeticsPanel` (`layouts/controller/core-rules/CosmeticsPanelhd.json`) and its route through the
+  PluginSDK `PanelService` (`registerControllerRoute`, label `@d2r:pd2rCosmeticsTab`, string 51725). Its layout:
+  category tabs on top (focus switches the category), a large effect-only preview with the name, note, locked rule and
+  equipped line in reserved space under it, and a two-column scrolling card list with a gold focus frame and a check on
+  the equipped card. The stock inventory pad layouts are unchanged. Controller QoL moves main-page switching to
+  LT/RT (stock: LB/RB), so the page sits between Inventory and Skill Tree on whichever pair switches pages.
 - Legacy (G): the legacy inventory has a small toggle left of the padlock (tooltip Cosmetics or Inventory). Its view
   is the same, at legacy size: the category row over the backpack grid, then a column of three beside a picker of up
   to nine cards (three rows, no scroll), each DC6 still drawn by `tools/cosmetics_art.py` in the colours every act
   palette shares. The equipped card is framed gold (legacy has no check mark). With a controller, the Legacy view
-  uses the HD controller layouts, so the toggle above applies.
+  uses the HD controller layouts, so the Cosmetics page above applies.
 - The Chronicle rewards panel stays informational: progress and reward art show, its reward ticks are hidden.
 
 ## Files
@@ -85,7 +90,7 @@ The same options and state work with the mouse, a controller and the Legacy (G) 
 | Mouse HD, Classic inventory | same layout file, but not checked in game |
 | Controller layouts (HD and Legacy) | checked in game (below) |
 | Legacy (G) view, mouse | checked in game (below) |
-| TCP/IP guest | host to guest visuals checked. A guest saves only after [authenticated admission](../../player-persistence.md#authenticated-direct-tcpip) binds its character; the tab asks for that binding as `/aura` does. Unauthenticated, the tiles stay inactive with no explanation (#3427). The authenticated path was not run |
+| TCP/IP guest | host to guest visuals checked. A guest saves only after [authenticated admission](../../player-persistence.md#authenticated-direct-tcpip) binds its character; the tab asks for that binding as `/aura` does. Until then, hovering an equip tile (mouse) or the controller page's rule line reads "Cosmetics save once the host verifies this character. Move to verify it." (#3427). The authenticated path was not run |
 | Footsteps (native Chronicle "Sets" reward, state 219) | a third category: None and Chronicle Footsteps, independent of portal and backlight |
 | A completed Chronicle category | not reachable offline: ladder-season set and unique rows never drop (#3425). `Decide` is covered by the host check |
 | More than 24 options in a category | cut to 24 with a log line |
@@ -111,7 +116,8 @@ D2R's Chronicle panel toggles three rewards. D2RCore 1.4.0 keeps them in a table
   setting changed outside the tab is written back to the stored choice, so the two never disagree or stack, and the
   Chronicle panel's ticks are hidden.
 - First load of a character with no stored choice adopts the current native setting: Chronicle if it is on and earned,
-  else None (backlight) or Default (portal). `/portal default` clears the portal choice and adopts again.
+  else None (backlight) or Default (portal). Equipping Default clears the portal choice and adopts again.
+- `/aura` and `/portal` report status only and point to Inventory > Cosmetics; they write nothing (#3426).
 - Angelic stays host-applied (stat 364); while it is equipped the client leaves state 220 to the host.
 - D2R functions, found by unique signatures in `chronicle.cpp`: setting get `0xa07480`, setting set `0xa07d10`, send to
   server `0xee2a0`, Chronicle completion `0x3d8870` (D2R 1.4.0 image `0x69a774a9`).
@@ -127,9 +133,9 @@ Slot 5 for the TCP/IP host and guest check.
 | Old database: schema 7 to 9 with a backup; old aura and portal rows kept; footsteps rows start at None | pass |
 | Mouse HD: three tiles (blue Default, None, None); Footsteps picker shows None (equipped) and grey Chronicle Footsteps; its tooltip reads "Chronicle: identify all Set items"; the click equips nothing | pass |
 | Chronicle rewards panel: progress and reward art, no ticks | pass |
-| Controller (HD): START, D-pad to the toggle, A to Cosmetics with focus on Town Portal; Backlight picker opens on the equipped None; locked Chronicle Backlight shows its rule and A does nothing; Level 99 then Rathma equip and show in the world; the toggle returns to Inventory and an item moves | pass |
+| Controller (HD, the inventory toggle since replaced by the Cosmetics page): START, D-pad to the toggle, A to Cosmetics with focus on Town Portal; Backlight picker opens on the equipped None; locked Chronicle Backlight shows its rule and A does nothing; Level 99 then Rathma equip and show in the world; the toggle returns to Inventory and an item moves | pass |
 | Legacy (G), mouse: toggle beside the padlock; row, column and picker; locked tooltip; None equips and the aura goes; Footsteps picker; back to Inventory with items intact | pass |
-| Legacy with a controller: the HD controller layouts, toggle and Cosmetics view work | pass |
+| Legacy with a controller (toggle build, since replaced): the HD controller layouts, toggle and Cosmetics view work | pass |
 | Renderer switching: None picked in Legacy shows in HD; Rathma picked in HD shows in Legacy, in the world too | pass |
 | Save and Exit, second character keeps its own choices; game restart keeps Rathma | pass |
 | Walking with Footsteps None leaves no prints | pass |
@@ -139,6 +145,24 @@ Slot 5 for the TCP/IP host and guest check.
 
 The Chronicle progress came from the real path: set items spawned into the inventory and identified (`cheat idall`),
 with the Chronicle recording each one.
+
+## Controller page game check (#3424 revision, 2026-12-14)
+
+Loader 1.4.0-beta, Slot 4 with a disposable save folder; Slot 5 as an unverified TCP/IP guest with a disposable copy.
+Evidence: `controller-cosmetics-tab-1080p.png` (1080p, actual HUD scale) and `controller-cosmetics-tab.gif`.
+
+| Check | Result |
+|---|---|
+| Menu tab strip reads Quest Log, Character, Inventory, Cosmetics, Skill Tree, Mercenary, Options; RT from Inventory opens Cosmetics with the inventory paired | pass |
+| Category tabs switch on focus; Backlight lists its options with a scroll track; focus scrolls the list | pass |
+| Locked Chronicle option: muted art, rule in the reserved text space, A equips nothing | pass |
+| A on None, then on Diablo Clone, equips; the check and "Equipped" line move; LT returns to an untouched Inventory | pass |
+| Diablo Clone equipped by controller survives a game restart (`/aura` reports it equipped) | pass |
+| Legacy (G) with a controller: the same page; Legacy with the mouse: tab and picker unchanged | pass |
+| Mouse HD Inventory > Cosmetics unchanged | pass |
+| `/aura` and `/portal angelic`: status lines and "Equip ... in Inventory > Cosmetics."; nothing written | pass |
+| Unverified TCP/IP guest: mouse tile tooltip and controller rule line show the verification message | pass |
+| D-pad right from the right card column moves into the paired inventory (native, as on Mercenary) | noted |
 
 ## Game check (backlight None and Chronicle, 2026-12-14)
 

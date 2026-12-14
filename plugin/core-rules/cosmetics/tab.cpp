@@ -14,9 +14,14 @@
 // The clock thread reads the stored choices for the view while it is open (PollTab), never the UI thread.
 //
 // Layout: playerinventoryoriginallayouthd.json, with each top-level widget listed by name in the expansion layout (a
-// basedOn layout drops base children it does not list), the controller layouts with pad navigation and one toggle
-// beside the gold (CosmeticsPadTab), and the legacy layouts with a toggle beside the padlock (CosmeticsLegacyTab) and
-// their own sizes (LegacySizes). Every widget starts hidden, so without this part the panel is stock.
+// basedOn layout drops base children it does not list), and the legacy layouts with a toggle beside the padlock
+// (CosmeticsLegacyTab) and their own sizes (LegacySizes). Every widget starts hidden, so without this part the panel
+// is stock.
+//
+// A controller gets its own Cosmetics tab instead: a plugin panel (core-rules/CosmeticsPanel) that the controller UI
+// switcher lists after Inventory, paired with the inventory as the Mercenary tab is, so the bumpers reach it. The
+// category tabs, a scrolling grid of the options, and a large preview of the focused option with its name, note and
+// unlock rule in text below it (no tooltips to overlap). It shares the options, snapshot and EquipCosmetic.
 #include "tab.h"
 #include "tab_view.h"
 #include "chronicle.h"
@@ -30,6 +35,7 @@
 #include <D2RLPlugin/custom_tables.h>
 #include <D2RLPlugin/lifecycle.h>
 #include <D2RLPlugin/overlay.h>
+#include <D2RLPlugin/panels.h>
 #include <D2RLPlugin/resources.h>
 #include <D2RLPlugin/shared_events.h>
 #include <D2RLPlugin/widgets.h>
@@ -98,9 +104,21 @@ chronicle::Progress g_progress;
 char g_class = 0;
 ULONGLONG g_nextPoll = 0;
 bool g_overflowLogged = false;
-// The pad's next focus: a click hides the widget it came from (a tab, a tile), so the view focuses what replaces it.
-char g_focus[32] = "";
-uint32_t g_focusTries = 0;
+// The controller panel. g_padCategory: the category shown; g_padFocus: the focused option, or -1. g_padFocusNext: a
+// widget to focus once it shows (the equipped option when the panel opens or the category changes).
+constexpr char PadPanelId[] = "CosmeticsPanel";
+constexpr char PadPanel[] = "core-rules/CosmeticsPanel";
+constexpr char PadTabLabel[] = "@d2r:pd2rCosmeticsTab";  // the mod's own strings are D2R's namespace
+constexpr Grid PadGrid {.columns = 2, .tileWidth = 300, .tileHeight = 421, .gap = 24, .viewWidth = 624};  // full size slots
+constexpr int PadView = 1090, PadInset = 14;
+constexpr D2RL::Widgets::Rect PadPreviewBox {64, 239, 392, 561};  // inside the 1.4 scale slot at 50, 225
+const D2RL::PanelService* g_panels = nullptr;
+bool g_padOpen = false;
+int g_padCategory = 0;
+int g_padFocus = -1;
+uint64_t g_padDrawn = ~0ull;
+char g_padFocusNext[32] = "";
+uint32_t g_padFocusTries = 0;
 
 // The table holds the shipped options; without one (or with a bad one) the header alone loads and the tab stays off.
 constexpr char EmptyTable[] = "Category\tChoice\tName\tNote\tRequirement\tPreview\n";
@@ -201,20 +219,24 @@ void Tile(WidgetHandle panel, const char* tile, const TileState& t) noexcept {
 }
 
 // Draw everything that depends on the options, the snapshot and the open picker.
+constexpr char Unverified[] = "Cosmetics save once the host verifies this character. Move to verify it.";
+
 void Draw(WidgetHandle panel, std::span<const Row> rows, const Snapshot& s) noexcept {
 	const bool on = g_cosmetics;
 	WidgetHandle label {};
-	if (Find(panel, "CosmeticsPadTabText", label)) g_widgets->setText(g_context, label, on ? "Inventory" : "Cosmetics");
 	// the legacy layout's toggle beside the padlock names the view it switches to
 	const bool legacy = Find(panel, "CosmeticsLegacyTab", label);
 	if (legacy) g_widgets->setTooltipText(g_context, label, on ? "Inventory" : "Cosmetics");
 	const Sizes& z = legacy ? LegacySizes : HdSizes;
 	const Grid& grid = z.picker;
 	const bool picking = on && g_open >= 0;
+	// a TCP/IP guest saves only once the host verifies its character: the tiles say so instead of going dead (#3427)
+	const bool unverified = !s.valid && playtime::IsReplicaSession();
 	for (size_t c = 0; c < std::size(EquipTiles); ++c) {
 		const auto box = Box(rows, s, c);
-		Tile(panel, EquipTiles[c], {.shown = on && !picking && *box.art, .art = box.art, .tooltip = box.tooltip,
-		                            .enabled = s.valid, .width = z.equipWidth, .height = z.equipHeight, .inset = z.equipInset});
+		Tile(panel, EquipTiles[c], {.shown = on && !picking && *box.art, .art = box.art,
+		                            .tooltip = unverified ? Unverified : box.tooltip, .enabled = s.valid || unverified,
+		                            .width = z.equipWidth, .height = z.equipHeight, .inset = z.equipInset});
 		Tile(panel, SideTiles[c], {.shown = picking && *box.art, .art = box.art, .tooltip = box.tooltip,
 		                           .gold = g_open == static_cast<int>(c), .enabled = s.valid,
 		                           .width = grid.tileWidth, .height = grid.tileHeight, .inset = z.cardInset});
@@ -267,16 +289,6 @@ bool ArtInstalled(const D2RL::PluginContext* context) noexcept {
 	return false;
 }
 
-// The pad layouts move focus by their navigation fields; a mouse layout needs none.
-void Focus(WidgetHandle panel) noexcept {
-	WidgetHandle target {};
-	D2RL::Widgets::State state {};
-	if (!*g_focus || g_widgets->getWidgetState(g_context, panel, &state) != Result::Success || !state.visible) return;
-	if (!Find(panel, "InventoryLockOnArt", target)) *g_focus = '\0';  // only the controller layouts have it
-	else if ((Find(panel, g_focus, target) && g_widgets->focusWidget(g_context, target) == Result::Success) || ++g_focusTries > 30)
-		*g_focus = '\0';
-}
-
 void Sync(WidgetHandle panel, size_t slot) noexcept {
 	WidgetHandle probe {};
 	const bool supported = g_art && CosmeticCommandsAvailable() && g_rowCount > 0 && Find(panel, "CosmeticsBackdrop", probe);
@@ -289,9 +301,6 @@ void Sync(WidgetHandle panel, size_t slot) noexcept {
 	Show(panel, "CosmeticsTabInventoryOn", supported && !on, 1);
 	Show(panel, "CosmeticsTabCosmetics", supported && !on, 1);
 	Show(panel, "CosmeticsTabCosmeticsOn", supported && on, 1);
-	// the pad layouts have one toggle beside the gold instead, shown in both views so it keeps the pad focus
-	Show(panel, "CosmeticsPadTab", supported, 1);
-	Show(panel, "CosmeticsPadTabText", supported);
 	Show(panel, "CosmeticsLegacyTab", supported, 1);
 	// the hidden grid would still take clicks that fall between the Cosmetics tiles and pick up items
 	Show(panel, "grid", !on, 1);
@@ -327,7 +336,6 @@ void Sync(WidgetHandle panel, size_t slot) noexcept {
 		g_drawn[slot] = drawn;
 		Draw(panel, std::span<const Row>(rows, count), snapshot);
 	}
-	Focus(panel);
 }
 
 // The stock Chronicle rewards panel keeps its progress and reward art, but its reward ticks are hidden: the Cosmetics
@@ -343,6 +351,8 @@ void HideChronicleTicks() noexcept {
 		g_widgets->setWidgetEnabled(g_context, tick, false);
 	}
 }
+
+void SyncPad(WidgetHandle panel) noexcept;
 
 void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noexcept {
 	if (++g_frames % WatchFrames != 0) return;
@@ -360,12 +370,12 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 		D2RL::Widgets::State state {};
 		open |= g_widgets->getWidgetState(g_context, found[i], &state) != Result::Success || state.visible;
 	}
-	if (!open) {  // a closed panel reopens on Inventory, with the grid shown
-		g_cosmetics = false;
-		*g_focus = '\0';
-	}
+	if (!open) g_cosmetics = false;  // a closed panel reopens on Inventory, with the grid shown
 	for (size_t i = 0; i < std::size(Panels); ++i)
 		if (found[i] != D2RL::Widgets::InvalidHandle) Sync(found[i], i);
+	WidgetHandle pad {};
+	if (g_widgets->findPanel(g_context, PadPanel, &pad) == Result::Success) SyncPad(pad);
+	else g_padOpen = false;
 }
 
 // The picker cell of the category's equipped option, else the first.
@@ -380,9 +390,7 @@ auto EquippedIndex(size_t category) noexcept -> size_t {
 
 // A cell click equips an unlocked option; the store checks the unlock again. A locked cell stays clickable only for its
 // tooltip, so its click does nothing.
-void Equip(size_t index) noexcept {
-	if (g_open < 0) return;
-	const auto category = static_cast<size_t>(g_open);
+void Equip(size_t category, size_t index) noexcept {
 	Snapshot snapshot;
 	Row row;
 	{
@@ -396,6 +404,161 @@ void Equip(size_t index) noexcept {
 	if (Allows(snapshot, category, row.choice)) EquipCosmetic(static_cast<Cosmetic>(category), static_cast<int>(row.choice));
 }
 
+// The controller panel shows a category: its options, and the equipped one focused.
+void PadShow(int category) noexcept {
+	g_padCategory = category;
+	g_padFocus = -1;
+	std::snprintf(g_padFocusNext, sizeof(g_padFocusNext), "PadOpt%zu", EquippedIndex(static_cast<size_t>(category)));
+	g_padFocusTries = 0;
+}
+
+void SetText(WidgetHandle panel, const char* name, const char* text) noexcept {
+	WidgetHandle w {};
+	if (Find(panel, name, w)) g_widgets->setText(g_context, w, text);
+}
+
+void DrawPad(WidgetHandle panel, std::span<const Row> rows, const Snapshot& s) noexcept {
+	const auto category = static_cast<size_t>(g_padCategory);
+	char name[32];
+	for (size_t c = 0; c < std::size(Categories); ++c) {
+		std::snprintf(name, sizeof(name), "PadCat%zuOn", c);
+		Show(panel, name, c == category);
+	}
+	const size_t count = Count(rows, category);
+	const size_t shown = count < PoolSize ? count : PoolSize;
+	WidgetHandle content {};
+	D2RL::Widgets::Rect r {};
+	if (Find(panel, "PadOptionsContent", content) && g_widgets->getWidgetRect(g_context, content, &r) == Result::Success) {
+		r.height = PadGrid.ContentHeight(shown) + 16;
+		g_widgets->setWidgetRect(g_context, content, &r);
+	}
+	const bool overflow = PadGrid.ContentHeight(shown) > PadView;
+	Show(panel, "PadTrack", overflow);
+	Show(panel, "PadScroll", overflow);
+	for (size_t i = 0; i < PoolSize; ++i) {
+		const auto cell = i < shown ? Cell(rows, s, category, i) : CellView {};
+		std::snprintf(name, sizeof(name), "PadOpt%zu", i);
+		// the text below the preview names the option, so the cards carry no tooltip to overlap it
+		// gold is the focus (the slot's hovered frame); the equipped option has the check and the text below
+		Tile(panel, name, {.shown = cell.shown, .art = cell.art, .tooltip = "", .gold = false, .checked = cell.equipped,
+		                   .x = PadGrid.X(PoolSize, i), .y = PadGrid.Y(i), .width = PadGrid.tileWidth,
+		                   .height = PadGrid.tileHeight, .inset = PadInset});
+	}
+	// the large preview: the focused option, else the equipped one
+	const size_t equipped = [&] {
+		for (size_t i = 0; i < shown; ++i)
+			if (const Row* o = Option(rows, category, i); s.valid && static_cast<int>(o->choice) == Selected(s, category)) return i;
+		return size_t {0};
+	}();
+	const size_t focus = g_padFocus >= 0 && static_cast<size_t>(g_padFocus) < shown ? static_cast<size_t>(g_padFocus) : equipped;
+	const Row* o = Option(rows, category, focus);
+	const auto cell = Cell(rows, s, category, focus);
+	WidgetHandle art {};
+	if (Find(panel, "PadPreviewArt", art)) {
+		if (o) g_widgets->setImageSprite(g_context, art, cell.art, &PadPreviewBox);
+		g_widgets->setWidgetVisible(g_context, art, o != nullptr);
+	}
+	SetText(panel, "PadName", o ? o->name : "");
+	SetText(panel, "PadNote", o ? o->note : "");
+	char rule[96] = "";
+	if (!s.valid && playtime::IsReplicaSession())
+		std::snprintf(rule, sizeof(rule), "%s", Unverified);
+	else if (o && s.valid && !cell.unlocked)
+		std::snprintf(rule, sizeof(rule), "Locked: %s", o->requirement);
+	SetText(panel, "PadRule", rule);
+	const Row* worn = s.valid ? Option(rows, category, equipped) : nullptr;
+	char line[96] = "";
+	if (worn && o && worn != o) std::snprintf(line, sizeof(line), "Equipped: %s", worn->name);
+	else if (worn) std::snprintf(line, sizeof(line), "Equipped");
+	SetText(panel, "PadEquipped", line);
+}
+
+void SyncPad(WidgetHandle panel) noexcept {
+	D2RL::Widgets::State state {};
+	if (g_widgets->getWidgetState(g_context, panel, &state) != Result::Success || !state.visible) {
+		g_padOpen = false;
+		return;
+	}
+	if (!g_padOpen) {  // each opening starts on Town Portal, with the equipped option focused
+		g_padOpen = true;
+		g_padDrawn = ~0ull;
+		g_nextPoll = 0;
+		PadShow(0);
+	}
+	const ULONGLONG now = GetTickCount64();
+	if (now >= g_nextPoll) {
+		g_want.store(true);
+		g_nextPoll = now + PollMs;
+	}
+	char name[32];
+	WidgetHandle w {};
+	// a focused category tab shows its category, as a tab row does; the preview then shows what is equipped
+	for (int c = 0; c < static_cast<int>(std::size(Categories)); ++c) {
+		std::snprintf(name, sizeof(name), "PadCat%d", c);
+		if (Find(panel, name, w) && g_widgets->getWidgetState(g_context, w, &state) == Result::Success && state.focused) {
+			g_padCategory = c;
+			g_padFocus = -1;
+		}
+	}
+	for (size_t i = 0; i < PoolSize; ++i) {
+		std::snprintf(name, sizeof(name), "PadOpt%zu", i);
+		if (Find(panel, name, w) && g_widgets->getWidgetState(g_context, w, &state) == Result::Success && state.focused)
+			g_padFocus = static_cast<int>(i);
+	}
+	Snapshot snapshot;
+	Row rows[MaxRows];
+	size_t count;
+	uint32_t seq;
+	{
+		std::lock_guard lock(g_lock);
+		snapshot = g_snapshot;
+		snapshot.progress = g_progress;
+		snapshot.classLetter = g_class;
+		count = g_rowCount;
+		std::copy_n(g_rows, count, rows);
+		seq = g_seq;
+	}
+	const uint64_t drawn = static_cast<uint64_t>(seq) << 32 | static_cast<uint64_t>(static_cast<uint8_t>(g_class)) << 24 |
+	                       static_cast<uint64_t>(g_padFocus + 1) << 16 | static_cast<uint64_t>(snapshot.progress.footsteps) << 11 |
+	                       static_cast<uint64_t>(snapshot.progress.level >= 99) << 10 |
+	                       static_cast<uint64_t>(snapshot.progress.portal) << 9 |
+	                       static_cast<uint64_t>(snapshot.progress.backlight) << 8 | static_cast<uint64_t>(g_padCategory);
+	if (drawn != g_padDrawn) {
+		g_padDrawn = drawn;
+		DrawPad(panel, std::span<const Row>(rows, count), snapshot);
+	}
+	if (*g_padFocusNext) {
+		if ((Find(panel, g_padFocusNext, w) && g_widgets->focusWidget(g_context, w) == Result::Success) || ++g_padFocusTries > 30)
+			*g_padFocusNext = '\0';
+	}
+}
+
+// The controller tab: registered at load, listed by the UI switcher after Inventory with the inventory beside it.
+auto RegisterPadTab(const D2RL::PluginContext* context) noexcept -> const char* {
+	if (context->QueryService(&g_panels) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasPanelServiceField(g_panels, D2RL::PanelServiceRegisterControllerRouteFieldEnd))
+		return "controller tab off: no panel route service";
+	D2RL::Panels::RegistrationHandle handle = D2RL::Panels::InvalidHandle;
+	const D2RL::Panels::PanelRegistration panel {.structSize = D2RL::Panels::PanelRegistrationSize,
+	                                             .flags = D2RL::Panels::PanelFlags::GameplayLeftSlot,
+	                                             .localId = PadPanelId};
+	if (g_panels->registerPanel(context, &panel, &handle) != D2RL::Panels::Result::Success) return "controller tab off: panel refused";
+	const D2RL::Panels::ControllerRouteRegistration route {
+		.structSize = D2RL::Panels::ControllerRouteRegistrationSize,
+		.flags = D2RL::Panels::ControllerRouteFlags::PairWithPlayerInventory,
+		.panel = handle,
+		.placement = D2RL::Panels::ControllerRoutePlacement::AfterPlayerInventory,
+		.reserved = 0,
+		.localizedLabelKey = PadTabLabel};
+	D2RL::Panels::ControllerRouteHandle routeHandle = D2RL::Panels::InvalidControllerRouteHandle;
+	if (const auto r = g_panels->registerControllerRoute(context, &route, &routeHandle); r != D2RL::Panels::Result::Success) {
+		static char refused[64];
+		std::snprintf(refused, sizeof(refused), "controller tab off: route refused (%u)", static_cast<uint32_t>(r));
+		return refused;
+	}
+	return "controller tab on";
+}
+
 auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessageEvent* event, void*) noexcept
     -> D2RL::SharedEvents::UiMessageAction {
 	if (event == nullptr || event->target == nullptr || event->command == nullptr || event->text == nullptr ||
@@ -406,23 +569,29 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 	const char* what = event->text + sizeof(Prefix) - 1;
 	if (std::strcmp(what, "Inventory") == 0) {
 		g_cosmetics = false;
-		std::snprintf(g_focus, sizeof(g_focus), "grid");
 	} else if (std::strcmp(what, "Cosmetics") == 0 || (std::strcmp(what, "Toggle") == 0 && !g_cosmetics)) {
 		g_cosmetics = CosmeticCommandsAvailable();
 		g_nextPoll = 0;
-		std::snprintf(g_focus, sizeof(g_focus), "%s", EquipTiles[0]);
 	} else if (std::strcmp(what, "Toggle") == 0) {
-		g_cosmetics = false;  // the pad keeps its focus on the toggle
+		g_cosmetics = false;
 	} else if (std::strncmp(what, "Box", 3) == 0 && what[3] >= '0' && what[3] < '0' + static_cast<char>(std::size(EquipTiles))) {
 		const int category = what[3] - '0';
-		g_open = g_open == category ? -1 : category;  // the open tile closes its picker
-		if (g_open < 0) std::snprintf(g_focus, sizeof(g_focus), "%s", EquipTiles[category]);
-		else std::snprintf(g_focus, sizeof(g_focus), "CosmeticsPick%zu", EquippedIndex(static_cast<size_t>(category)));
+		bool valid;
+		{
+			std::lock_guard lock(g_lock);
+			valid = g_snapshot.valid;
+		}
+		// the open tile closes its picker; an unverified guest's tile only explains itself
+		if (valid || g_open >= 0) g_open = g_open == category ? -1 : category;
 	} else if (std::strncmp(what, "Cell", 4) == 0 && what[4] >= '0' && what[4] <= '9') {
-		Equip(static_cast<size_t>(std::atoi(what + 4)));
+		if (g_open >= 0) Equip(static_cast<size_t>(g_open), static_cast<size_t>(std::atoi(what + 4)));
 		g_nextPoll = GetTickCount64() + 500;  // the write commits on the store thread, then RefreshCosmetics
+	} else if (std::strncmp(what, "PadCat", 6) == 0 && what[6] >= '0' && what[6] < '0' + static_cast<char>(std::size(Categories))) {
+		PadShow(what[6] - '0');
+	} else if (std::strncmp(what, "PadCell", 7) == 0 && what[7] >= '0' && what[7] <= '9') {
+		Equip(static_cast<size_t>(g_padCategory), static_cast<size_t>(std::atoi(what + 7)));
+		g_nextPoll = GetTickCount64() + 500;
 	}
-	g_focusTries = 0;
 	g_frames = WatchFrames - 1;  // show the change on the next frame
 	return D2RL::SharedEvents::UiMessageAction::Consume;
 }
@@ -487,7 +656,9 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	}
 	char chronicle[96] = "Chronicle rewards on";
 	chronicle::Resolve(context->exeBase, chronicle, sizeof(chronicle));
-	std::snprintf(report, size, "ok (%s; %s)", CosmeticCommandsAvailable() ? "saving on" : "saving OFF, tab hidden", chronicle);
+	const char* pad = g_art ? RegisterPadTab(context) : "controller tab off: no art";
+	std::snprintf(report, size, "ok (%s; %s; %s)", CosmeticCommandsAvailable() ? "saving on" : "saving OFF, tab hidden",
+	              chronicle, pad);
 }
 
 parts::PartReg g_part(165, "cosmetictab", Install);  // after "chat": it runs /portal and /aura

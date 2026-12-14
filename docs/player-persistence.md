@@ -5,27 +5,26 @@ PD2 Resurrected creates a SQLite database named **pd2r-player.sqlite3** in the a
 ## Town portals
 
 Inventory > Cosmetics is the place to equip portals, backlights and footsteps, including the native Chronicle
-rewards, with the mouse, a controller or the Legacy (G) view; see
+rewards, with the mouse, the controller menu's Cosmetics tab or the Legacy (G) view; see
 [the tab notes](research/cosmetics/inventory-tab-prototype.md). Each character keeps one choice per category
 (`cosmetic_portal`, `cosmetic_aura` and, from schema 9, `cosmetic_footsteps`: None or Chronicle Footsteps).
-The chat commands below still work; #3426 tracks retiring them.
+**/portal** and **/aura** only report status and point to the tab (#3426); they equip nothing.
 
 Use **/portal** to check the Angelic Portal reward. At one million tracked monster kills across
 Hardcore and Softcore, the account unlocks it automatically. Retired and deleted saves still count,
 including older kills whose mode is unknown. Fortified non-boss map kills already count twice.
 
-Use **/portal angelic** to equip it on this character. **/portal default** returns control to the
-game's blue or Chronicle gold setting. Changes affect future casts. Each character keeps its own
-choice across games, separately from **/aura**. For LAN development, install the exact same data and
+Equip it in Inventory > Cosmetics. **Default** returns control to the game's blue or Chronicle gold
+setting. Changes affect future casts. Each character keeps its own choice across games, separately
+from its backlight. For LAN development, install the exact same data and
 plugin build on every machine, including late joiners. Two local builds can share a version string.
 A client with the old two-entry portal list can crash when it sees an Angelic Portal, even one
 that was open before it joined.
 
 ## Cosmetic auras
 
-Use **/aura** to list your rewards. **/aura dclone**, **/aura rathma** and **/aura lucion** select one
-boss aura for the current character. **/aura default** selects the level 99 glow, which shows only
-at level 99. A character that never chose shows no backlight; **None** and the Chronicle backlight are picked in the tab. The choice survives game changes and respawns. Gameplay auras and portal choices are independent.
+Use **/aura** to list your rewards. Inventory > Cosmetics equips one boss backlight (Diablo Clone,
+Rathma or Lucion) for the current character, or the level 99 glow, which shows only at level 99. A character that never chose shows no backlight; **None** and the Chronicle backlight are picked in the tab. The choice survives game changes and respawns. Gameplay auras and portal choices are independent.
 
 One solo Tier 2 kill unlocks that boss across Hardcore and Softcore in this save directory.
 Existing solo and Tier 2 counters must agree for the same boss, character and session.

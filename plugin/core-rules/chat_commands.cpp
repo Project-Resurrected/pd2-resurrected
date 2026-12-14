@@ -409,23 +409,18 @@ void QueryAura(const char* args, store::HomeWrite write, Reply reply) noexcept {
 		reply("Cosmetic auras are unavailable.");
 		return;
 	}
-	if (!args || !*args) {
-		reply("/aura default restores the level 99 aura at level 99.");
-		for (auto boss : pd2::aura::Bosses) {
-			char line[64];
-			std::snprintf(line, sizeof(line), "/aura %s (%s)", boss.name,
-			    aura->selected == boss.choice ? "selected" : aura->Allows(boss.choice) ? "unlocked" : "locked");
-			reply(line);
-		}
-		return;
+	// informational only: Inventory > Cosmetics is the one place to equip (#3426)
+	(void)args;
+	constexpr const char* Titles[] = {"Diablo Clone", "Rathma", "Lucion"};
+	static_assert(std::size(Titles) == std::size(pd2::aura::Bosses));
+	for (size_t i = 0; i < std::size(Titles); ++i) {
+		const auto& boss = pd2::aura::Bosses[i];
+		char line[80];
+		std::snprintf(line, sizeof(line), "%s aura: %s", Titles[i],
+		    aura->selected == boss.choice ? "equipped" : aura->Allows(boss.choice) ? "unlocked" : "locked (solo Tier 2 kill)");
+		reply(line);
 	}
-	if (_stricmp(args, "default") == 0) write.aura = 0;
-	for (auto boss : pd2::aura::Bosses)
-		if (_stricmp(args, boss.name) == 0) write.aura = boss.choice;
-	if (write.aura < 0) reply("Use /aura default, dclone, rathma or lucion.");
-	else if (!aura->Allows(write.aura)) reply("Locked. Defeat this boss solo on Tier 2.");
-	else if (!store::QueueHomeWrite(write)) reply("Could not save cosmetic aura.");
-	else if (!write.gameKey) reply("Saving cosmetic aura.");
+	reply("Equip backlights in Inventory > Cosmetics.");
 }
 
 template<class Reply>
@@ -435,18 +430,11 @@ void QueryPortal(const char* args, store::HomeWrite write, Reply reply) noexcept
 		reply("Town portals are unavailable.");
 		return;
 	}
-	if (!args || !*args) {
-		reply("/portal default uses your normal or Chronicle portal.");
-		reply(portal->selected == store::PortalChoice::Angelic ? "/portal angelic (selected)" :
-		      portal->unlocked ? "/portal angelic (unlocked)" : "/portal angelic (requires 1,000,000 kills)");
-		return;
-	}
-	if (_stricmp(args, "default") == 0) write.portal = 0;
-	if (_stricmp(args, "angelic") == 0) write.portal = store::PortalChoice::Angelic;
-	if (write.portal < 0) reply("Use /portal default or /portal angelic.");
-	else if (!portal->Allows(write.portal)) reply("Locked. Reach 1,000,000 account monster kills.");
-	else if (!store::QueueHomeWrite(write)) reply("Could not save town portal.");
-	else if (!write.gameKey) reply("Saving town portal.");
+	// informational only: Inventory > Cosmetics is the one place to equip (#3426)
+	(void)args;
+	reply(portal->selected == store::PortalChoice::Angelic ? "Angelic Portal: equipped" :
+	      portal->unlocked ? "Angelic Portal: unlocked" : "Angelic Portal: locked (1,000,000 account monster kills)");
+	reply("Equip town portals in Inventory > Cosmetics.");
 }
 
 void ReadStatRequests(const D2RL::PluginContext* context) noexcept {
