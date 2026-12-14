@@ -5,6 +5,8 @@
 #include "dps_credit_v1.h"
 #include "kill_owner.h"
 
+#include <vector>
+
 namespace itemrules {
 
 // --- Crushing blow (IR3): PD2's blow (event 16, 0x103469a0) in place of D2R's CrushingBlowApply ---
@@ -193,6 +195,31 @@ HitEventFn g_hitEventOriginal = nullptr;
 constexpr uint32_t StatOpenWounds = 135;     // item_openwounds
 constexpr uint32_t StatMapOpenWounds = 460;  // map_mon_openwounds (PD2 407), the same event
 auto OpenWounds(Game* game, Unit* unit, Unit* target, uint32_t stat) noexcept -> void;
+constexpr uint32_t NoMissileProcs = 0x80;
+constexpr int32_t MultipleShotSkill = 12;
+thread_local void* t_filteredMissileDamage = nullptr;
+
+using MissileHitEventsFn = void (*)(Game*, Unit*, Unit*, int32_t, void*) noexcept;
+uint64_t g_missileHitEventsAddress = 0;
+
+auto MultipleShotHitEvents(Game* game, Unit* attacker, Unit* target, int32_t isMissile, void* damage) noexcept -> void {
+	using namespace d2r::rva;
+	auto original = reinterpret_cast<MissileHitEventsFn>(g_missileHitEventsAddress);
+	Unit* missile = SacrificeKillMissile();  // this direct collision path already tracks its current missile
+	if (isMissile == 0 || damage == nullptr || missile == nullptr ||
+	    (At<uint32_t>(damage, 0) & NoMissileProcs) == 0 ||
+	    d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileSkill)(missile) != MultipleShotSkill) {
+		original(game, attacker, target, isMissile, damage);
+		return;
+	}
+	void* const outer = t_filteredMissileDamage;
+	t_filteredMissileDamage = damage;
+	auto& flags = *static_cast<uint32_t*>(damage);
+	flags &= ~NoMissileProcs;  // let the native attacker branch reach HitEvent, which immediately restores the flag
+	original(game, attacker, target, isMissile, damage);
+	flags |= NoMissileProcs;  // misses can skip the attacker branch
+	t_filteredMissileDamage = outer;
+}
 thread_local int32_t t_hiddenEvent = -1;  // the event whose nodes an outer HitEvent on this thread has hidden
 
 // Called in place of D2R's unit-stat event function at HitEvents' two calls that raise events 5 and 6 (relayed by
@@ -232,6 +259,26 @@ auto HitEvent(Game* game, int32_t event, Unit* unit, Unit* target, void* damage)
 	if (count != 0) {
 		t_hiddenEvent = event;
 	}
+	// PD2's event 6 permits only event functions 9, 15, 16 and 19 for the flagged hit.
+	// OW and CB are already handled by this wrapper; native Blind and Slow keep their existing paths.
+	std::vector<d2r::EventNodeRef> disallowed;
+	const bool filtered = event == EventMissileDamage && damage == t_filteredMissileDamage &&
+	                      (At<uint32_t>(damage, 0) & NoMissileProcs) == 0;
+	if (filtered) {
+		*static_cast<uint32_t*>(damage) |= NoMissileProcs;
+		d2r::ForEachEventNode(unit, [&](uint8_t* node) noexcept {
+			if (At<uint16_t>(node, EventNodeEvent) != event) {
+				return true;
+			}
+			const auto stat = At<int32_t>(node, EventNodeStat);
+			if (stat == 113 || stat == 150) {  // item_stupidity (Blind), item_slow
+				return true;
+			}
+			disallowed.push_back(d2r::RefEventNode(node));
+			*reinterpret_cast<uint16_t*>(node + EventNodeEvent) = NoEvent;
+			return true;
+		});
+	}
 	SlowNodes slow;  // PD2's slow skips prime evils (#2004, skill/slow_prime_evil.cpp)
 	SlowPrimeEvilBegin(game, event, unit, target, slow);
 	const int32_t result = g_hitEventOriginal(game, event, unit, target, damage);
@@ -240,6 +287,9 @@ auto HitEvent(Game* game, int32_t event, Unit* unit, Unit* target, void* damage)
 		SpinSplashes(game, event, unit, target, static_cast<const uint8_t*>(damage));
 	}
 	SlowPrimeEvilEnd(slow);
+	for (const auto& node : disallowed) {
+		d2r::RestoreEventNode(unit, node, NoEvent, static_cast<uint16_t>(event));
+	}
 	t_hiddenEvent = outerHidden;
 	for (int i = 0; i < count; ++i) {
 		d2r::RestoreEventNode(unit, hidden[i], NoEvent, static_cast<uint16_t>(event));
@@ -661,6 +711,11 @@ void SetWoundsTrace(bool on) noexcept {
 static void InstallItemCrushingBlowRoll(const D2RL::PluginContext* context, pd2r::ItemReport& rule) noexcept {
 	itemrules::g_dpsContext = context;
 	const bool blowRoll = PatchHitEvents(context);
+	// Only the direct missile damage path passes this call. Leave the global HitEvents gate intact.
+	const bool multiShot = blowRoll && RedirectCall(context,
+		"f6 43 04 01 74 ?? 41 b9 01 00 00 00 48 89 5c 24 20 4d 8b c7 48 8b d6 49 8b ce e8 ?? ?? ?? ?? 4c 8b cb",
+		26, reinterpret_cast<uint64_t>(&MultipleShotHitEvents), &g_missileHitEventsAddress);
+	rule(multiShot, "multiple shot outer effects", " FAILED (hit event signature or relay)");
 	// Without it the lists end with NewStateList's own callback: the state bit may end before another attacker's list
 	sigscan::Entry* const woundsEnd[] = {&itemrules::WoundsEndDefault};
 	sigscan::Resolve(woundsEnd, std::size(woundsEnd), context->exeBase, nullptr, 0);
