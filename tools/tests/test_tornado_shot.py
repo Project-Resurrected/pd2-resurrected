@@ -60,9 +60,9 @@ class TornadoShot(unittest.TestCase):
             self.assertEqual(shot["cltmissile" + "abc"[i]], name)
             self.assertTrue(row["CelFile"])
             # Reference the installed game's visuals. No custom effect or copy of the Druid unit.
-            stock = ("magicarrow", "multipleshotarrow", "tornado")[i]
+            stock = ("magicarrow", "magicarrow", "tornado")[i]
             self.assertEqual(visual[name], visual[stock])
-            self.assertEqual(visual[name], ("safe_arrow", "arrow", "expansion_tornado")[i])
+            self.assertEqual(visual[name], ("safe_arrow", "safe_arrow", "expansion_tornado")[i])
             self.assertFalse((dt.DATA / "hd/missiles" / (visual[name] + ".json")).exists())
             self.assertEqual(row["CelFile"], next(r["CelFile"] for r in rows if r["Missile"] == stock))
             if i < 2:
