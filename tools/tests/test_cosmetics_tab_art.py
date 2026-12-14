@@ -5,7 +5,7 @@ from pathlib import Path
 
 PANEL = Path(__file__).resolve().parents[2] / "files/data/hd/global/ui/panel/pd2r"
 HEAD = struct.Struct("<4sHHIIIIIIII")  # D2R .sprite version 31 (modkit images.py)
-FRAMES = {"cosmetics_tab": (300, 60, 3), "cosmetics_option": (210, 56, 4), "cosmetics_selected": (210, 56, 1),
+FRAMES = {"cosmetics_tab": (300, 60, 3), "cosmetics_dim": (94, 94, 1),
           "cosmetics_backdrop": (490, 392, 1)}
 
 

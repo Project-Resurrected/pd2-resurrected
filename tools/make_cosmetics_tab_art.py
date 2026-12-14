@@ -1,4 +1,5 @@
-"""Art for the inventory Cosmetics tab prototype: header tabs, option buttons, the selection frame and the backdrop.
+"""Art for the inventory Cosmetics tab prototype: the header tabs, the backdrop and the locked-icon dimmer.
+The picker cells reuse the stash slot art (stash_base_slot, stash_base_select) and existing item icons.
 
 Drawn in code from D2R's UI gold and bronze on dark stone, like tools/make_inventory_lock.py's tones. No source art.
 Needs numpy. Run: py -3 tools/make_cosmetics_tab_art.py
@@ -15,7 +16,7 @@ GOLD = np.array([226, 182, 104], float)
 BRONZE = np.array([120, 92, 60], float)
 STONE = np.array([22, 19, 16], float)
 TAB = (300, 60)  # within $InGamePanelTitleRect (972 x 71)
-OPTION = (210, 56)  # four fit across the 980 wide grid
+DIM = 94  # one stash_base_slot cell
 BACKDROP = (490, 392)  # drawn at scale 2 over the 10 x 8 grid of 98 unit cells (980 x 784)
 
 
@@ -45,17 +46,6 @@ def underline(w: int, h: int, colour: np.ndarray, alpha: float) -> np.ndarray:
     return a
 
 
-def frame(w: int, h: int) -> np.ndarray:
-    """Transparent centre, gold rim: drawn over the selected option."""
-    a = plate(w, h, 0.0, GOLD, glow=0.0)
-    yy, xx = np.mgrid[0:h, 0:w]
-    d = np.minimum.reduce([xx, yy, w - 1 - xx, h - 1 - yy])
-    ring = (d >= 3) & (d < 7)
-    a[ring, :3] = GOLD
-    a[ring, 3] = 255 * (1 - (d[ring] - 3) / 4)
-    return a
-
-
 def strip(frames: list[np.ndarray]) -> tuple[int, int, bytes]:
     s = np.concatenate(frames, axis=1).astype(np.uint8)
     return s.shape[1], s.shape[0], s.tobytes()
@@ -63,16 +53,11 @@ def strip(frames: list[np.ndarray]) -> tuple[int, int, bytes]:
 
 def art() -> dict[str, tuple[tuple[int, int, bytes], int, int]]:
     tw, th = TAB
-    ow, oh = OPTION
     return {
         # 0 inactive, 1 hovered, 2 active
         "cosmetics_tab": (strip([underline(tw, th, BRONZE, 0.35), underline(tw, th, GOLD, 0.6),
                                  underline(tw, th, GOLD, 1.0)]), tw, 3),
-        # 0 normal, 1 hovered, 2 pressed, 3 locked (disabled)
-        "cosmetics_option": (strip([plate(ow, oh, 0.92, BRONZE, seed=1), plate(ow, oh, 0.92, GOLD, 0.25, seed=1),
-                                    plate(ow, oh, 0.95, GOLD, 0.45, seed=1), plate(ow, oh, 0.6, BRONZE * 0.45, seed=1)]),
-                             ow, 4),
-        "cosmetics_selected": (strip([frame(ow, oh)]), ow, 1),
+        "cosmetics_dim": (strip([np.dstack([np.zeros((DIM, DIM, 3)), np.full((DIM, DIM), 150.0)])]), DIM, 1),
         "cosmetics_backdrop": (strip([plate(*BACKDROP, 0.94, BRONZE, seed=2)]), BACKDROP[0], 1),
     }
 

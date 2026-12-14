@@ -1,6 +1,8 @@
 // Inventory | Cosmetics header tabs in the mouse HD inventory panel (prototype). The Cosmetics view covers the backpack
-// grid with two rows, Town Portal and Backlight (the cosmetic aura), and hides the grid while it shows, so no click
-// reaches an item under it. Equipment slots, gold and the padlock stay live. Every view opens on Inventory.
+// grid with one icon box per category, Town Portal and Backlight (the cosmetic aura), each showing the equipped option.
+// A box opens a picker row of icon cells, paged when a category outgrows it. An unlocked cell equips; a locked one is
+// dimmed under a padlock, disabled, and names its unlock rule in its tooltip. Names show only on hover. The grid is
+// hidden while the view shows, so no click reaches an item under it. Every view opens on Inventory, picker closed.
 //
 // No new state: a click runs the /portal or /aura command path (chat_commands.cpp), so the account unlock check, the
 // per-character row, guest routing and the chat confirmations are the existing ones. The clock thread reads the stored
@@ -38,9 +40,11 @@ using D2RL::Widgets::WidgetHandle;
 
 constexpr char Prefix[] = "core-rules/Cosmetics/";
 constexpr const char* Panels[] = {"PlayerInventoryExpansionLayout", "PlayerInventoryOriginalLayout"};
-constexpr const char* Content[] = {"CosmeticsBackdrop",       "CosmeticsPortalLabel",    "CosmeticsPortalCurrent",
-                                   "CosmeticsPortalNote",     "CosmeticsBacklightLabel", "CosmeticsBacklightCurrent",
-                                   "CosmeticsBacklightNote",  "CosmeticsFooter"};
+struct BoxNames { const char *box, *icon, *open; };
+constexpr BoxNames Boxes[] = {{"CosmeticsPortalBox", "CosmeticsPortalIcon", "CosmeticsPortalOpen"},
+                              {"CosmeticsBacklightBox", "CosmeticsBacklightIcon", "CosmeticsBacklightOpen"}};
+static_assert(std::size(Boxes) == std::size(Categories));
+constexpr int IconInset = 8;  // layout units between a slot's edge and its icon
 constexpr uint32_t WatchFrames = 10;
 constexpr ULONGLONG PollMs = 1000;
 
@@ -53,43 +57,77 @@ Snapshot g_snapshot;
 uint32_t g_seq = 0;
 std::atomic<bool> g_want {false};
 
-// UI thread only.
+// UI thread only. g_open: the category whose picker shows, or -1.
 bool g_cosmetics = false, g_touched = false;
-uint32_t g_frames = 0, g_applied = ~0u;
+int g_open = -1;
+size_t g_page = 0;
+uint32_t g_frames = 0;
+uint64_t g_drawn = ~0ull;
 ULONGLONG g_nextPoll = 0;
 
 auto Find(WidgetHandle panel, const char* name, WidgetHandle& out) noexcept -> bool {
 	return g_widgets->findWidget(g_context, panel, name, &out) == Result::Success;
 }
 
-// A hidden button still takes the hover (inventory_lock.cpp): disable it with its visibility.
-void Show(WidgetHandle panel, const char* name, bool on, bool button = false) noexcept {
+// A hidden button still takes the hover (inventory_lock.cpp): it is enabled only while shown and usable.
+void Show(WidgetHandle panel, const char* name, bool on, int enabled = -1) noexcept {
 	WidgetHandle w {};
 	if (!Find(panel, name, w)) return;
 	g_widgets->setWidgetVisible(g_context, w, on);
-	if (button && !on) g_widgets->setWidgetEnabled(g_context, w, false);
-	if (button && on && std::strncmp(name, "CosmeticsTab", 12) == 0) g_widgets->setWidgetEnabled(g_context, w, true);
+	if (enabled >= 0) g_widgets->setWidgetEnabled(g_context, w, on && enabled);
 }
 
-template <size_t N>
-void ShowOptions(WidgetHandle panel, const Option (&options)[N], bool on) noexcept {
-	for (const auto& option : options) Show(panel, option.widget, on, true);
+void Tooltip(WidgetHandle panel, const char* name, const char* text) noexcept {
+	WidgetHandle w {};
+	if (Find(panel, name, w)) g_widgets->setTooltipText(g_context, w, text);
 }
 
-template <size_t N>
-void Apply(WidgetHandle panel, const Option (&options)[N], const RowView& view, const char* current, const char* note,
-           const char* frame) noexcept {
-	WidgetHandle w {}, f {};
-	if (Find(panel, current, w)) g_widgets->setText(g_context, w, view.current);
-	if (Find(panel, note, w)) g_widgets->setText(g_context, w, view.note);
-	for (size_t i = 0; i < N; ++i)
-		if (Find(panel, options[i].widget, w)) g_widgets->setWidgetEnabled(g_context, w, view.enabled[i]);
-	if (!Find(panel, frame, f)) return;
-	D2RL::Widgets::Rect rect {};
-	const bool on = view.selected >= 0 && Find(panel, options[view.selected].widget, w) &&
-	                g_widgets->getWidgetRect(g_context, w, &rect) == Result::Success &&
-	                g_widgets->setWidgetRect(g_context, f, &rect) == Result::Success;
-	g_widgets->setWidgetVisible(g_context, f, on);
+// The icon fills its slot, inset; an empty icon clears it.
+void Icon(WidgetHandle panel, const char* slot, const char* image, const char* icon) noexcept {
+	WidgetHandle s {}, i {};
+	D2RL::Widgets::Rect r {};
+	if (!Find(panel, slot, s) || !Find(panel, image, i) || g_widgets->getWidgetRect(g_context, s, &r) != Result::Success)
+		return;
+	const D2RL::Widgets::Rect box {r.x + IconInset, r.y + IconInset, r.width - 2 * IconInset, r.height - 2 * IconInset};
+	g_widgets->setImageSprite(g_context, i, icon, &box);
+	g_widgets->setWidgetVisible(g_context, i, *icon != '\0');
+}
+
+void CellName(char* out, size_t size, const char* part, size_t slot) noexcept {
+	std::snprintf(out, size, "CosmeticsCell%s%zu", part, slot);
+}
+
+// Draw everything that depends on the snapshot, the open picker and its page.
+void Draw(WidgetHandle panel, const Snapshot& s) noexcept {
+	const bool on = g_cosmetics;
+	for (size_t c = 0; c < std::size(Boxes); ++c) {
+		const auto box = Box(s, c);
+		Show(panel, Boxes[c].box, on, s.valid);
+		Tooltip(panel, Boxes[c].box, box.tooltip);
+		if (on) Icon(panel, Boxes[c].box, Boxes[c].icon, box.icon);
+		else Show(panel, Boxes[c].icon, false);
+		Show(panel, Boxes[c].open, on && g_open == static_cast<int>(c));
+	}
+	char name[40];
+	for (size_t slot = 0; slot < PageSize; ++slot) {
+		const auto cell = on && g_open >= 0 ? Cell(s, static_cast<size_t>(g_open), g_page, slot) : CellView {};
+		CellName(name, sizeof(name), "", slot);
+		Show(panel, name, cell.shown, cell.unlocked);
+		if (cell.shown) Tooltip(panel, name, cell.tooltip);
+		char icon[40];
+		CellName(icon, sizeof(icon), "Icon", slot);
+		if (cell.shown) Icon(panel, name, icon, cell.icon);
+		else Show(panel, icon, false);
+		CellName(name, sizeof(name), "Dim", slot);
+		Show(panel, name, cell.shown && !cell.unlocked);
+		CellName(name, sizeof(name), "Lock", slot);
+		Show(panel, name, cell.shown && !cell.unlocked);
+		CellName(name, sizeof(name), "On", slot);
+		Show(panel, name, cell.equipped);
+	}
+	const size_t pages = on && g_open >= 0 ? Pages(static_cast<size_t>(g_open)) : 0;
+	Show(panel, "CosmeticsPagePrev", pages > 1, g_page > 0);
+	Show(panel, "CosmeticsPageNext", pages > 1, g_page + 1 < pages);
 }
 
 void Sync(WidgetHandle panel) noexcept {
@@ -100,23 +138,16 @@ void Sync(WidgetHandle panel) noexcept {
 	if (!supported && !g_touched) return;
 	g_touched = supported;
 	const bool on = g_cosmetics;
+	if (!on) g_open = -1;
 	Show(panel, "title", !supported);
-	Show(panel, "CosmeticsTabInventory", supported && on, true);
-	Show(panel, "CosmeticsTabInventoryOn", supported && !on, true);
-	Show(panel, "CosmeticsTabCosmetics", supported && !on, true);
-	Show(panel, "CosmeticsTabCosmeticsOn", supported && on, true);
+	Show(panel, "CosmeticsTabInventory", supported && on, 1);
+	Show(panel, "CosmeticsTabInventoryOn", supported && !on, 1);
+	Show(panel, "CosmeticsTabCosmetics", supported && !on, 1);
+	Show(panel, "CosmeticsTabCosmeticsOn", supported && on, 1);
 	Show(panel, "grid", !on);
-	for (const char* name : Content) Show(panel, name, on);
-	ShowOptions(panel, PortalOptions, on);
-	ShowOptions(panel, BacklightOptions, on);
-	if (!on) {
-		Show(panel, "CosmeticsPortalSelected", false);
-		Show(panel, "CosmeticsBacklightSelected", false);
-		g_applied = ~0u;
-		return;
-	}
+	Show(panel, "CosmeticsBackdrop", on);
 	const ULONGLONG now = GetTickCount64();
-	if (now >= g_nextPoll) {
+	if (on && now >= g_nextPoll) {
 		g_want.store(true);
 		g_nextPoll = now + PollMs;
 	}
@@ -127,12 +158,12 @@ void Sync(WidgetHandle panel) noexcept {
 		snapshot = g_snapshot;
 		seq = g_seq;
 	}
-	if (seq == g_applied) return;
-	g_applied = seq;
-	Apply(panel, PortalOptions, PortalView(snapshot), "CosmeticsPortalCurrent", "CosmeticsPortalNote",
-	      "CosmeticsPortalSelected");
-	Apply(panel, BacklightOptions, BacklightView(snapshot), "CosmeticsBacklightCurrent", "CosmeticsBacklightNote",
-	      "CosmeticsBacklightSelected");
+	// Redraw only on a change: icons and tooltips are not set every frame.
+	const uint64_t drawn = static_cast<uint64_t>(seq) << 32 | static_cast<uint64_t>(g_page) << 8 |
+	                       static_cast<uint64_t>(g_open + 1) << 1 | static_cast<uint64_t>(on);
+	if (drawn == g_drawn) return;
+	g_drawn = drawn;
+	Draw(panel, snapshot);
 }
 
 void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noexcept {
@@ -149,16 +180,12 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 		if (panel != D2RL::Widgets::InvalidHandle) Sync(panel);
 }
 
-template <size_t N>
-auto Select(const char* what, const Option (&options)[N]) noexcept -> bool {
-	for (const auto& option : options) {
-		const size_t verb = std::strlen(option.verb);
-		if (std::strncmp(what, option.verb, verb) != 0 || what[verb] != '/' || std::strcmp(what + verb + 1, option.arg) != 0)
-			continue;
-		SelectCosmetic(g_context, option.verb, option.arg);
-		return true;
-	}
-	return false;
+// A cell click equips through the chat command path, which refuses a locked option again.
+void Equip(size_t slot) noexcept {
+	if (g_open < 0 || slot >= PageSize) return;
+	const auto& c = Categories[g_open];
+	const size_t index = g_page * PageSize + slot;
+	if (index < c.count) SelectCosmetic(g_context, c.options[index].verb, c.options[index].arg);
 }
 
 auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessageEvent* event, void*) noexcept
@@ -174,8 +201,17 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 	} else if (std::strcmp(what, "Cosmetics") == 0) {
 		g_cosmetics = CosmeticCommandsAvailable();
 		g_nextPoll = 0;
-	} else if (Select(what, PortalOptions) || Select(what, BacklightOptions)) {
+	} else if (std::strncmp(what, "Box", 3) == 0 && what[3] >= '0' && what[3] < '0' + static_cast<char>(std::size(Boxes))) {
+		const int category = what[3] - '0';
+		g_open = g_open == category ? -1 : category;  // the open box closes its picker
+		g_page = 0;
+	} else if (std::strncmp(what, "Cell", 4) == 0 && what[4] >= '0' && what[4] < '0' + static_cast<char>(PageSize)) {
+		Equip(static_cast<size_t>(what[4] - '0'));
 		g_nextPoll = GetTickCount64() + 500;  // the write commits on the store thread, then RefreshCosmetics
+	} else if (std::strcmp(what, "PagePrev") == 0) {
+		if (g_page) --g_page;
+	} else if (std::strcmp(what, "PageNext") == 0) {
+		if (g_open >= 0 && g_page + 1 < Pages(static_cast<size_t>(g_open))) ++g_page;
 	}
 	g_frames = WatchFrames - 1;  // show the change on the next frame
 	return D2RL::SharedEvents::UiMessageAction::Consume;
