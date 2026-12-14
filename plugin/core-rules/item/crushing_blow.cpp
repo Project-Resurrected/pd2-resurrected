@@ -394,9 +394,11 @@ auto OwnedByPlayer(Game* game, Unit* unit) noexcept -> bool {
 // expiry event (type 12 at its frame).
 constexpr int ListOwnerType = 0x8, ListOwnerId = 0xc, ListState = 0x20, ListExpire = 0x24;  // expire: float frame
 constexpr int ListOwnerSecond = 0x98;  // UnitStateList's second chain (D2R 0x2f5940 walks +0x90, then +0x98)
-constexpr int MaxWoundLists = 64;      // a bound on the walk, far above any real attacker count
+constexpr int MaxWoundLists = 64;      // other attackers' lists hidden at once, far above any real attacker count
+constexpr int MaxUnitLists = 4096;     // a bound on the walk over all of a unit's stat lists
 
-// D2R's default expiry callback of NewStateList (0x436240, (list, unit, state)): ends the state (bit and clients)
+// D2R's default expiry callback of NewStateList (0x436240): ends the state (bit and clients). The free calls it as
+// (dataFlag, unit, state, list) after the list is off the unit, so `list` is only compared, never read.
 sigscan::Entry WoundsEndDefault {"StateListExpiredDefault", "crushing_blow", sigscan::Kind::Code, 0, 0,
                                  "48 89 5c 24 08 57 48 83 ec 20 48 8b ca 41 8b f8 48 8b da e8 ?? ?? ?? ?? 48 8b c8 44 8b cf 41 "
                                  "b8 01 00 00 00 48 8b d3 e8 ?? ?? ?? ?? 48 8b cb e8 ?? ?? ?? ?? 85 c0 74 0e 8b d7 48 8b cb e8 "
@@ -412,7 +414,7 @@ void ForEachStateList(Unit* unit, int32_t state, Fn&& fn) noexcept {
 	}
 	int guard = 0;
 	for (const int chain : {ListOwnerFirst, ListOwnerSecond}) {
-		for (uint8_t* list = At<uint8_t*>(owner, chain); list != nullptr && guard < MaxWoundLists;
+		for (uint8_t* list = At<uint8_t*>(owner, chain); list != nullptr && guard < MaxUnitLists;
 		     list = At<uint8_t*>(list, ListNext), ++guard) {
 			if (At<int32_t>(list, ListState) == state && !fn(list)) {
 				return;
@@ -424,19 +426,19 @@ void ForEachStateList(Unit* unit, int32_t state, Fn&& fn) noexcept {
 auto ApplyOwnWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_t* stacks) noexcept -> void*;
 
 // One attacker's open wounds list ended: the state stays while another attacker's list is still on the unit
-void WoundsEnded(void* list, Unit* unit, int32_t state) noexcept {
+void WoundsEnded(uintptr_t dataFlag, Unit* unit, int32_t state, void* list) noexcept {
 	bool other = false;
 	ForEachStateList(unit, state, [&](uint8_t* l) {
 		other = l != list;
 		return !other;
 	});
 	if (g_woundsTrace.load(std::memory_order_relaxed)) {
-		plog::Info("wounds trace: list of unit type %d id %d ended on unit id %d, state %s",
-		           At<int32_t>(static_cast<uint8_t*>(list), ListOwnerType), At<int32_t>(static_cast<uint8_t*>(list), ListOwnerId),
-		           d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::rva::UnitId)(unit, __FILE__, __LINE__), other ? "kept (another attacker's list runs)" : "ended");
+		plog::Info("wounds trace: a list ended on unit id %d, state %s",
+		           d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::rva::UnitId)(unit, __FILE__, __LINE__),
+		           other ? "kept (another attacker's list runs)" : "ended");
 	}
 	if (!other) {
-		d2r::Engine<void (*)(void*, Unit*, int32_t) noexcept>(WoundsEndDefault)(list, unit, state);
+		d2r::Engine<void (*)(uintptr_t, Unit*, int32_t, void*) noexcept>(WoundsEndDefault)(dataFlag, unit, state, list);
 	}
 }
 
@@ -453,7 +455,7 @@ auto ApplyWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_t* 
 		if (At<int32_t>(list, ListOwnerType) != type || At<int32_t>(list, ListOwnerId) != id) {
 			hidden[hiddenCount++] = list;
 		}
-		return true;
+		return hiddenCount < MaxWoundLists;
 	});
 	for (int i = 0; i < hiddenCount; ++i) {
 		*reinterpret_cast<int32_t*>(hidden[i] + ListState) = 0;

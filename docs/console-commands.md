@@ -35,8 +35,7 @@ unique row <n>, item level 87`, or `armageddon: console: <reason>`. Example: `co
 
 `core-rules wounds trace on|off` : dev test aid (#3366), off at start: while on, every open wounds hit logs `wounds trace:
 frame <f>, unit type <t> id <i> on unit id <u>: stack <n>, own <d>/256 per frame, ends frame <e>; target: <k> lists,
-<sum>/256 per frame`, and every list end logs `wounds trace: list of unit type <t> id <i> ended on unit id <u>, state
-kept|ended`. Answers `core-rules: wounds trace on|off`. Example: `core-rules wounds trace on`.
+<sum>/256 per frame`, and every list end logs `wounds trace: a list ended on unit id <u>, state kept|ended`. Answers `core-rules: wounds trace on|off`. Example: `core-rules wounds trace on`.
 
 ## core-ui
 
