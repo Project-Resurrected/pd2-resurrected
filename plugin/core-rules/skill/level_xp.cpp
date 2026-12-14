@@ -2,12 +2,14 @@
 //
 // PD2 S14 0x103745d0 replaces 1.13c's XP factor (D2Game 0xdaa40) at its one call in the player XP function (+0xdc075
 // in 0xdc030); the rule is plugin/common/level_xp.h. PD2's hireling XP (0x10373c30, its own copy of 0xdc030) never
-// reaches the factor, so hirelings keep the stock one.
+// reaches the factor, so hirelings get none (#3383).
 // D2R's XP function 93847 0x44ece0 serves every recipient (rdx, kept in r14): it calls the unit type 0x34b9d0 on the
 // recipient at +0x44, then the stock factor 0x44fef0(player level, monster level, xp) at +0x90. No SDK service reaches
 // the XP calculation, so both calls go through relays (RedirectCall, a MutationService patch of the E8 call):
-// +0x44 notes whether the recipient is a player, +0x90 then applies PD2's factor to a player at 20-24 and passes every
-// other case to the stock factor with its arguments unchanged. Other callers of 0x44fef0 are not touched.
+// +0x44 notes whether the recipient is a player, +0x90 then applies PD2's factor to a player at 20-24, returns a
+// hireling's XP unchanged and passes every other player to the stock factor with its arguments unchanged. The
+// recipients are the players (award 0x44a3b0 +0x263, +0x2fe) and the killer's merc (+0x18d), so non-player is the merc.
+// Other callers of 0x44fef0 are not touched.
 #include "../item_rules.h"
 #include "level_xp.h"
 #include "log.h"
@@ -48,10 +50,14 @@ auto RecipientType(const void* unit) noexcept -> int32_t {
 }
 
 auto Factor(int32_t playerLevel, int32_t monsterLevel, int32_t xp) noexcept -> int32_t {
-	if (t_player && lx::Applies(playerLevel, monsterLevel)) {
+	switch (lx::RouteFor(t_player, playerLevel, monsterLevel)) {
+	case lx::Route::None:
+		return xp;
+	case lx::Route::Pd2:
 		return lx::Scale(playerLevel, monsterLevel, xp);
+	default:
+		return reinterpret_cast<FactorFn>(g_factor)(playerLevel, monsterLevel, xp);
 	}
-	return reinterpret_cast<FactorFn>(g_factor)(playerLevel, monsterLevel, xp);
 }
 
 template <size_t N>
