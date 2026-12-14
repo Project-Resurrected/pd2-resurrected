@@ -1,5 +1,5 @@
 """The inventory Cosmetics tab: the shipped options table (files/data/global/excel/d2rloader/core-rules/cosmetics.txt),
-the test-only many-option fixture, and the install-time art's pure steps (tools/cosmetics_art.py)."""
+the test-only many-option fixture, the local-only art, and the art tool's pure steps (tools/cosmetics_art.py)."""
 import csv
 import re
 import sys
@@ -53,6 +53,13 @@ class OptionsTable(unittest.TestCase):
         self.assertFalse((ROOT / "files/data").joinpath(*FIXTURE.parts[-2:]).exists())
 
 
+class LocalArt(unittest.TestCase):
+    def test_derived_art_stays_out_of_the_repo_data(self):
+        self.assertNotIn(ROOT, [cosmetics_art.ART, *cosmetics_art.ART.parents])
+        shipped = list((ROOT / "files/data" / cosmetics_art.PANEL).glob("cosmetics_*.sprite"))
+        self.assertEqual(shipped, [], "Cosmetics art is derived from Blizzard art: keep it in the local folder")
+
+
 class Art(unittest.TestCase):
     def test_inset_frame_keeps_the_border_and_opens_the_centre(self):
         panel = np.full((300, 200, 4), 255.0)
@@ -66,10 +73,10 @@ class Art(unittest.TestCase):
         effect = np.zeros((800, 700, 3))
         effect[200:300, 100:600] = [200, 40, 40]  # wider than the slot's shape: shrunk to fit, not cropped
         out = cosmetics_art.frame_effect(effect)
-        self.assertEqual(out.shape, (328, 232, 4))
+        self.assertEqual(out.shape, (296, 210, 4))
         ys, xs = np.nonzero(out[..., 0] > 100)
-        self.assertAlmostEqual((xs.max() - xs.min() + 1) / 232, 0.88, delta=0.02)
-        self.assertTrue(xs.min() > 8 and xs.max() < 224)
+        self.assertAlmostEqual((xs.max() - xs.min() + 1) / 210, 0.88, delta=0.02)
+        self.assertTrue(xs.min() > 8 and xs.max() < 202)
         grey = cosmetics_art.locked(out)
         self.assertTrue(np.allclose(grey[..., 0], grey[..., 2]))
         self.assertGreater(grey[..., 0].max() - grey[..., 0].min(), 150)

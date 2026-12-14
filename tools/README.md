@@ -94,7 +94,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 
 - `ascendant_assets.py`: verifies the optional Ascendant assets and merges their model registrations.
 - `make_inventory_lock.py`: the inventory padlock buttons from PD2's padlock (#1578).
-- `cosmetics_art.py`: install-time art for the inventory Cosmetics tab prototype, from the local D2R install and AssetKit's effect renderer (previews of each option in `cosmetics.txt`, the inset backdrop, the header tabs). `install.ps1` runs it; its output stays out of git.
+- `cosmetics_art.py`: pre-renders the inventory Cosmetics tab art (animated previews of each option in `cosmetics.txt`, rendered with AssetKit like the stock Chronicle reward animations; the inset backdrop; the header tabs). It is derived from Blizzard art, so it stays local in `PD2R_COSMETICS_ART` (default `%LOCALAPPDATA%\pd2r\cosmetics-art`, outside the repo) and `install.ps1` copies it. Rerun it with `--game <D2R folder>` when an option or its effect changes.
 - `make_legacy_stash.py`: the Legacy stash layout and its DC6 art. No test: run once; its output is committed.
 - `make_map_item_icons.py`: packs the owner-supplied map art into the map item paths (#2810). No test: run once; its output is committed.
 - `map_immunities.py`: writes each map item's immunity tooltip strings from the map monsters (#3122). Test: `test_map_immunities.py`.

@@ -182,11 +182,13 @@ if ($Data) {
             py -3 -m modkit --game $Game install $Data
             if ($LASTEXITCODE -ne 0) { throw "modkit install failed ($LASTEXITCODE)" }
         }
-        # The Cosmetics tab's previews and inset frame are drawn from this D2R's own files, not kept in git
-        $cosmeticsArt = Join-Path $Data "tools\cosmetics_art.py"
-        if (Test-Path $cosmeticsArt) {
-            py -3 $cosmeticsArt --game $Game --out $modData --toolkit $Toolkit
-            if ($LASTEXITCODE -ne 0) { throw "cosmetics_art failed ($LASTEXITCODE)" }
+        # The Cosmetics tab's previews are derived from Blizzard art, so they stay out of git: copy the local ones
+        # tools\cosmetics_art.py wrote (PD2R_COSMETICS_ART, default %LOCALAPPDATA%\pd2r\cosmetics-art)
+        $cosmeticsArt = if ($env:PD2R_COSMETICS_ART) { $env:PD2R_COSMETICS_ART } else { Join-Path $env:LOCALAPPDATA "pd2r\cosmetics-art" }
+        if (Test-Path (Join-Path $cosmeticsArt "data")) {
+            Copy-Item -Path (Join-Path $cosmeticsArt "data\*") -Destination $modData -Recurse -Force
+        } else {
+            Write-Warning "No Cosmetics tab art in $cosmeticsArt; run tools\cosmetics_art.py --game <D2R folder> to make it"
         }
         if (Test-Path $maps25d) {
             # Link maps that are already built; building them is pd2_25d_install.py's job (#3054)

@@ -22,14 +22,21 @@ tab and drawn with PD2R and D2R art. It is not yet filed as an issue or PR.
   command, choice, name, note, requirement, preview and the effect to draw. The picker holds 24 tiles per category;
   more are logged and cut. The unlock rules stay in code (`AuraChoice::Allows`, `PortalChoice::Allows`); a row the code
   does not know never equips.
-- Previews are animated like the stock Chronicle reward animations: `AnimatedImageWidget` at 30 fps, looping.
-  They are drawn at install from the local D2R, not kept in git. `tools/cosmetics_art.py` (run by `install.ps1`)
-  renders 60 frames of each row's effect alone with the toolkit's offline effect renderer (AssetKit), from the mod's
-  and the game's own files. It uses no ground, so the ground plane does not cut off the effect, and a 700 x 800 field
-  that every frame must fade out inside. It cross-fades the frames into a 48-frame loop. Each effect is framed whole,
-  never cropped, centred on a dark vignette, with no character, ground or portrait. The aura's faint straight edge is
-  its own glow card (the effect's billboard mask stops at about 5 %); the game draws it the same, over terrain. It also writes a grey twin for locked options, and it cuts the frame and the scroll
-  track from the game's Chronicle sprites. Renders are cached under `out/cosmetics-render/`.
+- Previews work the way the stock Chronicle reward animations do: pre-rendered flipbook sprites (the stock ones are
+  291 x 410, 54 frames, in `PANEL\\Chronicle\\RewardAnims`) played by an `AnimatedImageWidget` at 30 fps, looping.
+  Ours are 48 frames at 210 x 296. They are derived from Blizzard art, so they stay out of git, in a local folder
+  (`PD2R_COSMETICS_ART`, default `%LOCALAPPDATA%\pd2r\cosmetics-art`, outside the repo). `install.ps1` copies them into the mod; it renders nothing
+  and warns when the folder is missing.
+- `tools/cosmetics_art.py` writes that folder. Rerun it when an option or its effect changes.
+  - It renders 60 frames of each row's effect alone with the toolkit's AssetKit effect renderer, from the mod's and
+    the game's files, and cross-fades them into a 48-frame loop.
+  - It renders with no ground, so the ground plane does not cut off the effect, in a 700 x 800 field that every
+    frame must fade out inside.
+  - Each effect is framed whole, never cropped, and centred on a dark vignette, with no character, ground or
+    portrait. Options that can be locked also get a grey twin.
+  - It also writes the inset frame and the scroll track, cut from the game's Chronicle sprites.
+  - The aura's faint straight edge is its own glow card: the billboard mask stops at about 5 %, and the game draws it
+    the same way, over terrain.
 - A click runs the same code as `/portal <choice>` and `/aura <choice>` (`SelectCosmetic` in
   `plugin/core-rules/chat_commands.cpp`), which checks the unlock again. Per-character saving, guest routing and the
   chat confirmations are the existing ones. The prototype adds no state, no effect and no persistence.
@@ -56,8 +63,7 @@ tab and drawn with PD2R and D2R art. It is not yet filed as an issue or PR.
 | Legacy (G) view | not offered and not checked: that layout has no tab widgets |
 | TCP/IP guest | uses the existing replica path of `/portal` and `/aura`; not checked in game |
 | More than 24 options in a category | cut to 24 with a log line |
-| Install without a GPU or the toolkit | the art step fails the install; no fallback art |
-| Install size | about 220 MB of preview sprites (12 sprites of 48 frames at 232 x 328) |
+| Size | about 150 MB of local preview sprites (10 flipbooks and their low-end copies) |
 
 ## Game check
 

@@ -1,16 +1,19 @@
-"""Install-time art for the inventory Cosmetics tab, built from the local D2R install. Nothing it writes is kept in git.
+"""Art for the inventory Cosmetics tab, pre-rendered as the stock Chronicle ships its reward animations
+(PANEL\\Chronicle\\RewardAnims: 30 fps flipbook sprites). It is derived from Blizzard art, so it stays out of git: it
+is written to a local folder (PD2R_COSMETICS_ART, default %LOCALAPPDATA%\\pd2r\\cosmetics-art) that install.ps1 copies.
+Rerun it when an option or its effect changes; installs only copy the result.
 
-- One preview per row of data/global/excel/d2rloader/core-rules/cosmetics.txt: the row's effect (Effect, on Unit with
-  Attr when given) drawn alone by the toolkit's offline effect renderer (AssetKit `python -m assetkit.view fx`) over a
-  depth-only floor, read from the mod's files and the game's CASC. It is framed like the stock Chronicle reward
-  previews: the effect centred and filling most of the slot, on a dark vignette. A grey twin shows a locked option.
+- One animated preview per row of data/global/excel/d2rloader/core-rules/cosmetics.txt: the row's effect (Effect, on
+  Unit with Attr when given) drawn alone by the toolkit's offline effect renderer (AssetKit `python -m assetkit.view
+  fx`) from the mod's files and the game's CASC, FRAMES frames looped at FPS. Each frame shows the whole effect centred
+  on a dark vignette. A grey twin shows an option that can be locked.
 - The backdrop: the stone of the PD2R inventory background inside the border and corners of the stock Chronicle
   rewards panel (Chronicle_RewardsMenu_BG), with the inner shadow that panel throws.
 - The scroll track: the stock Chronicle rewards scroll track (Rewards_ScrollBar), cut to the picker's height.
 - The header tab underline (drawn in code).
 
-Renders are cached by their inputs under out/cosmetics-render/. Needs numpy, Pillow, the toolkit and its AssetKit
-renderer (a GPU). Run: py -3 tools/cosmetics_art.py --game <D2R folder> --out <mod>.mpq/data
+Renders are cached by their inputs under ART/render-cache/. Needs numpy, Pillow, the toolkit and its AssetKit
+renderer (a GPU). Run: py -3 tools/cosmetics_art.py --game <D2R folder>
 """
 from __future__ import annotations
 
@@ -37,12 +40,14 @@ CHRONICLE = "data:data/hd/global/ui/panel/chronicle/chronicle_rewardsmenu_bg.spr
 SCROLLBAR = "data:data/hd/global/ui/panel/chronicle/rewards_scrollbar.sprite"
 TRACK = 672  # CosmeticsPickerTrack height in the inventory layouts
 PANEL = "hd/global/ui/panel/pd2r"
-CACHE = ROOT / "out/cosmetics-render"
+# Outside the repo: installs rebuild out/, and a worktree's removal must not lose the art
+ART = Path(os.environ.get("PD2R_COSMETICS_ART") or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "pd2r/cosmetics-art")
+CACHE = ART / "render-cache"
 GOLD = np.array([226, 182, 104], float)
 BRONZE = np.array([120, 92, 60], float)
 TAB = (300, 60)  # within $InGamePanelTitleRect (972 x 71)
 BACKDROP = (980, 784)  # the backpack grid's area
-PREVIEW = (232, 328)  # the shape of a stock Chronicle reward animation (290 x 410), at 0.8: above its largest use
+PREVIEW = (210, 296)  # a stock Chronicle reward animation (291 x 410) at the equipped slot's 0.72: its size there
 FRAMES, BLEND, FPS = 48, 12, 30  # a 1.6 s loop at the stock reward animations' 30 fps
 CORNER = 72  # the Chronicle panel's border and corner ornament, in its own pixels
 STONES = [(322, 165, 462, 745), (700, 470, 842, 745)]  # bare stone beside the inventory's torso slot
@@ -232,7 +237,7 @@ def track(bar: np.ndarray, height: int = TRACK, cap: int = 60) -> np.ndarray:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--game", required=True, type=Path, help="the D2R folder whose CASC holds the stock files")
-    ap.add_argument("--out", required=True, type=Path, help="the installed mod's data folder (<mod>.mpq/data)")
+    ap.add_argument("--out", type=Path, default=ART / "data", help="the data folder to write (default: ART/data)")
     ap.add_argument("--table", type=Path, default=TABLE, help="the options table (default: the shipped one)")
     ap.add_argument("--toolkit", type=Path, default=None)
     a = ap.parse_args()
@@ -263,6 +268,8 @@ def main() -> None:
             continue
         colour = strip(frame_effects(loop(render(row, a.game, toolkit))))  # all frames side by side
         art[name] = (colour, PREVIEW[0], FRAMES)
+        if row["Choice"] == "0":
+            continue  # a category's default is never locked
         grey = locked(np.frombuffer(colour[2], np.uint8).reshape(colour[1], colour[0], 4).astype(float))
         art[name + "_locked"] = (strip([grey]), PREVIEW[0], FRAMES)
     for name, (img, fw, n) in art.items():
