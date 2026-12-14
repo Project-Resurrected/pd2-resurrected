@@ -7,6 +7,8 @@
 
 namespace pd2::tornado {
 
+auto UsesHdParticles() noexcept -> bool;
+
 struct Point {
 	int x, y;
 };

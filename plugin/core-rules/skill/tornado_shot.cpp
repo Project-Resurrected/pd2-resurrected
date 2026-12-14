@@ -3,13 +3,19 @@
 // skill and missile registries. The SDK has no service for a missile's per-instance target data.
 #include "common.h"
 #include "registry.h"
+#include "sig_hook.h"
 #include "tornado_shot.h"
+
+#include <cstdio>
 
 namespace {
 using d2r::At;
 using d2r::Game;
 using d2r::Unit;
 using namespace pd2::tornado;
+
+using IsHd = bool (*)() noexcept;
+IsHd isHd = nullptr;
 
 constexpr int SkillId = 22;  // PD2R, still the same save byte and item skill
 
@@ -73,5 +79,24 @@ auto Client(Unit* unit, int id, int level) noexcept -> int32_t {
 }
 }  // namespace
 
+auto pd2::tornado::UsesHdParticles() noexcept -> bool {
+	return isHd && isHd();
+}
+
+// The SDK has no active renderer query. Resolve the same read-only function as legacy_point_buttons
+// once at install and call it per impact so toggling graphics mid-game also works.
+auto InstallTornadoShotGraphics(const D2RL::PluginContext* context, char* report, size_t size) noexcept -> bool {
+	uint64_t rva = 0;
+	if (sigscan::ScanUnique(context->exeBase, "48 8b 05 ?? ?? ?? ?? 48 85 c0 74 08 0f b6 80 b9 00 00 00 c3",
+	                        0, &rva) != 1) {
+		std::snprintf(report, size, "tornado shot: using table lifetime, graphics query unresolved");
+		return false;
+	}
+	isHd = reinterpret_cast<IsHd>(context->exeBase + rva);
+	std::snprintf(report, size, "tornado shot: native HD fade");
+	return true;
+}
+
+PD2R_RULE(InstallTornadoShotGraphics, 680)
 PD2R_ROUTE(53, SkillId, Server)
 PD2R_SLOT(70, CltDo, 129, static_cast<pd2r::skills::CltDoFn>(Client), "tornado shot")

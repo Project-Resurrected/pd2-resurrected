@@ -75,16 +75,7 @@ class TornadoShot(unittest.TestCase):
             # Reference the installed game's visuals. No custom effect or copy of the Druid unit.
             stock = ("magicarrow", "magicarrow", "tornado")[i]
             self.assertEqual(visual[stock], ("safe_arrow", "safe_arrow", "expansion_tornado")[i])
-            if i < 2:
-                self.assertEqual(visual[name], visual[stock])
-            else:
-                # The private unit controls only lifetime. Druid Tornado still uses its own unit.
-                self.assertEqual(visual[name], "tornadoshot_impact")
-                unit = json.loads((dt.DATA / "hd/missiles/tornadoshot_impact.json").read_bytes())
-                fx, = [c for e in unit["entities"] for c in e["components"] if c["type"] == "VfxDefinitionComponent"]
-                self.assertIs(fx["hardKillOnDestroy"], True)
-                self.assertEqual(fx["filename"], "data/hd/vfx/particles/missiles/expansion_tornado/vfx_druid_tornado.particles")
-                self.assertFalse((dt.DATA.parent / fx["filename"]).exists())
+            self.assertEqual(visual[name], visual[stock])
             self.assertFalse((dt.DATA / "hd/missiles" / (visual[stock] + ".json")).exists())
             self.assertEqual(row["CelFile"], next(r["CelFile"] for r in rows if r["Missile"] == stock))
             if i < 2:
@@ -98,7 +89,7 @@ class TornadoShot(unittest.TestCase):
                 self.assertEqual((row["Vel"], row["MaxVel"], row["Range"]), ("24", "24", "14"))
                 self.assertEqual((row["CollideKill"], row["NextHit"], row["NextDelay"]), ("1", "1", "7"))
             else:
-                # The cosmetic anchor ends before the arrows finish flying.
+                # Legacy plays the full sprite. HD stops emission early to let the native particles fade.
                 self.assertEqual(row["Range"], "9")
                 self.assertFalse(row["CollideType"] or row["Skill"] or shot["srvmissilec"])
                 for field in ("Vel", "MaxVel", "SrcDamage", "pSrvHitFunc", "pSrvDmgFunc", "Pierce", "SubMissile1"):

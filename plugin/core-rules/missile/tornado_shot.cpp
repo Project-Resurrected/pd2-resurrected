@@ -38,6 +38,12 @@ auto Burst(Game* game, Unit* arrow) noexcept -> bool {
 		p.missile = At<int16_t>(skill, col + 4);
 		if (d2r::ValidMissile(bank, p.missile)) {
 			if (auto* vortex = d2r::api.clientCreateMissile(&p, 0)) {
+				// The HD particles keep spinning and fading after emission stops. Legacy
+				// has no particle tail, so let the sprite run for its full table duration.
+				if (UsesHdParticles()) {
+					constexpr int EmissionFrames = 2;
+					d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileFramesLeft)(vortex, EmissionFrames);
+				}
 				p.owner = vortex;
 			}
 		}
