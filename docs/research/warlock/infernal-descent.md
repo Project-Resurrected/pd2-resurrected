@@ -30,6 +30,10 @@ Hard points only (`blvl`); +skills move neither the shown nor the dealt numbers.
 | Blood Boil | +10% (`Param9`) | impact only | `EDmgSymPerCalc`, divided back out of the imps |
 | Demonic Mastery | +5% (`Param7`) | imp fireballs only | the imps' `aurastatcalc1-2` |
 
+Fire mastery (#3363): the imps' `aurastatcalc1-2` multiply by `(100 + stat('passive_fire_mastery'.accr)) / 100`, as Raven's cold mastery does, so the
+caster's `+% Fire Skill Damage` applies once to each bolt, read when the imps are summoned (not live). Summon Tainted's own
+fire mastery (`passivecalc2`) adds the same stat for its fireballs. Fire pierce is not copied to the imps.
+
 The impact takes `EDmgSymPerCalc` (Tainted + Blood Boil) through the meteor centre's `Skill` column. The imps' fire
 damage is `edmn*((100+T*par8+DM*par7)*4)/(100+T*par8+BB*par9)` (and `edmx`): `edmn` already holds Tainted and Blood
 Boil, so the division takes Blood Boil out and Demonic Mastery comes in. The tooltip's imp line uses the same

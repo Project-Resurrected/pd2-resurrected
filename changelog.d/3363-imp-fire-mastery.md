@@ -1,0 +1,1 @@
+- Summon Tainted and Infernal Descent imps now inherit the Warlock fire mastery.
