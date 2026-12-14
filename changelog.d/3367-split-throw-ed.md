@@ -1,0 +1,1 @@
+- Split Throw now applies its enhanced-damage bonus and synergies to the axes.

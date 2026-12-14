@@ -64,8 +64,9 @@ auto ClampCount(int32_t count) noexcept -> int32_t {
 
 // Split Throw (PD2 srvdofunc 189): calc1 missiles of srvmissile a/b/c (by weapon) in Multiple Shot's line, calc2
 // activation frame, calc3 triggering missiles. PD2's calc1 is par1+min(lvl/5,par2).
-// shortcut: calc4 (PD2's ED%) is not applied; Multiple Shot takes its calc4 through create callback 4 instead (#1056).
-// Upgrade when PD2's srvdo 189 is read from ProjectDiablo.dll.
+// calc4 is PD2's ED%: its srvdo 189 (ProjectDiablo.dll 0x103b5a30) sets stat 25 = calc4 on every missile it creates,
+// outer and triggering alike, as Multiple Shot does here through create callback 4 (#3367). The returns are made by
+// the missile's hit, not by this function, so they carry no ED% of their own.
 
 }  // namespace pd2r::skills
 
@@ -73,8 +74,9 @@ namespace {
 
 // Split Throw (PD2 srvdofunc 189): calc1 missiles of srvmissile a/b/c (by weapon) in Multiple Shot's line, calc2
 // activation frame, calc3 triggering missiles. PD2's calc1 is par1+min(lvl/5,par2).
-// shortcut: calc4 (PD2's ED%) is not applied; Multiple Shot takes its calc4 through create callback 4 instead (#1056).
-// Upgrade when PD2's srvdo 189 is read from ProjectDiablo.dll.
+// calc4 is PD2's ED%: its srvdo 189 (ProjectDiablo.dll 0x103b5a30) sets stat 25 = calc4 on every missile it creates,
+// outer and triggering alike, as Multiple Shot does here through create callback 4 (#3367). The returns are made by
+// the missile's hit, not by this function, so they carry no ED% of their own.
 auto SrvDoSplitThrow(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept -> int64_t {
 	if (game == nullptr || unit == nullptr) {
 		return 0;
@@ -112,6 +114,10 @@ auto SrvDoSplitThrow(Game* game, Unit* unit, int32_t skillId, int32_t level) noe
 	params.skillLevel = level;
 	params.activation = d2r::EvalCalc(game, unit, skill, d2r::rva::SkCalc2, skillId, level);
 	const int32_t triggered = d2r::EvalCalc(game, unit, skill, d2r::rva::SkCalc3, skillId, level);
+	if (const int32_t bonus = d2r::EvalCalc(game, unit, skill, d2r::rva::SkCalc4, skillId, level); bonus != 0) {
+		params.callback = d2r::rva::MissileCallbackDamagePercent;
+		params.callbackArg = bonus;
+	}
 	const int32_t created = pd2::line_spread::Spread(ux, uy, tx, ty, count, triggered <= 0 ? count : triggered,
 	                                                 [&](int32_t x, int32_t y, bool outer) {
 		params.flags = d2r::rva::MissileFromOrigin | (outer ? d2r::rva::MissileNotTriggering : 0);
