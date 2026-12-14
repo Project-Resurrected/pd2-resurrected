@@ -1,0 +1,1 @@
+- The DPS counter credits open wounds to the attacking player, as PD2's meter does (#3386).

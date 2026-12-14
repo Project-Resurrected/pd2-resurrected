@@ -178,7 +178,7 @@ the same stat and value fields; D2R's own event 15 passes `hpregen` there). A sp
 the outer dispatch, where the nodes are hidden: those hits find the outer call's hidden nodes (a thread-local event) and
 roll too, as in PD2. One list per attacker, as PD2 (#3366): the other attackers' lists are hidden from `NewStateList`
 for the call, and a list's end keeps the state while another attacker's list runs. Not ported: the PD2-only levels, Rathma's clone split (core-maps'
-`rathma_life.cpp` owns the pair) and the damage meter.
+`rathma_life.cpp` owns the pair). The damage meter credit is ported (#3386): a player attacker's hit credits PD2's amount once, through the DPS Counter companion's `dps-counter.credit.v1` service.
 
 ## Game check
 
