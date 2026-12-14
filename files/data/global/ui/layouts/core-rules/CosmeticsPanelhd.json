@@ -1,4 +1,6 @@
-// The controller's Cosmetics tab (plugin/core-rules/cosmetics/tab.cpp registers it after Inventory in the UI switcher).
+// The controller's Cosmetics page (plugin/core-rules/cosmetics/tab.cpp registers it after Inventory in the UI switcher;
+// tab.cpp parks the route's paired inventory off screen while it is open). Stock art only: the menu's own frame shows
+// behind it.
 {
   "type": "Panel",
   "name": "core-rules/CosmeticsPanel",
@@ -15,25 +17,58 @@
       }
     },
     {
-      "type": "ImageWidget",
-      "name": "background",
+      "type": "ScrollViewWidget",
+      "name": "PageFrameClip",
       "fields": {
-        "filename": "PANEL\\pd2r\\cosmetics_panel"
-      }
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 2984,
+          "height": 1565
+        }
+      },
+      "children": [
+        {
+          "type": "Widget",
+          "name": "PageFrameContent",
+          "fields": {
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 2984,
+              "height": 1565
+            }
+          },
+          "children": [
+            {
+              "type": "ImageWidget",
+              "name": "PageFrame",
+              "fields": {
+                "rect": {
+                  "x": 144,
+                  "y": -110
+                },
+                "filename": "Controller/Panel/MainPanelBG",
+                "frame": 0
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "type": "TextBoxWidget",
       "name": "title",
       "fields": {
         "rect": {
-          "x": 0,
-          "y": 40,
-          "width": 1305,
+          "x": 685,
+          "y": 100,
+          "width": 1795,
           "height": 70
         },
         "text": "Cosmetics",
         "style": {
-          "fontColor": "$FontColorGold",
+          "fontColor": "$FontColorGoldYellow",
           "pointSize": "$LargeFontSize",
           "alignment": {
             "h": "center",
@@ -47,16 +82,14 @@
       "name": "PadCat0",
       "fields": {
         "rect": {
-          "x": 102,
-          "y": 125
+          "x": 1173,
+          "y": 190
         },
-        "filename": "PANEL\\pd2r\\cosmetics_tab",
+        "filename": "Panel\\Chronicle\\Chronicle_Tabs",
         "normalFrame": 0,
-        "hoveredFrame": 1,
-        "pressedFrame": 2,
+        "hoveredFrame": 0,
+        "pressedFrame": 1,
         "disabledFrame": 0,
-        "textString": "Town Portal",
-        "pointSize": "$MediumLargeFontSize",
         "onClickMessage": "PanelManager:OpenPanel:core-rules/Cosmetics/PadCat0"
       }
     },
@@ -65,11 +98,11 @@
       "name": "PadCat0On",
       "fields": {
         "rect": {
-          "x": 102,
-          "y": 125
+          "x": 1173,
+          "y": 190
         },
-        "filename": "PANEL\\pd2r\\cosmetics_tab",
-        "frame": 2,
+        "filename": "Panel\\Chronicle\\Chronicle_Tabs",
+        "frame": 1,
         "visible": false
       }
     },
@@ -78,16 +111,14 @@
       "name": "PadCat1",
       "fields": {
         "rect": {
-          "x": 502,
-          "y": 125
+          "x": 1449,
+          "y": 190
         },
-        "filename": "PANEL\\pd2r\\cosmetics_tab",
+        "filename": "Panel\\Chronicle\\Chronicle_Tabs",
         "normalFrame": 0,
-        "hoveredFrame": 1,
-        "pressedFrame": 2,
+        "hoveredFrame": 0,
+        "pressedFrame": 1,
         "disabledFrame": 0,
-        "textString": "Backlight",
-        "pointSize": "$MediumLargeFontSize",
         "onClickMessage": "PanelManager:OpenPanel:core-rules/Cosmetics/PadCat1"
       }
     },
@@ -96,11 +127,11 @@
       "name": "PadCat1On",
       "fields": {
         "rect": {
-          "x": 502,
-          "y": 125
+          "x": 1449,
+          "y": 190
         },
-        "filename": "PANEL\\pd2r\\cosmetics_tab",
-        "frame": 2,
+        "filename": "Panel\\Chronicle\\Chronicle_Tabs",
+        "frame": 1,
         "visible": false
       }
     },
@@ -109,16 +140,14 @@
       "name": "PadCat2",
       "fields": {
         "rect": {
-          "x": 902,
-          "y": 125
+          "x": 1725,
+          "y": 190
         },
-        "filename": "PANEL\\pd2r\\cosmetics_tab",
+        "filename": "Panel\\Chronicle\\Chronicle_Tabs",
         "normalFrame": 0,
-        "hoveredFrame": 1,
-        "pressedFrame": 2,
+        "hoveredFrame": 0,
+        "pressedFrame": 1,
         "disabledFrame": 0,
-        "textString": "Footsteps",
-        "pointSize": "$MediumLargeFontSize",
         "onClickMessage": "PanelManager:OpenPanel:core-rules/Cosmetics/PadCat2"
       }
     },
@@ -127,12 +156,138 @@
       "name": "PadCat2On",
       "fields": {
         "rect": {
-          "x": 902,
-          "y": 125
+          "x": 1725,
+          "y": 190
         },
-        "filename": "PANEL\\pd2r\\cosmetics_tab",
-        "frame": 2,
+        "filename": "Panel\\Chronicle\\Chronicle_Tabs",
+        "frame": 1,
         "visible": false
+      }
+    },
+    {
+      "type": "TextBoxWidget",
+      "name": "PadCat0Text",
+      "fields": {
+        "rect": {
+          "x": 1173,
+          "y": 190,
+          "width": 266,
+          "height": 113
+        },
+        "text": "Town Portal",
+        "style": {
+          "fontColor": "$FontColorLightGold",
+          "pointSize": "$MediumFontSize",
+          "alignment": {
+            "h": "center",
+            "v": "center"
+          }
+        }
+      }
+    },
+    {
+      "type": "TextBoxWidget",
+      "name": "PadCat0TextOn",
+      "fields": {
+        "rect": {
+          "x": 1173,
+          "y": 190,
+          "width": 266,
+          "height": 113
+        },
+        "text": "Town Portal",
+        "style": {
+          "fontColor": "$FontColorGoldYellow",
+          "pointSize": "$MediumFontSize",
+          "alignment": {
+            "h": "center",
+            "v": "center"
+          }
+        }
+      }
+    },
+    {
+      "type": "TextBoxWidget",
+      "name": "PadCat1Text",
+      "fields": {
+        "rect": {
+          "x": 1449,
+          "y": 190,
+          "width": 266,
+          "height": 113
+        },
+        "text": "Backlight",
+        "style": {
+          "fontColor": "$FontColorLightGold",
+          "pointSize": "$MediumFontSize",
+          "alignment": {
+            "h": "center",
+            "v": "center"
+          }
+        }
+      }
+    },
+    {
+      "type": "TextBoxWidget",
+      "name": "PadCat1TextOn",
+      "fields": {
+        "rect": {
+          "x": 1449,
+          "y": 190,
+          "width": 266,
+          "height": 113
+        },
+        "text": "Backlight",
+        "style": {
+          "fontColor": "$FontColorGoldYellow",
+          "pointSize": "$MediumFontSize",
+          "alignment": {
+            "h": "center",
+            "v": "center"
+          }
+        }
+      }
+    },
+    {
+      "type": "TextBoxWidget",
+      "name": "PadCat2Text",
+      "fields": {
+        "rect": {
+          "x": 1725,
+          "y": 190,
+          "width": 266,
+          "height": 113
+        },
+        "text": "Footsteps",
+        "style": {
+          "fontColor": "$FontColorLightGold",
+          "pointSize": "$MediumFontSize",
+          "alignment": {
+            "h": "center",
+            "v": "center"
+          }
+        }
+      }
+    },
+    {
+      "type": "TextBoxWidget",
+      "name": "PadCat2TextOn",
+      "fields": {
+        "rect": {
+          "x": 1725,
+          "y": 190,
+          "width": 266,
+          "height": 113
+        },
+        "text": "Footsteps",
+        "style": {
+          "fontColor": "$FontColorGoldYellow",
+          "pointSize": "$MediumFontSize",
+          "alignment": {
+            "h": "center",
+            "v": "center"
+          }
+        }
       }
     },
     {
@@ -140,9 +295,9 @@
       "name": "PadPreviewFrame",
       "fields": {
         "rect": {
-          "x": 50,
-          "y": 225,
-          "scale": 1.4
+          "x": 760,
+          "y": 340,
+          "scale": 1.3
         },
         "filename": "PANEL\\Chronicle\\Slot_Reward",
         "frame": 0
@@ -153,8 +308,8 @@
       "name": "PadPreviewArt",
       "fields": {
         "rect": {
-          "x": 64,
-          "y": 239
+          "x": 773,
+          "y": 353
         },
         "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
         "fps": 30,
@@ -168,14 +323,14 @@
       "name": "PadName",
       "fields": {
         "rect": {
-          "x": 30,
-          "y": 840,
-          "width": 460,
+          "x": 700,
+          "y": 910,
+          "width": 510,
           "height": 64
         },
         "text": "",
         "style": {
-          "fontColor": "$FontColorGold",
+          "fontColor": "$FontColorGoldYellow",
           "pointSize": "$MediumLargeFontSize",
           "alignment": {
             "h": "center",
@@ -189,14 +344,14 @@
       "name": "PadNote",
       "fields": {
         "rect": {
-          "x": 30,
-          "y": 910,
-          "width": 460,
-          "height": 100
+          "x": 700,
+          "y": 980,
+          "width": 510,
+          "height": 90
         },
         "text": "",
         "style": {
-          "fontColor": "$FontColorWhite",
+          "fontColor": "$FontColorLightGold",
           "pointSize": "$MediumFontSize",
           "alignment": {
             "h": "center",
@@ -214,10 +369,10 @@
       "name": "PadRule",
       "fields": {
         "rect": {
-          "x": 30,
-          "y": 1015,
-          "width": 460,
-          "height": 150
+          "x": 700,
+          "y": 1075,
+          "width": 510,
+          "height": 110
         },
         "text": "",
         "style": {
@@ -239,14 +394,14 @@
       "name": "PadEquipped",
       "fields": {
         "rect": {
-          "x": 30,
-          "y": 1175,
-          "width": 460,
-          "height": 60
+          "x": 700,
+          "y": 1195,
+          "width": 510,
+          "height": 56
         },
         "text": "",
         "style": {
-          "fontColor": "$FontColorGrey",
+          "fontColor": "$FontColorLightGray",
           "pointSize": "$MediumFontSize",
           "alignment": {
             "h": "center",
@@ -256,26 +411,14 @@
       }
     },
     {
-      "type": "ImageWidget",
-      "name": "PadTrack",
-      "fields": {
-        "rect": {
-          "x": 1190,
-          "y": 225
-        },
-        "filename": "PANEL\\pd2r\\cosmetics_padtrack",
-        "visible": false
-      }
-    },
-    {
       "type": "ScrollControllerWidget",
       "name": "PadScroll",
       "fields": {
         "rect": {
-          "x": 1195,
-          "y": 255,
+          "x": 2248,
+          "y": 370,
           "width": 26,
-          "height": 1050
+          "height": 1020
         },
         "upArrowFilepath": "FrontEnd\\HD\\Final\\FrontEnd_ScrollUpBtn",
         "downArrowFilepath": "FrontEnd\\HD\\Final\\FrontEnd_ScrollDownBtn",
@@ -290,10 +433,10 @@
       "name": "PadOptions",
       "fields": {
         "rect": {
-          "x": 530,
-          "y": 225,
-          "width": 640,
-          "height": 1090
+          "x": 1260,
+          "y": 340,
+          "width": 964,
+          "height": 1080
         },
         "scrollControllerName": "PadScroll"
       },
@@ -305,7 +448,7 @@
             "rect": {
               "x": 8,
               "y": 8,
-              "width": 624,
+              "width": 948,
               "height": 2400
             }
           },
@@ -437,8 +580,8 @@
               "name": "PadOpt2",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 445,
+                  "x": 648,
+                  "y": 0,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -455,8 +598,8 @@
               "name": "PadOpt2On",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 445,
+                  "x": 648,
+                  "y": 0,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -469,8 +612,8 @@
               "name": "PadOpt2Art",
               "fields": {
                 "rect": {
-                  "x": 14,
-                  "y": 459
+                  "x": 662,
+                  "y": 14
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -484,8 +627,8 @@
               "name": "PadOpt2Check",
               "fields": {
                 "rect": {
-                  "x": 250,
-                  "y": 816,
+                  "x": 898,
+                  "y": 371,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -498,7 +641,7 @@
               "name": "PadOpt3",
               "fields": {
                 "rect": {
-                  "x": 324,
+                  "x": 0,
                   "y": 445,
                   "scale": 1.0
                 },
@@ -516,7 +659,7 @@
               "name": "PadOpt3On",
               "fields": {
                 "rect": {
-                  "x": 324,
+                  "x": 0,
                   "y": 445,
                   "scale": 1.0
                 },
@@ -530,7 +673,7 @@
               "name": "PadOpt3Art",
               "fields": {
                 "rect": {
-                  "x": 338,
+                  "x": 14,
                   "y": 459
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
@@ -545,7 +688,7 @@
               "name": "PadOpt3Check",
               "fields": {
                 "rect": {
-                  "x": 574,
+                  "x": 250,
                   "y": 816,
                   "scale": 0.42
                 },
@@ -559,8 +702,8 @@
               "name": "PadOpt4",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 890,
+                  "x": 324,
+                  "y": 445,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -577,8 +720,8 @@
               "name": "PadOpt4On",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 890,
+                  "x": 324,
+                  "y": 445,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -591,8 +734,8 @@
               "name": "PadOpt4Art",
               "fields": {
                 "rect": {
-                  "x": 14,
-                  "y": 904
+                  "x": 338,
+                  "y": 459
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -606,8 +749,8 @@
               "name": "PadOpt4Check",
               "fields": {
                 "rect": {
-                  "x": 250,
-                  "y": 1261,
+                  "x": 574,
+                  "y": 816,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -620,8 +763,8 @@
               "name": "PadOpt5",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 890,
+                  "x": 648,
+                  "y": 445,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -638,8 +781,8 @@
               "name": "PadOpt5On",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 890,
+                  "x": 648,
+                  "y": 445,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -652,8 +795,8 @@
               "name": "PadOpt5Art",
               "fields": {
                 "rect": {
-                  "x": 338,
-                  "y": 904
+                  "x": 662,
+                  "y": 459
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -667,8 +810,8 @@
               "name": "PadOpt5Check",
               "fields": {
                 "rect": {
-                  "x": 574,
-                  "y": 1261,
+                  "x": 898,
+                  "y": 816,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -682,7 +825,7 @@
               "fields": {
                 "rect": {
                   "x": 0,
-                  "y": 1335,
+                  "y": 890,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -700,7 +843,7 @@
               "fields": {
                 "rect": {
                   "x": 0,
-                  "y": 1335,
+                  "y": 890,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -714,7 +857,7 @@
               "fields": {
                 "rect": {
                   "x": 14,
-                  "y": 1349
+                  "y": 904
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -729,7 +872,7 @@
               "fields": {
                 "rect": {
                   "x": 250,
-                  "y": 1706,
+                  "y": 1261,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -743,7 +886,7 @@
               "fields": {
                 "rect": {
                   "x": 324,
-                  "y": 1335,
+                  "y": 890,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -761,7 +904,7 @@
               "fields": {
                 "rect": {
                   "x": 324,
-                  "y": 1335,
+                  "y": 890,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -775,7 +918,7 @@
               "fields": {
                 "rect": {
                   "x": 338,
-                  "y": 1349
+                  "y": 904
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -790,7 +933,7 @@
               "fields": {
                 "rect": {
                   "x": 574,
-                  "y": 1706,
+                  "y": 1261,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -803,8 +946,8 @@
               "name": "PadOpt8",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 1780,
+                  "x": 648,
+                  "y": 890,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -821,8 +964,8 @@
               "name": "PadOpt8On",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 1780,
+                  "x": 648,
+                  "y": 890,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -835,8 +978,8 @@
               "name": "PadOpt8Art",
               "fields": {
                 "rect": {
-                  "x": 14,
-                  "y": 1794
+                  "x": 662,
+                  "y": 904
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -850,8 +993,8 @@
               "name": "PadOpt8Check",
               "fields": {
                 "rect": {
-                  "x": 250,
-                  "y": 2151,
+                  "x": 898,
+                  "y": 1261,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -864,8 +1007,8 @@
               "name": "PadOpt9",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 1780,
+                  "x": 0,
+                  "y": 1335,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -882,8 +1025,8 @@
               "name": "PadOpt9On",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 1780,
+                  "x": 0,
+                  "y": 1335,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -896,8 +1039,8 @@
               "name": "PadOpt9Art",
               "fields": {
                 "rect": {
-                  "x": 338,
-                  "y": 1794
+                  "x": 14,
+                  "y": 1349
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -911,8 +1054,8 @@
               "name": "PadOpt9Check",
               "fields": {
                 "rect": {
-                  "x": 574,
-                  "y": 2151,
+                  "x": 250,
+                  "y": 1706,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -925,8 +1068,8 @@
               "name": "PadOpt10",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 2225,
+                  "x": 324,
+                  "y": 1335,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -943,8 +1086,8 @@
               "name": "PadOpt10On",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 2225,
+                  "x": 324,
+                  "y": 1335,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -957,8 +1100,8 @@
               "name": "PadOpt10Art",
               "fields": {
                 "rect": {
-                  "x": 14,
-                  "y": 2239
+                  "x": 338,
+                  "y": 1349
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -972,8 +1115,8 @@
               "name": "PadOpt10Check",
               "fields": {
                 "rect": {
-                  "x": 250,
-                  "y": 2596,
+                  "x": 574,
+                  "y": 1706,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -986,8 +1129,8 @@
               "name": "PadOpt11",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 2225,
+                  "x": 648,
+                  "y": 1335,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1004,8 +1147,8 @@
               "name": "PadOpt11On",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 2225,
+                  "x": 648,
+                  "y": 1335,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1018,8 +1161,8 @@
               "name": "PadOpt11Art",
               "fields": {
                 "rect": {
-                  "x": 338,
-                  "y": 2239
+                  "x": 662,
+                  "y": 1349
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -1033,8 +1176,8 @@
               "name": "PadOpt11Check",
               "fields": {
                 "rect": {
-                  "x": 574,
-                  "y": 2596,
+                  "x": 898,
+                  "y": 1706,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -1048,7 +1191,7 @@
               "fields": {
                 "rect": {
                   "x": 0,
-                  "y": 2670,
+                  "y": 1780,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1066,7 +1209,7 @@
               "fields": {
                 "rect": {
                   "x": 0,
-                  "y": 2670,
+                  "y": 1780,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1080,7 +1223,7 @@
               "fields": {
                 "rect": {
                   "x": 14,
-                  "y": 2684
+                  "y": 1794
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -1095,7 +1238,7 @@
               "fields": {
                 "rect": {
                   "x": 250,
-                  "y": 3041,
+                  "y": 2151,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -1109,7 +1252,7 @@
               "fields": {
                 "rect": {
                   "x": 324,
-                  "y": 2670,
+                  "y": 1780,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1127,7 +1270,7 @@
               "fields": {
                 "rect": {
                   "x": 324,
-                  "y": 2670,
+                  "y": 1780,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1141,7 +1284,7 @@
               "fields": {
                 "rect": {
                   "x": 338,
-                  "y": 2684
+                  "y": 1794
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -1156,7 +1299,7 @@
               "fields": {
                 "rect": {
                   "x": 574,
-                  "y": 3041,
+                  "y": 2151,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -1169,8 +1312,8 @@
               "name": "PadOpt14",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 3115,
+                  "x": 648,
+                  "y": 1780,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1187,8 +1330,8 @@
               "name": "PadOpt14On",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 3115,
+                  "x": 648,
+                  "y": 1780,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1201,8 +1344,8 @@
               "name": "PadOpt14Art",
               "fields": {
                 "rect": {
-                  "x": 14,
-                  "y": 3129
+                  "x": 662,
+                  "y": 1794
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -1216,8 +1359,8 @@
               "name": "PadOpt14Check",
               "fields": {
                 "rect": {
-                  "x": 250,
-                  "y": 3486,
+                  "x": 898,
+                  "y": 2151,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -1230,8 +1373,8 @@
               "name": "PadOpt15",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 3115,
+                  "x": 0,
+                  "y": 2225,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1248,8 +1391,8 @@
               "name": "PadOpt15On",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 3115,
+                  "x": 0,
+                  "y": 2225,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1262,8 +1405,8 @@
               "name": "PadOpt15Art",
               "fields": {
                 "rect": {
-                  "x": 338,
-                  "y": 3129
+                  "x": 14,
+                  "y": 2239
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -1277,8 +1420,8 @@
               "name": "PadOpt15Check",
               "fields": {
                 "rect": {
-                  "x": 574,
-                  "y": 3486,
+                  "x": 250,
+                  "y": 2596,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -1291,8 +1434,8 @@
               "name": "PadOpt16",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 3560,
+                  "x": 324,
+                  "y": 2225,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1309,8 +1452,8 @@
               "name": "PadOpt16On",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 3560,
+                  "x": 324,
+                  "y": 2225,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1323,8 +1466,8 @@
               "name": "PadOpt16Art",
               "fields": {
                 "rect": {
-                  "x": 14,
-                  "y": 3574
+                  "x": 338,
+                  "y": 2239
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -1338,8 +1481,8 @@
               "name": "PadOpt16Check",
               "fields": {
                 "rect": {
-                  "x": 250,
-                  "y": 3931,
+                  "x": 574,
+                  "y": 2596,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -1352,8 +1495,8 @@
               "name": "PadOpt17",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 3560,
+                  "x": 648,
+                  "y": 2225,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1370,8 +1513,8 @@
               "name": "PadOpt17On",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 3560,
+                  "x": 648,
+                  "y": 2225,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1384,8 +1527,8 @@
               "name": "PadOpt17Art",
               "fields": {
                 "rect": {
-                  "x": 338,
-                  "y": 3574
+                  "x": 662,
+                  "y": 2239
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -1399,8 +1542,8 @@
               "name": "PadOpt17Check",
               "fields": {
                 "rect": {
-                  "x": 574,
-                  "y": 3931,
+                  "x": 898,
+                  "y": 2596,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -1414,7 +1557,7 @@
               "fields": {
                 "rect": {
                   "x": 0,
-                  "y": 4005,
+                  "y": 2670,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1432,7 +1575,7 @@
               "fields": {
                 "rect": {
                   "x": 0,
-                  "y": 4005,
+                  "y": 2670,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1446,7 +1589,7 @@
               "fields": {
                 "rect": {
                   "x": 14,
-                  "y": 4019
+                  "y": 2684
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -1461,7 +1604,7 @@
               "fields": {
                 "rect": {
                   "x": 250,
-                  "y": 4376,
+                  "y": 3041,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -1475,7 +1618,7 @@
               "fields": {
                 "rect": {
                   "x": 324,
-                  "y": 4005,
+                  "y": 2670,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1493,7 +1636,7 @@
               "fields": {
                 "rect": {
                   "x": 324,
-                  "y": 4005,
+                  "y": 2670,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1507,7 +1650,7 @@
               "fields": {
                 "rect": {
                   "x": 338,
-                  "y": 4019
+                  "y": 2684
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -1522,7 +1665,7 @@
               "fields": {
                 "rect": {
                   "x": 574,
-                  "y": 4376,
+                  "y": 3041,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -1535,8 +1678,8 @@
               "name": "PadOpt20",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 4450,
+                  "x": 648,
+                  "y": 2670,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1553,8 +1696,8 @@
               "name": "PadOpt20On",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 4450,
+                  "x": 648,
+                  "y": 2670,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1567,8 +1710,8 @@
               "name": "PadOpt20Art",
               "fields": {
                 "rect": {
-                  "x": 14,
-                  "y": 4464
+                  "x": 662,
+                  "y": 2684
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -1582,8 +1725,8 @@
               "name": "PadOpt20Check",
               "fields": {
                 "rect": {
-                  "x": 250,
-                  "y": 4821,
+                  "x": 898,
+                  "y": 3041,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -1596,8 +1739,8 @@
               "name": "PadOpt21",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 4450,
+                  "x": 0,
+                  "y": 3115,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1614,8 +1757,8 @@
               "name": "PadOpt21On",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 4450,
+                  "x": 0,
+                  "y": 3115,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1628,8 +1771,8 @@
               "name": "PadOpt21Art",
               "fields": {
                 "rect": {
-                  "x": 338,
-                  "y": 4464
+                  "x": 14,
+                  "y": 3129
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -1643,8 +1786,8 @@
               "name": "PadOpt21Check",
               "fields": {
                 "rect": {
-                  "x": 574,
-                  "y": 4821,
+                  "x": 250,
+                  "y": 3486,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -1657,8 +1800,8 @@
               "name": "PadOpt22",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 4895,
+                  "x": 324,
+                  "y": 3115,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1675,8 +1818,8 @@
               "name": "PadOpt22On",
               "fields": {
                 "rect": {
-                  "x": 0,
-                  "y": 4895,
+                  "x": 324,
+                  "y": 3115,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1689,8 +1832,8 @@
               "name": "PadOpt22Art",
               "fields": {
                 "rect": {
-                  "x": 14,
-                  "y": 4909
+                  "x": 338,
+                  "y": 3129
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -1704,8 +1847,8 @@
               "name": "PadOpt22Check",
               "fields": {
                 "rect": {
-                  "x": 250,
-                  "y": 5266,
+                  "x": 574,
+                  "y": 3486,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -1718,8 +1861,8 @@
               "name": "PadOpt23",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 4895,
+                  "x": 648,
+                  "y": 3115,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1736,8 +1879,8 @@
               "name": "PadOpt23On",
               "fields": {
                 "rect": {
-                  "x": 324,
-                  "y": 4895,
+                  "x": 648,
+                  "y": 3115,
                   "scale": 1.0
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward",
@@ -1750,8 +1893,8 @@
               "name": "PadOpt23Art",
               "fields": {
                 "rect": {
-                  "x": 338,
-                  "y": 4909
+                  "x": 662,
+                  "y": 3129
                 },
                 "filename": "PANEL\\Chronicle\\Slot_Reward_BG",
                 "fps": 30,
@@ -1765,8 +1908,8 @@
               "name": "PadOpt23Check",
               "fields": {
                 "rect": {
-                  "x": 574,
-                  "y": 5266,
+                  "x": 898,
+                  "y": 3486,
                   "scale": 0.42
                 },
                 "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",

@@ -108,6 +108,9 @@
         {"type": "ButtonWidget", "name": "CosmeticsSide2"},
         {"type": "ImageWidget", "name": "CosmeticsSide2On"},
         {"type": "ImageWidget", "name": "CosmeticsSide2Art"},
+        {"type": "TextBoxWidget", "name": "CosmeticsLabel0"},
+        {"type": "TextBoxWidget", "name": "CosmeticsLabel1"},
+        {"type": "TextBoxWidget", "name": "CosmeticsLabel2"},
         {"type": "Widget", "name": "CosmeticsPicker", "fields": {"rect": {"x": 80, "y": 225, "width": 225, "height": 231}, "visible": false},
             "children": [
                 {"type": "ButtonWidget", "name": "CosmeticsPick0", "fields": {"rect": {"x": 0, "y": 0}, "filename": "PANEL\\pd2r\\cosmetics_card", "normalFrame": 0, "hoveredFrame": 1, "pressedFrame": 1, "disabledFrame": 0, "visible": false, "onClickMessage": "PanelManager:OpenPanel:core-rules/Cosmetics/Cell0"}},

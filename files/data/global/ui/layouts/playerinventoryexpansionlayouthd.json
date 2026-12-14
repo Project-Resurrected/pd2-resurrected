@@ -305,5 +305,12 @@
         },
         { "type": "ImageWidget", "name": "CosmeticsPickerTrack" },
         { "type": "ScrollControllerWidget", "name": "CosmeticsPickerScroll" },
+        { "type": "TextBoxWidget", "name": "CosmeticsLabel0" },
+        { "type": "TextBoxWidget", "name": "CosmeticsLabel1" },
+        { "type": "TextBoxWidget", "name": "CosmeticsLabel2" },
+        { "type": "TextBoxWidget", "name": "CosmeticsPickerTitle" },
+        { "type": "TextBoxWidget", "name": "CosmeticsSideLabel0" },
+        { "type": "TextBoxWidget", "name": "CosmeticsSideLabel1" },
+        { "type": "TextBoxWidget", "name": "CosmeticsSideLabel2" },
     ]
 }

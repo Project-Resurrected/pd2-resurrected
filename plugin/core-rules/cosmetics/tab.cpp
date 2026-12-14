@@ -19,9 +19,11 @@
 // is stock.
 //
 // A controller gets its own Cosmetics tab instead: a plugin panel (core-rules/CosmeticsPanel) that the controller UI
-// switcher lists after Inventory, paired with the inventory as the Mercenary tab is, so the bumpers reach it. The
-// category tabs, a scrolling grid of the options, and a large preview of the focused option with its name, note and
-// unlock rule in text below it (no tooltips to overlap). It shares the options, snapshot and EquipCosmetic.
+// switcher lists after Inventory, so the page buttons reach it. The SDK route always opens the player inventory beside
+// it; the page shows alone, so ParkInventory moves that inventory off screen and disables it while the page is open
+// and puts it back when the page closes. Category tabs, a scrolling grid of the options, and a large preview of the
+// focused option with its name, note and unlock rule in text below it (no tooltips to overlap). It shares the options,
+// snapshot and EquipCosmetic.
 #include "tab.h"
 #include "tab_view.h"
 #include "chronicle.h"
@@ -109,9 +111,20 @@ bool g_overflowLogged = false;
 constexpr char PadPanelId[] = "CosmeticsPanel";
 constexpr char PadPanel[] = "core-rules/CosmeticsPanel";
 constexpr char PadTabLabel[] = "@d2r:pd2rCosmeticsTab";  // the mod's own strings are D2R's namespace
-constexpr Grid PadGrid {.columns = 2, .tileWidth = 300, .tileHeight = 421, .gap = 24, .viewWidth = 624};  // full size slots
-constexpr int PadView = 1090, PadInset = 14;
-constexpr D2RL::Widgets::Rect PadPreviewBox {64, 239, 392, 561};  // inside the 1.4 scale slot at 50, 225
+constexpr Grid PadGrid {.columns = 3, .tileWidth = 300, .tileHeight = 421, .gap = 24, .viewWidth = 948};  // full size slots
+constexpr int PadView = 1080, PadInset = 14;
+constexpr D2RL::Widgets::Rect PadPreviewBox {773, 353, 364, 521};  // inside the 1.3 scale slot at 760, 340
+// The stock inventory panels the route pairs with the page: parked off screen (and disabled) while the page is open.
+constexpr const char* InventoryPanels[] = {"PlayerInventoryExpansionLayout", "PlayerInventoryOriginalLayout"};
+constexpr int ParkOffset = 100000;
+struct Parked {
+	WidgetHandle panel = D2RL::Widgets::InvalidHandle;
+	D2RL::Widgets::Rect rect {};
+	bool enabled = true;
+	bool on = false;
+} g_parked[std::size(InventoryPanels)];
+bool g_padOnCard = false;  // the last focus was an option card (up from a card returns to the shown category)
+char g_padLast[16] {};      // the last focused tab or card: focus that leaves the page goes back to it
 const D2RL::PanelService* g_panels = nullptr;
 bool g_padOpen = false;
 int g_padCategory = 0;
@@ -240,6 +253,16 @@ void Draw(WidgetHandle panel, std::span<const Row> rows, const Snapshot& s) noex
 		Tile(panel, SideTiles[c], {.shown = picking && *box.art, .art = box.art, .tooltip = box.tooltip,
 		                           .gold = g_open == static_cast<int>(c), .enabled = s.valid,
 		                           .width = grid.tileWidth, .height = grid.tileHeight, .inset = z.cardInset});
+		char labelName[32];
+		std::snprintf(labelName, sizeof(labelName), "CosmeticsLabel%zu", c);
+		Show(panel, labelName, on && !picking && *box.art);  // ivory names over the row (#3424: the owner found none legible)
+		std::snprintf(labelName, sizeof(labelName), "CosmeticsSideLabel%zu", c);
+		Show(panel, labelName, picking && *box.art);
+	}
+	WidgetHandle title {};
+	if (Find(panel, "CosmeticsPickerTitle", title)) {
+		if (picking) g_widgets->setText(g_context, title, Categories[g_open].name);
+		g_widgets->setWidgetVisible(g_context, title, picking);
 	}
 	const size_t count = picking ? Count(rows, static_cast<size_t>(g_open)) : 0;
 	if (count > PoolSize && !g_overflowLogged) {
@@ -354,7 +377,50 @@ void HideChronicleTicks() noexcept {
 
 void SyncPad(WidgetHandle panel) noexcept;
 
+// Moves the paired inventory off screen while the controller page is open, and back (rect and enabled as they were)
+// once it closes. Every frame, so the inventory never shows beside the page nor stays away from the next panel.
+void ParkInventory() noexcept {
+	WidgetHandle pad {};
+	D2RL::Widgets::State state {};
+	const bool open = g_widgets->findPanel(g_context, PadPanel, &pad) == Result::Success &&
+	                  g_widgets->getWidgetState(g_context, pad, &state) == Result::Success && state.visible;
+	for (size_t i = 0; i < std::size(InventoryPanels); ++i) {
+		Parked& p = g_parked[i];
+		if (open && !p.on) {
+			WidgetHandle inv {};
+			if (g_widgets->findPanel(g_context, InventoryPanels[i], &inv) != Result::Success ||
+			    g_widgets->getWidgetRect(g_context, inv, &p.rect) != Result::Success)
+				continue;
+			p.enabled = g_widgets->getWidgetState(g_context, inv, &state) != Result::Success || state.enabled;
+			D2RL::Widgets::Rect away = p.rect;
+			away.x += ParkOffset;
+			if (g_widgets->setWidgetRect(g_context, inv, &away) != Result::Success) continue;
+			g_widgets->setWidgetEnabled(g_context, inv, false);
+			// hidden too, so its panel legends (Open Cube) leave the help bar; the page that shows it next opens it
+			// again, so the restore below never makes it visible itself
+			g_widgets->setWidgetVisible(g_context, inv, false);
+			p.panel = inv;
+			p.on = true;
+		} else if (!open && p.on) {
+			p.on = false;
+			// the Inventory page places its panel itself as it opens: a rect it already moved stays where it is
+			D2RL::Widgets::Rect now {};
+			if (g_widgets->getWidgetRect(g_context, p.panel, &now) == Result::Success && now.x == p.rect.x + ParkOffset)
+				g_widgets->setWidgetRect(g_context, p.panel, &p.rect);
+			g_widgets->setWidgetEnabled(g_context, p.panel, p.enabled);
+			// the page focused nothing while the panel was disabled: give the Inventory page its default focus back,
+			// unless the Mercenary page holds the inventory beside the hireling
+			WidgetHandle hireling {}, grid {};
+			const bool shown = g_widgets->getWidgetState(g_context, p.panel, &state) == Result::Success && state.visible;
+			const bool mercenary = g_widgets->findPanel(g_context, "HirelingInventoryPanel", &hireling) == Result::Success &&
+			                       g_widgets->getWidgetState(g_context, hireling, &state) == Result::Success && state.visible;
+			if (shown && !mercenary && Find(p.panel, "grid", grid)) g_widgets->focusWidget(g_context, grid);
+		}
+	}
+}
+
 void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noexcept {
+	if (g_panels) ParkInventory();
 	if (++g_frames % WatchFrames != 0) return;
 	// Without the tab (no art or no store) the stock Chronicle panel stays the way to toggle D2R's rewards.
 	if (g_art && CosmeticCommandsAvailable()) {
@@ -423,6 +489,10 @@ void DrawPad(WidgetHandle panel, std::span<const Row> rows, const Snapshot& s) n
 	for (size_t c = 0; c < std::size(Categories); ++c) {
 		std::snprintf(name, sizeof(name), "PadCat%zuOn", c);
 		Show(panel, name, c == category);
+		std::snprintf(name, sizeof(name), "PadCat%zuText", c);
+		Show(panel, name, c != category);
+		std::snprintf(name, sizeof(name), "PadCat%zuTextOn", c);
+		Show(panel, name, c == category);
 	}
 	const size_t count = Count(rows, category);
 	const size_t shown = count < PoolSize ? count : PoolSize;
@@ -481,6 +551,8 @@ void SyncPad(WidgetHandle panel) noexcept {
 	}
 	if (!g_padOpen) {  // each opening starts on Town Portal, with the equipped option focused
 		g_padOpen = true;
+		g_padOnCard = false;
+		*g_padLast = '\0';
 		g_padDrawn = ~0ull;
 		g_nextPoll = 0;
 		PadShow(0);
@@ -492,18 +564,36 @@ void SyncPad(WidgetHandle panel) noexcept {
 	}
 	char name[32];
 	WidgetHandle w {};
+	bool held = false;
 	// a focused category tab shows its category, as a tab row does; the preview then shows what is equipped
 	for (int c = 0; c < static_cast<int>(std::size(Categories)); ++c) {
 		std::snprintf(name, sizeof(name), "PadCat%d", c);
 		if (Find(panel, name, w) && g_widgets->getWidgetState(g_context, w, &state) == Result::Success && state.focused) {
-			g_padCategory = c;
+			if (g_padOnCard && c != g_padCategory) {  // up from a card lands on one fixed tab: move to the shown one
+				std::snprintf(g_padFocusNext, sizeof(g_padFocusNext), "PadCat%d", g_padCategory);
+				g_padFocusTries = 0;
+			} else {
+				g_padCategory = c;
+			}
 			g_padFocus = -1;
+			g_padOnCard = false;
+			held = true;
+			std::snprintf(g_padLast, sizeof(g_padLast), "%s", name);
 		}
 	}
 	for (size_t i = 0; i < PoolSize; ++i) {
 		std::snprintf(name, sizeof(name), "PadOpt%zu", i);
-		if (Find(panel, name, w) && g_widgets->getWidgetState(g_context, w, &state) == Result::Success && state.focused)
+		if (Find(panel, name, w) && g_widgets->getWidgetState(g_context, w, &state) == Result::Success && state.focused) {
 			g_padFocus = static_cast<int>(i);
+			g_padOnCard = true;
+			held = true;
+			std::snprintf(g_padLast, sizeof(g_padLast), "%s", name);
+		}
+	}
+	// edge moves can reach the native page strip above the page (#3424): keep focus on the page
+	if (!held && *g_padLast && !*g_padFocusNext) {
+		std::snprintf(g_padFocusNext, sizeof(g_padFocusNext), "%s", g_padLast);
+		g_padFocusTries = 0;
 	}
 	Snapshot snapshot;
 	Row rows[MaxRows];

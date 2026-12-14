@@ -52,14 +52,19 @@ The same options and state work with the mouse, a controller and the Legacy (G) 
   through restarts, level-ups and later unlocks, and never erases an unlock.
 - While Cosmetics shows, the grid is hidden and disabled (a hidden grid still took clicks between tiles and picked up
   items). Equipment slots, gold and the padlock stay usable.
-- Controller: a first-class **Cosmetics** page in the native menu tab strip, after Inventory, with the inventory
-  paired on the right as on the Mercenary page (see [controller.md](../../controller.md)). The plugin registers the
+- Controller: a first-class **Cosmetics** page in the native menu tab strip, after Inventory, showing only Cosmetics
+  on the stock Inventory page frame (`Controller/Panel/MainPanelBG` frame 0, referenced from the install, clipped below
+  the tab strip; see [controller.md](../../controller.md)). The route API always pairs the player inventory, so while
+  the page shows the plugin moves that inventory off screen, hides and disables it, and puts it back (focusing its grid)
+  when any other page opens. Focus that an edge move sends to the native page strip returns to the last tab or card. The plugin registers the
   panel `core-rules/CosmeticsPanel` (`layouts/controller/core-rules/CosmeticsPanelhd.json`) and its route through the
   PluginSDK `PanelService` (`registerControllerRoute`, label `@d2r:pd2rCosmeticsTab`, string 51725). Its layout:
-  category tabs on top (focus switches the category), a large effect-only preview with the name, note, locked rule and
-  equipped line in reserved space under it, and a two-column scrolling card list with a gold focus frame and a check on
-  the equipped card. The stock inventory pad layouts are unchanged. Controller QoL moves main-page switching to
+  stock Chronicle category tabs on top (ivory when inactive, gold when shown; focus switches the category), a large
+  effect-only preview with the name, note, locked rule and equipped line in reserved space under it, and a three-column
+  scrolling card list with the default focus frame and a check on the equipped card. The stock inventory pad layouts are unchanged. Controller QoL moves main-page switching to
   LT/RT (stock: LB/RB), so the page sits between Inventory and Skill Tree on whichever pair switches pages.
+- Category names are ivory text on the dark backing in every state: the mouse row (HD and Legacy) and the HD picker's
+  side column and gold picker title; the Legacy picker's narrow side column shows icons only.
 - Legacy (G): the legacy inventory has a small toggle left of the padlock (tooltip Cosmetics or Inventory). Its view
   is the same, at legacy size: the category row over the backpack grid, then a column of three beside a picker of up
   to nine cards (three rows, no scroll), each DC6 still drawn by `tools/cosmetics_art.py` in the colours every act
@@ -145,6 +150,23 @@ Slot 5 for the TCP/IP host and guest check.
 
 The Chronicle progress came from the real path: set items spawned into the inventory and identified (`cheat idall`),
 with the Chronicle recording each one.
+
+## Separate controller page game check (#3424 owner correction, 2026-12-14)
+
+Loader 1.4.0-beta, Slot 4 with a disposable save folder, 1080p at actual HUD scale. Evidence (private):
+`final-ctl-cosmetics.png`, `final-ctl-inventory.png`, `final-ctl-tabfocus.png`, `final-ctl-backlight.png`,
+`cosmetics-controller-clip.gif`, `final-mouse-hd-row.png`, `final-mouse-hd-picker.png`, `final-mouse-legacy-cos.png`.
+
+| Check | Result |
+|---|---|
+| Cosmetics page uses the stock Inventory frame (lattice columns, centre stone) and shows no gear, bag, gold or inventory help | pass |
+| Category labels: inactive ivory, shown gold, focused tab framed; locked rule red; all readable at 1:1 | pass |
+| UP from a tab and RIGHT/DOWN from edge cards keep focus on the page | pass |
+| LT back to Inventory: centred, focused, unchanged; RT to Mercenary: paired inventory normal; B then START: Inventory | pass |
+| Cube after a visit: opens, item into the Cube and back; stash after a visit: opens, item into the stash | pass |
+| Mouse HD row and picker labels; Legacy mouse row labels (8pt, no overlap) | pass |
+| Legacy (G) with a controller: the same HD page | pass |
+| Vendor and trade | not run (no second slot free) |
 
 ## Controller page game check (#3424 revision, 2026-12-14)
 

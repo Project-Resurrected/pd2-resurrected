@@ -14,7 +14,6 @@ lacks it.
 - The backdrop: the stone of the PD2R inventory background inside the border and corners of the stock Chronicle
   rewards panel (Chronicle_RewardsMenu_BG), with the inner shadow that panel throws.
 - The scroll track: the stock Chronicle rewards scroll track (Rewards_ScrollBar), cut to the picker's height.
-- The controller Cosmetics panel's background (the backdrop at panel size) and its taller track.
 - The header tab underline (drawn in code).
 - The legacy view's DC6 twins (LEGACY, in the colours all five act palettes share): the backdrop, the reward slot at the card size, the
   toggle beside the padlock, and one still per preview (its middle frame). D2R has no legacy reward animations, so the
@@ -53,7 +52,6 @@ GOLD = np.array([226, 182, 104], float)
 BRONZE = np.array([120, 92, 60], float)
 TAB = (300, 60)  # within $InGamePanelTitleRect (972 x 71)
 BACKDROP = (980, 784)  # the backpack grid's area
-PAD_PANEL, PAD_TRACK = (1305, 1421), 1090  # the controller Cosmetics panel ($ConsoleLeftPanelRect) and its picker track
 PREVIEW = (210, 296)  # a stock Chronicle reward animation (291 x 410) at the equipped slot's 0.72: its size there
 FRAMES, BLEND, FPS = 48, 12, 30  # a 1.6 s loop at the stock reward animations' 30 fps
 CORNER = 72  # the Chronicle panel's border and corner ornament, in its own pixels
@@ -147,13 +145,13 @@ def opening(frame: np.ndarray, dark: float = 16) -> np.ndarray:
     return inside
 
 
-def backdrop(panel: np.ndarray, stone: np.ndarray, size: tuple[int, int] = BACKDROP) -> np.ndarray:
+def backdrop(panel: np.ndarray, stone: np.ndarray) -> np.ndarray:
     """Stone inside the Chronicle border, shaded darker towards the border as the stock panel's recess is."""
-    frame = inset_frame(panel, size)
+    frame = inset_frame(panel, BACKDROP)
     inside = opening(frame)
     # distance from the border, as a blurred mask: 0 at the border, 1 some 24 pixels in
     soft = np.asarray(Image.fromarray((inside * 255).astype(np.uint8)).resize(
-        (size[0] // 8, size[1] // 8), Image.BILINEAR).resize(size, Image.BICUBIC), float) / 255
+        (BACKDROP[0] // 8, BACKDROP[1] // 8), Image.BILINEAR).resize(BACKDROP, Image.BICUBIC), float) / 255
     shade = (0.35 + 0.65 * np.clip((soft - 0.5) * 2, 0, 1))[..., None]
     out = frame.copy()
     charcoal = (stone.mean() + (stone - stone.mean()) * 0.55) * 0.72  # the stone, quieter and darker
@@ -266,17 +264,6 @@ def underline(w: int, h: int, colour: np.ndarray, alpha: float) -> np.ndarray:
     return a
 
 
-def focus_frame(w: int, h: int, edge: int = 5, glow: int = 14) -> np.ndarray:
-    """The controller focus: a bright gold edge with a soft glow inward, drawn over a slot or tab."""
-    yy, xx = np.mgrid[0:h, 0:w]
-    d = np.minimum.reduce([xx, yy, w - 1 - xx, h - 1 - yy]).astype(float)
-    a = np.where(d < edge, 1.0, np.clip(1 - (d - edge) / glow, 0, 1) ** 2 * 0.55)
-    out = np.zeros((h, w, 4))
-    out[..., :3] = GOLD * 1.1
-    out[..., 3] = 255 * a
-    return out
-
-
 def strip(parts: list[np.ndarray]) -> tuple[int, int, bytes]:
     s = np.clip(np.concatenate(parts, axis=1), 0, 255).astype(np.uint8)
     return s.shape[1], s.shape[0], s.tobytes()
@@ -323,11 +310,6 @@ def main() -> None:
                                  underline(tw, th, GOLD, 1.0)]), tw, 3),  # 0 inactive, 1 hovered, 2 active
         "cosmetics_backdrop": (strip([backdrop(panel, stone)]), BACKDROP[0], 1),
         "cosmetics_track": (strip([track(bar)]), bar.shape[1], 1),
-        "cosmetics_panel": (strip([backdrop(panel, quilt([inv[y0:y1, x0:x1] for x0, y0, x1, y1 in STONES], PAD_PANEL),
-                                            PAD_PANEL)]), PAD_PANEL[0], 1),
-        "cosmetics_padtrack": (strip([track(bar, PAD_TRACK)]), bar.shape[1], 1),
-        "cosmetics_focus": (strip([focus_frame(300, 421)]), 300, 1),  # a stock reward slot's size
-        "cosmetics_tabfocus": (strip([focus_frame(tw, th, 3, 8)]), tw, 1),
     }
     for preview, still in stills.items():  # the game draws the stock animation itself; ours is its locked still
         art[f"cosmetics_preview_{preview}_locked"] = (strip([locked(still)]), PREVIEW[0], 1)
