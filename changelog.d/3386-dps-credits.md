@@ -1,0 +1,1 @@
+- Your DPS meter counts mercenaries, summons, Open Wounds, and Crushing Blow, also in TCP/IP (#3386).

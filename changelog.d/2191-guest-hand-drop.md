@@ -1,1 +1,0 @@
-- TCP/IP guests can merge stacks by hand on the Maps and Bossing tabs.

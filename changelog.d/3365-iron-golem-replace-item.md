@@ -1,1 +1,0 @@
-- A new Iron Golem drops the old golem's item, and dropped Iron Golem items can be picked up.

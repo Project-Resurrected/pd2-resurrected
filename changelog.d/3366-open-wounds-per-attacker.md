@@ -1,1 +1,0 @@
-- Open Wounds now stacks separately for each attacker, so co-op players no longer share three stacks.

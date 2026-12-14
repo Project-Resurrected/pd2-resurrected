@@ -2,6 +2,61 @@
 
 Player-facing changes, newest first. Entries follow PD2 unless noted. Until multiplayer, a build may break characters (ADR 0003).
 
+### 0.7.0-alpha (2026-12-14)
+
+- Cross-act portals and Zhar's blue portal now show their Legacy colors in HD.
+- TCP/IP guests can move nonstacking gear and charms from the stash to the Cube.
+- TCP/IP guests can use Ctrl + Shift + right click to move items to and from a carried Cube.
+- TCP/IP guests can Shift + left click to identify items in their backpack or Cube.
+- TCP/IP guests can Cube stash stacks, identify Personal stash items and hear Cube moves.
+- TCP/IP guests can move rings, amulets and jewels from stash to Cube through the backpack.
+- TCP/IP guests can Shift + right click to move ordinary items into and out of the stash.
+- TCP/IP guests can send stash stacks to the Cube with LB + RB + A, and RB + A merges its five.
+- Leaving a game with a stash transfer queued no longer blocks LB + RB + A in the next game.
+- TCP/IP guests now see Monsters Remaining for their own area.
+- Guests can reroll unique and set items with a Demonic Cube in TCP/IP games.
+- TCP/IP guests can use the Sacrifice Altar, sharing one attempt per Lucion kill with the host.
+- TCP/IP guests can open a map from a stack and keep the remaining maps.
+- Level 99 guests now receive their aura when they join or respawn in TCP/IP games.
+- TCP/IP guests can now see countdowns for supported buffs on player-hosted games.
+- Blade Fury blades that split off a hit now show for every player in TCP/IP games.
+- Ormus's reward ring now shows its corruption on the ground when your inventory is full.
+- Updated the TCP/IP guest audit for item transfers, map displays and game cleanup.
+- TCP/IP guests can quick-deposit into Maps and Bossing stacks and see the destination glow.
+- TCP/IP guests can merge stacks by hand on the Maps and Bossing tabs.
+- TCP/IP guests can top up backpack stacks by mouse from Gems, Materials and Runes.
+- TCP/IP guests take up to 50 units at a time from Maps and Bossing stacks.
+- Ctrl-click and Shift-right-click work again in Maps and Bossing for hosts and solo players.
+- LB + RB + A sends up to 50 Maps currency to the Cube without changing the selected base.
+- Invader loot rolled at death now uses the right player's magic find for missile and pet kills.
+
+#### Fixes
+
+- Fix a missing sprite that caused an assertion when casting Teleport. (#3202)
+- Fixed an assertion after the corruption test command rolled an amulet.
+- Failed socket and stash stack splits no longer duplicate items on retry.
+- Ctrl-click splits stacks smoothly without cursor or tooltip flashes (#3294, thanks @RuffDood)
+- Lucion’s Royal Fire now starts the same sequence for returning hosts and fresh guests.
+- Torajan nests can spawn their full number of monsters again in a new game.
+- Leaving a Dark Wanderer boss alive no longer gives an unrelated monster shards in the next game.
+- Purgatory now shows the ethereal equipment bonus for TCP/IP guests.
+- A recent avoid can no longer block a player's first avoid in a new game.
+- Lucion now starts his dash correctly after you leave a game mid-dash and rejoin.
+- Vengeance chain bursts no longer carry over between games or hide new bursts.
+- TCP/IP guests now see the host's map properties, including in Horazon's second map.
+- Unlock account-wide auras with solo Tier 2 boss kills and choose one with /aura. (#3325)
+- Guest pets now count toward their owner's Item Quantity and extra map drops.
+- Restore missing Legacy overlay animations and HD effects for skills and auras. (#3337)
+- The Sacrifice Altar leaves your amulet in its slot while you hold another item.
+- The Warlord of Blood runs PD2's arena AI again instead of standing idle.
+- Adds Infernal Descent, a Demon Warlock meteor that drops three Demon Imps where it lands (#3360).
+- Summon Tainted and Infernal Descent imps now inherit the Warlock fire mastery.
+- A new Iron Golem drops the old golem's item, and dropped Iron Golem items can be picked up.
+- Open Wounds now stacks separately for each attacker, so co-op players no longer share three stacks.
+- Split Throw now applies its enhanced-damage bonus and synergies to the axes.
+- Infernal Descent imp fireballs gain +5% per Blood Boil level and +10% per Demonic Mastery level.
+- TCP/IP guests can Ctrl-click to place one item from a held stack on supported hosts.
+
 ### 0.6.0-alpha (2026-12-12)
 
 - Added new skill icons for 20 player abilities in HD and Legacy graphics.

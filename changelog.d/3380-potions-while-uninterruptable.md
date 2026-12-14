@@ -1,0 +1,1 @@
+- Belt potions now work during Whirlwind and other uninterruptable skills, as in PD2 (#3380).

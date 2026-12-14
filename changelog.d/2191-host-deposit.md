@@ -1,1 +1,0 @@
-- Ctrl-click and Shift-right-click work again in Maps and Bossing for hosts and solo players.

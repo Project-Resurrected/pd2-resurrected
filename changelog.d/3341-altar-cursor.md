@@ -1,1 +1,0 @@
-- The Sacrifice Altar leaves your amulet in its slot while you hold another item.

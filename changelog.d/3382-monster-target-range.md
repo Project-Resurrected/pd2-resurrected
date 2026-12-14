@@ -1,0 +1,1 @@
+- Monster targeting no longer stops at 55 tiles before the monster's own range, as in PD2 (#3382).

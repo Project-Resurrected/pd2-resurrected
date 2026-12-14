@@ -1,1 +1,0 @@
-- TCP/IP guests can use Ctrl + Shift + right click to move items to and from a carried Cube.

@@ -31,6 +31,11 @@ int main() {
 	CHECK("gap is capped at 10", lx::Factor(20, 99) == lx::Factor(20, 30) && lx::Factor(24, 99) == 13);
 	CHECK("scale truncates", lx::Scale(20, 23, 1001) == 750 && lx::Scale(20, 29, 1000) == 50 && lx::Scale(20, 29, 19) == 0);
 	CHECK("full factor returns the XP", lx::Scale(21, 22, 0x7fffff) == 0x7fffff);
+	CHECK("hirelings get no factor at any level (#3383)", lx::RouteFor(false, 20, 23) == lx::Route::None &&
+	                                                     lx::RouteFor(false, 50, 80) == lx::Route::None &&
+	                                                     lx::RouteFor(false, 30, 1) == lx::Route::None);
+	CHECK("players keep their route", lx::RouteFor(true, 20, 23) == lx::Route::Pd2 && lx::RouteFor(true, 25, 30) == lx::Route::Stock &&
+	                                  lx::RouteFor(true, 22, 22) == lx::Route::Stock && lx::RouteFor(true, 19, 30) == lx::Route::Stock);
 	int mismatches = 0;
 	for (int32_t p = lx::FirstLevel; p <= lx::LastLevel; ++p) {
 		for (int32_t m = p + 1; m <= 99; ++m) {

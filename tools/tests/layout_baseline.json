@@ -30,7 +30,7 @@
   "docs/pd2/patch-table/records-outside-range-2.md: 2017aee54a66",
   "docs/pd2/patch-table/records-outside-range-3.md: 236c4600e345",
   "docs/pd2/patch-table/records-outside-range-3.md: 3c889e938f61",
-  "docs/pd2/patch-table/records-outside-range-3.md: 43e5d58697ee"
+  "docs/pd2/patch-table/records-outside-range-3.md: 4f7caf6425e4"
  ],
  "dangling_paths": [
   "docs/adr/0005-hd-presets-generated-from-pd2-ds1.md: merge/presets-hd.d",

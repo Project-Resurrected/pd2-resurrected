@@ -37,3 +37,8 @@ for a held stack and rejects the second purchase before charging gold.
 `treasure_fallen_check` covers the stationary threshold, distance boundary, reset on movement,
 PD2's x*y comparison and Blink's per-axis 2-4-cell direction.
 The owner ran the game check above and it passed.
+# Whirlwind belt potion use (#3380)
+
+Use a dedicated test Barbarian with Whirlwind and one eligible belt potion. Use the same potion type standing still as a control. Compare solo and a TCP/IP guest: the native handler must receive exactly one belt-use command while the server reports mode 18 and state 54, consume only that potion, and apply the effect without interrupting the spin. Right-clicking a backpack potion during the same spin must not consume it, and stationary backpack use remains available.
+
+On D2RLoader 1.4.0-beta, a read-only diagnostic on draft baseline 892ae2e8 captured the independent native refusal: standing use returned 0, while a living Whirlwind player in server state 54 reached the handler and got 1. The corrected build returned 0 and emptied precisely the selected belt slot mid-spin for Super Mana and Full Rejuvenation. Record effect and guest results separately; a belt redraw or a pending tint is not proof of consumption.

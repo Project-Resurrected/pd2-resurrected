@@ -2,6 +2,10 @@
 // Moved verbatim from item_rules.cpp (#2198).
 #include "shared.h"
 #include "../../core-events/maps/native_area.h"
+#include "dps_credit_v1.h"
+#include "kill_owner.h"
+
+#include <vector>
 
 namespace itemrules {
 
@@ -12,6 +16,51 @@ constexpr uint32_t StatCbEfficiency = 394;  // item_crushingblow_efficiency (PD2
 constexpr int32_t OverlayCrushingBlow = 147;  // PD2's 0x93
 
 std::atomic<uint32_t> g_blows {0};
+
+// --- PD2's damage meter (#3386): credits go to the DPS Counter companion's service ---
+// Leased on first use: the companion may load after core-rules, or not at all.
+const D2RL::PluginContext* g_dpsContext = nullptr;
+D2RL::PluginCommunication::ServiceLease<pd2r::dps::CreditServiceV1> g_dpsLease;
+uint32_t g_dpsMisses = 0;  // server thread only
+
+auto DpsCredit() noexcept -> const pd2r::dps::CreditServiceV1* {
+	// shortcut: without the companion it asks again every 64th credit, not on each; fine at proc rates
+	if (!g_dpsLease && g_dpsContext != nullptr && g_dpsMisses++ % 64 == 0) {
+		const D2RL::PluginCommunicationService* communication = nullptr;
+		if (g_dpsContext->QueryService(&communication) == D2RL::ServiceQueryResult::Success &&
+		    D2RL::HasPluginCommunicationServiceField(communication, D2RL::PluginCommunicationServiceRequiredSize)) {
+			D2RL::PluginCommunication::Acquire(g_dpsContext, communication, pd2r::dps::CreditProvider, pd2r::dps::CreditName,
+			                                   pd2r::dps::CreditVersion, sizeof(pd2r::dps::CreditServiceV1), &g_dpsLease);
+		}
+	}
+	return g_dpsLease.Get();
+}
+
+// Credits `life` to player unit `player`'s meter; the companion keeps only its own machine's player.
+auto CreditPlayer(Unit* player, int32_t life) noexcept -> void {
+	const pd2r::dps::CreditServiceV1* service = life > 0 ? DpsCredit() : nullptr;
+	if (service != nullptr && service->credit != nullptr) {
+		const auto id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::rva::UnitId)(player, __FILE__, __LINE__);
+		service->credit(static_cast<uint32_t>(id), life);
+	}
+}
+
+// PD2 credits a blow from event 16 itself (0x10346d59): to the player the attacker resolves to through its owner walk
+// (0x10374a60, here pd2::lan::PlayerOwner), so a hireling's or a summon's blow counts for its player. Monster targets
+// only, as the counter's own hits.
+auto CreditBlow(Game* game, Unit* unit, Unit* target, double blow, int32_t lifeAfter) noexcept -> void {
+	using namespace d2r::rva;
+	const int32_t credit = pd2r::dps::CrushingBlowCredit(blow, lifeAfter);
+	if (credit <= 0 || At<int32_t>(target, UnitType) != 1) {
+		return;
+	}
+	const auto id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(unit, __FILE__, __LINE__);
+	const D2RL::Lifecycle::UnitIdentity attacker {static_cast<D2RL::Lifecycle::UnitType>(At<int32_t>(unit, UnitType)),
+	                                              static_cast<uint32_t>(id), 0, 0};
+	if (Unit* player = pd2::lan::PlayerOwner(game, attacker)) {
+		CreditPlayer(player, credit);
+	}
+}
 
 // PD2's divisor: 10 on a player or hireling; on a prime evil (monstats flag) 30 when it is a map boss (installed
 // 0x10371300, PD2.gpr 0x10371290: PD2's six boss sets, native_area::IsMapBoss), else 70 + 10 per missing life percent
@@ -91,13 +140,25 @@ void BlowListener(const D2RL::PluginContext*, D2RL::Combat::CrushingBlowEvent* e
 	++g_blows;
 }
 
+// The SDK writes life after the listener chain. Observe the requested amount
+// at the lowest priority rather than crediting BlowListener's own proposal.
+void ObserveBlowCredit(const D2RL::PluginContext*, D2RL::Combat::CrushingBlowEvent* event, void*) noexcept {
+	if (!event || event->structSize < D2RL::Combat::CrushingBlowEventSize || !event->game ||
+	    !event->attackerUnit || !event->targetUnit || event->damage <= 0 || event->life <= event->damage) return;
+	CreditBlow(static_cast<Game*>(event->game), static_cast<Unit*>(event->attackerUnit),
+	           static_cast<Unit*>(event->targetUnit), event->damage, event->life - event->damage);
+}
+
 auto InstallCrushingBlowListener(const D2RL::PluginContext* context) noexcept -> bool {
 	const D2RL::CombatService* combat = nullptr;
 	D2RL::Combat::ListenerHandle handle = D2RL::Combat::InvalidHandle;
 	const D2RL::Combat::CrushingBlowListener listener {.structSize = D2RL::Combat::CrushingBlowListenerSize, .callback = BlowListener};
-	return context->QueryService(&combat) == D2RL::ServiceQueryResult::Success &&
-	       D2RL::HasCombatServiceField(combat, D2RL::CombatServiceRequiredSize) &&
-	       combat->registerCrushingBlowListener(context, &listener, &handle) == D2RL::Combat::Result::Success;
+	const D2RL::Combat::CrushingBlowListener credit {
+		.structSize = D2RL::Combat::CrushingBlowListenerSize, .priority = INT32_MIN, .callback = ObserveBlowCredit};
+	if (context->QueryService(&combat) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasCombatServiceField(combat, D2RL::CombatServiceRequiredSize) ||
+	    combat->registerCrushingBlowListener(context, &listener, &handle) != D2RL::Combat::Result::Success) return false;
+	return combat->registerCrushingBlowListener(context, &credit, &handle) == D2RL::Combat::Result::Success;
 }
 
 auto CrushingBlow(Game* game, Unit* unit, Unit* target, d2r::CrushingBlowArgs* args) noexcept -> int32_t {
@@ -115,6 +176,7 @@ auto CrushingBlow(Game* game, Unit* unit, Unit* target, d2r::CrushingBlowArgs* a
 	if (after < 1 && args->damage != nullptr) {
 		*reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(args->damage) + DamageResult) |= 2;  // killed
 	}
+	CreditBlow(game, unit, target, blow, Stat(target, StatLife));
 	if (blow > 0) {
 		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetOverlay)(target, OverlayCrushingBlow, 0);
 	}
@@ -145,6 +207,31 @@ HitEventFn g_hitEventOriginal = nullptr;
 constexpr uint32_t StatOpenWounds = 135;     // item_openwounds
 constexpr uint32_t StatMapOpenWounds = 460;  // map_mon_openwounds (PD2 407), the same event
 auto OpenWounds(Game* game, Unit* unit, Unit* target, uint32_t stat) noexcept -> void;
+constexpr uint32_t NoMissileProcs = 0x80;
+constexpr int32_t MultipleShotSkill = 12;
+thread_local void* t_filteredMissileDamage = nullptr;
+
+using MissileHitEventsFn = void (*)(Game*, Unit*, Unit*, int32_t, void*) noexcept;
+uint64_t g_missileHitEventsAddress = 0;
+
+auto MultipleShotHitEvents(Game* game, Unit* attacker, Unit* target, int32_t isMissile, void* damage) noexcept -> void {
+	using namespace d2r::rva;
+	auto original = reinterpret_cast<MissileHitEventsFn>(g_missileHitEventsAddress);
+	Unit* missile = SacrificeKillMissile();  // this direct collision path already tracks its current missile
+	if (isMissile == 0 || damage == nullptr || missile == nullptr ||
+	    (At<uint32_t>(damage, 0) & NoMissileProcs) == 0 ||
+	    d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileSkill)(missile) != MultipleShotSkill) {
+		original(game, attacker, target, isMissile, damage);
+		return;
+	}
+	void* const outer = t_filteredMissileDamage;
+	t_filteredMissileDamage = damage;
+	auto& flags = *static_cast<uint32_t*>(damage);
+	flags &= ~NoMissileProcs;  // let the native attacker branch reach HitEvent, which immediately restores the flag
+	original(game, attacker, target, isMissile, damage);
+	flags |= NoMissileProcs;  // misses can skip the attacker branch
+	t_filteredMissileDamage = outer;
+}
 thread_local int32_t t_hiddenEvent = -1;  // the event whose nodes an outer HitEvent on this thread has hidden
 
 // Called in place of D2R's unit-stat event function at HitEvents' two calls that raise events 5 and 6 (relayed by
@@ -184,6 +271,26 @@ auto HitEvent(Game* game, int32_t event, Unit* unit, Unit* target, void* damage)
 	if (count != 0) {
 		t_hiddenEvent = event;
 	}
+	// PD2's event 6 permits only event functions 9, 15, 16 and 19 for the flagged hit.
+	// OW and CB are already handled by this wrapper; native Blind and Slow keep their existing paths.
+	std::vector<d2r::EventNodeRef> disallowed;
+	const bool filtered = event == EventMissileDamage && damage == t_filteredMissileDamage &&
+	                      (At<uint32_t>(damage, 0) & NoMissileProcs) == 0;
+	if (filtered) {
+		*static_cast<uint32_t*>(damage) |= NoMissileProcs;
+		d2r::ForEachEventNode(unit, [&](uint8_t* node) noexcept {
+			if (At<uint16_t>(node, EventNodeEvent) != event) {
+				return true;
+			}
+			const auto stat = At<int32_t>(node, EventNodeStat);
+			if (stat == 113 || stat == 150) {  // item_stupidity (Blind), item_slow
+				return true;
+			}
+			disallowed.push_back(d2r::RefEventNode(node));
+			*reinterpret_cast<uint16_t*>(node + EventNodeEvent) = NoEvent;
+			return true;
+		});
+	}
 	SlowNodes slow;  // PD2's slow skips prime evils (#2004, skill/slow_prime_evil.cpp)
 	SlowPrimeEvilBegin(game, event, unit, target, slow);
 	const int32_t result = g_hitEventOriginal(game, event, unit, target, damage);
@@ -192,6 +299,9 @@ auto HitEvent(Game* game, int32_t event, Unit* unit, Unit* target, void* damage)
 		SpinSplashes(game, event, unit, target, static_cast<const uint8_t*>(damage));
 	}
 	SlowPrimeEvilEnd(slow);
+	for (const auto& node : disallowed) {
+		d2r::RestoreEventNode(unit, node, NoEvent, static_cast<uint16_t>(event));
+	}
 	t_hiddenEvent = outerHidden;
 	for (int i = 0; i < count; ++i) {
 		d2r::RestoreEventNode(unit, hidden[i], NoEvent, static_cast<uint16_t>(event));
@@ -423,7 +533,8 @@ void ForEachStateList(Unit* unit, int32_t state, Fn&& fn) noexcept {
 	}
 }
 
-auto ApplyOwnWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_t* stacks) noexcept -> void*;
+auto ApplyOwnWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_t* stacks, uint32_t* refreshLeft) noexcept
+	-> void*;
 
 // One attacker's open wounds list ended: the state stays while another attacker's list is still on the unit
 void WoundsEnded(uintptr_t dataFlag, Unit* unit, int32_t state, void* list) noexcept {
@@ -443,9 +554,12 @@ void WoundsEnded(uintptr_t dataFlag, Unit* unit, int32_t state, void* list) noex
 }
 
 // PD2's list step (event 15, step 7) on one unit: below 3 stacks the hit adds to the old list's damage and a stack; at 3
-// it only refreshes the time. `damage` is the hit's (the list holds it negative); returns the list, `stacks` the count.
+// it only refreshes the time. `damage` is the hit's (the list holds it negative); returns the list, `stacks` the count,
+// `refreshLeft` the frames a list already at 3 stacks had left (NoRefresh when the hit stacked or made a new list).
 // Only this attacker's list counts: the others are hidden for the call (above).
-auto ApplyWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_t* stacks) noexcept -> void* {
+constexpr uint32_t NoRefresh = UINT32_MAX;
+auto ApplyWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_t* stacks, uint32_t* refreshLeft) noexcept
+	-> void* {
 	using namespace d2r::rva;
 	const int32_t type = At<int32_t>(unit, UnitType);
 	const int32_t id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(unit, __FILE__, __LINE__);
@@ -460,7 +574,7 @@ auto ApplyWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_t* 
 	for (int i = 0; i < hiddenCount; ++i) {
 		*reinterpret_cast<int32_t*>(hidden[i] + ListState) = 0;
 	}
-	void* list = ApplyOwnWounds(game, unit, target, damage, stacks);
+	void* list = ApplyOwnWounds(game, unit, target, damage, stacks, refreshLeft);
 	for (int i = 0; i < hiddenCount; ++i) {
 		*reinterpret_cast<int32_t*>(hidden[i] + ListState) = StateOpenWounds;
 	}
@@ -484,16 +598,21 @@ auto ApplyWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_t* 
 	return list;
 }
 
-auto ApplyOwnWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_t* stacks) noexcept -> void* {
+auto ApplyOwnWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_t* stacks, uint32_t* refreshLeft) noexcept
+	-> void* {
 	using namespace d2r::rva;
 	const uint32_t dataFlag = d2r::DataFlag(game);
 	const auto listStat = d2r::Engine<int32_t (*)(uint32_t, void*, int32_t, int32_t) noexcept>(ListStatValue);
 	const auto setStat = d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat);
 	void* old = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(target, StateOpenWounds);
 	*stacks = 1;
+	*refreshLeft = NoRefresh;
 	if (old != nullptr) {
 		*stacks = listStat(dataFlag, old, StatOpenWoundsStack, 0);
-		if (*stacks < MaxWoundStacks) {
+		if (*stacks >= MaxWoundStacks) {  // PD2 reads the end before the refresh, unsigned (an ended list: huge)
+			*refreshLeft = static_cast<uint32_t>(static_cast<int32_t>(At<float>(static_cast<uint8_t*>(old), ListExpire)) -
+			                                     At<int32_t>(game, GameFrame));
+		} else {
 			++*stacks;
 			damage -= listStat(dataFlag, old, StatHpRegen, 0);  // the older damage, negative
 			setStat(dataFlag, old, StatHpRegen, -damage, 0);
@@ -510,6 +629,16 @@ auto ApplyOwnWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_
 	return list;
 }
 
+// PD2 credits its meter from event 15 itself (0x1034681b: the attacker must be a player, no owner walk). The counter
+// shows damage to monsters only, so a hostile player target credits nothing here either.
+auto CreditWounds(Unit* unit, Unit* target, int32_t damage, uint32_t refreshLeft) noexcept -> void {
+	using namespace d2r::rva;
+	if (At<int32_t>(unit, UnitType) != 0 || At<int32_t>(target, UnitType) != 1) {
+		return;
+	}
+	CreditPlayer(unit, pd2r::dps::OpenWoundsCredit(damage, refreshLeft != NoRefresh, refreshLeft, Stat(target, StatLife)));
+}
+
 // PD2's open wounds on a hit, one roll per event node of the stat (PD2's dispatcher runs each node):
 // - chance: the node's stat on the attacker, % 100 on its seed;
 // - damage per frame (1/256 life): the level table + 5 x deep_wounds. On a player, the level part times 8 / 6 / 4%
@@ -523,7 +652,9 @@ auto ApplyOwnWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_
 // - hpregen on the target's open wounds list (125 frames). Below 3 stacks the hit adds to the list's damage and a
 //   stack; at 3 it only refreshes the time (NewStateList keeps an older list of the same skill and level).
 // - one list per attacker (PD2's 0x102fc880, #3366): each attacker's stacks and timer are its own, and the lists add up.
-// Not ported: no damage to a player inside PD2's PvP maps, cut (not in the merged data) and PD2's damage meter.
+// - PD2's damage meter (#3386): a player attacker's hit credits its own meter once (the DPS Counter companion's
+//   service), PD2's amount (dps_credit_v1.h); a pet's or hireling's open wounds credit nothing, as in PD2.
+// Not ported: no damage to a player inside PD2's PvP maps, cut (not in the merged data).
 auto OpenWounds(Game* game, Unit* unit, Unit* target, uint32_t stat) noexcept -> void {
 	using namespace d2r::rva;
 	const int32_t chance = Stat(unit, stat);
@@ -566,14 +697,17 @@ auto OpenWounds(Game* game, Unit* unit, Unit* target, uint32_t stat) noexcept ->
 		damage = pd2::rathma::Half(damage);
 	}
 	int32_t stacks = 0;
-	ApplyWounds(game, unit, target, damage, &stacks);
+	uint32_t refreshLeft = NoRefresh;
+	ApplyWounds(game, unit, target, damage, &stacks, &refreshLeft);
+	CreditWounds(unit, target, damage, refreshLeft);
 	if (other != nullptr) {
 		const int32_t mode = At<int32_t>(other, UnitMode);
 		const bool otherList = mode != 0 && mode != 12 &&
 			d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(UnitHasState)(other, StateResistAll) == 0;
 		int32_t otherStacks = 0;
+		uint32_t otherLeft = NoRefresh;
 		if (otherList) {
-			ApplyWounds(game, unit, other, damage, &otherStacks);
+			ApplyWounds(game, unit, other, damage, &otherStacks, &otherLeft);  // PD2 credits only the first clone
 		}
 	}
 	++g_wounds;
@@ -587,7 +721,13 @@ void SetWoundsTrace(bool on) noexcept {
 
 // Item rules (item/registry.h): the order numbers keep InstallItemRules' earlier call order.
 static void InstallItemCrushingBlowRoll(const D2RL::PluginContext* context, pd2r::ItemReport& rule) noexcept {
+	itemrules::g_dpsContext = context;
 	const bool blowRoll = PatchHitEvents(context);
+	// Only the direct missile damage path passes this call. Leave the global HitEvents gate intact.
+	const bool multiShot = blowRoll && RedirectCall(context,
+		"f6 43 04 01 74 ?? 41 b9 01 00 00 00 48 89 5c 24 20 4d 8b c7 48 8b d6 49 8b ce e8 ?? ?? ?? ?? 4c 8b cb",
+		26, reinterpret_cast<uint64_t>(&MultipleShotHitEvents), &g_missileHitEventsAddress);
+	rule(multiShot, "multiple shot outer effects", " FAILED (hit event signature or relay)");
 	// Without it the lists end with NewStateList's own callback: the state bit may end before another attacker's list
 	sigscan::Entry* const woundsEnd[] = {&itemrules::WoundsEndDefault};
 	sigscan::Resolve(woundsEnd, std::size(woundsEnd), context->exeBase, nullptr, 0);

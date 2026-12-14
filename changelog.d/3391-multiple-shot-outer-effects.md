@@ -1,0 +1,1 @@
+- Restore Blind, Slow, Open Wounds, and Crushing Blow on outer Multiple Shot arrows (#3391).

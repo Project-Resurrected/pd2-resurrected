@@ -1,1 +1,0 @@
-- Vengeance chain bursts no longer carry over between games or hide new bursts.
