@@ -10,13 +10,13 @@
 // without this part the panel is stock. The controller layouts inherit them hidden too; InventoryLockOnArt marks those
 // and the tab stays off there, as in the legacy view, which has no widgets.
 // shortcut: no controller navigation or legacy view; add them after the mouse design is approved.
-#include "cosmetics_tab.h"
-#include "cosmetics/tab_view.h"
+#include "tab.h"
+#include "tab_view.h"
 
-#include "character_time.h"
-#include "chat_commands.h"
+#include "../character_time.h"
+#include "../chat_commands.h"
 #include "part_registry.h"
-#include "player_persistence.h"
+#include "../player_persistence.h"
 
 #include <D2RLPlugin/overlay.h>
 #include <D2RLPlugin/shared_events.h>

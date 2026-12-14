@@ -94,6 +94,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 
 - `ascendant_assets.py`: verifies the optional Ascendant assets and merges their model registrations.
 - `make_inventory_lock.py`: the inventory padlock buttons from PD2's padlock (#1578).
+- `make_cosmetics_tab_art.py`: the inventory Cosmetics tab prototype art (tabs, option buttons, selection frame, backdrop).
 - `make_legacy_stash.py`: the Legacy stash layout and its DC6 art. No test: run once; its output is committed.
 - `make_map_item_icons.py`: packs the owner-supplied map art into the map item paths (#2810). No test: run once; its output is committed.
 - `map_immunities.py`: writes each map item's immunity tooltip strings from the map monsters (#3122). Test: `test_map_immunities.py`.

@@ -3,7 +3,7 @@
 #include "host_game.h"
 #include "cosmetic_aura.h"
 #include "cosmetics/choices.h"
-#include "cosmetics_tab.h"
+#include "cosmetics/tab.h"
 #include "cosmetics/portal.h"
 #include "log.h"
 #include "socket_rules.h"

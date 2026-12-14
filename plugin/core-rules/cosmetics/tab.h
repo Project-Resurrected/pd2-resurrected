@@ -1,4 +1,4 @@
-// The inventory Cosmetics tab (cosmetics_tab.cpp).
+// The inventory Cosmetics tab (tab.cpp).
 #pragma once
 
 namespace pd2::cosmetics {
