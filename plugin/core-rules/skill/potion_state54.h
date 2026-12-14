@@ -8,6 +8,7 @@ namespace pd2r::potion54 {
 
 constexpr int32_t StateUninterruptable = 54;
 constexpr int32_t StatHitpoints = 6;
+constexpr int32_t ModeBelt = 2;  // native item mode: stored is 0, belt is 2
 constexpr uint64_t CmdUseItem = 0x20, CmdUseBeltItem = 0x26;  // client commands: use an item, use a belt item
 
 // The host's state 54 refusal skips the item-use commands: PD2 turns 1.13c D2Game's jne at +0xcc5ae (the 0x20/0x26
