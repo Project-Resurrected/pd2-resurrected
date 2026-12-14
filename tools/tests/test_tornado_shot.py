@@ -45,7 +45,7 @@ class TornadoShot(unittest.TestCase):
                        for r in json.loads((folder / (name + ".json")).read_bytes())}
             for key in ("str name", "str alt"):
                 self.assertEqual(strings[desc[key]]["enUS"], "Tornado Shot")
-            self.assertIn("eight", strings[desc["str long"]]["enUS"])
+            self.assertIn("five", strings[desc["str long"]]["enUS"])
             self.assertEqual(strings["of Guided Arrows"]["enUS"], "of Tornado Shot")
 
     def test_missiles(self):
@@ -59,7 +59,12 @@ class TornadoShot(unittest.TestCase):
             self.assertEqual(row["Missile"], name)
             self.assertEqual(shot["cltmissile" + "abc"[i]], name)
             self.assertTrue(row["CelFile"])
-            self.assertTrue((dt.DATA / "hd/missiles" / (visual[name] + ".json")).is_file())
+            # Reference the installed game's visuals. No custom effect or copy of the Druid unit.
+            stock = ("magicarrow", "multipleshotarrow", "tornado")[i]
+            self.assertEqual(visual[name], visual[stock])
+            self.assertEqual(visual[name], ("safe_arrow", "arrow", "expansion_tornado")[i])
+            self.assertFalse((dt.DATA / "hd/missiles" / (visual[name] + ".json")).exists())
+            self.assertEqual(row["CelFile"], next(r["CelFile"] for r in rows if r["Missile"] == stock))
             if i < 2:
                 self.assertEqual(shot["srvmissile" + "ab"[i]], name)
                 self.assertEqual((row["Skill"], row["LastCollide"], row["Pierce"]), (shot["skill"], "1", ""))
@@ -70,3 +75,5 @@ class TornadoShot(unittest.TestCase):
                 self.assertEqual((row["CollideKill"], row["NextHit"], row["NextDelay"]), ("1", "1", row["Range"]))
             else:
                 self.assertFalse(row["CollideType"] or row["Skill"] or shot["srvmissilec"])
+                for field in ("Vel", "MaxVel", "SrcDamage", "pSrvHitFunc", "pSrvDmgFunc", "Pierce", "SubMissile1"):
+                    self.assertFalse(row[field], field)

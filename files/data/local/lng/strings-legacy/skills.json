@@ -5510,14 +5510,14 @@
   {
     "id": 4463,
     "Key": "skillld22",
-    "enUS": "pierce enemies and release eight arrows\nat the target point. Each enemy can take\none burst hit. Only the first shot triggers effects",
-    "zhTW": "穿刺敵人，在目標處射出八支箭矢\n每個敵人只能受到一次散射傷害\n只有主箭能觸發效果",
-    "deDE": "Durchschlägt Gegner und setzt am Zielpunkt acht Pfeile frei.\nPro Gegner trifft nur ein Splitterpfeil.\nNur der erste Schuss löst Effekte aus.",
-    "esES": "Perfora enemigos y lanza ocho flechas desde el punto elegido.\nSolo una de ellas puede golpear a cada enemigo.\nSolo el disparo inicial activa efectos.",
-    "frFR": "Transperce les ennemis et libère huit flèches au point visé.\nUne seule peut toucher chaque ennemi.\nSeul le tir initial déclenche des effets.",
-    "itIT": "Perfora i nemici e scaglia otto frecce dal punto mirato.\nSolo una può colpire ogni nemico.\nSolo il tiro iniziale attiva gli effetti.",
-    "koKR": "적을 관통하고 목표 지점에서 화살 8개를 발사합니다.\n적마다 갈라진 화살 하나만 적중합니다.\n최초 화살만 효과를 발동합니다.",
-    "plPL": "Przebija wrogów i uwalnia osiem strzał we wskazanym miejscu.\nKażdego wroga może trafić tylko jedna z nich.\nTylko pierwszy strzał aktywuje efekty."
+    "enUS": "pierce enemies and release five arrows\nat the target point. Each enemy can take\none burst hit. Only the first shot triggers effects",
+    "zhTW": "穿刺敵人，在目標處射出五支箭矢\n每個敵人只能受到一次散射傷害\n只有主箭能觸發效果",
+    "deDE": "Durchschlägt Gegner und setzt am Zielpunkt fünf Pfeile frei.\nPro Gegner trifft nur ein Splitterpfeil.\nNur der erste Schuss löst Effekte aus.",
+    "esES": "Perfora enemigos y lanza cinco flechas desde el punto elegido.\nSolo una de ellas puede golpear a cada enemigo.\nSolo el disparo inicial activa efectos.",
+    "frFR": "Transperce les ennemis et libère cinq flèches au point visé.\nUne seule peut toucher chaque ennemi.\nSeul le tir initial déclenche des effets.",
+    "itIT": "Perfora i nemici e scaglia cinque frecce dal punto mirato.\nSolo una può colpire ogni nemico.\nSolo il tiro iniziale attiva gli effetti.",
+    "koKR": "적을 관통하고 목표 지점에서 화살 5개를 발사합니다.\n적마다 갈라진 화살 하나만 적중합니다.\n최초 화살만 효과를 발동합니다.",
+    "plPL": "Przebija wrogów i uwalnia pięć strzał we wskazanym miejscu.\nKażdego wroga może trafić tylko jedna z nich.\nTylko pierwszy strzał aktywuje efekty."
   },
   {
     "id": 4464,

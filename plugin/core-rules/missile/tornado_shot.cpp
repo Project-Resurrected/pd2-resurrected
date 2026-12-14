@@ -49,7 +49,7 @@ auto Burst(Game* game, Unit* arrow) noexcept -> bool {
 		// Keep every spoke on this cast's NextHit key, even if another shot has already left the bow.
 		p.sourceKey = MissileInt(UnitStateKey, arrow);
 	}
-	for (int i = 0; i < 8; ++i) {
+	for (int i = 0; i < SecondaryCount; ++i) {
 		const Point dir = Spoke(Heading(aim), i);
 		p.targetX = dir.x;
 		p.targetY = dir.y;
