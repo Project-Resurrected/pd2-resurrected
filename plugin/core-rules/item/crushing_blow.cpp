@@ -337,6 +337,8 @@ constexpr int32_t MaxWoundStacks = 3;
 constexpr int32_t PlayerWoundPercent[] = {8, 6, 4};  // on a player, by difficulty (doubles 0x1044fbc0 / b8 / a8)
 
 std::atomic<uint32_t> g_wounds {0};
+// `core-rules wounds trace on`: one log line per open wounds hit and list end (a test aid, off by default, #3366)
+std::atomic<bool> g_woundsTrace {false};
 constexpr int32_t StateResistAll = 8;
 
 // PD2's 0x1037c4c0 with 100: value * percent / 100 in doubles, truncated, saturated at INT32_MAX
@@ -390,7 +392,7 @@ auto OwnedByPlayer(Game* game, Unit* unit) noexcept -> bool {
 // +0x8 / +0xc), so the other attackers' lists are hidden from that search for the one call (their state field set to 0,
 // as curses.cpp hides curse flags), and NewStateList then sees only this attacker's list. Each list keeps its own
 // expiry event (type 12 at its frame).
-constexpr int ListOwnerType = 0x8, ListOwnerId = 0xc, ListState = 0x20;
+constexpr int ListOwnerType = 0x8, ListOwnerId = 0xc, ListState = 0x20, ListExpire = 0x24;  // expire: float frame
 constexpr int ListOwnerSecond = 0x98;  // UnitStateList's second chain (D2R 0x2f5940 walks +0x90, then +0x98)
 constexpr int MaxWoundLists = 64;      // a bound on the walk, far above any real attacker count
 
@@ -428,6 +430,11 @@ void WoundsEnded(void* list, Unit* unit, int32_t state) noexcept {
 		other = l != list;
 		return !other;
 	});
+	if (g_woundsTrace.load(std::memory_order_relaxed)) {
+		plog::Info("wounds trace: list of unit type %d id %d ended on unit id %d, state %s",
+		           At<int32_t>(static_cast<uint8_t*>(list), ListOwnerType), At<int32_t>(static_cast<uint8_t*>(list), ListOwnerId),
+		           d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::rva::UnitId)(unit, __FILE__, __LINE__), other ? "kept (another attacker's list runs)" : "ended");
+	}
 	if (!other) {
 		d2r::Engine<void (*)(void*, Unit*, int32_t) noexcept>(WoundsEndDefault)(list, unit, state);
 	}
@@ -454,6 +461,23 @@ auto ApplyWounds(Game* game, Unit* unit, Unit* target, int32_t damage, int32_t* 
 	void* list = ApplyOwnWounds(game, unit, target, damage, stacks);
 	for (int i = 0; i < hiddenCount; ++i) {
 		*reinterpret_cast<int32_t*>(hidden[i] + ListState) = StateOpenWounds;
+	}
+	if (g_woundsTrace.load(std::memory_order_relaxed)) {
+		const uint32_t dataFlag = d2r::DataFlag(game);
+		const auto listStat = d2r::Engine<int32_t (*)(uint32_t, void*, int32_t, int32_t) noexcept>(ListStatValue);
+		int32_t lists = 0, total = 0;
+		ForEachStateList(target, StateOpenWounds, [&](uint8_t* l) {
+			++lists;
+			total -= listStat(dataFlag, l, StatHpRegen, 0);
+			return true;
+		});
+		const int32_t targetId =
+			d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(target, __FILE__, __LINE__);
+		plog::Info("wounds trace: frame %d, unit type %d id %d on unit id %d: stack %d, own %d/256 per frame, ends frame %d; "
+		           "target: %d lists, %d/256 per frame",
+		           At<int32_t>(game, GameFrame), type, id, targetId, *stacks,
+		           list != nullptr ? -listStat(dataFlag, list, StatHpRegen, 0) : 0,
+		           list != nullptr ? static_cast<int32_t>(At<float>(static_cast<uint8_t*>(list), ListExpire)) : 0, lists, total);
 	}
 	return list;
 }
@@ -554,6 +578,10 @@ auto OpenWounds(Game* game, Unit* unit, Unit* target, uint32_t stat) noexcept ->
 }
 
 }  // namespace itemrules
+
+void SetWoundsTrace(bool on) noexcept {
+	itemrules::g_woundsTrace.store(on, std::memory_order_relaxed);
+}
 
 // Item rules (item/registry.h): the order numbers keep InstallItemRules' earlier call order.
 static void InstallItemCrushingBlowRoll(const D2RL::PluginContext* context, pd2r::ItemReport& rule) noexcept {

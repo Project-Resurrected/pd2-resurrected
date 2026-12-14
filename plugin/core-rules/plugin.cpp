@@ -8,6 +8,7 @@
 #include <D2RLPlugin/api.h>
 #include <D2RLPlugin/lifecycle.h>
 
+#include "item_rules.h"
 #include "part_registry.h"
 #include "chat_commands.h"
 #include "crash_guard.h"
@@ -133,6 +134,16 @@ auto StatusCommand(D2R::Game::Client* client, const D2RL::ConsoleCommandContext*
 		command->plugin->WriteConsoleMessage(answer);
 		return queued ? D2RL::ConsoleCommandResult::Handled : D2RL::ConsoleCommandResult::Failed;
 	}
+	if (std::strncmp(args, "wounds trace ", 13) == 0) {
+		const bool on = std::strcmp(args + 13, "on") == 0;
+		if (!on && std::strcmp(args + 13, "off") != 0) {
+			command->plugin->WriteConsoleMessage("core-rules wounds: usage `core-rules wounds trace on|off`");
+			return D2RL::ConsoleCommandResult::Failed;
+		}
+		SetWoundsTrace(on);
+		command->plugin->WriteConsoleMessage(on ? "core-rules: wounds trace on" : "core-rules: wounds trace off");
+		return D2RL::ConsoleCommandResult::Handled;
+	}
 	if (std::strncmp(args, "installs", 8) == 0 && (args[8] == '\0' || args[8] == ' ')) {
 		const char* rest = args + 8;
 		while (*rest == ' ') {
@@ -199,7 +210,7 @@ D2RL_PLUGIN_EXPORT auto D2RLoaderLoadPlugin(const D2RL::PluginContext* context) 
 	g_imageKnown = image_gate::Bind(context->exeBase);
 	InstallParts(context);
 	return context->RegisterConsoleCommand(PluginName, StatusCommand,
-	                                       "PD2 Resurrected Core Rules: every part and its counters; `installs [failed]` lists each skills install; `armageddon` (dev) turns a Phase Blade into the Armageddon Blade.");
+	                                       "PD2 Resurrected Core Rules: every part and its counters; `installs [failed]` lists each skills install; `armageddon` (dev) turns a Phase Blade into the Armageddon Blade; `wounds trace on|off` (dev) logs open wounds hits.");
 }
 
 D2RL_PLUGIN_EXPORT void D2RLoaderUnloadPlugin() noexcept {

@@ -20,6 +20,9 @@ struct Unit;
 // counts (the masteries' passive stats sit on their passiveitype's layer); layer 0 is not counted.
 auto HandStatSum(d2r::Unit* unit, uint32_t stat) noexcept -> int32_t;
 
+// `core-rules wounds trace on|off` (#3366 test aid): logs each open wounds hit and list end.
+void SetWoundsTrace(bool on) noexcept;
+
 namespace sigscan {
 struct Entry;
 }
