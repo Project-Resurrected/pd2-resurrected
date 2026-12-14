@@ -1,0 +1,54 @@
+"""The Amazon save byte, references and combat contract for Tornado Shot (#3429)."""
+import json
+import unittest
+
+import data_tables as dt
+
+
+class TornadoShot(unittest.TestCase):
+    def test_slot_and_references(self):
+        skills = {r["skill"]: r for r in dt.committed_rows("skills")}
+        shot = skills["Guided Arrow"]  # permanent table key
+        self.assertEqual([s["skill"] for s in skills.values() if s["*Id"] == "22"], ["Guided Arrow"])
+        self.assertEqual((shot["charclass"], shot["reqlevel"], shot["reqskill1"]), ("ama", "18", "Multiple Shot"))
+        self.assertEqual(skills["Strafe"]["reqskill1"], shot["skill"])
+        for name in ("Magic Arrow", "Merc Magic Arrow"):
+            self.assertIn("skill('Guided Arrow'.blvl)", skills[name]["EDmgSymPerCalc"])
+        charges = [r for r in dt.committed_rows("magicsuffix") if r["Name"] == "of Guided Arrows"]
+        self.assertEqual([(r["mod1code"], r["mod1param"]) for r in charges], [("charged", "22")] * 2)
+        desc, = [d for d in dt.committed_rows("skilldesc") if d["skilldesc"] == shot["skilldesc"]]
+        self.assertEqual([desc[k] for k in ("SkillPage", "SkillRow", "SkillColumn", "IconCel")], ["1", "4", "2", "32"])
+        self.assertEqual((desc["desccalca3"], desc["dsc3textb2"], desc["dsc3calca2"]), ("clc1", "skillname6", "par8"))
+        self.assertEqual((shot["SrcDam"], desc["desccalca2"]), ("96", "75"))
+        self.assertEqual(shot["calc1"], "ln34 + skill('Magic Arrow'.blvl) * par8")
+        for bank in ("strings", "strings-legacy"):
+            folder = dt.DATA / "local/lng" / bank
+            strings = {r["Key"]: r for name in ("skills", "item-nameaffixes")
+                       for r in json.loads((folder / (name + ".json")).read_bytes())}
+            for key in ("str name", "str alt"):
+                self.assertEqual(strings[desc[key]]["enUS"], "Tornado Shot")
+            self.assertIn("eight", strings[desc["str long"]]["enUS"])
+            self.assertEqual(strings["of Guided Arrows"]["enUS"], "of Tornado Shot")
+
+    def test_missiles(self):
+        rows = dt.committed_rows("missiles")
+        shot, = [s for s in dt.committed_rows("skills") if s["*Id"] == "22"]
+        self.assertEqual((shot["srvdofunc"], shot["cltdofunc"]), ("190", "129"))
+        visual = json.loads((dt.DATA / "hd/missiles/missiles.json").read_bytes())
+        for i, name in enumerate(("tornadoshot", "tornadoshotshard", "tornadoshotburst")):
+            row, = [r for r in rows if r["*ID"] == str(1128 + i)]
+            self.assertEqual([r["*ID"] for r in rows if r["Missile"].lower() == name], [row["*ID"]])
+            self.assertEqual(row["Missile"], name)
+            self.assertEqual(shot["cltmissile" + "abc"[i]], name)
+            self.assertTrue(row["CelFile"])
+            self.assertTrue((dt.DATA / "hd/missiles" / (visual[name] + ".json")).is_file())
+            if i < 2:
+                self.assertEqual(shot["srvmissile" + "ab"[i]], name)
+                self.assertEqual((row["Skill"], row["LastCollide"], row["Pierce"]), (shot["skill"], "1", ""))
+            if i == 0:
+                self.assertEqual((row["CollideKill"], row["NextHit"], row["pSrvDoFunc"], row["pCltDoFunc"]),
+                                 ("", "", "48", "81"))
+            elif i == 1:
+                self.assertEqual((row["CollideKill"], row["NextHit"], row["NextDelay"]), ("1", "1", row["Range"]))
+            else:
+                self.assertFalse(row["CollideType"] or row["Skill"] or shot["srvmissilec"])

@@ -167,7 +167,7 @@ class ApplyTests(unittest.TestCase):
                 self.assertLess(cel + 1, count)
                 pair = [images.crop(strip, k * (size + 2), 0, size, size) for k in (cel, cel + 1)]
                 self.assertNotEqual(*pair)
-        self.assertEqual(len(occupied), 40)
+        self.assertEqual(len(occupied), 42)
 
     def test_force_move_has_its_own_pressed_pair(self):
         root = Path(__file__).resolve().parents[2]
