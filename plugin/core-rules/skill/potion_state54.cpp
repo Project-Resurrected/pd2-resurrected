@@ -189,7 +189,7 @@ auto RedirectDrawTint(const D2RL::PluginContext* context) noexcept -> bool {
 auto InstallPotionState54(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> bool {
 	const bool host = HookHostGate(context);
 	const bool belt = RedirectBeltUse(context);
-	const bool tint = RedirectDrawTint(context);
+	const bool tint = belt && RedirectDrawTint(context);  // the draws show the belt use's test: never without it
 	plog::Info("potion-state54: host use commands %s, client belt use %s, belt and equipment tint %s", host ? "on" : "FAILED",
 	           belt ? "on" : "FAILED", tint ? "on" : "FAILED");
 	const size_t used = std::strlen(report);
