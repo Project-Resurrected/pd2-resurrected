@@ -58,6 +58,21 @@ constexpr const char* RavenSummonCall = "45 8b 86 14 01 00 00 44 89 64 24 20 e8 
 
 constexpr uint32_t RavenSummonCallAt = 0x1b, RavenSummonFromEntry = 0x14f;
 
+// srvdo 114's last call (0x5772b6): 0x33efb0 (pet, skill, level, 0, file, line) gives the summon its monstats Skill1
+// (row +0x1c4, from 0x976e0) at the cast level. Infernal Descent's wildimp has no Skill1 (-1: its Imp AI casts Skill1),
+// which trips D2R's nSkill >= 0 check in the skill lookup (#3360). The redirect skips a negative id only.
+constexpr const char* RavenSkill1Call = "0f b6 8e 06 01 00 00 41 8b d5 e8 ?? ?? ?? ?? 48 85 c0 74 23 "
+                                        "0f bf 90 c4 01 00 00 "
+                                        "45 33 c9 48 8b 4d c8 45 8b c4 c7 44 24 28 57 00 00 00 4c 89 7c 24 20 e8";
+constexpr uint32_t RavenSkill1CallAt = 0x32, RavenSkill1FromEntry = 0x314;
+using AddSkillFn = void* (*)(Unit*, int32_t, int32_t, int32_t, const char*, int32_t) noexcept;
+AddSkillFn g_addSkill1 = nullptr;
+
+auto AddSkill1(Unit* pet, int32_t skillId, int32_t level, int32_t flags, const char* file, int32_t line) noexcept
+    -> void* {
+	return skillId < 0 ? nullptr : g_addSkill1(pet, skillId, level, flags, file, line);  // srvdo 114 drops the result
+}
+
 SrvDoFn g_srvDoRaven = nullptr;
 
 d2r::SummonPetFn g_ravenSummon = nullptr;
@@ -164,6 +179,13 @@ auto PatchRavenCount(const D2RL::PluginContext* context) noexcept -> bool {
 	}
 	const uint64_t d2rDo = context->exeBase + entry;
 	g_srvDoRaven = reinterpret_cast<SrvDoFn>(d2rDo);
+	uint64_t skill1 = 0;
+	const bool blankSkill1 =
+	    sigscan::ScanUnique(context->exeBase, RavenSkill1Call, 0, &skill1) == 1 &&
+	    skill1 == entry + RavenSkill1FromEntry &&
+	    RedirectCall(context, RavenSkill1Call, RavenSkill1CallAt, reinterpret_cast<uint64_t>(&AddSkill1),
+	                 reinterpret_cast<uint64_t*>(&g_addSkill1));
+	plog::Info("raven: blank Skill1 skip %s", blankSkill1 ? "on" : "FAILED (srvdo 114 Skill1 call signature)");
 	return RedirectCall(context, RavenSummonCall, RavenSummonCallAt, reinterpret_cast<uint64_t>(&RavenSummon),
 	                    reinterpret_cast<uint64_t*>(&g_ravenSummon)) &&
 	       SwapSlot(context, d2r::sig::SrvDoTable.rva + static_cast<uint64_t>(SrvDoRavenSlot) * 8, d2rDo,

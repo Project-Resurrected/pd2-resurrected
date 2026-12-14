@@ -13,12 +13,41 @@ A Demon Warlock skill for a more active Demon build (#3360).
 - The Warlock now has 31 class skills. The extended save format holds them (ADR 0003): a 30-skill Warlock save loaded
   and saved on this build. Id 683 is over 511, so an item oskill or charges of it would need an id under 512
   (#2852); class and tab bonuses are fine.
-- It casts like Meteor (srvdo/cltdo 28) with the missile `infernalmeteorcenter`. The impact is a quarter of the
-  skill's fire damage. `localdelay` 13 (0.5 s). `srvmissileb`/`c` are blank (stock Meteor's are extra centres). The
+- It casts like Meteor (srvdo/cltdo 28) with the missile `infernalmeteorcenter`. The impact deals the skill's fire
+  damage (D); each imp bolt deals 4 x D. `localdelay` 13 (0.5 s). `srvmissileb`/`c` are blank (stock Meteor's are extra centres). The
   HD effect is `infernal_meteor_target`, a copy of `meteor_target_indicator` with `hardKillOnDestroy`, so its burst
   plays at the impact, not 2.4 s later. Stock Meteor is unchanged.
 - Tooltip: imps per meteor (`calc3`), shots per imp (`Param5`), imp duration (`calc4` / 25), maximum imps (9), imp
-  and impact fire damage, cooldown and mana.
+  and impact fire damage, cooldown and mana, and the three synergy lines (`dsc3`, D2R's 40 + 76 synergy format).
+
+## Synergies
+
+Hard points only (`blvl`); +skills move neither the shown nor the dealt numbers.
+
+| Synergy | Per hard point | Boosts | Where |
+|---|---|---|---|
+| Summon Tainted | +5% (`Param8`) | impact and imp fireballs | `EDmgSymPerCalc` |
+| Blood Boil | +10% (`Param9`) | impact only | `EDmgSymPerCalc`, divided back out of the imps |
+| Demonic Mastery | +5% (`Param7`) | imp fireballs only | the imps' `aurastatcalc1-2` |
+
+The impact takes `EDmgSymPerCalc` (Tainted + Blood Boil) through the meteor centre's `Skill` column. The imps' fire
+damage is `edmn*((100+T*par8+DM*par7)*4)/(100+T*par8+BB*par9)` (and `edmx`): `edmn` already holds Tainted and Blood
+Boil, so the division takes Blood Boil out and Demonic Mastery comes in. The tooltip's imp line uses the same
+expression on `enma`/`exma`. Demonic Mastery stays off the impact: its generic bonus already reaches player-cast fire
+through Summon Tainted's fire mastery.
+
+Single-target numbers at character level 99 (one cast = 1 impact + 9 bolts: 3 imps x 3 shots; each bolt pierces):
+
+| Case | Impact | Bolt | One cast |
+|---|---|---|---|
+| Unlock (skill 1, no synergies) | 3-5 | 12-20 | about 150 |
+| Skill 20, Tainted 10, Blood Boil 5, Mastery 10 | 106-140 | 424-560 | about 4,550 |
+| Skill 20, all three 20 | 212-280 | 636-840 | about 6,900 |
+
+For comparison at skill 20 with maxed synergies, per hit: Sorceress Meteor 948-1145 (+ burn), Flame Wave 1631-1848,
+Blood Boil 970-1290, Apocalypse 4425-4875. Each bolt hits below those; Infernal Descent's damage is the volume (9
+piercing bolts a cast, up to 9 imps), and the impact stays about 4% of a cast. Maxed synergies triple the imps
+(Meteor x4.6, Flame Wave x7, Apocalypse x5), and the impact x4.
 
 ## The imps
 
@@ -64,8 +93,11 @@ A Demon Warlock skill for a more active Demon build (#3360).
   0x40). A held cast is 3 frames past its next cast start when the meteor lands, so that flag made the engine skip the
   next cast's srvdo: every other held cast gave nothing. `SummonRavensAt` now keeps the caster's flag as it was. In
   game, held for 9 s: 13 casts, 13 meteors, 3 imps each.
-- Landings trip D2R's `nSkill >= 0` assertion (D2RLoader logs it once per session): srvdo 114 gives the summon its
-  monstats `Skill1`, which `wildimp` leaves blank on purpose (the Imp AI casts `Skill1` as its teleport). Harmless:
-  the lookup returns null.
-- Multiplayer: the tracker is per game, but no TCP/IP game was run.
+- Blank Skill1: srvdo 114 ends with `0x33efb0 (pet, Skill1, level, 0, file, 0x57)`, Skill1 read from the summon's
+  monstats row (+0x1c4, `0x976e0`). `wildimp` has none (-1; the Imp AI casts `Skill1` at `aip3`'s chance, so it stays
+  blank), which tripped D2R's `nSkill >= 0` check on every landing. `skill/raven.cpp` redirects that one call (found
+  by signature, checked at srvdo 114 + 0x314) and skips a negative id; any other id passes through, so Raven is
+  unchanged (A/B in game: same ravens and hits with the redirect off).
+- Multiplayer: checked in a TCP/IP game (host and a joining client on one PC): both players' casts make imps that
+  fire and end, seen on both screens; no assertion or desync in either log.
 - Placeholder art: Meteor visuals; the Legacy imp keeps the stock Act 5 look.

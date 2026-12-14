@@ -45,6 +45,20 @@ class InfernalDescentIds(unittest.TestCase):
         skills = {r["skill"]: r["pettype"] for r in d.rows("skills")}
         self.assertEqual(skills["Infernal Descent"], "demonimp")
 
+    def test_synergies(self):
+        """Tainted: impact and imps; Blood Boil: impact only; Demonic Mastery: imps only (hard points)."""
+        skill = next(r for r in d.rows("skills") if r["skill"] == "Infernal Descent")
+        tainted, boil, mastery = (f"skill('{n}'.blvl)" for n in ("Summon Tainted", "Blood Boil", "Demonic Mastery"))
+        self.assertEqual(skill["EDmgSymPerCalc"], f"{tainted}*par8+{boil}*par9")
+        imps = f"((100+{tainted}*par8+{mastery}*par7)*4)/(100+{tainted}*par8+{boil}*par9)"
+        self.assertEqual((skill["aurastatcalc1"], skill["aurastatcalc2"]), (f"edmn*{imps}", f"edmx*{imps}"))
+        desc = next(r for r in d.rows("skilldesc") if r["skilldesc"] == "infernal descent")
+        self.assertEqual((desc["desccalca4"], desc["desccalcb4"]), (f"enma*{imps}", f"exma*{imps}"))
+        lines = [(desc[f"dsc3texta{i}"], desc[f"dsc3textb{i}"], desc[f"dsc3calca{i}"]) for i in (2, 3, 4)]
+        self.assertEqual(lines, [("StrInfernalSynBoth", "SummonTaintedName", "par8"),
+                                 ("StrInfernalSynImpact", "BloodBoilName", "par9"),
+                                 ("StrInfernalSynImps", "DemonicMasteryName", "par7")])
+
 
 if __name__ == "__main__":
     unittest.main()
