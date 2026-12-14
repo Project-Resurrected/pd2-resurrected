@@ -17,7 +17,9 @@ STOCK = "data/hd/vfx/particles/missiles/safe_arrow/safe_arrow.particles"
 STOCK_SHA = "730ff0479ce95397ed0022f64c56fa28c30d5191c08112cebfaf8ab124734a30"
 IVORY = (1.0, 0.80, 0.42)
 CELADON = (0.40, 0.76, 0.56)
-POINTS = 28  # ribbon points (stock: 10, too few for a smooth curve)
+# The native ribbon worker faults at 28 and 40 points on 1.4.0-beta even though the offline VM
+# accepts those counts. Keep the live-tested batch size, and contour the funnel inside it.
+POINTS = 16
 
 # layer name -> stream ids: U coordinate, local position, world position, colour, enabled, fade, brightness
 # (MainGlow's brightness is a layer constant, so it has none to write)
