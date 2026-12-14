@@ -65,8 +65,13 @@ auto Burst(Game* game, Unit* arrow) noexcept -> bool {
 		p.targetY = dir.y;
 		if (game) {
 			d2r::api.createMissile(game, &p);
-		} else {
-			d2r::api.clientCreateMissile(&p, 0);
+		} else if (auto* shard = d2r::api.clientCreateMissile(&p, 0)) {
+			// Native LastCollide starts with the visual owner. Keep the vortex for HD
+			// interpolation but skip the archer on the way back, as the server does.
+			if (auto* data = At<uint8_t*>(shard, UnitData)) {
+				*reinterpret_cast<int32_t*>(data + MdLastHitType) = At<int32_t>(owner, UnitType);
+				*reinterpret_cast<uint32_t*>(data + MdLastHitId) = At<uint32_t>(owner, UnitIdField);
+			}
 		}
 	}
 	return true;
