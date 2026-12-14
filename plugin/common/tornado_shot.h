@@ -37,14 +37,15 @@ constexpr auto Spoke(Point h, int i) noexcept -> Point {
 	// cos and sin of 0, 72, 144, 216 and 288 degrees. No runtime trigonometry.
 	constexpr double cosine[] = {1, 0.309016994, -0.809016994, -0.809016994, 0.309016994};
 	constexpr double sine[] = {0, 0.951056516, 0.587785252, -0.587785252, -0.951056516};
-	const auto offset = [](double v) { return static_cast<int>(8 * v + (v < 0 ? -0.5 : 0.5)); };
+	// Keep the native path target nearby. A 256-subtile offset failed to spawn the arrows.
+	const auto offset = [](double v) { return static_cast<int>(v + (v < 0 ? -0.5 : 0.5)); };
 	return {offset(-h.x * cosine[i] + h.y * sine[i]), offset(-h.x * sine[i] - h.y * cosine[i])};
 }
 
 static_assert(Reached(Pack({256, 510}, {32, -16}), {257, 510}));
 static_assert(!Reached(Pack({256, 510}, {32, -16}), {255, 511}));
 static_assert(SecondaryCount == 5);
-static_assert(Spoke({30, 12}, 0).x == -240 && Spoke({30, 12}, 0).y == -96);
+static_assert(Spoke({30, 12}, 0).x == -30 && Spoke({30, 12}, 0).y == -12);
 static_assert([] {
 	// Check the closing gap too. Adjacent unit vectors have cos(72 degrees) as their dot product.
 	for (int i = 0; i < SecondaryCount; ++i) {
@@ -52,7 +53,7 @@ static_assert([] {
 		const auto b = Spoke({32, 0}, (i + 1) % SecondaryCount);
 		const int dot = a.x * b.x + a.y * b.y;
 		const int cross = a.x * b.y - a.y * b.x;
-		if (dot < 20000 || dot > 20500 || cross < 62000 || cross > 62700) {
+		if (dot < 295 || dot > 340 || cross < 940 || cross > 1005) {
 			return false;
 		}
 	}

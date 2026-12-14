@@ -32,10 +32,14 @@ auto Burst(Game* game, Unit* arrow) noexcept -> bool {
 	p.skill = id;
 	p.skillLevel = MissileInt(MissileLevel, arrow);
 	if (!game) {
-		// One short stationary flash. No server unit, collision, hit or proc.
+		// Anchor the client arrows to the stationary vortex. HD interpolates Magic Arrow
+		// from its owner, which would draw all five leaving the bow a second time.
+		// The server always keeps the Amazon as owner for damage and hit checks.
 		p.missile = At<int16_t>(skill, col + 4);
 		if (d2r::ValidMissile(bank, p.missile)) {
-			d2r::api.clientCreateMissile(&p, 0);
+			if (auto* vortex = d2r::api.clientCreateMissile(&p, 0)) {
+				p.owner = vortex;
+			}
 		}
 	}
 	p.missile = At<int16_t>(skill, col + 2);
