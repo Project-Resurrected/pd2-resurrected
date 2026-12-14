@@ -140,7 +140,7 @@ D2R's event 16 (`0x583150`) rolls and calls `0x581bd0 (game, unit, target, {dama
 entry is `jmp [0x3e2a448]`. core-rules writes `CrushingBlow` into that qword: PD2's blow for every caller (D2R's
 event and [W19](https://github.com/synpoox/pd2-resurrected/issues/94)'s Smite roll), with Smite's calc4 (D2R's `CurrentSkill`, `UnitSkillLevel` with bonus 0) and
 the per-hand sums ([#321](https://github.com/synpoox/pd2-resurrected/issues/321)), and the boss sets' divisor 30 on
-the map bosses.
+the map bosses. PD2's meter credit (`0x10346d59`-`0x10346dc3`: min(life after the blow, blow) / 256 to the owner-walked player) goes to the DPS Counter companion (#3386); the Combat service's crushing blow listener path is not credited (how the loader applies its damage is not traced).
 
 ## Open and deep wounds
 
@@ -178,7 +178,7 @@ the same stat and value fields; D2R's own event 15 passes `hpregen` there). A sp
 the outer dispatch, where the nodes are hidden: those hits find the outer call's hidden nodes (a thread-local event) and
 roll too, as in PD2. One list per attacker, as PD2 (#3366): the other attackers' lists are hidden from `NewStateList`
 for the call, and a list's end keeps the state while another attacker's list runs. Not ported: the PD2-only levels, Rathma's clone split (core-maps'
-`rathma_life.cpp` owns the pair) and the damage meter.
+`rathma_life.cpp` owns the pair). The damage meter credit is ported (#3386): a player attacker's hit credits PD2's amount once, through the DPS Counter companion's `dps-counter.credit.v1` service.
 
 ## Game check
 
