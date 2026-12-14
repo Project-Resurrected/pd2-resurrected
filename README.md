@@ -47,6 +47,10 @@
 | --- | --- |
 | ![Combat amid the ice cliffs of Ancestral Trial.](https://github.com/user-attachments/assets/0f9458bf-f2b3-41e5-86ad-a550782ed49e) | ![Two players face Lucion as he casts in the arena.](https://github.com/user-attachments/assets/17363a1a-94e4-4ceb-b1ba-939a486fd305) |
 
+| Sacrifice Altar | Rolled Shadows of Westmarch map |
+| --- | --- |
+| [![A corrupted amulet sits in the Sacrifice Altar’s amulet slot.](https://github.com/user-attachments/assets/b4a008e0-9701-4bd3-811e-837d2b06ae17)](https://github.com/user-attachments/assets/b4a008e0-9701-4bd3-811e-837d2b06ae17) | [![A rare Shadows of Westmarch map showing its tier, immunities, and rolled modifiers.](https://github.com/user-attachments/assets/2c978305-524a-4616-bb33-92e873f8262f)](https://github.com/user-attachments/assets/2c978305-524a-4616-bb33-92e873f8262f) |
+
 ## Install
 
 1. Install [D2RLoader 1.4.0-beta](https://d2rloader.net/download.html). PD2R currently requires that exact version.
@@ -65,7 +69,7 @@
 
 ## Roadmap
 
-![2026–2027 roadmap. Core Gameplay, Play with Friends (TCP/IP co-op), Core Endgame and HD Remastered PD2 Maps are marked done in 2026. Warlock Rework and Core Improvements are also listed under 2026. The 2027 roadmap includes TCP/IP Co-op Improvements, Hosted Multiplayer exploration, Guilds and Leagues.](docs/roadmap-art/development-roadmap-guilds.png)
+![2026–2027 development roadmap. The first four milestones are Core Gameplay, Core Endgame, HD Remastered PD2 Maps, and Play with Friends.](docs/roadmap-art/development-roadmap-guilds.png)
 
 [Technical roadmap](docs/roadmap.md)
 
