@@ -35,17 +35,18 @@ TABLE = DATA / "global/excel/d2rloader/core-rules/cosmetics.txt"
 INVENTORY = DATA / "hd/global/ui/panel/pd2r/inventory_background.sprite"
 CHRONICLE = "data:data/hd/global/ui/panel/chronicle/chronicle_rewardsmenu_bg.sprite"
 SCROLLBAR = "data:data/hd/global/ui/panel/chronicle/rewards_scrollbar.sprite"
-TRACK = 465  # CosmeticsPickerTrack height in the inventory layouts
+TRACK = 672  # CosmeticsPickerTrack height in the inventory layouts
 PANEL = "hd/global/ui/panel/pd2r"
 CACHE = ROOT / "out/cosmetics-render"
 GOLD = np.array([226, 182, 104], float)
 BRONZE = np.array([120, 92, 60], float)
 TAB = (300, 60)  # within $InGamePanelTitleRect (972 x 71)
 BACKDROP = (980, 784)  # the backpack grid's area
-PREVIEW = (290, 410)  # the opening of a stock Chronicle reward slot (Slot_Reward, 300 x 425)
+PREVIEW = (232, 328)  # the shape of a stock Chronicle reward animation (290 x 410), at 0.8: above its largest use
+FRAMES, BLEND, FPS = 48, 12, 30  # a 1.6 s loop at the stock reward animations' 30 fps
 CORNER = 72  # the Chronicle panel's border and corner ornament, in its own pixels
 STONES = [(322, 165, 462, 745), (700, 470, 842, 745)]  # bare stone beside the inventory's torso slot
-RENDER = (420, 590)
+RENDER = (700, 800)  # wide enough that every effect fades out inside it (checked per render)
 
 
 def sprite(data: bytes) -> np.ndarray:
@@ -141,45 +142,65 @@ def backdrop(panel: np.ndarray, stone: np.ndarray) -> np.ndarray:
     return out
 
 
-def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE) -> np.ndarray:
-    """The row's effect alone on black at the game camera, from AssetKit's effect renderer (cached by its inputs)."""
-    args = [row["Effect"], "--ground", "depth", "--bg", "#000000", "--t", "2.0", "--size", "x".join(map(str, RENDER)),
-            "--scale", "1.5", "--root", f"mod={DATA}", "--root", f"casc={game}"]
+def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE) -> list[np.ndarray]:
+    """FRAMES + BLEND frames of the row's effect alone on black at the game camera, 1/FPS apart, from AssetKit's effect
+    renderer (cached by its inputs). No ground, so nothing cuts the effect's lower half, and a field wide enough
+    that the effect stays inside it."""
+    args = [row["Effect"], "--ground", "none", "--bg", "#000000", "--t", "2.0", "--frames", str(FRAMES + BLEND),
+            "--dt", f"{1 / FPS:.6f}", "--size", "x".join(map(str, RENDER)), "--scale", "1.5",
+            "--root", f"mod={DATA}", "--root", f"casc={game}"]
     if row.get("Unit"):
         args += ["--unit", row["Unit"]]
     if row.get("Attr"):
         args += ["--attr", row["Attr"]]
     local = DATA / row["Effect"].removeprefix("data/")
     key = hashlib.sha1("\0".join([*args, str(game)]).encode() + (local.read_bytes() if local.is_file() else b"")).hexdigest()[:16]
-    png = cache / f"{row['Preview']}-{key}.png"
-    if not png.is_file():
-        out = cache / key
+    out = cache / f"{row['Preview']}-{key}"
+    if not (out / "done").is_file():
         subprocess.run([sys.executable, "-m", "assetkit.view", "fx", *args, "--out", str(out)], cwd=toolkit,
                        check=True, stdout=subprocess.DEVNULL)
-        (next(out.glob("*.png"))).replace(png)
-    return np.asarray(Image.open(png).convert("RGB"), float)
+        (out / "done").touch()
+    frames = []
+    for png in sorted(out.glob("*_t*.png")):
+        rgba = np.asarray(Image.open(png).convert("RGBA"), float)
+        frames.append(rgba[..., :3] * rgba[..., 3:] / 255)  # over black
+    if len(frames) != FRAMES + BLEND:
+        raise ValueError(f"{row['Preview']}: {len(frames)} frames rendered, expected {FRAMES + BLEND}")
+    for f in frames:
+        if f[[0, -1]].max() > 1 or f[:, [0, -1]].max() > 1:
+            raise ValueError(f"{row['Preview']}: the effect reaches the edge of its {RENDER} render; widen RENDER")
+    return frames
 
 
-def frame_effect(effect: np.ndarray, fill: float = 0.8) -> np.ndarray:
-    """Centre the lit part of a render in a Chronicle-sized preview at fill of its height, on a dark vignette. A wide
-    effect is cut at the sides rather than shrunk, as the Chronicle backlight fills its slot."""
-    lum = effect.mean(2)
-    ys, xs = np.nonzero(lum > 6)
+def loop(frames: list[np.ndarray], n: int = FRAMES, blend: int = BLEND) -> list[np.ndarray]:
+    """n frames that loop without a jump: the first blend frames cross-fade from frames n.. into frames 0.."""
+    return [frames[i] if i >= blend else frames[n + i] * (1 - i / blend) + frames[i] * (i / blend) for i in range(n)]
+
+
+def frame_effects(frames: list[np.ndarray], fill: float = 0.88) -> list[np.ndarray]:
+    """The whole effect, faint glow included, centred in a Chronicle-shaped preview on a dark vignette: scaled to fit
+    within fill of the slot each way over all frames alike, never cropped."""
+    ys, xs = np.nonzero(np.max([f.max(2) for f in frames], axis=0) > 1)
     if not len(ys):
         raise ValueError("the render is empty")
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     pw, ph = PREVIEW
-    k = min(fill * ph / (y1 - y0), 1.25 * pw / (x1 - x0))
-    crop = resize(effect[y0:y1, x0:x1], (max(1, round((x1 - x0) * k)), max(1, round((y1 - y0) * k))))
-    side = max(0, (crop.shape[1] - pw) // 2)
-    crop = crop[:, side:side + pw]
+    k = fill * min(ph / (y1 - y0), pw / (x1 - x0))
+    size = (max(1, round((x1 - x0) * k)), max(1, round((y1 - y0) * k)))
     yy, xx = np.mgrid[0:ph, 0:pw]
     r = np.hypot((xx - pw / 2) / (pw * 0.62), (yy - ph * 0.55) / (ph * 0.62))
-    out = np.empty((ph, pw, 3))
-    out[:] = (np.array([26, 22, 19]) * np.clip(1 - r, 0, 1)[..., None] ** 1.4 + np.array([6, 5, 5]))
-    cy, cx = (ph - crop.shape[0]) // 2, (pw - crop.shape[1]) // 2
-    out[cy:cy + crop.shape[0], cx:cx + crop.shape[1]] += crop  # additive, as the effect draws in game
-    return np.dstack([np.clip(out, 0, 255), np.full((ph, pw), 255.0)])
+    back = np.array([26, 22, 19]) * np.clip(1 - r, 0, 1)[..., None] ** 1.4 + np.array([6, 5, 5])
+    cy, cx = (ph - size[1]) // 2, (pw - size[0]) // 2
+    out = []
+    for f in frames:
+        o = back.copy()
+        o[cy:cy + size[1], cx:cx + size[0]] += resize(f[y0:y1, x0:x1], size)  # additive, as the effect draws in game
+        out.append(np.dstack([np.clip(o, 0, 255), np.full((ph, pw), 255.0)]))
+    return out
+
+
+def frame_effect(effect: np.ndarray, fill: float = 0.88) -> np.ndarray:
+    return frame_effects([effect], fill)[0]
 
 
 def locked(a: np.ndarray) -> np.ndarray:
@@ -240,9 +261,10 @@ def main() -> None:
         name = "cosmetics_preview_" + row["Preview"]
         if name in art:
             continue
-        colour = frame_effect(render(row, a.game, toolkit))
-        art[name] = (strip([colour]), PREVIEW[0], 1)
-        art[name + "_locked"] = (strip([locked(colour)]), PREVIEW[0], 1)
+        colour = strip(frame_effects(loop(render(row, a.game, toolkit))))  # all frames side by side
+        art[name] = (colour, PREVIEW[0], FRAMES)
+        grey = locked(np.frombuffer(colour[2], np.uint8).reshape(colour[1], colour[0], 4).astype(float))
+        art[name + "_locked"] = (strip([grey]), PREVIEW[0], FRAMES)
     for name, (img, fw, n) in art.items():
         images.write_sprite(out / f"{name}.sprite", img, fw, n)
     print(f"cosmetics art: {len(art)} sprites in {out}")

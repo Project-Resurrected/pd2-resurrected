@@ -55,11 +55,15 @@ constexpr const char* Panels[] = {"PlayerInventoryExpansionLayout", "PlayerInven
 // preview) and, in the picker, <name>Check (the equipped check mark).
 constexpr const char* EquipTiles[] = {"CosmeticsEquip0", "CosmeticsEquip1"};
 static_assert(std::size(EquipTiles) == std::size(Categories));
-constexpr size_t PoolSize = 24;  // picker tiles in the layout: 4 rows of 6
-constexpr int PickerView = 465;  // CosmeticsPicker height in the layout
-constexpr Grid PickerGrid {.columns = 6, .tileWidth = 126, .tileHeight = 179, .gap = 14, .viewWidth = 828};
-constexpr int ArtInset = 6;     // layout units between a slot's edge and its preview
-constexpr int CheckSize = 29;   // the check mark, at the slots' 0.42 scale
+constexpr size_t PoolSize = 24;  // picker cards in the layout: 8 rows of 3
+constexpr int PickerView = 672;  // CosmeticsPicker height in the layout
+// layout units: a stock reward slot (300 x 421) at the layout's 0.55 (cards) and 0.7 (equipped) scale
+constexpr Grid PickerGrid {.columns = 3, .tileWidth = 165, .tileHeight = 232, .gap = 18, .viewWidth = 546};
+constexpr int CardInset = 8;     // between a card's edge and its preview
+constexpr int EquipWidth = 210, EquipHeight = 295, EquipInset = 10;
+// equipped slots: side by side in the middle of the panel, or a column left of an open picker
+constexpr int EquipClosedX[] = {343, 613}, EquipClosedY = 1142, EquipOpenX = 163, EquipOpenY[] = {979, 1304};
+constexpr int CheckSize = 29;    // the check mark, at its 0.42 scale
 constexpr size_t MaxRows = 64;
 constexpr uint32_t WatchFrames = 10;
 constexpr ULONGLONG PollMs = 1000;
@@ -153,6 +157,7 @@ struct TileState {
 	bool checked = false;  // the equipped option (picker only)
 	bool enabled = true;
 	int x = -1, y = -1;    // picker tiles: their place in the scroll view
+	int width = PickerGrid.tileWidth, height = PickerGrid.tileHeight, inset = CardInset;  // the slot as scaled
 };
 
 void Tile(WidgetHandle panel, const char* tile, const TileState& t) noexcept {
@@ -167,12 +172,10 @@ void Tile(WidgetHandle panel, const char* tile, const TileState& t) noexcept {
 	if (t.shown) {
 		Place(frame, t.x, t.y);
 		Place(gold, t.x, t.y);
-		if (hasCheck) Place(check, t.x < 0 ? -1 : t.x + PickerGrid.tileWidth - CheckSize - ArtInset,
-		                     t.y + PickerGrid.tileHeight - CheckSize - ArtInset);
+		if (hasCheck) Place(check, t.x < 0 ? -1 : t.x + t.width - CheckSize - t.inset, t.y + t.height - CheckSize - t.inset);
 		if (g_widgets->getWidgetRect(g_context, frame, &r) == Result::Success) {
-			// the rect is the slot sprite's own size: the layout's 0.42 scale is not in it
-			const D2RL::Widgets::Rect box {r.x + ArtInset, r.y + ArtInset, PickerGrid.tileWidth - 2 * ArtInset,
-			                               PickerGrid.tileHeight - 2 * ArtInset};
+			// the rect is the slot sprite's own size: the layout's scale is not in it
+			const D2RL::Widgets::Rect box {r.x + t.inset, r.y + t.inset, t.width - 2 * t.inset, t.height - 2 * t.inset};
 			g_widgets->setImageSprite(g_context, art, t.art, &box);
 		}
 		g_widgets->setTooltipText(g_context, frame, t.tooltip);
@@ -187,12 +190,15 @@ void Tile(WidgetHandle panel, const char* tile, const TileState& t) noexcept {
 // Draw everything that depends on the options, the snapshot and the open picker.
 void Draw(WidgetHandle panel, std::span<const Row> rows, const Snapshot& s) noexcept {
 	const bool on = g_cosmetics;
+	const bool picking = on && g_open >= 0;
 	for (size_t c = 0; c < std::size(EquipTiles); ++c) {
 		const auto box = Box(rows, s, c);
 		Tile(panel, EquipTiles[c], {.shown = on && *box.art, .art = box.art, .tooltip = box.tooltip,
-		                            .gold = g_open == static_cast<int>(c), .enabled = s.valid});
+		                            .gold = g_open == static_cast<int>(c), .enabled = s.valid,
+		                            .x = picking ? EquipOpenX : EquipClosedX[c], .y = picking ? EquipOpenY[c] : EquipClosedY,
+		                            .width = EquipWidth,
+		                            .height = EquipHeight, .inset = EquipInset});
 	}
-	const bool picking = on && g_open >= 0;
 	const size_t count = picking ? Count(rows, static_cast<size_t>(g_open)) : 0;
 	if (count > PoolSize && !g_overflowLogged) {
 		g_overflowLogged = true;

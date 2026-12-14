@@ -62,16 +62,27 @@ class Art(unittest.TestCase):
         inside = cosmetics_art.opening(frame)
         self.assertTrue(inside[200, 250] and inside[11, 11] and not inside[5, 5] and not inside[395, 495])
 
-    def test_effect_fills_the_slot_and_locked_is_grey(self):
-        effect = np.zeros((590, 420, 3))
-        effect[200:300, 150:250] = [200, 40, 40]
+    def test_whole_effect_fits_the_slot_and_locked_is_grey(self):
+        effect = np.zeros((800, 700, 3))
+        effect[200:300, 100:600] = [200, 40, 40]  # wider than the slot's shape: shrunk to fit, not cropped
         out = cosmetics_art.frame_effect(effect)
-        self.assertEqual(out.shape, (410, 290, 4))
-        lit = np.nonzero(out[..., 0] > 100)[0]
-        self.assertAlmostEqual((lit.max() - lit.min() + 1) / 410, 0.8, delta=0.02)
+        self.assertEqual(out.shape, (328, 232, 4))
+        ys, xs = np.nonzero(out[..., 0] > 100)
+        self.assertAlmostEqual((xs.max() - xs.min() + 1) / 232, 0.88, delta=0.02)
+        self.assertTrue(xs.min() > 8 and xs.max() < 224)
         grey = cosmetics_art.locked(out)
         self.assertTrue(np.allclose(grey[..., 0], grey[..., 2]))
         self.assertGreater(grey[..., 0].max() - grey[..., 0].min(), 150)
+
+
+class Loop(unittest.TestCase):
+    def test_loop_ends_where_it_starts(self):
+        frames = [np.full((2, 2, 3), float(i)) for i in range(60)]
+        out = cosmetics_art.loop(frames, 48, 12)
+        self.assertEqual(len(out), 48)
+        self.assertEqual(out[0][0, 0, 0], 48)    # frame 48 continues frame 47
+        self.assertEqual(out[47][0, 0, 0], 47)
+        self.assertEqual(out[12][0, 0, 0], 12)
 
 
 if __name__ == "__main__":

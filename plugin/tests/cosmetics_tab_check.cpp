@@ -69,10 +69,10 @@ int main() {
 	const auto odd = Snapshot {true, AuraChoice {5, 0}, {}};
 	if (Box(rows, odd, 1).known || std::string_view(Box(rows, odd, 1).tooltip) != "Backlight") return 13;
 
-	// 6 across, 126 wide with 14 between, in an 828 wide view
-	constexpr Grid g {.columns = 6, .tileWidth = 126, .tileHeight = 179, .gap = 14, .viewWidth = 828};
-	if (g.X(2, 0) != (828 - 266) / 2 || g.X(2, 1) != g.X(2, 0) + 140) return 14;  // two options: one centred pair
-	if (g.X(14, 0) != 1 || g.X(14, 6) != 1 || g.X(14, 13) != 141 || g.Y(13) != 386) return 15;
-	if (g.ContentHeight(14) != 3 * 193 - 14 || g.ContentHeight(0) != 0 || g.Rows(12) != 2) return 16;
+	// 3 across, 165 wide with 18 between, in a 546 wide view
+	constexpr Grid g {.columns = 3, .tileWidth = 165, .tileHeight = 232, .gap = 18, .viewWidth = 546};
+	if (g.X(2, 0) != (546 - 348) / 2 || g.X(2, 1) != g.X(2, 0) + 183) return 14;  // two options: one centred pair
+	if (g.X(14, 0) != 7 || g.X(14, 3) != 7 || g.X(14, 13) != 190 || g.Y(13) != 1000) return 15;
+	if (g.ContentHeight(14) != 5 * 250 - 18 || g.ContentHeight(0) != 0 || g.Rows(12) != 4) return 16;
 	return 0;
 }

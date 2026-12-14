@@ -9,8 +9,10 @@ tab and drawn with PD2R and D2R art. It is not yet filed as an issue or PR.
 - Cosmetics covers the backpack grid with an inset panel: charcoal stone from the PD2R inventory background inside the
   border, corners and inner shadow of the stock Chronicle rewards panel. One framed preview per category, Town Portal
   and Backlight (the cosmetic aura), shows the equipped option. Names show in hover tooltips only.
-- Clicking a preview opens a picker below it. The picker is a native scroll view (`ScrollViewWidget`) six previews wide.
-  It clips to about two and a half rows, so a third row shows cut off when there is more to see. The mouse wheel and the stock arrows scroll it,
+- Closed, the two equipped previews (a stock reward slot at 0.7 scale) sit side by side in the middle of the panel.
+  Clicking one moves both into a column on the left and opens a picker to their right: a native scroll view
+  (`ScrollViewWidget`) of cards at 0.55 scale, three across. It clips to about two and a half rows, so the next row
+  shows cut off when there is more to see. The mouse wheel and the stock arrows scroll it,
   and the stock Chronicle scroll track appears only when the options overflow. One short row is centred, so two
   options sit together in the middle. The category previews above stay where they are while the picker scrolls.
   Reopening keeps the selection; the scroll position is the view's own.
@@ -20,10 +22,13 @@ tab and drawn with PD2R and D2R art. It is not yet filed as an issue or PR.
   command, choice, name, note, requirement, preview and the effect to draw. The picker holds 24 tiles per category;
   more are logged and cut. The unlock rules stay in code (`AuraChoice::Allows`, `PortalChoice::Allows`); a row the code
   does not know never equips.
-- Previews are drawn at install from the local D2R, not kept in git. `tools/cosmetics_art.py` (run by `install.ps1`)
-  renders each row's effect alone with the toolkit's offline effect renderer (AssetKit), from the mod's and the
-  game's own files. It frames each effect like the stock Chronicle previews: centred on a dark vignette, with no
-  character, ground or portrait. It also writes a grey twin for locked options, and it cuts the frame and the scroll
+- Previews are animated like the stock Chronicle reward animations: `AnimatedImageWidget` at 30 fps, looping.
+  They are drawn at install from the local D2R, not kept in git. `tools/cosmetics_art.py` (run by `install.ps1`)
+  renders 60 frames of each row's effect alone with the toolkit's offline effect renderer (AssetKit), from the mod's
+  and the game's own files. It uses no ground, so the ground plane does not cut off the effect, and a 700 x 800 field
+  that every frame must fade out inside. It cross-fades the frames into a 48-frame loop. Each effect is framed whole,
+  never cropped, centred on a dark vignette, with no character, ground or portrait. The aura's faint straight edge is
+  its own glow card (the effect's billboard mask stops at about 5 %); the game draws it the same, over terrain. It also writes a grey twin for locked options, and it cuts the frame and the scroll
   track from the game's Chronicle sprites. Renders are cached under `out/cosmetics-render/`.
 - A click runs the same code as `/portal <choice>` and `/aura <choice>` (`SelectCosmetic` in
   `plugin/core-rules/chat_commands.cpp`), which checks the unlock again. Per-character saving, guest routing and the
@@ -52,12 +57,24 @@ tab and drawn with PD2R and D2R art. It is not yet filed as an issue or PR.
 | TCP/IP guest | uses the existing replica path of `/portal` and `/aura`; not checked in game |
 | More than 24 options in a category | cut to 24 with a log line |
 | Install without a GPU or the toolkit | the art step fails the install; no fallback art |
+| Install size | about 220 MB of preview sprites (12 sprites of 48 frames at 232 x 328) |
 
 ## Game check
 
 Loader 1.4.0-beta, Slot 4, a disposable save folder holding copies of level 99 Expansion characters. The unlocks came
 from fixture rows in that folder's player database: 1,000,000 kills plus solo Tier 2 Diablo Clone and Rathma. Lucion
 stayed locked. The slot ran the 14-backlight test table.
+
+Animated build (the latest):
+
+| Check | Result |
+|---|---|
+| Collapsed: two large previews centred; open: a column of two beside three-wide cards, scroll track shown | pass |
+| Previews animate in game (successive captures differ; `picker_anim.gif`) | pass |
+| Previews show the whole effect, its glow fading out before the slot's edge (red and blue checked at 2x) | pass |
+| Diablo Clone (second row) equips: "Cosmetic aura saved.", red aura; Rathma (third row, after scrolling) equips back | pass |
+| Wheel scrolls; hovering locked Lucion shows its rule under the card and equips nothing | pass |
+| Clicks in the gaps between cards pick up no item; Inventory keeps every item afterwards | pass |
 
 Scroll picker build:
 
