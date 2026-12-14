@@ -1,6 +1,6 @@
 state	*ID	group	remhit	nosend	transform	aura	curable	curse	active	restrict	disguise	attblue	damblue	armblue	rfblue	rlblue	rcblue	stambarblue	rpblue	attred	damred	armred	rfred	rlred	rcred	rpred	exp	plrstaydeath	monstaydeath	bossstaydeath	hide	hidedead	shatter	udead	life	green	pgsv	nooverlays	noclear	bossinv	meleeonly	notondead	overlay1	overlay2	overlay3	overlay4	pgsvoverlay	castoverlay	removerlay	stat	setfunc	remfunc	missile	skill	itemtype	itemtrans	colorpri	colorshift	light-r	light-g	light-b	onsound	offsound	gfxtype	gfxclass	cltevent	clteventfunc	cltactivefunc	srvactivefunc	canstack	sunderfull	sunder-res-reduce	vfxweaponstate	*eol
 none	0																																																																									0
-freeze	1																												1		1		1	1																							100	108	150	215	255	impact_bluemotize_1												0
+freeze	1						1																						1		1		1	1																							100	108	150	215	255	impact_bluemotize_1												0
 poison	2						1																												1	1												poisonhit									95	104	128	255	128	impact_poison_1												0
 resistfire	3					1									1																												aura_resistfire					cast_resistfire		fireresist												paladin_aura_resistfire												0
 resistcold	4					1											1																										aura_resistcold					cast_resistcold		coldresist												paladin_aura_resistcold												0
@@ -10,7 +10,7 @@ playerbody	7																																																																				
 resistall	8					1									1	1	1																										aura_resistall_front	aura_resistall_back				cast_resistall		lightresist												paladin_aura_salvation												0
 amplifydamage	9						1	1																																			curseamplifydamage					curse_hit		damageresist												necromancer_amplifydamage									1			0
 frozenarmor	10	1												1																													frozenarmor							skill_armor_percent																								0
-cold	11																																																	velocitypercent							100	108	150	215	255	impact_bluemotize_1												0
+cold	11						1																																											velocitypercent							100	108	150	215	255	impact_bluemotize_1												0
 inferno	12			1																																																																						0
 blaze	13					1																																												velocitypercent																								0
 bonearmor	14	5																																				1	1				bonearmor_front	bonearmor_back	bonearmor_null1	bonearmor_null2		bonearmor_cast			6	3																						0
@@ -61,7 +61,7 @@ lifetap	58						1	1																																			cursereversevampire					cu
 confuse	59						1	1																			1																curseconfuse					curse_hit														necromancer_confuse												0
 decrepify	60						1	1													1																						cursedecrepify					curse_hit		skill_decrepify												necromancer_decrepify									1			0
 lowerresist	61						1	1															1	1	1	1																	curselowerresist					curse_hit		lightresist																								0
-openwounds	62								1																										1																																	85						0
+openwounds	62						1		1																										1																																	85						0
 dopplezon	63				1						1																		1	1	1			1						1																								2	0									0
 criticalstrike	64																																																	passive_critical_strike																								0
 dodge	65																																																																									0
@@ -88,7 +88,7 @@ nomanaregen	85			1																																																														
 justhit	86	1		1																																																																						0
 slowmissiles	87																																										innersight							skill_handofathena																								0
 shiverarmor	88	1							1					1																													shiverarmor							skill_armor_percent																		87						0
-battlecry	89												1	1																													battlecry							skill_armor_percent												barbarian_battlecry_state												0
+battlecry	89						1						1	1																													battlecry							skill_armor_percent												barbarian_battlecry_state												0
 blue	90																																																								100	108	150	215	255													0
 red	91																																																								70	100	255	255	255													0
 death_delay	92																																																																									0
