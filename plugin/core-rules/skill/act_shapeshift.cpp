@@ -11,6 +11,13 @@
 // three flags), which checks the player still has the skill and casts srvdo 116 (0x5775b0, SkillDruid.cpp): a fresh
 // list lasting auralencalc frames, with 350/351 set again. The act change runs on the server for each player's client,
 // so every player in a game keeps their form. No SDK service covers the act change.
+//
+// Each client applies the form through states.txt setfunc 14 (wolf, bear) for every client player: D2R's 0x219df0 in
+// the client set-function table 0x1423600a0, called by the state handler 0x21aed0. It asserts the unit is in mode 10
+// (`UnitGetMode(hUnit) == PMODE_CAST`, PlrSkills.cpp:862) because a stock form only arrives at a cast's action frame.
+// PD2's recast arrives outside a cast, and its 1.13c client has no such check (no assert text in D2Client.dll), so the
+// `je` past the report (0x219e4a) becomes a `jmp`; the setfunc's work is unchanged. Deferring the recast would not
+// change the client's mode, and a real cast would replace the player's selected skill and use its current level.
 #include "common.h"
 #include "registry.h"
 #include "sig_hook.h"
@@ -36,6 +43,9 @@ constexpr int ChangeActEntry = -0x27;
 // Its client state 5, then (client, 0) -> the player (0x484c90); E8 at +18
 constexpr const char* PlayerCall = "ba 05 00 00 00 49 8b ce e8 ?? ?? ?? ?? 33 d2 49 8b ce e8";
 constexpr int PlayerCallAt = 18;
+// setfunc 14: mov rcx,rdi; call <unit mode>; cmp eax,0xa; je (past the assert); lea rcx,[rsp+0x30]; call <assert>
+constexpr const char* CastModeAssert = "48 8b cf e8 ?? ?? ?? ?? 83 f8 0a 74 0f 48 8d 4c 24 30 e8";
+constexpr int CastModeAssertAt = 11;
 
 void ChangeAct(Game* game, void* client, int32_t level, int32_t tile) noexcept {
 	Unit* player = game != nullptr && client != nullptr ? g_player(client, 0) : nullptr;
@@ -64,10 +74,14 @@ auto InstallActShapeshift(const D2RL::PluginContext* context, char* report, size
 		std::memcpy(&rel, reinterpret_cast<const void*>(context->exeBase + at + 1), sizeof(rel));
 		g_player = reinterpret_cast<ClientPlayerFn>(context->exeBase + at + 5 + static_cast<int64_t>(rel));
 	}
+	static constexpr uint8_t Je[] = {0x74};
+	static constexpr uint8_t Jmp[] = {0xeb};
+	at = 0;
+	on = on && g_player != nullptr && sigscan::ScanUnique(context->exeBase, CastModeAssert, CastModeAssertAt, &at) == 1 &&
+	     context->PatchBytes(at, Je, sizeof(Je), Jmp, sizeof(Jmp));
 	// push rbp/rbx/rsi/rdi/r12-r15; lea rbp,[rsp-0x1f]
 	constexpr uint8_t Entry[] = {0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8d, 0x6c, 0x24, 0xe1};
-	on = on && g_player != nullptr &&
-	     sigscan::HookBySignature(context, "ActChange", ChangeActBody, ChangeActEntry, Entry, sizeof(Entry), &ChangeAct, &g_changeAct);
+	on = on && sigscan::HookBySignature(context, "ActChange", ChangeActBody, ChangeActEntry, Entry, sizeof(Entry), &ChangeAct, &g_changeAct);
 	plog::Info("act-shapeshift: form kept across acts %s", on ? "on" : "FAILED");
 	const size_t used = std::strlen(report);
 	if (used < reportSize) {
