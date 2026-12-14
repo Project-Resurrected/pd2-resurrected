@@ -23,7 +23,8 @@ Use the [recorded solo Tier 2 kills](../player-persistence.md#character-combat-s
 Rathma's reward should be blue. Preserve the original PD2 looks for all three bosses.
 
 Each character can display one cosmetic aura at a time, independently of its portal and gameplay auras.
-At level 99 the character's own level 99 aura is the default. The player can replace it with an unlocked boss aura and switch back.
+A character with no choice shows no backlight, even at level 99. Inventory > Cosmetics offers None first, then the native
+Chronicle backlight, the level 99 glow (level 99 only) and the unlocked boss auras. None stays off until the player picks another one.
 
 [Issue #3325](https://github.com/synpoox/pd2-resurrected/issues/3325) tracks restoring the boss rewards.
 The [original port omitted the trophy flags](../pd2/uber-bosses-dll.md#6-guaranteed-drops-and-rolls)

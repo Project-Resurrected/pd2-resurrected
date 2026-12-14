@@ -1,6 +1,9 @@
-// The inventory Cosmetics picker view (core-rules/cosmetics/tab_view.h) over rows like the options table's: a locked
-// tile shows the grey still and names its unlock rule; Default is always equippable; a missing read equips nothing; an
-// unknown choice stays locked; the grid centres one short row and fills longer ones row by row.
+// The inventory Cosmetics picker view (core-rules/cosmetics/tab_view.h) over the shipped options' rows, and the
+// Chronicle sync (core-rules/cosmetics/chronicle.h): None is always equippable and never locked; a character with no
+// unlocks has nothing equipped but None, and the level 99 aura is earned by level only; D2R's own Chronicle options
+// need their category complete and show the stock animation for the player's class; a missing read equips nothing; an
+// unknown choice stays locked; the grid centres one short row and fills longer ones row by row. The sync follows the
+// bound character, takes changes made in the stock Chronicle panel, and never asks for a state the host owns.
 #include "cosmetics/tab_view.h"
 
 #include <string_view>
@@ -8,17 +11,63 @@
 
 namespace {
 using pd2::cosmetics::Row;
-auto R(const char* cat, const char* cmd, uint32_t choice, const char* name, const char* req, const char* preview,
-       const char* note = "") -> Row {
+auto R(const char* cat, uint32_t choice, const char* name, const char* req, const char* preview, const char* note = "") -> Row {
 	Row r {};
 	std::snprintf(r.category, sizeof r.category, "%s", cat);
-	std::snprintf(r.command, sizeof r.command, "%s", cmd);
 	r.choice = choice;
 	std::snprintf(r.name, sizeof r.name, "%s", name);
 	std::snprintf(r.note, sizeof r.note, "%s", note);
 	std::snprintf(r.requirement, sizeof r.requirement, "%s", req);
 	std::snprintf(r.preview, sizeof r.preview, "%s", preview);
 	return r;
+}
+
+auto ChronicleSync() -> int {
+	using namespace pd2::chronicle;
+	Mirror m;
+	// A character never chosen takes what the profile shows now, once, then waits for the save to load.
+	Input in {.choice = 1, .stored = false, .native = 2, .off = 1, .unlocked = true, .setting = 1};
+	if (Decide(m, in, 0).adopt != 2 || Decide(m, in, 100).adopt != -1) return 101;
+	in.choice = 2;
+	in.stored = true;
+	auto step = Decide(m, in, 200);  // loaded: the setting already matches, the state is asked for
+	if (step.adopt != -1 || step.setting != -1 || step.send != 1) return 102;
+	if (Decide(m, in, 300).send != -1) return 103;  // no resend before ResendMs
+	in.stateOn = true;
+	if (const auto s = Decide(m, in, 5000); s.send != -1 || s.setting != -1) return 104;
+	// The player picks a PD2R backlight: the profile turns the Chronicle reward off and the state is removed.
+	in.choice = 6;
+	step = Decide(m, in, 6000);
+	if (step.setting != 0 || step.send != 0) return 105;
+	in.setting = 0;
+	in.stateOn = false;
+	if (const auto s = Decide(m, in, 9000); s.setting != -1 || s.send != -1 || s.adopt != -1) return 106;
+	// The stock Chronicle panel ticks it again: that becomes the character's choice, and nothing is undone meanwhile.
+	in.setting = 1;
+	in.stateOn = true;
+	if (Decide(m, in, 10000).adopt != 2) return 107;
+	if (const auto s = Decide(m, in, 10100); s.send != -1 || s.setting != -1) return 108;
+	in.choice = 2;
+	if (const auto s = Decide(m, in, 10500); s.send != -1 || s.setting != -1 || s.adopt != -1) return 109;
+	// None: the setting and the state go off. Nothing here writes an unlock.
+	in.choice = 1;
+	if (const auto s = Decide(m, in, 11000); s.setting != 0 || s.send != 0) return 110;
+	// Locked: nothing is ever asked for, whatever the choice.
+	Mirror locked;
+	Input l {.choice = 2, .stored = true, .native = 2, .off = 1, .unlocked = false, .setting = 0};
+	if (const auto s = Decide(locked, l, 0); s.send != -1 || s.setting != -1) return 111;
+	// Angelic: the host owns the portal state, so the client never removes it.
+	Mirror portal;
+	Input p {.choice = 2, .stored = true, .native = 1, .off = 3, .hostOwned = true, .unlocked = true, .setting = 0, .stateOn = true};
+	if (const auto s = Decide(portal, p, 0); s.send != -1 || s.setting != -1) return 112;
+	// A refused save: the stored choice wins again once the wait ends.
+	Mirror refused;
+	Input r {.choice = 6, .stored = true, .native = 2, .off = 1, .unlocked = true, .setting = 0};
+	Decide(refused, r, 0);
+	r.setting = 1;
+	if (Decide(refused, r, 100).adopt != 2) return 113;
+	if (Decide(refused, r, 100 + RetryMs).setting != 0) return 114;
+	return 0;
 }
 }  // namespace
 
@@ -27,52 +76,58 @@ int main() {
 	using pd2::persistence::AuraChoice;
 	using pd2::persistence::PortalChoice;
 	const std::vector<Row> rows = {
-	    R("portal", "default", 0, "Default", "", "portal_default"),
-	    R("portal", "angelic", 2, "Angelic", "Requires 1,000,000 account monster kills", "portal_angelic"),
-	    R("aura", "default", 0, "Default", "", "aura_default", "The level 99 aura; none below level 99"),
-	    R("aura", "dclone", 4, "Diablo Clone", "Requires a solo Tier 2 Diablo Clone kill", "aura_dclone"),
-	    R("aura", "rathma", 6, "Rathma", "Requires a solo Tier 2 Rathma kill", "aura_rathma"),
-	    R("aura", "lucion", 8, "Lucion", "Requires a solo Tier 2 Lucion kill", "aura_lucion"),
-	    R("aura", "fixture", 999, "Fixture", "Test only", "aura_dclone"),
+	    R("portal", 3, "Default", "", "portal_default"),
+	    R("portal", 1, "Chronicle Portal", "Chronicle: create all possible runewords", "chronicle_portal"),
+	    R("portal", 2, "Angelic", "Requires 1,000,000 account monster kills", "portal_angelic"),
+	    R("aura", 1, "None", "", "none", "No backlight"),
+	    R("aura", 2, "Chronicle Backlight", "Chronicle: identify all Unique items", "chronicle_aura_"),
+	    R("aura", 0, "Level 99", "Requires character level 99", "aura_default"),
+	    R("aura", 4, "Diablo Clone", "Requires a solo Tier 2 Diablo Clone kill", "aura_dclone"),
+	    R("aura", 6, "Rathma", "Requires a solo Tier 2 Rathma kill", "aura_rathma"),
+	    R("aura", 8, "Lucion", "Requires a solo Tier 2 Lucion kill", "aura_lucion"),
+	    R("aura", 999, "Unknown", "Never allowed", "aura_dclone"),
 	};
-	if (Count(rows, 0) != 2 || Count(rows, 1) != 5 || Option(rows, 1, 5) != nullptr) return 1;
-	const auto fresh = Snapshot {true, AuraChoice {0, 0}, PortalChoice {0, false, false}};
-	auto angelic = Cell(rows, fresh, 0, 1);
-	if (!angelic.shown || angelic.unlocked || angelic.equipped) return 2;
-	if (std::string_view(angelic.tooltip) != "Angelic\nRequires 1,000,000 account monster kills") return 3;
-	if (std::string_view(angelic.art) != "PANEL\\pd2r\\cosmetics_preview_portal_angelic_locked") return 4;
-	auto def = Cell(rows, fresh, 1, 0);
-	if (!def.unlocked || !def.equipped || std::string_view(def.tooltip) != "Default\nThe level 99 aura; none below level 99")
-		return 5;
-	auto box = Box(rows, fresh, 0);
-	if (std::string_view(box.art) != "PANEL\\pd2r\\cosmetics_preview_portal_default" ||
-	    std::string_view(box.tooltip) != "Town Portal: Default" || !box.known)
-		return 6;
+	if (Count(rows, 0) != 3 || Count(rows, 1) != 7 || Option(rows, 1, 7) != nullptr) return 1;
+	// No unlocks, level 99, a character never chosen: None is equipped; only the level-earned aura is open.
+	Snapshot bare {true, AuraChoice {}, PortalChoice {}, {true, 99, false, false}, 'p'};
+	const auto none = Cell(rows, bare, 1, 0);
+	if (!none.unlocked || !none.equipped || std::string_view(none.tooltip) != "None\nNo backlight" ||
+	    std::string_view(none.art) != "PANEL\\pd2r\\cosmetics_preview_none") return 2;
+	for (size_t i = 1; i < 6; ++i)
+		if (Cell(rows, bare, 1, i).equipped || Cell(rows, bare, 1, i).unlocked != (i == 2)) return 3;
+	const auto chronicle = Cell(rows, bare, 1, 1);
+	if (std::string_view(chronicle.art) != "PANEL\\pd2r\\cosmetics_preview_chronicle_aura_p_locked" ||
+	    std::string_view(chronicle.tooltip) != "Chronicle Backlight\nChronicle: identify all Unique items") return 4;
+	if (!Box(rows, bare, 1).known || std::string_view(Box(rows, bare, 1).tooltip) != "Backlight: None") return 5;
+	if (Box(rows, bare, 0).known || std::string_view(Box(rows, bare, 0).art) != "PANEL\\pd2r\\cosmetics_preview_portal_default")
+		return 6;  // Follow: unresolved until the Chronicle sync records Chronicle or Default
+	// Level 99 is earned by level, Chronicle options by Chronicle completion.
+	bare.progress.level = 98;
+	if (Cell(rows, bare, 1, 2).unlocked) return 7;
+	bare.progress = {true, 99, true, true};
+	if (!Cell(rows, bare, 1, 2).unlocked || !Cell(rows, bare, 1, 1).unlocked || !Cell(rows, bare, 0, 1).unlocked) return 8;
+	if (std::string_view(Cell(rows, bare, 1, 1).art) != "PANEL\\Chronicle\\RewardAnims\\ChronicleReward_aura_p" ||
+	    std::string_view(Cell(rows, bare, 0, 1).art) != "PANEL\\Chronicle\\RewardAnims\\ChronicleReward_portal") return 9;
+	if (Cell(rows, bare, 0, 2).unlocked) return 10;  // Angelic needs the kills
 
-	const auto earned = Snapshot {true, AuraChoice {6, (1 << 4) | (1 << 6) | (1 << 8)}, PortalChoice {2, true, true}};
-	angelic = Cell(rows, earned, 0, 1);
-	if (!angelic.unlocked || !angelic.equipped || std::string_view(angelic.art) != "PANEL\\pd2r\\cosmetics_preview_portal_angelic")
-		return 7;
-	if (!Cell(rows, earned, 1, 2).equipped || Cell(rows, earned, 1, 0).equipped) return 8;
-	box = Box(rows, earned, 1);
-	if (std::string_view(box.art) != "PANEL\\pd2r\\cosmetics_preview_aura_rathma" || std::string_view(box.tooltip) != "Backlight: Rathma")
-		return 9;
+	const auto earned = Snapshot {true, AuraChoice {6, (1 << 4) | (1 << 6) | (1 << 8), true}, PortalChoice {2, true, true}};
+	if (!Cell(rows, earned, 0, 2).equipped ||
+	    std::string_view(Cell(rows, earned, 0, 2).art) != "PANEL\\pd2r\\cosmetics_preview_portal_angelic") return 11;
+	if (!Cell(rows, earned, 1, 4).equipped || Cell(rows, earned, 1, 0).equipped) return 12;
+	if (std::string_view(Box(rows, earned, 1).tooltip) != "Backlight: Rathma") return 13;
 	// a choice the store never allows stays locked, however many unlock bits are set
-	const auto fixture = Cell(rows, earned, 1, 4);
-	if (!fixture.shown || fixture.unlocked || std::string_view(fixture.tooltip) != "Fixture\nTest only") return 10;
+	if (const auto unknown = Cell(rows, earned, 1, 6); !unknown.shown || unknown.unlocked) return 14;
 
 	for (size_t c = 0; c < std::size(Categories); ++c) {
-		if (Box(rows, {}, c).known) return 11;
+		if (Box(rows, {}, c).known) return 15;
 		for (size_t i = 0; i < Count(rows, c); ++i)
-			if (const auto cell = Cell(rows, {}, c, i); cell.unlocked || cell.equipped) return 12;
+			if (const auto cell = Cell(rows, {}, c, i); cell.unlocked || cell.equipped) return 16;
 	}
-	const auto odd = Snapshot {true, AuraChoice {5, 0}, {}};
-	if (Box(rows, odd, 1).known || std::string_view(Box(rows, odd, 1).tooltip) != "Backlight") return 13;
 
 	// 3 across, 165 wide with 18 between, in a 546 wide view
 	constexpr Grid g {.columns = 3, .tileWidth = 165, .tileHeight = 232, .gap = 18, .viewWidth = 546};
-	if (g.X(2, 0) != (546 - 348) / 2 || g.X(2, 1) != g.X(2, 0) + 183) return 14;  // two options: one centred pair
-	if (g.X(14, 0) != 7 || g.X(14, 3) != 7 || g.X(14, 13) != 190 || g.Y(13) != 1000) return 15;
-	if (g.ContentHeight(14) != 5 * 250 - 18 || g.ContentHeight(0) != 0 || g.Rows(12) != 4) return 16;
-	return 0;
+	if (g.X(2, 0) != (546 - 348) / 2 || g.X(2, 1) != g.X(2, 0) + 183) return 17;  // two options: one centred pair
+	if (g.X(14, 0) != 7 || g.X(14, 3) != 7 || g.X(14, 13) != 190 || g.Y(13) != 1000) return 18;
+	if (g.ContentHeight(7) != 3 * 250 - 18 || g.ContentHeight(0) != 0 || g.Rows(12) != 4) return 19;
+	return ChronicleSync();
 }

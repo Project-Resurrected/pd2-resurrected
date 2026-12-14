@@ -6,15 +6,15 @@ using namespace pd2::portal;
 static_assert(Variant(-1, 3) == 0 && Variant(0, 3) == 0 && Variant(1, 3) == 0);
 static_assert(Variant(2, 2) == 0 && Variant(2, 3) == 2);
 static_assert(Variant(3, 3) == 0 && Variant(255, 3) == 0 && Variant(258, 3) == 0);
-static_assert(Next(0, 0, true) == 0 && Next(1, 0, false) == 1);
-static_assert(Next(0, Angelic, false) == Angelic && Next(1, Angelic, false) == Angelic);
-static_assert(Next(Angelic, 0, false) == 0 && Next(Angelic, 0, true) == 1);
+static_assert(Next(0, 0) == 0 && Next(1, 0) == 1);  // native gold stays D2R's
+static_assert(Next(0, Angelic) == Angelic && Next(1, Angelic) == Angelic);
+static_assert(Next(Angelic, 0) == 0);  // the client's Chronicle sync asks for gold again if it is the choice
 
 int main() {
 	using namespace pd2::persistence;
 	pd2::playtime::CosmeticChoices choices;
 	char display[sizeof(choices.Message)];
-	choices.Update(AuraChoice{4}, std::nullopt);
+	choices.Update(AuraChoice{4, 0, true}, std::nullopt);
 	if (choices.aura != 4 || choices.portal != -1 || !choices.refresh ||
 	    choices.Display(display, false) != sizeof("aura-display 4") ||
 	    std::string_view(display) != "aura-display 4") return 2;

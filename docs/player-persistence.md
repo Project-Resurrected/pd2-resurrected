@@ -4,6 +4,10 @@ PD2 Resurrected creates a SQLite database named **pd2r-player.sqlite3** in the a
 
 ## Town portals
 
+Inventory > Cosmetics is the place to equip portals and backlights, including the native Chronicle rewards; see
+[the prototype notes](research/cosmetics/inventory-tab-prototype.md). The chat commands below remain only as the
+controller and Legacy fallback until those layouts have the tab.
+
 Use **/portal** to check the Angelic Portal reward. At one million tracked monster kills across
 Hardcore and Softcore, the account unlocks it automatically. Retired and deleted saves still count,
 including older kills whose mode is unknown. Fortified non-boss map kills already count twice.
@@ -18,8 +22,8 @@ that was open before it joined.
 ## Cosmetic auras
 
 Use **/aura** to list your rewards. **/aura dclone**, **/aura rathma** and **/aura lucion** select one
-boss aura for the current character. **/aura default** restores the level 99 glow, or no cosmetic aura
-below level 99. The choice survives game changes and respawns. Gameplay auras and portal choices are independent.
+boss aura for the current character. **/aura default** selects the level 99 glow, which shows only
+at level 99. A character that never chose shows no backlight; **None** and the Chronicle backlight are picked in the tab. The choice survives game changes and respawns. Gameplay auras and portal choices are independent.
 
 One solo Tier 2 kill unlocks that boss across Hardcore and Softcore in this save directory.
 Existing solo and Tier 2 counters must agree for the same boss, character and session.

@@ -3,7 +3,6 @@
 #include "part_registry.h"
 
 #include "key_drops.h"
-#include "max_level_aura.h"
 #include "placements.h"
 #include "quantity_drops.h"
 
@@ -30,11 +29,6 @@ void PlacementsCounters(char* out, size_t size) noexcept {
 
 parts::PartReg r55(55, "placements", InstallPlacementsPart);
 parts::PartReg r60(60, "keys", parts::Counted<InstallKeyDrops, 1>);
-sigscan::Entry* const MaxLevelUses[] = {
-	&d2r::sig::GameKey, &d2r::sig::GameById, &d2r::sig::DataTables, &d2r::sig::ClientUnit, &d2r::sig::UnitDead,
-	&d2r::sig::UnitStat, &d2r::sig::UnitHasState, &d2r::sig::SetStateBit, &d2r::sig::SetStateGfxFlag,
-};
-parts::PartReg r61(61, "maxlevel", parts::Counted<InstallMaxLevelAura, 1>, MaxLevelUses);
 parts::CountersReg c50(50, KeyDropsCounters);
 parts::CountersReg c55(55, PlacementsCounters);
 parts::CountersReg c56(56, QuantityDropsCounters);

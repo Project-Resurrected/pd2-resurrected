@@ -15,7 +15,7 @@ struct Unit;
 auto InstallChatCommands(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int;
 auto LanChatHostAvailable() noexcept -> bool;
 auto CosmeticCommandsAvailable() noexcept -> bool;
-void SelectCosmetic(const D2RL::PluginContext* context, const char* verb, const char* choice) noexcept;
+auto EquipCosmetic(bool portal, int choice) noexcept -> bool;
 void StopChatCommands() noexcept;
 void NotifyPortalUnlock(void* client) noexcept;
 void NotifyGuestTimeBinding(void* nativeClient, bool verified) noexcept;

@@ -2,8 +2,10 @@
 
 #include "player_persistence.h"
 #include "lan_identity.h"
+#include "cosmetics/choices.h"
 
 #include <cstddef>
+#include <utility>
 
 namespace d2r { struct Game; struct Unit; }
 namespace D2RL { struct ThreadService; }
@@ -24,6 +26,8 @@ void Stop() noexcept;
 void GameLeft() noexcept;
 void LocalReady(uint32_t unitId) noexcept;
 auto CosmeticIdentity() noexcept -> persistence::HomeIdentity;
+// The bound character and its read choices; nothing while unbound or while a saved change is read back.
+auto LoadedCosmetics() noexcept -> std::optional<std::pair<persistence::HomeIdentity, CosmeticChoices>>;
 void RefreshCosmetics() noexcept;
 auto IsReplicaSession() noexcept -> bool;
 auto RequestReplicaBinding(const D2RL::PluginContext* context) noexcept -> bool;

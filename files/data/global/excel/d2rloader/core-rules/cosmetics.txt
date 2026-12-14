@@ -1,7 +1,10 @@
-Category	Command	Choice	Name	Note	Requirement	Preview	Effect	Unit	Attr
-portal	default	0	Default			portal_default	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal_NewStuff.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1
-portal	angelic	2	Angelic		Requires 1,000,000 account monster kills	portal_angelic	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1
-aura	default	0	Default	The level 99 aura; none below level 99		aura_default	data/hd/vfx/particles/overlays/paladin/maxlevel_aura/maxlevel_aura_green.particles		
-aura	dclone	4	Diablo Clone		Requires a solo Tier 2 Diablo Clone kill	aura_dclone	data/hd/vfx/particles/overlays/paladin/dclone_aura/dclone_aura.particles		
-aura	rathma	6	Rathma		Requires a solo Tier 2 Rathma kill	aura_rathma	data/hd/vfx/particles/overlays/paladin/rathma_aura/rathma_aura.particles		
-aura	lucion	8	Lucion		Requires a solo Tier 2 Lucion kill	aura_lucion	data/hd/vfx/particles/overlays/paladin/lucion_aura/lucion_aura.particles		
+Category	Choice	Name	Note	Requirement	Preview	Effect	Unit	Attr
+portal	3	Default			portal_default	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal_NewStuff.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1
+portal	1	Chronicle Portal		Chronicle: create all possible runewords	chronicle_portal	data:data/hd/global/ui/panel/chronicle/rewardanims/chroniclereward_portal.sprite		
+portal	2	Angelic		Requires 1,000,000 account monster kills	portal_angelic	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1
+aura	1	None	No backlight		none			
+aura	2	Chronicle Backlight		Chronicle: identify all Unique items	chronicle_aura_	data:data/hd/global/ui/panel/chronicle/rewardanims/chroniclereward_aura_.sprite		
+aura	0	Level 99		Requires character level 99	aura_default	data/hd/vfx/particles/overlays/paladin/maxlevel_aura/maxlevel_aura_green.particles		
+aura	4	Diablo Clone		Requires a solo Tier 2 Diablo Clone kill	aura_dclone	data/hd/vfx/particles/overlays/paladin/dclone_aura/dclone_aura.particles		
+aura	6	Rathma		Requires a solo Tier 2 Rathma kill	aura_rathma	data/hd/vfx/particles/overlays/paladin/rathma_aura/rathma_aura.particles		
+aura	8	Lucion		Requires a solo Tier 2 Lucion kill	aura_lucion	data/hd/vfx/particles/overlays/paladin/lucion_aura/lucion_aura.particles		

@@ -7,7 +7,10 @@ lacks it.
 - One animated preview per row of data/global/excel/d2rloader/core-rules/cosmetics.txt: the row's effect (Effect, on
   Unit with Attr when given) drawn alone by the toolkit's offline effect renderer (AssetKit `python -m assetkit.view
   fx`) from the mod's files and the game's CASC, FRAMES frames looped at FPS. Each frame shows the whole effect centred
-  on a dark vignette. A grey twin shows an option that can be locked.
+  on a dark vignette. A grey twin shows an option that can be locked (a row with a Requirement).
+- A row without an Effect (None) gets a still "no effect" tile: the vignette and a circle with a slash.
+- A row whose Effect is a stock sprite (data:...) is D2R's own Chronicle reward: the game draws its animation as it is,
+  so only its grey still is made here, one per class when the name ends in _ (the stock panel's per-class art).
 - The backdrop: the stone of the PD2R inventory background inside the border and corners of the stock Chronicle
   rewards panel (Chronicle_RewardsMenu_BG), with the inner shadow that panel throws.
 - The scroll track: the stock Chronicle rewards scroll track (Rewards_ScrollBar), cut to the picker's height.
@@ -51,6 +54,7 @@ FRAMES, BLEND, FPS = 48, 12, 30  # a 1.6 s loop at the stock reward animations' 
 CORNER = 72  # the Chronicle panel's border and corner ornament, in its own pixels
 STONES = [(322, 165, 462, 745), (700, 470, 842, 745)]  # bare stone beside the inventory's torso slot
 RENDER = (700, 800)  # wide enough that every effect fades out inside it (checked per render)
+CLASSES = "asnpbdiw"  # the stock per-class reward animations' letters, in class id order
 
 
 def sprite(data: bytes) -> np.ndarray:
@@ -181,6 +185,35 @@ def loop(frames: list[np.ndarray], n: int = FRAMES, blend: int = BLEND) -> list[
     return [frames[i] if i >= blend else frames[n + i] * (1 - i / blend) + frames[i] * (i / blend) for i in range(n)]
 
 
+def vignette() -> np.ndarray:
+    pw, ph = PREVIEW
+    yy, xx = np.mgrid[0:ph, 0:pw]
+    r = np.hypot((xx - pw / 2) / (pw * 0.62), (yy - ph * 0.55) / (ph * 0.62))
+    return np.array([26, 22, 19]) * np.clip(1 - r, 0, 1)[..., None] ** 1.4 + np.array([6, 5, 5])
+
+
+def nothing(radius: float = 52, width: float = 7) -> np.ndarray:
+    """The None tile: the empty vignette with a bronze circle and slash, the usual "no" sign."""
+    pw, ph = PREVIEW
+    yy, xx = np.mgrid[0:ph, 0:pw]
+    dx, dy = xx - pw / 2, yy - ph * 0.5
+    d = np.hypot(dx, dy)
+    ring = np.clip(width / 2 + 1 - np.abs(d - radius), 0, 1)
+    slash = np.clip(width / 2 + 1 - np.abs(dx - dy) / np.sqrt(2), 0, 1) * (d < radius)
+    a = np.maximum(ring, slash)[..., None]
+    return np.dstack([vignette() * (1 - a) + BRONZE * 1.4 * a, np.full((ph, pw), 255.0)])
+
+
+def stock_still(data: bytes) -> np.ndarray:
+    """The middle frame of a stock reward animation, at the preview's size, over black as the panel draws it."""
+    from modkit import images
+    _, _, fw, width, height, *_ = images.SPRITE_HEAD.unpack_from(data)
+    frames = width // fw
+    rgba = np.frombuffer(data[images.SPRITE_HEAD.size:images.SPRITE_HEAD.size + width * height * 4], np.uint8)
+    f = rgba.reshape(height, width, 4)[:, fw * (frames // 2):fw * (frames // 2 + 1)].astype(float)
+    return np.dstack([resize(f[..., :3] * f[..., 3:] / 255, PREVIEW), np.full(PREVIEW[::-1], 255.0)])
+
+
 def frame_effects(frames: list[np.ndarray], fill: float = 0.88) -> list[np.ndarray]:
     """The whole effect, faint glow included, centred in a Chronicle-shaped preview on a dark vignette: scaled to fit
     within fill of the slot each way over all frames alike, never cropped."""
@@ -191,9 +224,7 @@ def frame_effects(frames: list[np.ndarray], fill: float = 0.88) -> list[np.ndarr
     pw, ph = PREVIEW
     k = fill * min(ph / (y1 - y0), pw / (x1 - x0))
     size = (max(1, round((x1 - x0) * k)), max(1, round((y1 - y0) * k)))
-    yy, xx = np.mgrid[0:ph, 0:pw]
-    r = np.hypot((xx - pw / 2) / (pw * 0.62), (yy - ph * 0.55) / (ph * 0.62))
-    back = np.array([26, 22, 19]) * np.clip(1 - r, 0, 1)[..., None] ** 1.4 + np.array([6, 5, 5])
+    back = vignette()
     cy, cx = (ph - size[1]) // 2, (pw - size[0]) // 2
     out = []
     for f in frames:
@@ -248,6 +279,12 @@ def main() -> None:
     try:
         panel = sprite(storage.read(CHRONICLE))
         bar = sprite(storage.read(SCROLLBAR))
+        stills = {}
+        for row in rows(a.table):
+            if row["Effect"].startswith("data:"):
+                for letter in CLASSES if row["Preview"].endswith("_") else [""]:
+                    effect = row["Effect"].replace("_.sprite", f"_{letter}.sprite") if letter else row["Effect"]
+                    stills[row["Preview"] + letter] = stock_still(storage.read(effect))
     finally:
         storage.close()
     inv = sprite(INVENTORY.read_bytes())
@@ -261,14 +298,19 @@ def main() -> None:
         "cosmetics_backdrop": (strip([backdrop(panel, stone)]), BACKDROP[0], 1),
         "cosmetics_track": (strip([track(bar)]), bar.shape[1], 1),
     }
+    for preview, still in stills.items():  # the game draws the stock animation itself; ours is its locked still
+        art[f"cosmetics_preview_{preview}_locked"] = (strip([locked(still)]), PREVIEW[0], 1)
     for row in rows(a.table):
         name = "cosmetics_preview_" + row["Preview"]
-        if name in art:
+        if name in art or row["Effect"].startswith("data:"):
+            continue
+        if not row["Effect"]:
+            art[name] = (strip([nothing()]), PREVIEW[0], 1)
             continue
         colour = strip(frame_effects(loop(render(row, a.game, toolkit))))  # all frames side by side
         art[name] = (colour, PREVIEW[0], FRAMES)
-        if row["Choice"] == "0":
-            continue  # a category's default is never locked
+        if not row["Requirement"]:
+            continue  # always available, never shown locked
         grey = locked(np.frombuffer(colour[2], np.uint8).reshape(colour[1], colour[0], 4).astype(float))
         art[name + "_locked"] = (strip([grey]), PREVIEW[0], FRAMES)
     for name, (img, fw, n) in art.items():

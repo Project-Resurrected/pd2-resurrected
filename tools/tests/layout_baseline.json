@@ -139,8 +139,6 @@
   "plugin/core-events/map_events.h",
   "plugin/core-events/map_open.cpp",
   "plugin/core-events/map_open.h",
-  "plugin/core-events/max_level_aura.cpp",
-  "plugin/core-events/max_level_aura.h",
   "plugin/core-events/nihlathak_ai.cpp",
   "plugin/core-events/nihlathak_ai.h",
   "plugin/core-events/open_gate.cpp",

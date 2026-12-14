@@ -15,16 +15,16 @@ constexpr auto Variant(int choice, int count) noexcept -> int {
 	return choice == Angelic && choice < count ? choice : 0;
 }
 
-// An unequipped reward must never override a native choice or grant Chronicle.
-constexpr auto Next(int current, int desired, bool restoreGold) noexcept -> int {
+// The host sets and clears Angelic only. Chronicle gold (index 1) is D2R's own: the client's Chronicle sync asks for it
+// (cosmetics/chronicle.h), so the host never grants or keeps it.
+constexpr auto Next(int current, int desired) noexcept -> int {
 	if (desired == Angelic) return Angelic;
-	if (current == Angelic) return restoreGold ? 1 : 0;
-	return current;
+	return current == Angelic ? 0 : current;
 }
 
 // The SDK has no state-list service. Use the stock sender's owner state on the host game
 // thread (docs/research/cosmetics/portal-vfx-variant.md). Leave existing portal objects alone.
-inline void Apply(d2r::Game* game, d2r::Unit* unit, int choice, bool& restoreGold) noexcept {
+inline void Apply(d2r::Game* game, d2r::Unit* unit, int choice) noexcept {
 	using namespace d2r::sig;
 	if (choice < 0) return;
 	for (const auto* entry : {&UnitStateList, &ListStatValue, &NewStatList, &SetListState, &AttachStatList,
@@ -33,7 +33,7 @@ inline void Apply(d2r::Game* game, d2r::Unit* unit, int choice, bool& restoreGol
 	const auto flag = d2r::DataFlag(game);
 	void* list = d2r::Engine<void* (*)(d2r::Unit*, int) noexcept>(UnitStateList)(unit, State);
 	const int current = list ? d2r::Engine<int (*)(uint32_t, void*, int, int) noexcept>(ListStatValue)(flag, list, Stat, 0) : 0;
-	const int desired = Next(current, Variant(choice, VariantCount), restoreGold);
+	const int desired = Next(current, Variant(choice, VariantCount));
 	if (desired == current) return;
 	const auto set = d2r::Engine<void (*)(uint32_t, void*, int, int, int) noexcept>(SetListStat);
 	const auto toggle = d2r::Engine<void (*)(d2r::Unit*, int, int) noexcept>(SetStateBit);
@@ -43,8 +43,6 @@ inline void Apply(d2r::Game* game, d2r::Unit* unit, int choice, bool& restoreGol
 		d2r::Engine<void (*)(uint32_t, void*) noexcept>(FreeStatList)(flag, list);
 		return;
 	}
-	// Chronicle may arrive after join. Remember only an observed native gold choice.
-	restoreGold = current == 1;
 	if (!list) {
 		list = d2r::Engine<void* (*)(int, int, int, int) noexcept>(NewStatList)(
 		    0, 0, 0, d2r::At<int>(unit, d2r::rva::UnitIdField));

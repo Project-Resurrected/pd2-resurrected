@@ -279,7 +279,7 @@ int main() {
 	      reopened->ReadLanTotal(local, clock) == 20 && reopened->ReadTimes(local)->createdUnixSeconds == 1000);
 	reopened.reset();
 	check("future version is preserved", execute("PRAGMA user_version=999") && !OpenPlayerStore(path) &&
-	      !BackupPlayerStore(path) && execute("PRAGMA user_version=7"));
+	      !BackupPlayerStore(path) && execute("PRAGMA user_version=8"));
 	const auto unrelated = root / "unrelated.sqlite3";
 	{
 		std::ofstream file(unrelated, std::ios::binary);
@@ -326,12 +326,13 @@ int main() {
 	      upgraded->ReadPortal(host)->unlocked && upgraded->ReadPortal(local)->selected == 0 &&
 	      !upgraded->ReadPortal(host)->notified && upgraded->MarkPortalNotified());
 	const LanEvent fortified[] = {{local, accountSession, counter, 124, 2, false, {}, ProgressMode::Softcore}};
-	check("fortified credit stays weighted once and selection cannot grant Chronicle or unknown variants",
+	check("fortified credit stays weighted once; Chronicle and blue are stored preferences, unknown variants refused",
 	      upgraded->WriteLanEvents(fortified) == LanWriteResult::Committed &&
 	      upgraded->WriteLanEvents(fortified) == LanWriteResult::Committed &&
 	      upgraded->ReadAccountTotals(ProgressMode::Softcore)->combat[1] == 18 &&
-	      !upgraded->WritePortal(local, -1) && !upgraded->WritePortal(host, 1) &&
-	      !upgraded->WritePortal(host, 3) && !upgraded->WritePortal(host, 255) && upgraded->WritePortal(host, 2));
+	      !upgraded->WritePortal(local, -1) && upgraded->WritePortal(host, PortalChoice::Chronicle) &&
+	      upgraded->ReadPortal(host)->selected == PortalChoice::Chronicle && upgraded->WritePortal(host, PortalChoice::Blue) &&
+	      !upgraded->WritePortal(host, 4) && !upgraded->WritePortal(host, 255) && upgraded->WritePortal(host, 2));
 	upgraded.reset();
 	upgraded = OpenPlayerStore(path);
 	check("historical credit, notification and independent choices survive reopening",
@@ -340,6 +341,13 @@ int main() {
 	      upgraded->WriteAura(host, 0) && upgraded->ReadPortal(host)->selected == 2 &&
 	      upgraded->WritePortal(host, 0) && upgraded->ReadPortal(host)->selected == 0 &&
 	      execute("UPDATE identity_character SET locator='Example'"));
+	const CharacterKey unchosen {"local", "never"};
+	check("an unchosen character shows no backlight; None and the Chronicle backlight are stored choices",
+	      upgraded->ReadAura(unchosen)->selected == AuraChoice::None && !upgraded->ReadAura(unchosen)->stored &&
+	      upgraded->ReadAura(host)->stored && upgraded->WriteAura(host, AuraChoice::None) &&
+	      upgraded->ReadAura(host)->selected == AuraChoice::None && upgraded->ReadAura(host)->stored &&
+	      upgraded->WriteAura(host, AuraChoice::Chronicle) && upgraded->ReadAura(host)->selected == AuraChoice::Chronicle &&
+	      !upgraded->WriteAura(host, 3) && (upgraded->ReadAura(host)->unlocked & (1 << 8)) && upgraded->WriteAura(host, 8));
 	upgraded.reset();
 
 	check("version three fixture retains a committed LAN event",

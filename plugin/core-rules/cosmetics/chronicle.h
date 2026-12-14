@@ -1,0 +1,99 @@
+// D2R's own Chronicle rewards in the Cosmetics tab: the backlight (state 218) and the gold town portal (state 220,
+// variant 1). docs/research/cosmetics/inventory-tab-prototype.md ("Native Chronicle rewards") has the engine chain.
+// D2R keeps each reward as a profile setting that the stock client sends to the server as command 0x65; the server
+// sets the state only for a player with that Chronicle category complete. PD2R keeps one choice per character, so the setting follows the bound character:
+// the client writes the setting when the choice changes and sends 0x65 when the state differs. A change made in the
+// stock Chronicle panel becomes the character's choice. Pure, so a host check covers it (cosmetics_tab_check.cpp).
+#pragma once
+
+#include <cstdint>
+
+namespace pd2::chronicle {
+
+// D2RCore 1.4.0's reward table (D2RCore.dll 0x795300): the Chronicle category, the state, the profile setting.
+struct Reward {
+	uint8_t category;
+	int state;
+	const char* setting;
+};
+inline constexpr Reward Backlight {1, 218, "Uniques Reward"};
+inline constexpr Reward Portal {2, 220, "Runewords Reward"};
+
+// One reward's state for the bound character. adopted: a choice saved but not yet read back.
+struct Mirror {
+	int applied = -1;
+	int seen = -1;
+	int adopted = -1;
+	uint64_t adoptUntil = 0;
+	uint64_t sendAfter = 0;
+};
+
+struct Input {
+	int choice;        // the loaded choice; -1 unread
+	bool stored;       // false: never chosen, so take what the profile shows now
+	int native;        // the choice that means this reward
+	int off;           // the choice a first sync or an unticked reward records
+	bool hostOwned;    // the host sets this state for the choice (Angelic), so the client never asks
+	bool unlocked;     // the Chronicle category is complete
+	int setting;       // the profile setting, 0 or 1
+	bool stateOn;      // the local player has the state
+};
+
+// What to do this tick: save a choice (adopt), write the setting, ask the server for the state (send).
+struct Step {
+	int adopt = -1;
+	int setting = -1;
+	int send = -1;
+};
+
+inline constexpr uint64_t RetryMs = 3000, ResendMs = 2000;
+
+inline auto Decide(Mirror& m, const Input& in, uint64_t now) noexcept -> Step {
+	Step step;
+	if (in.choice < 0) return step;
+	if (!in.stored) {
+		if (m.adopted < 0 || now >= m.adoptUntil) {
+			m.adopted = step.adopt = in.unlocked && in.setting == 1 ? in.native : in.off;
+			m.adoptUntil = now + RetryMs;
+		}
+		return step;
+	}
+	if (m.adopted >= 0) {
+		if (in.choice != m.adopted && now < m.adoptUntil) return step;  // no state request before it loads
+		m.applied = in.choice == m.adopted ? in.choice : -1;  // a refused save: the stored choice wins again
+		m.seen = in.setting;
+		m.adopted = -1;
+	}
+	const bool want = in.unlocked && in.choice == in.native;
+	if (in.choice != m.applied) {
+		m.applied = in.choice;
+		if (in.unlocked && in.setting != static_cast<int>(want)) step.setting = want;
+		m.seen = in.unlocked ? want : in.setting;
+	} else if (in.unlocked && in.setting != m.seen) {
+		m.seen = in.setting;
+		m.adopted = step.adopt = in.setting ? in.native : in.off;
+		m.adoptUntil = now + RetryMs;
+		return step;
+	}
+	if (!in.hostOwned && in.unlocked && in.stateOn != want && now >= m.sendAfter) {
+		step.send = want;
+		m.sendAfter = now + ResendMs;
+	}
+	return step;
+}
+
+// The UI thread, while a character is bound: run both rewards (chronicle.cpp).
+void Tick() noexcept;
+// The class letter of D2R's per-class reward animations (ChronicleReward_Aura_<letter>), or 0 without a player.
+auto ClassLetter() noexcept -> char;
+// The local player's level and Chronicle completion, for the tab. False without a player or the engine calls.
+struct Progress {
+	bool valid = false;
+	int level = 0;
+	bool backlight = false;
+	bool portal = false;
+};
+auto ReadProgress() noexcept -> Progress;
+auto Resolve(uintptr_t exeBase, char* report, size_t size) noexcept -> bool;
+
+}  // namespace pd2::chronicle

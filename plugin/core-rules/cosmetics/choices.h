@@ -9,13 +9,17 @@ namespace pd2::playtime {
 // default choice, whereas a failed query must leave the last known look alone.
 struct CosmeticChoices {
 	int aura = -1;
+	bool auraStored = false;  // false: never chosen; the Chronicle sync records the first choice
 	int portal = -1;
 	bool unlocked = false;
 	bool refresh = true;
 
 	void Update(std::optional<persistence::AuraChoice> marker,
 	            std::optional<persistence::PortalChoice> reward) noexcept {
-		if (marker) aura = marker->selected;
+		if (marker) {
+			aura = marker->selected;
+			auraStored = marker->stored;
+		}
 		if (reward) {
 			portal = reward->selected;
 			unlocked = reward->unlocked;

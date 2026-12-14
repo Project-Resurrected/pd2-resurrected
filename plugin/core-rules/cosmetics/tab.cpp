@@ -8,9 +8,10 @@
 // picker tooltip opens below its tile, so it covers neither that tile nor the stationary row. The grid is hidden
 // while the view shows, so no click reaches an item under it. Every view opens on Inventory, picker closed.
 //
-// No new state: a click runs the /portal or /aura command path (chat_commands.cpp), so the account unlock check, the
-// per-character row, guest routing and the chat confirmations are the existing ones. The clock thread reads the stored
-// choices for the view while it is open (PollTab), never the UI thread.
+// A click saves the choice through EquipCosmetic (chat_commands.cpp), with no chat: the store checks the account unlock
+// and keeps one row per character, and the existing display read sends it to a host. D2R's own Chronicle options
+// (chronicle.h) need their Chronicle category complete, read here on the UI thread, and D2R's server checks it again.
+// The clock thread reads the stored choices for the view while it is open (PollTab), never the UI thread.
 //
 // Layout: playerinventoryoriginallayouthd.json, with each top-level widget listed by name in the expansion layout (a
 // basedOn layout drops base children it does not list). Every widget starts hidden, so without this part the panel
@@ -18,6 +19,7 @@
 // shortcut: no controller navigation or legacy view; add them after the mouse design is approved.
 #include "tab.h"
 #include "tab_view.h"
+#include "chronicle.h"
 
 #include "../character_time.h"
 #include "../chat_commands.h"
@@ -82,16 +84,18 @@ std::atomic<size_t> g_rowCount {0};
 uint32_t g_seq = 0;
 std::atomic<bool> g_want {false};
 
-// UI thread only. g_open: the category whose picker shows, or -1.
+// UI thread only. g_open: the category whose picker shows, or -1. g_progress, g_class: the local player's, each watch.
 bool g_cosmetics = false;
 int g_open = -1;
 uint32_t g_frames = 0;
 uint64_t g_drawn = ~0ull;
+chronicle::Progress g_progress;
+char g_class = 0;
 ULONGLONG g_nextPoll = 0;
 bool g_overflowLogged = false;
 
 // The table holds the shipped options; without one (or with a bad one) the header alone loads and the tab stays off.
-constexpr char EmptyTable[] = "Category\tCommand\tChoice\tName\tNote\tRequirement\tPreview\n";
+constexpr char EmptyTable[] = "Category\tChoice\tName\tNote\tRequirement\tPreview\n";
 constexpr const char* TablePath = "data/global/excel/d2rloader/core-rules/cosmetics.txt";
 #define COSMETIC_TEXT(n, f) \
 	D2RL::CustomTables::ColumnDefinition {.structSize = D2RL::CustomTables::ColumnDefinitionSize, .name = n, \
@@ -99,7 +103,7 @@ constexpr const char* TablePath = "data/global/excel/d2rloader/core-rules/cosmet
 	                                      .offset = static_cast<uint32_t>(offsetof(Row, f)), \
 	                                      .length = static_cast<uint32_t>(sizeof(Row::f))}
 const D2RL::CustomTables::ColumnDefinition Columns[] = {
-	COSMETIC_TEXT("Category", category), COSMETIC_TEXT("Command", command),
+	COSMETIC_TEXT("Category", category),
 	D2RL::CustomTables::ColumnDefinition {.structSize = D2RL::CustomTables::ColumnDefinitionSize, .name = "Choice",
 	                                      .type = D2RL::CustomTables::ColumnType::Dword,
 	                                      .offset = static_cast<uint32_t>(offsetof(Row, choice))},
@@ -275,12 +279,17 @@ void Sync(WidgetHandle panel) noexcept {
 	{
 		std::lock_guard lock(g_lock);
 		snapshot = g_snapshot;
+		snapshot.progress = g_progress;
+		snapshot.classLetter = g_class;
 		count = g_rowCount;
 		std::copy_n(g_rows, count, rows);
 		seq = g_seq;
 	}
 	// Redraw only on a change: icons and tooltips are not set every frame.
-	const uint64_t drawn = static_cast<uint64_t>(seq) << 32 | static_cast<uint64_t>(g_open + 1) << 2 |
+	const uint64_t drawn = static_cast<uint64_t>(seq) << 32 | static_cast<uint64_t>(static_cast<uint8_t>(g_class)) << 16 |
+	                       static_cast<uint64_t>(snapshot.progress.level >= 99) << 10 |
+	                       static_cast<uint64_t>(snapshot.progress.portal) << 9 |
+	                       static_cast<uint64_t>(snapshot.progress.backlight) << 8 | static_cast<uint64_t>(g_open + 1) << 2 |
 	                       static_cast<uint64_t>(supported) << 1 | static_cast<uint64_t>(on);
 	if (drawn == g_drawn) return;
 	g_drawn = drawn;
@@ -289,6 +298,9 @@ void Sync(WidgetHandle panel) noexcept {
 
 void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noexcept {
 	if (++g_frames % WatchFrames != 0) return;
+	chronicle::Tick();
+	g_progress = chronicle::ReadProgress();
+	g_class = chronicle::ClassLetter();
 	WidgetHandle found[std::size(Panels)] {};
 	bool open = false;
 	for (size_t i = 0; i < std::size(Panels); ++i) {
@@ -301,8 +313,8 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 		if (panel != D2RL::Widgets::InvalidHandle) Sync(panel);
 }
 
-// A cell click equips an unlocked option through the chat command path, which checks the unlock again. A locked cell
-// stays clickable only for its tooltip, so its click does nothing.
+// A cell click equips an unlocked option; the store checks the unlock again. A locked cell stays clickable only for its
+// tooltip, so its click does nothing.
 void Equip(size_t index) noexcept {
 	if (g_open < 0) return;
 	const auto category = static_cast<size_t>(g_open);
@@ -315,8 +327,8 @@ void Equip(size_t index) noexcept {
 		row = *r;
 		snapshot = g_snapshot;
 	}
-	if (Allows(snapshot, category, row.choice))
-		SelectCosmetic(g_context, Categories[category].key, row.command);
+	snapshot.progress = g_progress;
+	if (Allows(snapshot, category, row.choice)) EquipCosmetic(category == 0, static_cast<int>(row.choice));
 }
 
 auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessageEvent* event, void*) noexcept
@@ -401,7 +413,9 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 		std::snprintf(report, size, "FAILED (a listener was refused)");
 		return;
 	}
-	std::snprintf(report, size, "ok (%s)", CosmeticCommandsAvailable() ? "commands on" : "commands OFF, tab hidden");
+	char chronicle[96] = "Chronicle rewards on";
+	chronicle::Resolve(context->exeBase, chronicle, sizeof(chronicle));
+	std::snprintf(report, size, "ok (%s; %s)", CosmeticCommandsAvailable() ? "saving on" : "saving OFF, tab hidden", chronicle);
 }
 
 parts::PartReg g_part(165, "cosmetictab", Install);  // after "chat": it runs /portal and /aura

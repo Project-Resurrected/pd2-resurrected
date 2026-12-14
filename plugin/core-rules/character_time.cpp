@@ -38,7 +38,6 @@ struct Actor {
 	Clock::time_point started;
 	Clock::time_point lastSeen;
 	uint32_t nextEvent;
-	bool restoreGold = false;
 };
 struct Local {
 	d2r::Game* game;
@@ -170,7 +169,7 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 		} else {
 			const auto index = static_cast<size_t>(current - live.begin());
 			if (portalOwners[index]) {
-				portal::Apply(game, portalOwners[index], portalChoices[index], actor.restoreGold);
+				portal::Apply(game, portalOwners[index], portalChoices[index]);
 				if (!current->guest && g_portalNotice) {
 					NotifyPortalUnlock(nativeClients[index]);
 					store::HomeWrite notice {};
@@ -414,6 +413,15 @@ auto CosmeticIdentity() noexcept -> store::HomeIdentity {
 	std::lock_guard lock(g_lock);
 	if (!g_ready || (g_local.game && g_local.unit != g_readyUnit)) return {};
 	return g_local.game ? g_local.identity : g_replica;
+}
+
+auto LoadedCosmetics() noexcept -> std::optional<std::pair<store::HomeIdentity, CosmeticChoices>> {
+	std::lock_guard lock(g_lock);
+	if (!g_ready || (g_local.game && g_local.unit != g_readyUnit) || g_choices.refresh || g_choices.aura < 0 ||
+	    g_choices.portal < 0) return std::nullopt;
+	auto identity = g_local.game ? g_local.identity : g_replica;
+	if (!identity.key[0]) return std::nullopt;
+	return std::pair {identity, g_choices};
 }
 
 void RefreshCosmetics() noexcept {

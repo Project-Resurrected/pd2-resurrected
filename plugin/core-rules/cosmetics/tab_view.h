@@ -3,6 +3,7 @@
 // host check covers it.
 #pragma once
 
+#include "chronicle.h"
 #include "player_store.h"
 
 #include <cstddef>
@@ -15,8 +16,7 @@ namespace pd2::cosmetics {
 
 // One table row, as the loader's custom table copies it (Ascii cells end in NUL).
 struct Row {
-	char category[16];     // "portal" or "aura": the chat command and the stored choice it sets
-	char command[16];      // the command's argument
+	char category[16];     // "portal" or "aura": the stored choice it sets
 	uint32_t choice;       // the stored value; a value the store never allows stays locked
 	char name[40];
 	char note[64];         // what the preview cannot say; usually empty
@@ -34,6 +34,8 @@ struct Snapshot {
 	bool valid = false;  // false: no bound character or a failed read; nothing can be equipped
 	persistence::AuraChoice aura;
 	persistence::PortalChoice portal;
+	chronicle::Progress progress;  // the UI thread's read of the local player: level and Chronicle completion
+	char classLetter = 0;
 };
 
 inline auto InCategory(const Row& r, size_t category) noexcept -> bool {
@@ -57,17 +59,31 @@ inline auto Selected(const Snapshot& s, size_t category) noexcept -> int {
 	return category == 0 ? s.portal.selected : s.aura.selected;
 }
 
+// Chronicle options need the category complete (D2R's server checks it again), the level 99 aura level 99; the store
+// knows the rest. Follow is no option: the Chronicle sync resolves it.
 inline auto Allows(const Snapshot& s, size_t category, uint32_t choice) noexcept -> bool {
+	using persistence::AuraChoice, persistence::PortalChoice;
 	const int c = choice > 0xffff ? -1 : static_cast<int>(choice);
-	return s.valid && (category == 0 ? s.portal.Allows(c) : s.aura.Allows(c));
+	if (!s.valid) return false;
+	if (category == 0) return c == PortalChoice::Chronicle ? s.progress.portal : c != PortalChoice::Follow && s.portal.Allows(c);
+	if (c == AuraChoice::Chronicle) return s.progress.backlight;
+	return c == AuraChoice::MaxLevel ? s.progress.level >= 99 : s.aura.Allows(c);
 }
 
-inline void Preview(char* out, size_t size, const Row& r, bool locked) noexcept {
-	std::snprintf(out, size, "PANEL\\pd2r\\cosmetics_preview_%s%s", r.preview, locked ? "_locked" : "");
+// A chronicle_<name> preview is D2R's own reward animation (PANEL\Chronicle\RewardAnims), its grey still ours; a
+// name ending in _ takes the player's class letter, as the stock Chronicle panel does.
+inline void Preview(char* out, size_t size, const Row& r, bool locked, char classLetter = 'a') noexcept {
+	char name[sizeof(r.preview) + 1];
+	const size_t n = std::strlen(r.preview);
+	std::snprintf(name, sizeof(name), "%s%c", r.preview, n && r.preview[n - 1] == '_' ? (classLetter ? classLetter : 'a') : '\0');
+	if (std::strncmp(name, "chronicle_", 10) == 0 && !locked)
+		std::snprintf(out, size, "PANEL\\Chronicle\\RewardAnims\\ChronicleReward_%s", name + 10);
+	else
+		std::snprintf(out, size, "PANEL\\pd2r\\cosmetics_preview_%s%s", name, locked ? "_locked" : "");
 }
 
-// A stationary category tile: the equipped option's preview and names. Unread or unknown, Default's (the category's
-// first row) preview and the category name only.
+// A stationary category tile: the equipped option's preview and names. Unread or unknown, the category's first row's
+// preview (Default, None) and the category name only.
 struct BoxView {
 	char art[72] = "";
 	char tooltip[96] = "";
@@ -80,7 +96,7 @@ inline auto Box(std::span<const Row> rows, const Snapshot& s, size_t category) n
 	for (size_t i = 0; const Row* r = Option(rows, category, i); ++i)
 		if (s.valid && static_cast<int>(r->choice) == Selected(s, category)) shown = r;
 	view.known = shown != nullptr;
-	if (const Row* art = shown ? shown : Option(rows, category, 0)) Preview(view.art, sizeof(view.art), *art, false);
+	if (const Row* art = shown ? shown : Option(rows, category, 0)) Preview(view.art, sizeof(view.art), *art, false, s.classLetter);
 	if (shown) std::snprintf(view.tooltip, sizeof(view.tooltip), "%s: %s", Categories[category].name, shown->name);
 	else std::snprintf(view.tooltip, sizeof(view.tooltip), "%s", Categories[category].name);
 	return view;
@@ -103,7 +119,7 @@ inline auto Cell(std::span<const Row> rows, const Snapshot& s, size_t category, 
 	view.unlocked = Allows(s, category, o->choice);
 	view.equipped = s.valid && static_cast<int>(o->choice) == Selected(s, category);
 	const bool locked = s.valid && !view.unlocked;
-	Preview(view.art, sizeof(view.art), *o, locked);
+	Preview(view.art, sizeof(view.art), *o, locked, s.classLetter);
 	std::snprintf(view.tooltip, sizeof(view.tooltip), "%s%s%s%s%s", o->name, *o->note ? "\n" : "", o->note,
 	              locked && *o->requirement ? "\n" : "", locked ? o->requirement : "");
 	return view;

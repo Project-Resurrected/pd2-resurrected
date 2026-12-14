@@ -320,11 +320,11 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 		if (!command.local) {
 			if (lan::IsCosmeticDisplay(command.text, command.size)) {
 				const int choice = command.text[13] - '0';
-				if (choice != 0 && choice != 4 && choice != 6 && choice != 8) continue;
+				if (!store::AuraChoice{store::AuraChoice::None, 0x150}.Allows(choice)) continue;  // any known value
 				if (command.size == sizeof("aura-display 0 0 0")) {
 					const int portal = command.text[15] - '0';
 					if (command.text[14] != ' ' || command.text[16] != ' ' ||
-					    (portal != 0 && portal != store::PortalChoice::Angelic) ||
+					    !store::PortalChoice{0, true}.Allows(portal) ||
 					    (command.text[17] != '0' && command.text[17] != '1')) continue;
 					if (lan::SetGuestPortal(command.ticket, portal, command.text[17] == '1'))
 						NotifyPortalUnlock(client);
@@ -437,7 +437,7 @@ void QueryPortal(const char* args, store::HomeWrite write, Reply reply) noexcept
 	}
 	if (!args || !*args) {
 		reply("/portal default uses your normal or Chronicle portal.");
-		reply(portal->selected ? "/portal angelic (selected)" :
+		reply(portal->selected == store::PortalChoice::Angelic ? "/portal angelic (selected)" :
 		      portal->unlocked ? "/portal angelic (unlocked)" : "/portal angelic (requires 1,000,000 kills)");
 		return;
 	}
@@ -761,9 +761,14 @@ auto LanChatHostAvailable() noexcept -> bool { return g_writable; }
 
 auto CosmeticCommandsAvailable() noexcept -> bool { return g_cosmeticCommands; }
 
-// The Cosmetics tab selects exactly as /portal <choice> and /aura <choice> do, replies included.
-void SelectCosmetic(const D2RL::PluginContext* context, const char* verb, const char* choice) noexcept {
-	if (g_cosmeticCommands) OnCombatCommand(context, choice, const_cast<char*>(verb));
+// The Cosmetics tab and the Chronicle sync save a choice here, with no chat: the bound character's row (a host's own
+// character, or a guest's replica on the guest's store), checked by the store, then the read that sends it to the host.
+auto EquipCosmetic(bool portal, int choice) noexcept -> bool {
+	if (!g_cosmeticCommands) return false;
+	store::HomeWrite write {};
+	write.identity = characterTime::CosmeticIdentity();
+	(portal ? write.portal : write.aura) = choice;
+	return write.identity.key[0] && store::QueueHomeWrite(write);
 }
 
 void StopChatCommands() noexcept {

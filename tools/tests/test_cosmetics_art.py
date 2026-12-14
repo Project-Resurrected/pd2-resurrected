@@ -1,5 +1,5 @@
 """The inventory Cosmetics tab: the shipped options table (files/data/global/excel/d2rloader/core-rules/cosmetics.txt),
-the test-only many-option fixture, the local-only art, and the art tool's pure steps (tools/cosmetics_art.py)."""
+the local-only art, and the art tool's pure steps (tools/cosmetics_art.py)."""
 import csv
 import re
 import subprocess
@@ -13,8 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import cosmetics_art  # noqa: E402
 
-FIXTURE = Path(__file__).resolve().parent / "fixtures/cosmetics-many.txt"
-COLUMNS = ["Category", "Command", "Choice", "Name", "Note", "Requirement", "Preview", "Effect", "Unit", "Attr"]
+COLUMNS = ["Category", "Choice", "Name", "Note", "Requirement", "Preview", "Effect", "Unit", "Attr"]
 
 
 def table(path):
@@ -28,30 +27,25 @@ class OptionsTable(unittest.TestCase):
         self.assertTrue(text.endswith(b"\n") and b"\r" not in text, "the loader's table needs LF lines")
         rows = table(cosmetics_art.TABLE)
         self.assertEqual(list(rows[0]), COLUMNS)
-        bosses = dict(re.findall(r"\{(\d+), \d+, \"(\w+)\"\}", (ROOT / "plugin/common/cosmetic_aura.h").read_text()))
-        aura = {r["Command"]: int(r["Choice"]) for r in rows if r["Category"] == "aura"}
-        self.assertEqual(aura, {"default": 0, **{name: int(c) for c, name in bosses.items()}})
-        portal = {r["Command"]: int(r["Choice"]) for r in rows if r["Category"] == "portal"}
-        self.assertEqual(portal, {"default": 0, "angelic": 2})  # PortalChoice::Angelic
+        store = (ROOT / "plugin/common/player_store.h").read_text(encoding="utf-8")
+        aura = dict(re.findall(r"(MaxLevel|None|Chronicle) = (\d+)", store.split("struct AuraChoice")[1].split("};")[0]))
+        portal = dict(re.findall(r"(Follow|Chronicle|Angelic|Blue) = (\d+)", store.split("struct PortalChoice")[1].split("};")[0]))
+        bosses = re.findall(r"\{(\d+), \d+, \"(\w+)\"\}", (ROOT / "plugin/common/cosmetic_aura.h").read_text())
+        # None first and never locked; then D2R's own reward, the level 99 aura and the three boss rewards. No filler.
+        self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "aura"],
+                         [(aura["None"], True), (aura["Chronicle"], False), (aura["MaxLevel"], False)] +
+                         [(c, False) for c, _ in bosses])
+        self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "portal"],
+                         [(portal["Blue"], True), (portal["Chronicle"], False), (portal["Angelic"], False)])
         for r in rows:
-            self.assertTrue(r["Effect"].startswith("data/hd/vfx/particles/") and r["Preview"], r)
-            self.assertLess(max(len(r[k]) for k in ("Category", "Command")), 16, r)
-            self.assertLess(max(len(r["Name"]), len(r["Preview"])), 40, r)
+            effect = r["Effect"]
+            self.assertTrue(effect.startswith("data/hd/vfx/particles/") or effect.startswith("data:data/hd/global/ui/panel/chronicle/rewardanims/")
+                            or (r["Name"] == "None" and not effect), r)
+            self.assertEqual(effect.startswith("data:"), r["Preview"].startswith("chronicle_"), r)
+            self.assertLess(len(r["Category"]), 16, r)
+            self.assertLess(max(len(r["Name"]), len(r["Preview"]) + 1), 40, r)
             self.assertLess(max(len(r["Note"]), len(r["Requirement"])), 64, r)
             self.assertTrue(all(32 <= ord(ch) < 127 for v in r.values() for ch in v), r)
-
-    def test_fixture_is_test_only_and_long(self):
-        shipped = {(r["Category"], r["Command"]) for r in table(cosmetics_art.TABLE)}
-        rows = table(FIXTURE)
-        self.assertEqual(list(rows[0]), COLUMNS)
-        aura = [r for r in rows if r["Category"] == "aura"]
-        self.assertGreaterEqual(len(aura), 12)
-        self.assertLessEqual(len(aura), 24, "the layout's picker pool")
-        for r in rows:
-            if (r["Category"], r["Command"]) not in shipped:
-                self.assertGreaterEqual(int(r["Choice"]), 900, "a fixture row must never be a choice the store allows")
-        self.assertGreater(next(i for i, r in enumerate(aura) if r["Command"] == "rathma"), 5, "a real option past row 1")
-        self.assertFalse((ROOT / "files/data").joinpath(*FIXTURE.parts[-2:]).exists())
 
 
 class GeneratedArt(unittest.TestCase):
@@ -85,6 +79,15 @@ class Art(unittest.TestCase):
         grey = cosmetics_art.locked(out)
         self.assertTrue(np.allclose(grey[..., 0], grey[..., 2]))
         self.assertGreater(grey[..., 0].max() - grey[..., 0].min(), 150)
+
+
+class NoEffect(unittest.TestCase):
+    def test_none_tile_is_a_readable_no_sign(self):
+        tile = cosmetics_art.nothing()
+        self.assertEqual(tile.shape, (296, 210, 4))
+        self.assertGreater(tile[148, 105, 0], 120)          # the slash crosses the centre
+        self.assertGreater(tile[148, 105 + 52, 0], 120)     # the ring
+        self.assertLess(tile[148 + 30, 105 - 30, 0], 60)    # dark inside, off the slash
 
 
 class Loop(unittest.TestCase):

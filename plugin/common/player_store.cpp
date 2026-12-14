@@ -28,7 +28,18 @@ constexpr const char* Migrations[] = {
     "CREATE TABLE cosmetic_portal (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
     "choice INTEGER NOT NULL CHECK(choice IN (0,2)),"
     "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
-    "CREATE TABLE cosmetic_notice (reward TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;"
+    "CREATE TABLE cosmetic_notice (reward TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;",
+    // Backlight None (1) and the Chronicle backlight (2); the Chronicle (1) and blue (3) portals. Rows keep their values.
+    "CREATE TABLE cosmetic_aura_v8 (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,4,6,8)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+    "INSERT INTO cosmetic_aura_v8 SELECT * FROM cosmetic_aura; DROP TABLE cosmetic_aura;"
+    "ALTER TABLE cosmetic_aura_v8 RENAME TO cosmetic_aura;"
+    "CREATE TABLE cosmetic_portal_v8 (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+    "INSERT INTO cosmetic_portal_v8 SELECT * FROM cosmetic_portal; DROP TABLE cosmetic_portal;"
+    "ALTER TABLE cosmetic_portal_v8 RENAME TO cosmetic_portal;"
 };
 constexpr int SchemaVersion = static_cast<int>(std::size(Migrations));
 
@@ -291,15 +302,16 @@ public:
 		// Offline file keys and this profile's UUID share rewards, including retired characters.
 		// Require the corresponding solo total in the same session. Never combine partial records.
 		auto stmt = Prepare(db_.get(),
-		    "SELECT coalesce((SELECT choice FROM cosmetic_aura WHERE account_id=?1 AND character_id=?2),0),"
+		    "SELECT (SELECT choice FROM cosmetic_aura WHERE account_id=?1 AND character_id=?2),"
 		    "coalesce(sum(DISTINCT (1 << t.counter)),0) FROM lan_progress t "
 		    "JOIN lan_progress s USING(profile_id,character_id,session) "
 		    "WHERE t.counter IN (4,6,8) AND s.counter=t.counter-1 AND s.amount>=t.amount "
 		    "AND (t.profile_id='local' OR t.profile_id=(SELECT id FROM identity_profile WHERE slot=1))");
 		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character) ||
 		    sqlite3_step(stmt.get()) != SQLITE_ROW) return std::nullopt;
-		AuraChoice aura {sqlite3_column_int(stmt.get(), 0), sqlite3_column_int(stmt.get(), 1)};
-		if (!aura.Allows(aura.selected)) aura.selected = 0;
+		AuraChoice aura {AuraChoice::None, sqlite3_column_int(stmt.get(), 1),
+		                 sqlite3_column_type(stmt.get(), 0) != SQLITE_NULL};
+		if (aura.stored && aura.Allows(sqlite3_column_int(stmt.get(), 0))) aura.selected = sqlite3_column_int(stmt.get(), 0);
 		return aura;
 	}
 
@@ -329,8 +341,7 @@ public:
 		PortalChoice portal {};
 		portal.unlocked = sqlite3_column_int64(stmt.get(), 1) >= PortalChoice::Threshold;
 		portal.notified = sqlite3_column_int(stmt.get(), 2) != 0;
-		if (portal.unlocked && sqlite3_column_int64(stmt.get(), 0) == PortalChoice::Angelic)
-			portal.selected = PortalChoice::Angelic;
+		if (portal.Allows(sqlite3_column_int(stmt.get(), 0))) portal.selected = sqlite3_column_int(stmt.get(), 0);
 		return portal;
 	}
 
