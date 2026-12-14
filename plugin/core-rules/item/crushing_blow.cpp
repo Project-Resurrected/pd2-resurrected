@@ -48,9 +48,9 @@ auto CreditPlayer(Unit* player, int32_t life) noexcept -> void {
 // PD2 credits a blow from event 16 itself (0x10346d59): to the player the attacker resolves to through its owner walk
 // (0x10374a60, here pd2::lan::PlayerOwner), so a hireling's or a summon's blow counts for its player. Monster targets
 // only, as the counter's own hits.
-auto CreditBlow(Game* game, Unit* unit, Unit* target, double blow) noexcept -> void {
+auto CreditBlow(Game* game, Unit* unit, Unit* target, double blow, int32_t lifeAfter) noexcept -> void {
 	using namespace d2r::rva;
-	const int32_t credit = pd2r::dps::CrushingBlowCredit(blow, Stat(target, StatLife));
+	const int32_t credit = pd2r::dps::CrushingBlowCredit(blow, lifeAfter);
 	if (credit <= 0 || At<int32_t>(target, UnitType) != 1) {
 		return;
 	}
@@ -140,13 +140,25 @@ void BlowListener(const D2RL::PluginContext*, D2RL::Combat::CrushingBlowEvent* e
 	++g_blows;
 }
 
+// The SDK writes life after the listener chain. Observe the requested amount
+// at the lowest priority rather than crediting BlowListener's own proposal.
+void ObserveBlowCredit(const D2RL::PluginContext*, D2RL::Combat::CrushingBlowEvent* event, void*) noexcept {
+	if (!event || event->structSize < D2RL::Combat::CrushingBlowEventSize || !event->game ||
+	    !event->attackerUnit || !event->targetUnit || event->damage <= 0 || event->life <= event->damage) return;
+	CreditBlow(static_cast<Game*>(event->game), static_cast<Unit*>(event->attackerUnit),
+	           static_cast<Unit*>(event->targetUnit), event->damage, event->life - event->damage);
+}
+
 auto InstallCrushingBlowListener(const D2RL::PluginContext* context) noexcept -> bool {
 	const D2RL::CombatService* combat = nullptr;
 	D2RL::Combat::ListenerHandle handle = D2RL::Combat::InvalidHandle;
 	const D2RL::Combat::CrushingBlowListener listener {.structSize = D2RL::Combat::CrushingBlowListenerSize, .callback = BlowListener};
-	return context->QueryService(&combat) == D2RL::ServiceQueryResult::Success &&
-	       D2RL::HasCombatServiceField(combat, D2RL::CombatServiceRequiredSize) &&
-	       combat->registerCrushingBlowListener(context, &listener, &handle) == D2RL::Combat::Result::Success;
+	const D2RL::Combat::CrushingBlowListener credit {
+		.structSize = D2RL::Combat::CrushingBlowListenerSize, .priority = INT32_MIN, .callback = ObserveBlowCredit};
+	if (context->QueryService(&combat) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasCombatServiceField(combat, D2RL::CombatServiceRequiredSize) ||
+	    combat->registerCrushingBlowListener(context, &listener, &handle) != D2RL::Combat::Result::Success) return false;
+	return combat->registerCrushingBlowListener(context, &credit, &handle) == D2RL::Combat::Result::Success;
 }
 
 auto CrushingBlow(Game* game, Unit* unit, Unit* target, d2r::CrushingBlowArgs* args) noexcept -> int32_t {
@@ -164,7 +176,7 @@ auto CrushingBlow(Game* game, Unit* unit, Unit* target, d2r::CrushingBlowArgs* a
 	if (after < 1 && args->damage != nullptr) {
 		*reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(args->damage) + DamageResult) |= 2;  // killed
 	}
-	CreditBlow(game, unit, target, blow);
+	CreditBlow(game, unit, target, blow, Stat(target, StatLife));
 	if (blow > 0) {
 		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetOverlay)(target, OverlayCrushingBlow, 0);
 	}

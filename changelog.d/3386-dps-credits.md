@@ -1,1 +1,1 @@
-- The DPS counter credits open wounds and crushing blow to the attacking player, as PD2's meter does (#3386).
+- Your DPS meter counts mercenaries, summons, Open Wounds, and Crushing Blow, also in TCP/IP (#3386).

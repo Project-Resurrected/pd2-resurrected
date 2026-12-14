@@ -127,9 +127,9 @@
     {
       "name": "DPS Counter",
       "repo": "synpoox/d2r-tools",
-      "tag": "release-2026.11.24.1",
-      "asset": "dps-counter-1.0.1.zip",
-      "sha256": "a0dec84115ce530f47b4df0f392768bfec950d38de5e2ddce0cfafd8dfe53a3b",
+      "tag": "release-2026.12.14.1",
+      "asset": "dps-counter-1.1.0.zip",
+      "sha256": "2a0bfbd14c8a7f38e50d94c267ccabf5d18e0c0a7c538324d18c4f98bc497555",
       "files": {
         "dps-counter.dll": "d2rloader/plugins/dps-counter.dll"
       }
