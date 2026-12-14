@@ -1,7 +1,7 @@
 // Inventory | Cosmetics header tabs in the mouse HD inventory panel (prototype). The Cosmetics view covers the backpack
 // grid with one icon box per category, Town Portal and Backlight (the cosmetic aura), each showing the equipped option.
 // A box opens a picker row of icon cells, paged when a category outgrows it. An unlocked cell equips; a locked one is
-// dimmed under a padlock, disabled, and names its unlock rule in its tooltip. Names show only on hover. The grid is
+// dimmed under a padlock, ignores clicks, and names its unlock rule in its tooltip. Names show only on hover. The grid is
 // hidden while the view shows, so no click reaches an item under it. Every view opens on Inventory, picker closed.
 //
 // No new state: a click runs the /portal or /aura command path (chat_commands.cpp), so the account unlock check, the
@@ -112,7 +112,7 @@ void Draw(WidgetHandle panel, const Snapshot& s) noexcept {
 	for (size_t slot = 0; slot < PageSize; ++slot) {
 		const auto cell = on && g_open >= 0 ? Cell(s, static_cast<size_t>(g_open), g_page, slot) : CellView {};
 		CellName(name, sizeof(name), "", slot);
-		Show(panel, name, cell.shown, cell.unlocked);
+		Show(panel, name, cell.shown, 1);  // a disabled button shows no tooltip in game: Equip refuses locked cells
 		if (cell.shown) Tooltip(panel, name, cell.tooltip);
 		char icon[40];
 		CellName(icon, sizeof(icon), "Icon", slot);
@@ -180,12 +180,21 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 		if (panel != D2RL::Widgets::InvalidHandle) Sync(panel);
 }
 
-// A cell click equips through the chat command path, which refuses a locked option again.
+// A cell click equips an unlocked option through the chat command path, which checks the unlock again. A locked cell
+// stays clickable only for its tooltip, so its click does nothing.
 void Equip(size_t slot) noexcept {
 	if (g_open < 0 || slot >= PageSize) return;
-	const auto& c = Categories[g_open];
+	const auto category = static_cast<size_t>(g_open);
+	const auto& c = Categories[category];
 	const size_t index = g_page * PageSize + slot;
-	if (index < c.count) SelectCosmetic(g_context, c.options[index].verb, c.options[index].arg);
+	if (index >= c.count) return;
+	Snapshot snapshot;
+	{
+		std::lock_guard lock(g_lock);
+		snapshot = g_snapshot;
+	}
+	if (Allows(snapshot, category, c.options[index].choice))
+		SelectCosmetic(g_context, c.options[index].verb, c.options[index].arg);
 }
 
 auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessageEvent* event, void*) noexcept
