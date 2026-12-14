@@ -51,7 +51,8 @@ class InfernalDescentIds(unittest.TestCase):
         tainted, boil, mastery = (f"skill('{n}'.blvl)" for n in ("Summon Tainted", "Blood Boil", "Demonic Mastery"))
         self.assertEqual(skill["EDmgSymPerCalc"], f"{tainted}*par8+{boil}*par9")
         imps = f"((100+{tainted}*par8+{mastery}*par7)*4)/(100+{tainted}*par8+{boil}*par9)"
-        self.assertEqual((skill["aurastatcalc1"], skill["aurastatcalc2"]), (f"edmn*{imps}", f"edmx*{imps}"))
+        fm = "(100+stat('passive_fire_mastery'.accr))/100"  # the caster's fire mastery, once (#3363)
+        self.assertEqual((skill["aurastatcalc1"], skill["aurastatcalc2"]), (f"(edmn*{imps})*{fm}", f"(edmx*{imps})*{fm}"))
         desc = next(r for r in d.rows("skilldesc") if r["skilldesc"] == "infernal descent")
         self.assertEqual((desc["desccalca4"], desc["desccalcb4"]), (f"enma*{imps}", f"exma*{imps}"))
         lines = [(desc[f"dsc3texta{i}"], desc[f"dsc3textb{i}"], desc[f"dsc3calca{i}"]) for i in (2, 3, 4)]
