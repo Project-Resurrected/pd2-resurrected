@@ -18,7 +18,7 @@ A Demon Warlock skill for a more active Demon build (#3360).
   HD effect is `infernal_meteor_target`, a copy of `meteor_target_indicator` with `hardKillOnDestroy`, so its burst
   plays at the impact, not 2.4 s later. Stock Meteor is unchanged.
 - Tooltip: imps per meteor (`calc3`), shots per imp (`Param5`), imp duration (`calc4` / 25), maximum imps (9), imp
-  and impact fire damage, cooldown and mana, and the three synergy lines (`dsc3`, D2R's 40 + 76 synergy format).
+  and impact fire damage, cooldown and mana, and the four synergy lines (`dsc3`, D2R's 40 + 76 synergy format).
 
 ## Synergies
 
@@ -27,16 +27,18 @@ Hard points only (`blvl`); +skills move neither the shown nor the dealt numbers.
 | Synergy | Per hard point | Boosts | Where |
 |---|---|---|---|
 | Summon Tainted | +5% (`Param8`) | impact and imp fireballs | `EDmgSymPerCalc` |
-| Blood Boil | +10% (`Param9`) | impact only | `EDmgSymPerCalc`, divided back out of the imps |
-| Demonic Mastery | +5% (`Param7`) | imp fireballs only | the imps' `aurastatcalc1-2` |
+| Blood Boil | +10% (`Param9`) | impact | `EDmgSymPerCalc`, divided back out of the imps |
+| Blood Boil | +5% (`Param6`) | imp fireballs (#3371) | the imps' `aurastatcalc1-2` |
+| Demonic Mastery | +10% (`Param7`) | imp fireballs only | the imps' `aurastatcalc1-2` |
 
 Fire mastery (#3363): the imps' `aurastatcalc1-2` multiply by `(100 + stat('passive_fire_mastery'.accr)) / 100`, as Raven's cold mastery does, so the
 caster's `+% Fire Skill Damage` applies once to each bolt, read when the imps are summoned (not live). Summon Tainted's own
 fire mastery (`passivecalc2`) adds the same stat for its fireballs. Fire pierce is not copied to the imps.
 
 The impact takes `EDmgSymPerCalc` (Tainted + Blood Boil) through the meteor centre's `Skill` column. The imps' fire
-damage is `edmn*((100+T*par8+DM*par7)*4)/(100+T*par8+BB*par9)` (and `edmx`): `edmn` already holds Tainted and Blood
-Boil, so the division takes Blood Boil out and Demonic Mastery comes in. The tooltip's imp line uses the same
+damage is `edmn*((100+T*par8+BB*par6+DM*par7)*4)/(100+T*par8+BB*par9)` (and `edmx`): `edmn` already holds Tainted and Blood
+Boil, so the division takes Blood Boil's impact share out, and its imp share and Demonic Mastery come in. At 20 hard
+points each the synergies give the impact +300% and each imp bolt +400%. The tooltip's imp line uses the same
 expression on `enma`/`exma`. Demonic Mastery stays off the impact: its generic bonus already reaches player-cast fire
 through Summon Tainted's fire mastery.
 
@@ -45,13 +47,13 @@ Single-target numbers at character level 99 (one cast = 1 impact + 9 bolts: 3 im
 | Case | Impact | Bolt | One cast |
 |---|---|---|---|
 | Unlock (skill 1, no synergies) | 3-5 | 12-20 | about 150 |
-| Skill 20, Tainted 10, Blood Boil 5, Mastery 10 | 106-140 | 424-560 | about 4,550 |
-| Skill 20, all three 20 | 212-280 | 636-840 | about 6,900 |
+| Skill 20, Tainted 10, Blood Boil 5, Mastery 10 | 106-140 | 583-770 | about 6,200 |
+| Skill 20, all three 20 | 212-280 | 1060-1400 | about 11,300 |
 
 For comparison at skill 20 with maxed synergies, per hit: Sorceress Meteor 948-1145 (+ burn), Flame Wave 1631-1848,
-Blood Boil 970-1290, Apocalypse 4425-4875. Each bolt hits below those; Infernal Descent's damage is the volume (9
-piercing bolts a cast, up to 9 imps), and the impact stays about 4% of a cast. Maxed synergies triple the imps
-(Meteor x4.6, Flame Wave x7, Apocalypse x5), and the impact x4.
+Blood Boil 970-1290, Apocalypse 4425-4875. A bolt hits about as hard as Meteor or Blood Boil, below Flame Wave and
+Apocalypse; Infernal Descent's damage is the volume (9 piercing bolts a cast, up to 9 imps), and the impact is about 2%
+of a cast. Maxed synergies multiply the imps x5 (Meteor x4.6, Flame Wave x7, Apocalypse x5), and the impact x4.
 
 ## The imps
 

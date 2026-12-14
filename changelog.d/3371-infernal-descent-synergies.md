@@ -1,0 +1,1 @@
+- Infernal Descent imp fireballs gain +5% per Blood Boil level and +10% per Demonic Mastery level.
