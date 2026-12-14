@@ -1,0 +1,1 @@
+- Mercenaries now get the full XP of their owner's kills, as in PD2.
