@@ -49,7 +49,7 @@
 
 | Sacrifice Altar | Rolled Shadows of Westmarch map |
 | --- | --- |
-| [![A corrupted amulet sits in the Sacrifice Altar’s amulet slot.](docs/images/readme-sacrifice-altar.png)](docs/images/readme-sacrifice-altar.png) | [![A rare Shadows of Westmarch map showing its tier, immunities, and rolled modifiers.](docs/images/readme-westmarch-map.png)](docs/images/readme-westmarch-map.png) |
+| [![A corrupted amulet sits in the Sacrifice Altar’s amulet slot.](https://github.com/user-attachments/assets/b4a008e0-9701-4bd3-811e-837d2b06ae17)](https://github.com/user-attachments/assets/b4a008e0-9701-4bd3-811e-837d2b06ae17) | [![A rare Shadows of Westmarch map showing its tier, immunities, and rolled modifiers.](https://github.com/user-attachments/assets/2c978305-524a-4616-bb33-92e873f8262f)](https://github.com/user-attachments/assets/2c978305-524a-4616-bb33-92e873f8262f) |
 
 ## Install
 
