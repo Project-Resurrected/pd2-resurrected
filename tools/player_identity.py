@@ -14,7 +14,7 @@ import sys
 from uuid import uuid4
 
 APP_ID = 0x50443252
-SCHEMA = 7
+SCHEMA = 9  # plugin/common/player_store.cpp Migrations; test_player_identity checks they match
 MAX_SAVE = 4 * 1024 * 1024
 EXTENSIONS = (".d2s", ".d2rl")
 
@@ -186,6 +186,7 @@ def enroll(db, root, name):
                                               ("character_time", "account_id", "character_id"),
                                               ("cosmetic_aura", "account_id", "character_id"),
                                               ("cosmetic_portal", "account_id", "character_id"),
+                                              ("cosmetic_footsteps", "account_id", "character_id"),
                                               ("progress_mode", "profile_id", "character_id")):
             db.execute(f"UPDATE {table} SET {account}=?, {character_id}=? WHERE {account}='local' AND {character_id}=?",
                        (owner, identity, key))

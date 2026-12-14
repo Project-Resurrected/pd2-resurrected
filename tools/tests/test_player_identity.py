@@ -1,4 +1,5 @@
 from contextlib import closing
+import re
 import sqlite3
 import os
 import struct
@@ -30,6 +31,7 @@ def seed(root):
             + "CREATE TABLE account(id TEXT PRIMARY KEY);"
             "CREATE TABLE cosmetic_portal(account_id TEXT, character_id TEXT, choice INTEGER, PRIMARY KEY(account_id,character_id));"
             "CREATE TABLE cosmetic_aura(account_id TEXT, character_id TEXT, choice INTEGER, PRIMARY KEY(account_id,character_id));"
+            "CREATE TABLE cosmetic_footsteps(account_id TEXT, character_id TEXT, choice INTEGER, PRIMARY KEY(account_id,character_id));"
             "CREATE TABLE character(account_id TEXT, id TEXT, home_act INTEGER, PRIMARY KEY(account_id,id));"
             + (Path(__file__).resolve().parents[2] / "plugin/common/player_identity.sql").read_text()
             + (Path(__file__).resolve().parents[2] / "plugin/common/lan_progress.sql").read_text()
@@ -65,17 +67,26 @@ class IdentityChecks(unittest.TestCase):
                 owner, character = identity.enroll(db, root, "First")
                 self.assertNotEqual((owner, character), (profile, original))
 
+    def test_schema_matches_the_plugin_migrations(self):
+        # an entry ends a line with `",` or is a named migration (`Name,`); a stale SCHEMA refuses every real database
+        source = (Path(__file__).resolve().parents[2] / "plugin/common/player_store.cpp").read_text()
+        block = source.split("constexpr const char* Migrations[] = {", 1)[1].split("\n};", 1)[0]
+        lines = [line.strip() for line in block.splitlines()]
+        self.assertEqual(identity.SCHEMA, sum(line.endswith('",') or re.fullmatch(r"\w+,", line) is not None for line in lines))
+
     def test_enrollment_moves_only_the_verified_save_history(self):
         key = identity.file_key(self.root, "First")
         with identity.database(self.root) as db:
             db.execute("INSERT INTO cosmetic_portal VALUES('local',?,2)", (key,))
             db.execute("INSERT INTO cosmetic_aura VALUES('local',?,6)", (key,))
+            db.execute("INSERT INTO cosmetic_footsteps VALUES('local',?,2)", (key,))
             db.execute("INSERT INTO character_time VALUES('local',?,123)", (key,))
             db.execute("INSERT INTO character_time VALUES('local','different-save',789)")
             db.execute("INSERT INTO lan_progress VALUES('local',?,zeroblob(16),100,12,NULL)", (key,))
             owner, character = identity.enroll(db, self.root, "First")
             self.assertEqual(db.execute("SELECT * FROM cosmetic_portal").fetchone()[:], (owner, character, 2))
             self.assertEqual(db.execute("SELECT * FROM cosmetic_aura").fetchone()[:], (owner, character, 6))
+            self.assertEqual(db.execute("SELECT * FROM cosmetic_footsteps").fetchone()[:], (owner, character, 2))
             self.assertEqual(db.execute("SELECT created_unix_seconds FROM character_time "
                                         "WHERE account_id=? AND character_id=?", (owner, character)).fetchone()[0], 123)
             self.assertEqual(db.execute("SELECT amount FROM lan_progress WHERE profile_id=? AND character_id=?",
