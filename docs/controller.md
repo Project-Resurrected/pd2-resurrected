@@ -4,7 +4,7 @@ Every controller control the mod ships: D2R's own binds, Controller QoL's (PyreF
 Status is from the [controller audit](research/controller/controller-audit.md) and the merged controller PRs.
 "Untested" means no in-game check yet. Parent issue: [#340](https://github.com/synpoox/pd2-resurrected/issues/340).
 Controller QoL ships with `[aim] cast_observer_enabled = false` (`companions/config/controller-qol-updates.toml`) so Cast Triggers can hook the cast input (#1517); aim, snapping and reticles are unaffected.
-Tornado Shot (#3429) keeps Guided Arrow’s binding and skill ID 22. The shot uses the target point at release.
+Tornado Shot (#3429) keeps Guided Arrow’s binding and skill ID 22. Strafe unlocks at level 18 after Multiple Shot. Tornado Shot unlocks at level 24 after Strafe.
 Aim through the front rank to place the burst inside a pack. With an enemy selected, the burst lands at its position
 at release. Moving the stick after firing cannot steer the arrow. The usual Bow and Crossbow skill binds apply.
 

@@ -150,7 +150,9 @@ class ApplyTests(unittest.TestCase):
                 continue
             _, owner, number, name = line.split()
             cel = int(number)
-            self.assertEqual(icons[name.replace("-", " ")], number, name)
+            # Slot 22 keeps its permanent table key so PD2 imports and saves still resolve it.
+            key = "guided arrow" if name == "tornado-shot" else name.replace("-", " ")
+            self.assertEqual(icons[key], number, name)
             if owner == "shared":
                 self.assertGreaterEqual(cel, 40)
                 self.assertEqual(cells[name.replace("-", " ").title() if cel != 40 else "force move"]["IconCel"], number)

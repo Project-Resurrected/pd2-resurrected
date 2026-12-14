@@ -10,14 +10,32 @@ class TornadoShot(unittest.TestCase):
         skills = {r["skill"]: r for r in dt.committed_rows("skills")}
         shot = skills["Guided Arrow"]  # permanent table key
         self.assertEqual([s["skill"] for s in skills.values() if s["*Id"] == "22"], ["Guided Arrow"])
-        self.assertEqual((shot["charclass"], shot["reqlevel"], shot["reqskill1"]), ("ama", "18", "Multiple Shot"))
-        self.assertEqual(skills["Strafe"]["reqskill1"], shot["skill"])
+        self.assertEqual((shot["charclass"], shot["reqlevel"], shot["reqskill1"]), ("ama", "24", "Strafe"))
+        strafe = skills["Strafe"]
+        self.assertEqual((strafe["*Id"], strafe["reqlevel"], strafe["reqskill1"]), ("26", "18", "Multiple Shot"))
+        self.assertEqual(shot["skilldesc"], "guided arrow")
+        old, = [d for d in dt.committed_rows("skilldesc") if d["skilldesc"] == strafe["skilldesc"]]
+        self.assertEqual([old[k] for k in ("SkillPage", "SkillRow", "SkillColumn", "IconCel")], ["1", "4", "2", "40"])
+        bow = {d["skilldesc"] for d in dt.committed_rows("skilldesc") if d["SkillPage"] == "1"}
+
+        def visit(skill, ancestors):
+            self.assertNotIn(skill["skill"], ancestors)
+            for key in ("reqskill1", "reqskill2", "reqskill3"):
+                if skill[key]:
+                    previous = skills[skill[key]]
+                    if skill["skilldesc"] in bow or previous["*Id"] in {"22", "26"}:
+                        self.assertLess(int(previous["reqlevel"]), int(skill["reqlevel"]), skill["skill"])
+                    visit(previous, ancestors | {skill["skill"]})
+
+        for skill in skills.values():
+            if skill["charclass"] == "ama":
+                visit(skill, set())
         for name in ("Magic Arrow", "Merc Magic Arrow"):
             self.assertIn("skill('Guided Arrow'.blvl)", skills[name]["EDmgSymPerCalc"])
         charges = [r for r in dt.committed_rows("magicsuffix") if r["Name"] == "of Guided Arrows"]
         self.assertEqual([(r["mod1code"], r["mod1param"]) for r in charges], [("charged", "22")] * 2)
         desc, = [d for d in dt.committed_rows("skilldesc") if d["skilldesc"] == shot["skilldesc"]]
-        self.assertEqual([desc[k] for k in ("SkillPage", "SkillRow", "SkillColumn", "IconCel")], ["1", "4", "2", "32"])
+        self.assertEqual([desc[k] for k in ("SkillPage", "SkillRow", "SkillColumn", "IconCel")], ["1", "5", "2", "32"])
         self.assertEqual((desc["desccalca3"], desc["dsc3textb2"], desc["dsc3calca2"]), ("clc1", "skillname6", "par8"))
         self.assertEqual((shot["SrcDam"], desc["desccalca2"]), ("96", "75"))
         self.assertEqual(shot["calc1"], "ln34 + skill('Magic Arrow'.blvl) * par8")
