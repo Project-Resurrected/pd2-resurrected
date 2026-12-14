@@ -15,6 +15,11 @@
 // blocks only a player with no life. D2R's belt use (0x229440) calls the same test (0x1c7360) at 0x229594; that call is
 // redirected here. The other 42 callers keep D2R's test, as PD2 keeps 1.13c's: right-click use in the backpack (1.13c
 // +0x98cec, D2R 0x2c7654) still refuses in state 54 on the client.
+//
+// Tint. PD2 also points the state-54 test of two 1.13c draws at 0x102f3ec0 (state 54 counts only with no life): the
+// belt's red "blocked" box (+0x28fcf) and the equipped items' background (+0x957ac, the 11 body locations). D2R's belt
+// draw (0x226340) and equipment-slot draw (0x2c9940) ask ItemBlocked instead; their calls (two and three, the second
+// of each the controller highlight) are redirected to the same test as the belt use, so a pending use stays red.
 #include "potion_state54.h"
 #include "registry.h"
 #include "../item_rules.h"
@@ -53,6 +58,20 @@ constexpr const char* BlockedPattern =
     "48 83 ec 28 ba 02 00 00 00 e8 ?? ?? ?? ?? 48 85 c0 75 29 e8 ?? ?? ?? ?? 8b c8 e8 ?? ?? ?? ?? 48 85 c0 74 11 ba 36 00 00 00";
 constexpr int BlockedPendingCallAt = 9;
 
+struct Site {
+	const char* pattern;
+	uint32_t callAt;
+};
+// The ItemBlocked calls of D2R's belt draw (0x22685d red box, 0x226a16 highlight) and equipment-slot draw (0x2c9af7
+// background, 0x2c9b3b red box, 0x2c9e02 highlight)
+constexpr Site DrawSites[] = {
+    {"74 ?? 48 8b ce e8 ?? ?? ?? ?? 85 c0 74 ?? 48 8b ce e8 ?? ?? ?? ?? 85 c0 75 ?? 4d 85 ed 0f 85", 17},
+    {"48 83 bf 60 05 00 00 00 48 8b d8 0f 86 ?? ?? ?? ?? 48 85 c0 0f 84 ?? ?? ?? ?? 48 8b c8 e8 ?? ?? ?? ?? 85 c0 0f 85", 29},
+    {"48 89 5c 24 20 e8 ?? ?? ?? ?? 85 c0 74 ?? 48 8b ce e8 ?? ?? ?? ?? 85 c0 75 ?? 48 8b ce e8", 17},
+    {"48 8b cf e8 ?? ?? ?? ?? 41 8b cf eb ?? 48 8b ce e8 ?? ?? ?? ?? 85 c0 75 ?? 48 8d 54 24 50 48 8b cf", 16},
+    {"48 83 bf 60 05 00 00 00 0f 86 ?? ?? ?? ?? 48 8b 5c 24 60 48 85 db 0f 84 ?? ?? ?? ?? 48 8b cb e8 ?? ?? ?? ?? 85 c0 0f 85", 31},
+};
+
 using HasStateFn = int32_t (*)(Unit*, int32_t) noexcept;
 using BlockedFn = int32_t (*)(Unit*) noexcept;
 using PendingFn = void* (*)(Unit*, uint32_t) noexcept;
@@ -61,6 +80,7 @@ HasStateFn g_hasState = nullptr;
 uint64_t g_gateReturn = 0;
 PendingFn g_pending = nullptr;
 BlockedFn g_blocked = nullptr;  // RedirectCall's original; BeltItemBlocked does the whole test itself
+uint64_t g_itemBlocked = 0;      // ItemBlocked's address, once RedirectBeltUse has checked it
 
 // Reached through the stub: `command` is the caller's r13, meaningful only at D2RCore's gate.
 auto HasStateHook(Unit* unit, int32_t state, uint64_t command) noexcept -> int32_t {
@@ -134,8 +154,34 @@ auto RedirectBeltUse(const D2RL::PluginContext* context) noexcept -> bool {
 	}
 	std::memcpy(&rel, reinterpret_cast<const void*>(test + BlockedPendingCallAt + 1), sizeof(rel));
 	g_pending = reinterpret_cast<PendingFn>(test + BlockedPendingCallAt + 5 + rel);
+	g_itemBlocked = test;
 	return RedirectCall(context, BeltPattern, BeltCallAt, reinterpret_cast<uint64_t>(&BeltItemBlocked),
 	                    reinterpret_cast<uint64_t*>(&g_blocked));
+}
+
+// Every draw site must be found and call ItemBlocked before any is redirected, so the tint never changes half way.
+auto RedirectDrawTint(const D2RL::PluginContext* context) noexcept -> bool {
+	if (g_itemBlocked == 0) {
+		return false;
+	}
+	for (const Site& site : DrawSites) {
+		uint64_t at = 0;
+		int32_t rel = 0;
+		if (sigscan::ScanUnique(context->exeBase, site.pattern, 0, &at) != 1) {
+			return false;
+		}
+		const uint64_t call = context->exeBase + at + site.callAt;
+		std::memcpy(&rel, reinterpret_cast<const void*>(call + 1), sizeof(rel));
+		if (*reinterpret_cast<const uint8_t*>(call) != 0xe8 || call + 5 + rel != g_itemBlocked) {
+			return false;
+		}
+	}
+	bool all = true;
+	for (const Site& site : DrawSites) {
+		uint64_t original = 0;
+		all = RedirectCall(context, site.pattern, site.callAt, reinterpret_cast<uint64_t>(&BeltItemBlocked), &original) && all;
+	}
+	return all;
 }
 
 }  // namespace
@@ -143,13 +189,15 @@ auto RedirectBeltUse(const D2RL::PluginContext* context) noexcept -> bool {
 auto InstallPotionState54(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> bool {
 	const bool host = HookHostGate(context);
 	const bool belt = RedirectBeltUse(context);
-	plog::Info("potion-state54: host use commands %s, client belt use %s", host ? "on" : "FAILED", belt ? "on" : "FAILED");
+	const bool tint = RedirectDrawTint(context);
+	plog::Info("potion-state54: host use commands %s, client belt use %s, belt and equipment tint %s", host ? "on" : "FAILED",
+	           belt ? "on" : "FAILED", tint ? "on" : "FAILED");
 	const size_t used = std::strlen(report);
 	if (used < reportSize) {
-		std::snprintf(report + used, reportSize - used, "; potion-state54: host %s, belt %s", host ? "on" : "FAILED",
-		              belt ? "on" : "FAILED");
+		std::snprintf(report + used, reportSize - used, "; potion-state54: host %s, belt %s, tint %s", host ? "on" : "FAILED",
+		              belt ? "on" : "FAILED", tint ? "on" : "FAILED");
 	}
-	return host && belt;
+	return host && belt && tint;
 }
 
 PD2R_RULE(InstallPotionState54, 630)
