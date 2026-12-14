@@ -1,0 +1,1 @@
+- A new Iron Golem now drops the old golem's item instead of destroying it.
