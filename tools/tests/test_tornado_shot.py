@@ -94,9 +94,11 @@ class TornadoShot(unittest.TestCase):
                 self.assertEqual((row["CollideKill"], row["NextHit"], row["pSrvDoFunc"], row["pCltDoFunc"]),
                                  ("", "", "48", "81"))
             elif i == 1:
-                self.assertEqual((row["CollideKill"], row["NextHit"], row["NextDelay"]), ("1", "1", row["Range"]))
+                # Both simulations use the same flight time. Keep the hit window independent.
+                self.assertEqual((row["Vel"], row["MaxVel"], row["Range"]), ("24", "24", "14"))
+                self.assertEqual((row["CollideKill"], row["NextHit"], row["NextDelay"]), ("1", "1", "7"))
             else:
-                # Nine simulation frames (360 ms), long enough to anchor the seven-frame arrows.
+                # The cosmetic anchor ends before the arrows finish flying.
                 self.assertEqual(row["Range"], "9")
                 self.assertFalse(row["CollideType"] or row["Skill"] or shot["srvmissilec"])
                 for field in ("Vel", "MaxVel", "SrcDamage", "pSrvHitFunc", "pSrvDmgFunc", "Pierce", "SubMissile1"):
