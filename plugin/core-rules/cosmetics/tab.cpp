@@ -16,6 +16,7 @@
 #include "../character_time.h"
 #include "../chat_commands.h"
 #include "part_registry.h"
+#include "log.h"
 #include "../player_persistence.h"
 
 #include <D2RLPlugin/overlay.h>
@@ -96,6 +97,13 @@ void Sync(WidgetHandle panel) noexcept {
 	WidgetHandle probe {};
 	const bool supported = CosmeticCommandsAvailable() && Find(panel, "CosmeticsBackdrop", probe) &&
 	                       !Find(panel, "InventoryLockOnArt", probe);
+	static int s_debug = -1;  // DEBUG(prototype): remove before review
+	if (s_debug != supported) {
+		s_debug = supported;
+		WidgetHandle a {}, b {};
+		plog::Info("cosmetictab: panel %llx supported %d commands %d backdrop %d lockart %d", panel, supported,
+		           CosmeticCommandsAvailable(), Find(panel, "CosmeticsBackdrop", a), Find(panel, "InventoryLockOnArt", b));
+	}
 	if (!supported) g_cosmetics = false;
 	if (!supported && !g_touched) return;
 	g_touched = supported;
@@ -142,7 +150,13 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 	for (size_t i = 0; i < std::size(Panels); ++i) {
 		if (g_widgets->findPanel(g_context, Panels[i], &found[i]) != Result::Success) continue;
 		D2RL::Widgets::State state {};
-		open |= g_widgets->getWidgetState(g_context, found[i], &state) != Result::Success || state.visible;
+		const auto r = g_widgets->getWidgetState(g_context, found[i], &state);
+		open |= r != Result::Success || state.visible;
+		static uint32_t s_last[2] = {99, 99};  // DEBUG(prototype): remove before review
+		if (s_last[i] != (static_cast<uint32_t>(r) << 1 | state.visible)) {
+			s_last[i] = static_cast<uint32_t>(r) << 1 | state.visible;
+			plog::Info("cosmetictab: %s state %u visible %d", Panels[i], static_cast<unsigned>(r), state.visible);
+		}
 	}
 	if (!open) g_cosmetics = false;  // a closed panel reopens on Inventory, with the grid shown
 	for (const WidgetHandle panel : found)
