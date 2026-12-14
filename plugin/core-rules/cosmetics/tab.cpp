@@ -37,6 +37,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <mutex>
 #include <span>
 
@@ -82,7 +83,7 @@ uint32_t g_seq = 0;
 std::atomic<bool> g_want {false};
 
 // UI thread only. g_open: the category whose picker shows, or -1.
-bool g_cosmetics = false, g_touched = false;
+bool g_cosmetics = false;
 int g_open = -1;
 uint32_t g_frames = 0;
 uint64_t g_drawn = ~0ull;
@@ -228,13 +229,30 @@ void Draw(WidgetHandle panel, std::span<const Row> rows, const Snapshot& s) noex
 	}
 }
 
+// The tab's art is derived from Blizzard art, so installs copy it from a local folder (tools/cosmetics_art.py) and a
+// build can lack it. Without it the tab stays off: its buttons would draw their labels with no sprite behind them.
+bool g_art = false;
+
+bool ArtInstalled(const D2RL::PluginContext* context) noexcept {
+	if (!context->modDirectory || !*context->modDirectory || !context->activeMod || !*context->activeMod) return false;
+	try {
+		const std::filesystem::path root(context->modDirectory), mod(context->activeMod);
+		const auto mpq = std::filesystem::path(mod.native() + L".mpq");
+		const std::filesystem::path art = "data/hd/global/ui/panel/pd2r/cosmetics_backdrop.sprite";
+		std::error_code ec;
+		for (const auto& path : {root / mpq / art, root / mod / mpq / art, root / art})
+			if (std::filesystem::exists(path, ec)) return true;
+	} catch (...) {
+	}
+	return false;
+}
+
 void Sync(WidgetHandle panel) noexcept {
 	WidgetHandle probe {};
-	const bool supported = CosmeticCommandsAvailable() && g_rowCount > 0 && Find(panel, "CosmeticsBackdrop", probe) &&
+	const bool supported = g_art && CosmeticCommandsAvailable() && g_rowCount > 0 && Find(panel, "CosmeticsBackdrop", probe) &&
 	                       !Find(panel, "InventoryLockOnArt", probe);
 	if (!supported) g_cosmetics = false;
-	if (!supported && !g_touched) return;
-	g_touched = supported;
+	// no early return when unsupported: the layout's "visible": false does not hide these widgets, so this does
 	const bool on = g_cosmetics;
 	if (!on) g_open = -1;
 	Show(panel, "title", !supported);
@@ -262,8 +280,8 @@ void Sync(WidgetHandle panel) noexcept {
 		seq = g_seq;
 	}
 	// Redraw only on a change: icons and tooltips are not set every frame.
-	const uint64_t drawn = static_cast<uint64_t>(seq) << 32 | static_cast<uint64_t>(g_open + 1) << 1 |
-	                       static_cast<uint64_t>(on);
+	const uint64_t drawn = static_cast<uint64_t>(seq) << 32 | static_cast<uint64_t>(g_open + 1) << 2 |
+	                       static_cast<uint64_t>(supported) << 1 | static_cast<uint64_t>(on);
 	if (drawn == g_drawn) return;
 	g_drawn = drawn;
 	Draw(panel, std::span<const Row>(rows, count), snapshot);
@@ -327,6 +345,8 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
 	g_context = context;
+	g_art = ArtInstalled(context);
+	if (!g_art) plog::Warn("cosmetics tab: off, its art is not installed (run tools/cosmetics_art.py, then install)");
 	const D2RL::SharedEventService* events = nullptr;
 	const D2RL::OverlayService* overlay = nullptr;
 	const D2RL::ResourceService* resources = nullptr;
