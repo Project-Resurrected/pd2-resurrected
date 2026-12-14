@@ -3,6 +3,7 @@
 #include "host_game.h"
 #include "cosmetic_aura.h"
 #include "cosmetics/choices.h"
+#include "cosmetics_tab.h"
 #include "cosmetics/portal.h"
 #include "log.h"
 #include "socket_rules.h"
@@ -311,6 +312,7 @@ auto Start(const D2RL::PluginContext* context, const D2RL::ThreadService* thread
 				DrainFinalTime();
 				VerifyReplicaBinding();
 				LoadCosmetics(context);
+				pd2::cosmetics::PollTab();
 				read(context);
 				std::lock_guard lock(g_lock);
 				if (!g_enabled || !g_ready || !g_local.game || g_sampleQueued) continue;

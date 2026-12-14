@@ -19,6 +19,7 @@
 #include <D2RLPlugin/threads.h>
 
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -49,6 +50,7 @@ const D2RL::ChatCommandService* g_chat = nullptr;
 const D2RL::ThreadService* g_threads = nullptr;
 const D2RL::PluginContext* g_context = nullptr;
 bool g_writable = false;
+std::atomic<bool> g_cosmeticCommands {false};  // /portal and /aura are registered
 bool g_timeAvailable = false;
 
 struct Pending {
@@ -740,6 +742,7 @@ auto InstallChatCommands(const D2RL::PluginContext* context, char* report, size_
 	static char auraVerb[] = "aura";
 	const bool aura = g_timeAvailable && chatAvailable &&
 	    g_chat->registerCommand(context, auraVerb, OnCombatCommand, auraVerb) == D2RL::ChatCommands::Result::Success;
+	g_cosmeticCommands = portal && aura;
 	static char verbs[][13] = {"kills", "deaths", "allstats", "accountstats"};
 	bool combat = g_timeAvailable && chatAvailable;
 	if (combat) {
@@ -756,8 +759,16 @@ auto InstallChatCommands(const D2RL::PluginContext* context, char* report, size_
 
 auto LanChatHostAvailable() noexcept -> bool { return g_writable; }
 
+auto CosmeticCommandsAvailable() noexcept -> bool { return g_cosmeticCommands; }
+
+// The Cosmetics tab selects exactly as /portal <choice> and /aura <choice> do, replies included.
+void SelectCosmetic(const D2RL::PluginContext* context, const char* verb, const char* choice) noexcept {
+	if (g_cosmeticCommands) OnCombatCommand(context, choice, const_cast<char*>(verb));
+}
+
 void StopChatCommands() noexcept {
 	SetNoExpCommandAvailable(false);
+	g_cosmeticCommands = false;
 	{
 		std::lock_guard lock(g_mail);
 		g_context = nullptr;
