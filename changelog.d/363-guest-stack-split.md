@@ -1,1 +1,0 @@
-- TCP/IP guests can Ctrl-click to place one item from a held stack on supported hosts.

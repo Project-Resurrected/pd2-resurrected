@@ -1,1 +1,0 @@
-- The Warlord of Blood runs PD2's arena AI again instead of standing idle.

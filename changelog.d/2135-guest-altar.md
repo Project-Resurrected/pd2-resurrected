@@ -1,1 +1,0 @@
-- TCP/IP guests can use the Sacrifice Altar, sharing one attempt per Lucion kill with the host.

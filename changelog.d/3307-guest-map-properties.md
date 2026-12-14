@@ -1,1 +1,0 @@
-- TCP/IP guests now see the host's map properties, including in Horazon's second map.

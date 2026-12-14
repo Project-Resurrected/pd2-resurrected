@@ -1,1 +1,0 @@
-- A recent avoid can no longer block a player's first avoid in a new game.

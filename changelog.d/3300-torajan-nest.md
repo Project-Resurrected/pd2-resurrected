@@ -1,1 +1,0 @@
-- Torajan nests can spawn their full number of monsters again in a new game.

@@ -1,1 +1,0 @@
-- Purgatory now shows the ethereal equipment bonus for TCP/IP guests.

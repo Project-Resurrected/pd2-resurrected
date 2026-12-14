@@ -1,1 +1,0 @@
-- Guest pets now count toward their owner's Item Quantity and extra map drops.
