@@ -5510,14 +5510,14 @@
   {
     "id": 4463,
     "Key": "skillld22",
-    "enUS": "pierce enemies and release five arrows\nat the target point. Each enemy can take\none burst hit. Only the first shot triggers effects",
-    "zhTW": "穿刺敵人，在目標處射出五支箭矢\n每個敵人只能受到一次散射傷害\n只有主箭能觸發效果",
-    "deDE": "Durchschlägt Gegner und setzt am Zielpunkt fünf Pfeile frei.\nPro Gegner trifft nur ein Splitterpfeil.\nNur der erste Schuss löst Effekte aus.",
-    "esES": "Perfora enemigos y lanza cinco flechas desde el punto elegido.\nSolo una de ellas puede golpear a cada enemigo.\nSolo el disparo inicial activa efectos.",
-    "frFR": "Transperce les ennemis et libère cinq flèches au point visé.\nUne seule peut toucher chaque ennemi.\nSeul le tir initial déclenche des effets.",
-    "itIT": "Perfora i nemici e scaglia cinque frecce dal punto mirato.\nSolo una può colpire ogni nemico.\nSolo il tiro iniziale attiva gli effetti.",
-    "koKR": "적을 관통하고 목표 지점에서 화살 5개를 발사합니다.\n적마다 갈라진 화살 하나만 적중합니다.\n최초 화살만 효과를 발동합니다.",
-    "plPL": "Przebija wrogów i uwalnia pięć strzał we wskazanym miejscu.\nKażdego wroga może trafić tylko jedna z nich.\nTylko pierwszy strzał aktywuje efekty."
+    "enUS": "Fire piercing arrows that each burst into five.\n+1 primary at 10 and 20 points spent.\nOnly primaries trigger effects.\nOne burst hit per enemy.",
+    "zhTW": "每支穿刺箭在目標處分裂成五支箭\n投入 10 和 20 點時各增加一支主箭\n只有主箭能觸發效果，每個敵人只受一次散射傷害",
+    "deDE": "Jeder durchschlagende Pfeil teilt sich in fünf.\nJe +1 Hauptpfeil bei 10 und 20 investierten Punkten.\nNur Hauptpfeile lösen Effekte aus.\nEin Splittertreffer pro Gegner.",
+    "esES": "Cada flecha perforante se divide en cinco.\n+1 flecha principal al invertir 10 y 20 puntos.\nSolo las principales activan efectos.\nUn impacto secundario por enemigo.",
+    "frFR": "Chaque flèche perforante se divise en cinq.\n+1 flèche principale à 10 et 20 points investis.\nSeules les principales déclenchent les effets.\nUn impact secondaire par ennemi.",
+    "itIT": "Ogni freccia perforante si divide in cinque.\n+1 freccia primaria a 10 e 20 punti investiti.\nSolo le primarie attivano gli effetti.\nUn colpo secondario per nemico.",
+    "koKR": "관통 화살이 각각 5개로 갈라집니다.\n10 및 20포인트 투자 시 주 화살이 1개씩 증가합니다.\n주 화살만 효과를 발동합니다.\n적마다 갈라진 화살 하나만 적중합니다.",
+    "plPL": "Każda przeszywająca strzała dzieli się na pięć.\n+1 główna strzała po wydaniu 10 i 20 punktów.\nTylko główne strzały aktywują efekty.\nJedno trafienie odłamkiem na wroga."
   },
   {
     "id": 4464,

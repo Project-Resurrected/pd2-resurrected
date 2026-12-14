@@ -1,1 +1,1 @@
-- Tornado Shot replaces Guided Arrow and bursts into five arrows where you aim.
+- Tornado Shot replaces Guided Arrow with up to three shots that each burst into five arrows.

@@ -31,9 +31,6 @@ auto Launch(Game* game, Unit* unit, int level) noexcept -> int {
 	if (distance == 0) {
 		return 0;
 	}
-	const double scale = std::min(1.0, 32.0 / distance);
-	end = {start.x + static_cast<int>(std::round(dx * scale)), start.y + static_cast<int>(std::round(dy * scale))};
-	const Point heading {static_cast<int>(std::round(dx * 32 / distance)), static_cast<int>(std::round(dy * 32 / distance))};
 	d2r::MissileParams p {};
 	p.flags = MissileFromOrigin;
 	p.owner = p.origin = unit;
@@ -43,20 +40,28 @@ auto Launch(Game* game, Unit* unit, int level) noexcept -> int {
 	}
 	p.skill = SkillId;
 	p.skillLevel = level;
-	p.targetX = end.x;
-	p.targetY = end.y;
+	// calc2 uses blvl. Never use the cast level here: bonuses and charges must not add arrows.
+	const int count = std::clamp(d2r::api.evalSkillCalc(bank, unit, At<int32_t>(skill, SkCalc2), SkillId, level), 1, 3);
 	d2r::api.setUnitSkillFlag(unit, 1);
 	if (game) {
 		p.callback = MissileCallbackDamagePercent;
 		p.callbackArg = d2r::EvalCalc(game, unit, skill, SkCalc1, SkillId, level);
 	}
-	Unit* arrow = game ? d2r::api.createMissile(game, &p) : d2r::api.clientCreateMissile(&p, 0);
-	if (!arrow) {
-		return 0;
+	bool fired = false;
+	for (int i = 0; i < count; ++i) {
+		auto shot = p;
+		const auto path = Aim(dx, dy, distance, 2 * i - (count - 1));
+		shot.targetX = start.x + path.offset.x;
+		shot.targetY = start.y + path.offset.y;
+		Unit* arrow = game ? d2r::api.createMissile(game, &shot) : d2r::api.clientCreateMissile(&shot, 0);
+		if (arrow) {
+			// Each non-bouncing primary owns its own release point, even after the next cast.
+			const auto aim = Pack({shot.targetX, shot.targetY}, path.heading);
+			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileBounces)(arrow, aim);
+			fired = true;
+		}
 	}
-	// As in charge_up, the non-bouncing missile owns this scratch field for its entire flight.
-	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileBounces)(arrow, Pack(end, heading));
-	return 1;
+	return fired ? 1 : 0;
 }
 
 auto Server(Game* game, Unit* unit, int id, int level) noexcept -> int64_t {

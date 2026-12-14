@@ -5,8 +5,9 @@ Status is from the [controller audit](research/controller/controller-audit.md) a
 "Untested" means no in-game check yet. Parent issue: [#340](https://github.com/synpoox/pd2-resurrected/issues/340).
 Controller QoL ships with `[aim] cast_observer_enabled = false` (`companions/config/controller-qol-updates.toml`) so Cast Triggers can hook the cast input (#1517); aim, snapping and reticles are unaffected.
 Tornado Shot (#3429) keeps Guided Arrow’s binding and skill ID 22. Strafe unlocks at level 18 after Multiple Shot. Tornado Shot unlocks at level 24 after Strafe.
-Aim through the front rank to place the five-arrow burst inside a pack. The arrows are spaced 72 degrees apart. With an enemy selected, the burst lands at its position
-at release. Moving the stick after firing cannot steer the arrow. The usual Bow and Crossbow skill binds apply.
+Aim through the front rank to land the bursts inside a pack. The shot gains a second primary at 10 hard points and a third at 20.
+The cursor or selected enemy at release centres the fan. A pair straddles that aim and a triple puts the middle shot on it.
+Each primary releases five arrows spaced 72 degrees apart. Moving the stick after firing cannot steer them. The usual Bow and Crossbow skill binds apply.
 
 Decoy (#2068): QoL's reticle aim is on for Decoy in a new skill profile (`[aim.amazon]` in the same file; an existing profile keeps its own setting, R3 in the skill tree). Without the reticle, core-rules sends a Decoy cast beside the character to the nearest enemy within 20 subtiles.
 To drive the pad in a game slot, see [Driving the pad](agents/game-check.md#driving-the-pad).

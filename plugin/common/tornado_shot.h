@@ -11,6 +11,25 @@ struct Point {
 	int x, y;
 };
 
+struct Flight {
+	Point offset, heading;
+};
+
+// The cursor bisects a pair and guides the centre of a triple. Use equal flight distances
+// and 24 degrees between neighbours. At point-blank range keep the endpoints a subtile apart.
+inline auto Aim(double dx, double dy, double distance, int lane) noexcept -> Flight {
+	constexpr double cosine[] = {1, 0.978147601, 0.913545458};  // 0, 12, 24 degrees
+	constexpr double sine[] = {0, 0.207911691, 0.406736643};
+	const double range = std::min(distance, 32.0);
+	const double forward = cosine[std::abs(lane)] * range;
+	const double side = lane == 0 ? 0.0 : std::copysign(std::max(1.0, sine[std::abs(lane)] * range), lane);
+	const double x = (dx * forward - dy * side) / distance;
+	const double y = (dy * forward + dx * side) / distance;
+	const auto rounded = [](double v) { return static_cast<int>(std::round(v)); };
+	const double scale = 32.0 / std::hypot(x, y);
+	return {{rounded(x), rounded(y)}, {rounded(x * scale), rounded(y * scale)}};
+}
+
 // Preserve the release point even if the archer moves. The flight is shorter than 128 subtiles,
 // so the low byte of each coordinate is unambiguous relative to the missile's current position.
 constexpr auto Delta(int low, int current) noexcept -> int {
