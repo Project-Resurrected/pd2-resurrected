@@ -126,8 +126,13 @@ six tables and all sixteen project sound files under `data/`. Verify each manage
 member before publication. The loader defaults travel with the project-maintained DPS Counter manifest entry.
 
 Exercise both fresh install and upgrade on a disposable packed player build. Keep the disabled state, selected
-profile, edited presets, custom JSON and sound preferences. Check launcher repair, manual rollback, native and
-additional labels, both inputs, pickup and restart. Require direct pickup of the indicated item before shipping.
+profile, edited presets, custom JSON and sound preferences. Check manual rollback, native labels, both
+inputs, pickup and restart. Require direct pickup of the indicated item before shipping.
+
+**Launcher migration is a release blocker.** The development installer migrates the previous filter
+settings. The launcher preserve list alone cannot rename a file or its TOML section. Before publishing,
+verify Update and Repair from a previous installation with a nondefault profile and sound disabled.
+Confirm the new filter reads those choices after restart and that exactly one filter loads.
 Use the existing attribution and confirm permission independently for every asset.
 
 **Packed MPQ size and standalone package (#3237).** After `stage.py`, the build job runs

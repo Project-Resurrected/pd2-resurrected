@@ -13,8 +13,14 @@ It does **not** cover, and grants no rights to:
   from the game, modified for this mod; it remains Blizzard's and, where recreated from Project Diablo 2, the PD2 team's.
 - **Project Diablo 2**: its content, design and data, which this project recreates or builds on. This includes the upscaled PD2 item pictures in `merge/art/`. All credit for them goes to
   the Project Diablo 2 team and its contributors.
-- **The bundled companion plugins** below. Each belongs to its author and is under its own license (the three Pyre-Flies/D2R-Mods plugins remain under PyreFly's proprietary license; all rights stay with PyreFly); the release package
-  only redistributes the builds pinned in [`companions/manifest.json`](companions/manifest.json).
+- **The bundled companion plugins** below. Each retains its own license. The manifest lists downloaded
+  builds and project files separately.
+- **The project loot filter** (`plugin/loot-filter/loot-filter.dll`) includes work by PyreFly and
+  Lukaszpg (Unhoarder). The project distributes the modified binary by permission. The original authors
+  retain their rights. This permission does not relicense the binary under MIT.
+- **The sixteen drop sounds** (`Filter01.flac` through `Filter16.flac` in `files/data/hd/global/sfx/item/`)
+  are the sounds shipped with PD2 Resurrected 0.8.1-alpha. The project distributes them by permission
+  as separate assets. The former plugin archive carried the files and does not establish their ownership.
 - **SQLite** 3.54.1, which is [in the public domain](https://sqlite.org/copyright.html), is statically linked into core-rules.
 - **StormLib** by Ladislav Zezula is statically linked into core-rules, core-events, core-ui and d2rl-buffhud. Its MIT notice is below.
 - **D2RLoader** and its PluginSDK (MIT, D2RLoader contributors), which plugins here are built with.
@@ -30,7 +36,7 @@ It does **not** cover, and grants no rights to:
 
 | Companion | Source | Author | License |
 |---|---|---|---|
-| Loot filter (derived from Pyre Loot Filter), Pyre Stash Search, Controller QOL Updates | [Pyre-Flies/D2R-Mods](https://github.com/Pyre-Flies/D2R-Mods) | PyreFly | [PyreFly's license](https://github.com/Pyre-Flies/D2R-Mods/blob/main/LICENSE) (proprietary) |
+| Pyre Stash Search, Controller QOL Updates | [Pyre-Flies/D2R-Mods](https://github.com/Pyre-Flies/D2R-Mods) | PyreFly | [PyreFly's license](https://github.com/Pyre-Flies/D2R-Mods/blob/main/LICENSE) (proprietary) |
 | Buff HUD | [Pyre-Flies/d2rl-buff-hud](https://github.com/Pyre-Flies/d2rl-buff-hud) | PyreFly | [MIT](https://github.com/Pyre-Flies/d2rl-buff-hud/blob/main/LICENSE) |
 | Ethereal Item Rules, Progressive Affixes | [RuffDood/RuffnecKk-D2RLoader-Suite](https://github.com/RuffDood/RuffnecKk-D2RLoader-Suite) | RuffnecKk | MIT |
 | Cast Triggers | [synpoox/d2r-tools](https://github.com/synpoox/d2r-tools/tree/release-2026.12.05.1/plugins/cast-triggers) | RuffnecKk and contributors | MIT, with separate third-party notices |
