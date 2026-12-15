@@ -80,6 +80,22 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(sp.PackageError, "below"):
             sp.build(self.tree, self.manifest, self.root / "out", self.root / "no.dll", sp.V1_LIMIT)
 
+    def test_pyre_requires_managed_copies_from_this_archive(self):
+        man = json.loads(self.manifest.read_text("utf-8"))
+        man["files"].append({"path": "d2rloader/plugins/pyre-lootfilter.dll"})
+        companions = json.loads((sp.ROOT / "companions/manifest.json").read_text("utf-8"))
+        for rel in sp.pyre_lookups(companions).values():
+            for prefix in ("M.mpq/", ""):
+                man["files"].append(dict(path=prefix + rel, size=1, sha256="a" * 64, ownership="managed"))
+        self.manifest.write_text(json.dumps(man), "utf-8")
+        sp.read_manifest(self.manifest)
+        lookup = man["files"].pop()
+        for edits in (None, {"ownership": "shipped_default"}, {"sha256": "b" * 64}):
+            entries = man["files"] + ([] if edits is None else [lookup | edits])
+            self.manifest.write_text(json.dumps(man | {"files": entries}), "utf-8")
+            with self.assertRaisesRegex(sp.PackageError, "Pyre lookup"):
+                sp.read_manifest(self.manifest)
+
 
 @unittest.skipUnless(sp.default_stormlib().is_file(), "trusted-tier: no StormLib DLL: set PD2R_STORMLIB")
 class PackageTests(unittest.TestCase):

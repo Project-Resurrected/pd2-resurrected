@@ -51,6 +51,20 @@ def with_heading(changelog: str, version: str, day: str) -> str:
     return changelog[:start] + f"### {version} ({day})\n\n" + changelog[start:]
 
 
+def pyre_lookups(manifest: dict) -> dict[str, str]:
+    """Release-only project_files. Pyre reads the filesystem even when D2R loads the MPQ."""
+    pyre = next(c for c in manifest["companions"] if c["name"] == "Pyre Loot Filter")
+    paths = {}
+    for table in pyre["filter_tables"]:
+        rel = f"data/global/excel/{table}.txt"
+        paths[f"out/{rel}"] = rel
+    # All 16 sounds in the pinned companion are selectable by custom filters.
+    for number in range(1, 17):
+        rel = f"data/hd/global/sfx/item/Filter{number:02}.flac"
+        paths[f"generated/companions/PD2Resurrected.mpq/{rel}"] = rel
+    return paths
+
+
 def prepare(root: Path, packs: bool = True) -> Path:
     version = json.loads((root / "mod.json").read_text("utf-8"))["version"]
     config = (root / "release.toml").read_text("utf-8")
@@ -61,10 +75,16 @@ def prepare(root: Path, packs: bool = True) -> Path:
         config, m = re.subn(r'^min_launcher_version = "[^"]*"', f'min_launcher_version = "{legacy}"', config, flags=re.M)
         if (n, m) != (1, 1):
             raise ValueError("release.toml must have one [packs] table and one catalog.min_launcher_version")
-    repos = tomllib.loads(config)["repos"]
+    settings = tomllib.loads(config)
+    repos = settings["repos"]
     changelog = with_heading((root / repos["changelog"]).read_text("utf-8"), version, date.today().isoformat())
     output = root / "dist"
     output.mkdir(exist_ok=True)
+    if settings["stage"].get("companions"):
+        # Stage the very same build inputs twice, before either distribution is hashed.
+        manifest = json.loads((root / "companions/manifest.json").read_text("utf-8"))
+        manifest["project_files"].update(pyre_lookups(manifest))
+        (output / "release-companions.json").write_text(json.dumps(manifest, indent=2), "utf-8")
     (output / "release-changelog.md").write_text(changelog, "utf-8", newline="\n")
     old = f'changelog = "{repos["changelog"]}"'
     if config.count(old) != 1:

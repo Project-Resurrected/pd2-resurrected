@@ -22,6 +22,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 import pd2_table
+from prepare_release import pyre_lookups
 
 ROOT = Path(__file__).resolve().parent.parent
 V1_LIMIT = 4 << 30
@@ -89,6 +90,15 @@ def read_manifest(path: Path):
     for rel, item in files.items():
         if rel.startswith(f"{folder}.mpq/") and item.get("ownership", "managed") != "managed":
             raise PackageError(f"cannot pack a writable file: {rel}")
+    if "d2rloader/plugins/pyre-lootfilter.dll" in files:
+        # This manifest also goes to the launcher. Refuse a missing, preserved or stale lookup in either build.
+        companions = json.loads((ROOT / "companions/manifest.json").read_text("utf-8"))
+        for rel in pyre_lookups(companions).values():
+            source = files.get(f"{folder}.mpq/{rel}")
+            lookup = files.get(rel)
+            if (not source or not lookup or lookup.get("ownership") != "managed"
+                    or (lookup["size"], lookup["sha256"]) != (source["size"], source["sha256"])):
+                raise PackageError(f"missing or mismatched managed Pyre lookup: {rel}")
     dirs = man.get("empty_dirs", [])
     for rel in [folder, *files, *dirs]:   # these become paths under --out
         p = PurePosixPath(rel)

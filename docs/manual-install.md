@@ -1,7 +1,8 @@
 # Manual install and upgrade (standalone package)
 
 This is for `PD2Resurrected-<version>-standalone.7z`. It needs no launcher. The mod's content is one file,
-`PD2Resurrected.mpq`; settings and plugins stay as ordinary files beside it.
+`PD2Resurrected.mpq`. Keep the adjacent `data` folder too. Pyre Loot Filter reads its item tables and drop sounds
+there. Settings and plugins stay in `d2rloader`.
 
 **Needs:** Diablo II: Resurrected 3.4.0 or 3.3.0 with Reign of the Warlock, and
 [D2RLoader 1.4.0-beta](https://github.com/D2RLoader/D2RLoader/releases/tag/v1.4.0-beta) (download the official `D2RLoader-1.4.0-beta.zip`; use that exact version). Alpha updates can break saves.
@@ -15,8 +16,15 @@ Below, `<D2R>` is the game folder and `<mod>` is `<D2R>\mods\PD2Resurrected`.
 
 1. Close the game and D2RLoader.
 2. Extract the archive into `<D2R>\mods\`. You should have the **file** `<mod>\PD2Resurrected.mpq` and the folder
-   `<mod>\d2rloader\`. If there is a second `PD2Resurrected` folder inside the first, move its content up one level.
+   `<mod>\d2rloader\`. Check that `<mod>\data\global\excel\itemtypes.txt` is present. If there is a second
+   `PD2Resurrected` folder inside the first, move its content up one level.
 3. Set `default_mod = "PD2Resurrected"` in `<D2R>\d2rloader\config\d2rloader.toml`, then start `D2RLoader.exe`.
+
+## Custom loot filters
+
+Put your JSON profile in `<mod>\d2rloader\config\filter\` under its own filename, then select it in the Loot Filter
+settings. Leave the bundled profiles intact. Custom profiles use the same item names, types, stats and drop sounds
+as the bundled profiles. You can keep your own plugins in `<mod>\d2rloader\plugins\`.
 
 ## Upgrade from 0.7.0 or earlier (and every later update)
 
@@ -30,7 +38,8 @@ a file, and old plugin DLLs would stay behind. A safe clean moves the whole old 
    delete it.
 3. **Move** `<mod>` out of `<D2R>\mods\`, for example to `<D2R>\PD2Resurrected-old`. Do not delete it yet, and do not
    leave the copy inside `mods\`.
-4. Extract the new archive into `<D2R>\mods\`.
+4. Extract the new archive into `<D2R>\mods\`. Keep its `data` folder with the matching MPQ. Never copy the old
+   filter tables or sounds over the new ones.
 5. Copy your settings and overrides from the old folder into the new one. Keep the new defaults for settings you never changed.
 
    | From the old folder | What it is |

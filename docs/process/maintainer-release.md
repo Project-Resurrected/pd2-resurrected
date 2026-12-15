@@ -95,7 +95,7 @@ python <toolkit>/release/release_validate.py dist   # packs only: the launcher's
 
 **Packs (#2427).** `release.toml` `[packs]` splits the release into content-addressed packs (manifest schema 4,
 toolkit `docs/release.md` "Content-addressed packs"): `core` (tables, strings, companion plugins, loader config: everything no
-group matches), `layouts` (2.5D DS1s, presets, biome and vis JSON), `pd2-tiles` (PD2 DT1s), `shared-art`
+group matches), `pyre-lookups` (the loot filter's tables and sounds), `layouts` (2.5D DS1s, presets, biome and vis JSON), `pd2-tiles` (PD2 DT1s), `shared-art`
 (`model_lod_desc.bin` and the textures every 2.5D map uses), one `art-<act>-<tileset>` group per D2R tileset,
 `art-pd2assets`, `art-floors` (per-map floors), `art-other` (a tileset not listed yet), `hd-ui`, `release-meta` (`d2rloader/metadata.json`, which carries the
 version) and `plugins` (the four DLLs this repo builds, byte-reproducible: `tools/check_plugin_repro.py`, #2537). A group over 1 GiB
@@ -119,6 +119,11 @@ manifests), in that checkout's `src-tauri` with `cargo build --locked --release 
 the variable at `src-tauri/target/release/examples/validate-release.exe` in that checkout. Keep the checkout: use the
 exe where it was built rather than a copy, unless the launcher documents it as relocatable. With packs on, the build job (the toolkit's `release/release_validate.py`) and the publish job
 (`github_release.py --assets`) both run it; packs-off runs do not use it.
+
+**Loot filter (#3441).** Pyre reads files directly. `prepare_release.py` adds the companion's `filter_tables`
+from the current build and its 16 selectable sounds to the release overlay. Both distributions keep these managed
+copies under the mod's `data/` beside the MPQ. The standalone check compares each to its archive member in the
+shared release manifest before publication. Keep the full sound set for custom profiles when updating Pyre.
 
 **Packed MPQ size and standalone package (#3237).** After `stage.py`, the build job runs
 `tools/standalone_package.py` on the complete 7z and `release-manifest.json`. It checks every file against the manifest,

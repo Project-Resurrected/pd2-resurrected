@@ -47,10 +47,24 @@ class PrepareRelease(unittest.TestCase):
             root = Path(tmp)
             for name in ("mod.json", "CHANGELOG.md", "release.toml"):
                 shutil.copy2(repo / name, root / name)
+            (root / "companions").mkdir()
+            shutil.copy2(repo / "companions/manifest.json", root / "companions")
             (root / "changelog.d").mkdir()
             (root / "changelog.d/2427-content-packs.md").write_text("- Packs.\n")
             (root / "changelog.d/1-fix.md").write_text("- Fix.\n")
             packs = release_config.load(prepare(root))
+            staged = json.loads((root / packs["stage"]["companions_manifest"]).read_text("utf-8"))
+            original = json.loads((repo / "companions/manifest.json").read_text("utf-8"))
+            tables = {"armor", "weapons", "misc", "itemtypes", "skills", "itemstatcost"}
+            excel = {f"data/global/excel/{name}.txt" for name in tables}
+            sounds = {f"data/hd/global/sfx/item/Filter{i:02}.flac" for i in range(1, 17)}
+            self.assertEqual(staged["project_files"], {
+                **original["project_files"],
+                **{f"out/{p}": p for p in excel},
+                **{f"generated/companions/PD2Resurrected.mpq/{p}": p for p in sounds},
+            })
+            self.assertEqual(staged["companions"], original["companions"])
+            self.assertTrue((excel | sounds).isdisjoint(packs["package"]["preserve"]))
             self.assertEqual((packs["packs"]["fallback"], packs["catalog"]["min_launcher_version"]), ("core", "0.2.1"))
             self.assertIs(packs["packs"]["complete_archive"], True)   # the README's manual install
             self.assertIn("2427-content-packs.md", [f.name for f in (root / packs["repos"]["fragments"]).iterdir()])
@@ -72,7 +86,7 @@ class ReleasePr(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
-        names = {p for p, *_ in prepare_release.SITES} | {"CHANGELOG.md", "release.toml"}
+        names = {p for p, *_ in prepare_release.SITES} | {"CHANGELOG.md", "release.toml", "companions/manifest.json"}
         for name in names:
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(self.repo / name, self.root / name)
