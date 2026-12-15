@@ -1,1 +1,3 @@
-The development installer stops if two loot filters would load together.
+#### Installation
+
+- Prevent two loot filters from loading together during a development install (#3446).
