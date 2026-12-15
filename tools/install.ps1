@@ -24,6 +24,7 @@ param(
     [switch]$NoValidate,  # no-op since #171 (validation is mandatory); kept so older lane briefs still run
     [switch]$KeepExtras,  # keep third-party plugins in <Game>\d2rloader\plugins on a slot (a manual install always keeps them)
     [string]$BackupDir = "",  # where moved plugins go (default: MODKIT_BACKUPS, else <testing config folder>\backups, else ~\.d2r-modkit\backups)
+    [string]$LootFilterBundle = "",  # replace only the installed Pyre-compatible DLL from a local test bundle
     [switch]$DryRun  # print what would be installed and moved; write nothing
 )
 $ErrorActionPreference = 'Stop'
@@ -56,6 +57,40 @@ if (Get-Process D2R, D2RLoader -ErrorAction SilentlyContinue | Where-Object { $_
 # runs core-rules before Cast Triggers (d2rl-ruffneckk-cast-triggers.dll) with no load_order.
 $repoMod = (Get-Content (Join-Path $PSScriptRoot "..\mod.json") -Raw | ConvertFrom-Json).name
 $plugins = Join-Path $Game "mods\$repoMod\d2rloader\plugins"
+# A compatible local build keeps the existing DLL name, settings namespace, sounds and tables.
+# Run separately from the data overlay so it cannot rewrite a profile or its selection.
+if ($LootFilterBundle) {
+    if ($Data) { throw "Install data first. Run -LootFilterBundle on its own." }
+    $leaf = "pyre-lootfilter.dll"
+    $target = Join-Path $plugins $leaf
+    $globalPlugins = Join-Path $Game "d2rloader\plugins"
+    foreach ($other in @((Join-Path $globalPlugins $leaf), (Join-Path $globalPlugins "loot-filter.dll"),
+                          (Join-Path $plugins "loot-filter.dll"))) {
+        if (Test-Path -LiteralPath $other) { throw "Conflicting loot filter at $other" }
+    }
+    if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw "Missing installed companion: $target" }
+    $source = Join-Path $LootFilterBundle $leaf
+    $digest = (Get-Content -LiteralPath "$source.sha256" -Raw).Trim()
+    if ($digest -notmatch '^[0-9a-f]{64}$' -or (Get-FileHash -LiteralPath $source).Hash -ne $digest) {
+        throw "Loot filter bundle checksum mismatch"
+    }
+    if ((Get-FileHash -LiteralPath $target).Hash -eq $digest) { Write-Output "Loot filter is current"; return }
+    if ($DryRun) { Write-Output "would replace $target with verified $digest"; return }
+    $id = [guid]::NewGuid().ToString('N')
+    $temp = "$target.$id.new"
+    $savedDll = Join-Path $backup "pyre-lootfilter-$id.dll"
+    New-Item -ItemType Directory -Force $backup | Out-Null
+    try {
+        [IO.File]::Copy((Resolve-Path -LiteralPath $source).Path, $temp)
+        if ((Get-FileHash -LiteralPath $temp).Hash -ne $digest) { throw "Staged filter checksum mismatch" }
+        [IO.File]::Replace($temp, $target, $savedDll)
+    } finally {
+        if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force }
+    }
+    Write-Output "Loot filter installed $digest"
+    Write-Output "previous=$savedDll"
+    return
+}
 $hudMpq = Join-Path $plugins "d2rl-buffhud.mpq"
 $installHud = ($Data -and (Test-Path (Join-Path $Data "companions\manifest.json"))) -or
     ((Test-Path $hudMpq -PathType Leaf) -and

@@ -125,6 +125,13 @@ from the current build and its 16 selectable sounds to the release overlay. Both
 copies under the mod's `data/` beside the MPQ. The standalone check compares each to its archive member in the
 shared release manifest before publication. Keep the full sound set for custom profiles when updating Pyre.
 
+**Local filter builds (#3446).** After the regular install, run
+`tools/install.ps1 -Game <slot> -LootFilterBundle <folder>` for a trusted build that keeps the Pyre ID and ABI.
+The folder must contain `pyre-lootfilter.dll` and `pyre-lootfilter.dll.sha256` with its hex digest.
+The command replaces only the installed DLL, reports its backup and leaves TOML, JSON, sounds and tables in place.
+Use `-DryRun` to check the bundle. The next normal companion install can restore the published pin.
+Local builds stay out of both public packages.
+
 **Replacement gate (#3446).** Keep the current pin until the standalone MIT plugin has a tested release.
 Before changing the guard in `prepare_release.py`, compare the seven unchanged profiles and custom v1?v3 filters
 on loose and packed installs. Check named and numeric stats, skill and type lookups, rule order, labels, names,
