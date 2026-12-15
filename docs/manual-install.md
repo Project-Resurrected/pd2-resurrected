@@ -31,11 +31,12 @@ a file, and old plugin DLLs would stay behind. A safe clean moves the whole old 
 3. **Move** `<mod>` out of `<D2R>\mods\`, for example to `<D2R>\PD2Resurrected-old`. Do not delete it yet, and do not
    leave the copy inside `mods\`.
 4. Extract the new archive into `<D2R>\mods\`.
-5. Copy your settings and overrides from the old folder into the new one. Copy only what is yours:
+5. Copy your settings and overrides from the old folder into the new one. Keep the new defaults for settings you never changed.
 
    | From the old folder | What it is |
    |---|---|
-   | `d2rloader\config\*.toml` | Loader, loot filter choice, hotkeys, controller and companion settings |
+   | `d2rloader\config\d2rloader.toml` and `pyre-lootfilter.toml` | Keep your loader and filter settings |
+   | Other TOML files | Transfer only your own edits to new defaults |
    | `d2rloader\config\bind-and-summon\`, `controller-qol-skills\` | Per-character binds, if present |
    | `d2rloader\config\*.locked` | Inventory locks |
    | `d2rloader\config\*-off.txt` | Parts you switched off |
@@ -49,11 +50,11 @@ a file, and old plugin DLLs would stay behind. A safe clean moves the whole old 
    do not load with the packed file: the loader reads either a folder or one MPQ, never both. Keep them in your backup.
 7. Start `D2RLoader.exe` and check the version and your characters. Then delete the old folder when you are happy.
 
-**To go back:** close the game, move the new `<mod>` away and the old one back. If a release notes a save format change,
-restore the saves from your backup too.
+**To go back:** close the game, move the new `<mod>` away and the old one back. Keep a separate copy of any newer progress.
+Restore the entire matching Saved Games backup, including the player database.
 
 ## Uninstall
 
 Delete `<mod>` and remove the `default_mod` line. Your saves in `Saved Games` stay.
 
-Releases before 0.4.0 also need the [loader 1.4 migration notes](loader-1.4.md). Linux: [Wine and Proton](linux.md).
+Releases before 0.4.0 also need the [loader 1.4 migration notes](https://github.com/synpoox/pd2-resurrected/blob/next/docs/loader-1.4.md). Linux: [Wine and Proton](https://github.com/synpoox/pd2-resurrected/blob/next/docs/linux.md).

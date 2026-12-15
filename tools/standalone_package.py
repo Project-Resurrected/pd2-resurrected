@@ -14,6 +14,7 @@ import ctypes
 import hashlib
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -80,11 +81,18 @@ def read_manifest(path: Path):
     """(mod folder name, version, {relative path: entry}, empty dirs) of a stage.py release-manifest.json."""
     man = json.loads(path.read_text("utf-8"))
     folder = PurePosixPath(man["install_root"]).name
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?", man["display_version"]):
+        raise PackageError("unsafe release version")
     files = {f["path"]: f for f in man["files"]}
+    if len({rel.casefold() for rel in files}) != len(man["files"]):
+        raise PackageError("duplicate manifest file")
+    for rel, item in files.items():
+        if rel.startswith(f"{folder}.mpq/") and item.get("ownership", "managed") != "managed":
+            raise PackageError(f"cannot pack a writable file: {rel}")
     dirs = man.get("empty_dirs", [])
     for rel in [folder, *files, *dirs]:   # these become paths under --out
         p = PurePosixPath(rel)
-        if not rel or p.is_absolute() or ".." in p.parts or "\\" in rel or ":" in rel:
+        if not p.parts or p.as_posix() != rel or p.is_absolute() or ".." in p.parts or "\\" in rel or ":" in rel:
             raise PackageError(f"unsafe path in {path.name}: {rel!r}")
     return folder, man["display_version"], files, dirs
 
@@ -108,7 +116,8 @@ def entry_name(rel: str) -> bytes:
 
 def build_mpq(storm, content: Path, members: list, mpq: Path) -> None:
     archive = ctypes.c_void_p()
-    if not storm.SFileCreateArchive(os.fsencode(mpq), MPQ_CREATE, len(members) + 8, ctypes.byref(archive)):
+    # Keep open-addressing lookups for missing base-game files inexpensive.
+    if not storm.SFileCreateArchive(os.fsencode(mpq), MPQ_CREATE, 2 * (len(members) + 2), ctypes.byref(archive)):
         raise PackageError(f"StormLib cannot create {mpq} (error {ctypes.get_last_error()})")
     try:
         for n, rel in enumerate(members):
@@ -233,7 +242,7 @@ def build(tree: Path, manifest: Path, out: Path, stormlib: Path, max_mpq: int = 
     finally:
         shutil.rmtree(work, ignore_errors=True)
     total = final.stat().st_size
-    note = ("over GitHub's 2 GiB asset limit: share it outside the GitHub release (Nexus)"
+    note = ("over GitHub's 2 GiB asset limit, retain separately for review"
             if total >= GITHUB_ASSET_LIMIT else "under GitHub's 2 GiB asset limit; not added to the release")
     print(f"{size_line('standalone 7z', total)}; {note}")
     (out / "SHA256SUMS").write_text(f"{sha256(final)}  {final.name}\n", "utf-8", newline="\n")

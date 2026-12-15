@@ -61,6 +61,20 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(sp.PackageError, "unsafe"):
             sp.read_manifest(self.manifest)
 
+    def test_unsafe_version_duplicates_and_writable_members_are_refused(self):
+        source = self.manifest.read_text("utf-8")
+        for case in ("version", "duplicate", "writable"):
+            man = json.loads(source)
+            if case == "version":
+                man["display_version"] = "bad/../../escape"
+            elif case == "duplicate":
+                man["files"].append(man["files"][0])
+            else:
+                next(f for f in man["files"] if f["path"].startswith("M.mpq/"))["ownership"] = "shipped_default"
+            self.manifest.write_text(json.dumps(man), "utf-8")
+            with self.assertRaises(sp.PackageError):
+                sp.read_manifest(self.manifest)
+
     def test_the_limit_stays_below_mpq_v1(self):
         self.assertLess(sp.MAX_MPQ, sp.V1_LIMIT)
         with self.assertRaisesRegex(sp.PackageError, "below"):
