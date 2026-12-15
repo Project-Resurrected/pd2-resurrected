@@ -154,6 +154,17 @@
       "files": {
         "potion-counter.dll": "d2rloader/plugins/potion-counter.dll"
       }
+    },
+    {
+      "name": "Death Recap",
+      "repo": "synpoox/d2r-tools",
+      "tag": "release-2026.12.15.1",
+      "asset": "death-recap-0.1.0-alpha.2.zip",
+      "sha256": "92c2b7f2383357a5cf5eae1b3ba75d02be46b6aa29bf48dd221dafbe7867b207",
+      "files": {
+        "death-recap.dll": "d2rloader/plugins/zz-death-recap.dll",
+        "LICENSE": "licenses/death-recap/LICENSE"
+      }
     }
   ]
 }

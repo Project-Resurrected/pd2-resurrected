@@ -72,6 +72,47 @@ elif head.endswith("link_maps.py"):
 
 
 class KnownPlugins(unittest.TestCase):
+    def test_death_recap_package_and_load_order(self):
+        import io
+        import zipfile
+
+        sys.path.insert(0, str(KIT))
+        from release.companions import fetch, load_manifest, overlay
+
+        data = load_manifest(TOOLS.parent)
+        recap, = [c for c in data["companions"] if c["name"] == "Death Recap"]
+        self.assertEqual((recap["repo"], recap["tag"], recap["asset"]),
+                         ("synpoox/d2r-tools", "release-2026.12.15.1", "death-recap-0.1.0-alpha.2.zip"))
+        self.assertEqual(recap["sha256"], "92c2b7f2383357a5cf5eae1b3ba75d02be46b6aa29bf48dd221dafbe7867b207")
+        target = "d2rloader/plugins/zz-death-recap.dll"
+        release = tomllib.loads((TOOLS.parent / "release.toml").read_text("utf-8"))
+        peers = [f"d2rloader/plugins/{name}.dll" for name in release["stage"]["plugins"]]
+        peers.extend(dst for c in data["companions"] if c is not recap
+                     for dst in c["files"].values() if dst.lower().endswith(".dll"))
+        # The loader uses filename order, independent of manifest order.
+        for peer in peers:
+            self.assertLess(peer.casefold(), target.casefold())
+
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("death-recap.dll", b"published DLL")
+            z.writestr("LICENSE", b"license")
+        payload = archive.getvalue()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mod = root / "mod"
+            bindings = mod / "d2rloader/config/input-bindings.toml"
+            bindings.parent.mkdir(parents=True)
+            bindings.write_bytes(b"player bindings")
+            fixture = dict(recap, sha256=hashlib.sha256(payload).hexdigest())
+            manifest = root / "fixture.json"
+            manifest.write_text(json.dumps({"companions": [fixture], "config": []}), "utf-8")
+            fetch(root, download=lambda *_: payload, manifest=manifest)
+            overlay(root, mod, manifest=manifest, prune=True)
+            self.assertEqual((mod / target).read_bytes(), b"published DLL")
+            self.assertEqual((mod / "licenses/death-recap/LICENSE").read_bytes(), b"license")
+            self.assertEqual(bindings.read_bytes(), b"player bindings")
+
     def test_buffhud_source_dll_and_stock_resources(self):
         root = TOOLS.parent
         data = json.loads((root / "companions/manifest.json").read_text("utf-8"))

@@ -13,6 +13,9 @@ No control is a PD2 mirror yet; see [PD2 binds](#pd2-binds) for each PD2 bind's 
 
 | Control | What it does | Works in | Source | Status |
 |---|---|---|---|---|
+| RB / LB | Show / hide the [death summary](loader-1.4.md#death-recap) | death screen | Death Recap | manual only (#3449) |
+| D-pad up / down, left / right | Inspect sources, inspect damage types | death summary | Death Recap | #3449 |
+| START | Continue after death | death screen | D2R native | unchanged (#3449) |
 | Left stick | Moves the character | world | D2R native | works (audit, section 1) |
 | Right stick | Moves the aim cursor | world, menus | Controller QoL | works (audit, section 6) |
 | Right stick, snap | Snaps the aim to an enemy near the cursor | world | Controller QoL | untested (#1448) |
