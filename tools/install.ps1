@@ -114,10 +114,24 @@ $gamePlugins = Join-Path $Game "d2rloader\plugins"
 $harness = @("test-harness.dll", "d2r-testharness-console.txt")  # the toolkit's test harness stays game-wide
 $companionDlls = @((Get-Content (Join-Path $PSScriptRoot "..\companions\manifest.json") -Raw | ConvertFrom-Json).companions |
     ForEach-Object { $_.files.PSObject.Properties.Value } | Where-Object { $_ -like "d2rloader/plugins/*.dll" } | ForEach-Object { Split-Path $_ -Leaf })
+# Both names export the same plugin ID. Never relocate a standalone installation
+# shared by other mods, even on a slot that would normally move game-wide extras.
+foreach ($name in @("death-recap.dll", "zz-death-recap.dll")) {
+    $copy = Join-Path $gamePlugins $name
+    if (Test-Path -LiteralPath $copy) {
+        throw "Death Recap conflict: move $copy outside the game-wide plugins folder before installing. Keep your config and bindings."
+    }
+}
+$upstreamRecap = Join-Path $plugins "death-recap.dll"
+$installRecap = $false
 # Refuse before overlay, including -KeepExtras. Never move a player's standalone filter or settings.
 if ($Data -and (Test-Path (Join-Path $Data "companions\manifest.json"))) {
     $targets = @((Get-Content (Join-Path $Data "companions\manifest.json") -Raw | ConvertFrom-Json).companions |
         ForEach-Object { $_.files.PSObject.Properties.Value })
+    $installRecap = $targets -contains "d2rloader/plugins/zz-death-recap.dll"
+    if ($installRecap -and $targets -contains "d2rloader/plugins/death-recap.dll") {
+        throw "Death Recap conflict: keep only zz-death-recap.dll in the companion manifest."
+    }
     foreach ($pair in @("pyre-lootfilter.dll", "loot-filter.dll")) {
         if ($targets -notcontains "d2rloader/plugins/$pair") { continue }
         $other = if ($pair -eq "loot-filter.dll") { "pyre-lootfilter.dll" } else { "loot-filter.dll" }
@@ -126,6 +140,10 @@ if ($Data -and (Test-Path (Join-Path $Data "companions\manifest.json"))) {
             throw "Cannot install $pair alongside $other. Keep only one loot filter active."
         }
     }
+}
+# Only a full install without -KeepExtras backs up the old mod DLL.
+if ((Test-Path -LiteralPath $upstreamRecap) -and ($KeepExtras -or -not $installRecap)) {
+    throw "Death Recap conflict: move $upstreamRecap outside the mod plugins folder or run the full -Data install without -KeepExtras. Keep death-recap.toml."
 }
 $isOurs = { param($n) $n -like "core-*.dll" -or $n -in @("aa-settings-host.dll", "pd2r-buffhud.dll", "pd2r-buffhud.mpq", "d2rl-buffhud.dll", "d2rl-buffhud.mpq") -or $companionDlls -contains $n -or $n -eq "cartographer.dll" -or $n -like "d2rl-charm-inv.*" }
 $moved = @(Get-ChildItem $gamePlugins -Force -ErrorAction SilentlyContinue | Where-Object {
@@ -288,6 +306,8 @@ if ($companionsInstalled -and -not $KeepExtras) {
     $rels += @($retiredConfigs.Keys | Where-Object { $listed -notcontains $_ } | ForEach-Object { "d2rloader/config/$($retiredConfigs[$_])" })
     # Never moved (-ne ignores case): the retained Bind And Summon still reads the original BindAndSummon.dll's settings.
     $rels = @($rels | Where-Object { $_ -ne "d2rloader/config/bindandsummon.toml" })
+    # Both DLL names use death-recap.toml. The new companion still reads the player's settings.
+    if ($installRecap) { $rels = @($rels | Where-Object { $_ -ne "d2rloader/config/death-recap.toml" }) }
     if ($rels) {
         py -3 -c "import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; from release.companions import move_retired; [print('moved unlisted companion ' + m) for m in move_retired(Path(sys.argv[2]), sys.argv[4:], set(), Path(sys.argv[3]))]" $Toolkit (Split-Path (Split-Path $plugins -Parent) -Parent) $backup @rels
         if ($LASTEXITCODE -ne 0) { throw "moving unlisted companions failed ($LASTEXITCODE)" }

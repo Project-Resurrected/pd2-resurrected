@@ -78,13 +78,18 @@ or press LB to hide it. Continue remains available with Escape or Start. The sum
 
 After revival, press Ctrl+F8 to review the latest timeline and Escape to dismiss it. If an earlier installation
 saved a different shortcut, change **Toggle latest death recap** in Options > Controls. Leave F8 for Controller QoL aim.
+In the full recap, use D-pad up/down to select a section, A to expand or collapse it, left/right to scroll,
+LB/RB to change detail pages and B to dismiss. These controls apply after revival.
 
 Reports cover a limited window. A busy fight can fill it early. Unknown sources and missing hits stay unknown.
 Damage components can differ from life lost and do not establish mitigation or the killing blow.
 Joined clients have replicated snapshots only. TCP/IP coverage is unverified.
 
 The installer names the mod copy `zz-death-recap.dll` so gameplay plugins claim shared hooks first in
-filename order. Keep that order if customizing the loader. Remove any separately installed copy before playing.
+filename order. Keep that order if customizing the loader. Before installing, move any game-wide
+`death-recap.dll` or `zz-death-recap.dll` outside the plugins folder. A full source install backs up the mod's
+old `death-recap.dll` and keeps `config/death-recap.toml` and your bindings. If using `-KeepExtras` or installing
+manually, move the old mod DLL out yourself. Keep only `zz-death-recap.dll` in the mod's plugins folder.
 
 ## Multiplayer
 

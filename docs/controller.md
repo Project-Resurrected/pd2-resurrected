@@ -15,6 +15,9 @@ No control is a PD2 mirror yet; see [PD2 binds](#pd2-binds) for each PD2 bind's 
 |---|---|---|---|---|
 | RB / LB | Show / hide the [death summary](loader-1.4.md#death-recap) | death screen | Death Recap | manual only (#3449) |
 | D-pad up / down, left / right | Inspect sources, inspect damage types | death summary | Death Recap | #3449 |
+| D-pad up / down, left / right | Select a section, scroll up / down | full recap after revival (Ctrl+F8) | Death Recap | [upstream controls](https://github.com/synpoox/d2r-tools/tree/death-recap/v0.1.0-alpha.2/plugins/death-recap) |
+| A / B | Expand or collapse the selected section / dismiss the panel | full recap after revival | Death Recap | #3449 |
+| LB / RB | Previous / next detail page | full recap after revival | Death Recap | #3449 |
 | START | Continue after death | death screen | D2R native | unchanged (#3449) |
 | Left stick | Moves the character | world | D2R native | works (audit, section 1) |
 | Right stick | Moves the aim cursor | world, menus | Controller QoL | works (audit, section 6) |

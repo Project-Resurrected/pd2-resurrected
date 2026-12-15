@@ -39,6 +39,8 @@ if head == "-c":  # the toolkit's move_retired: run it for real
     sys.exit(subprocess.call([sys.executable, *a]))
 elif head.endswith("install_target.py"):
     print("backup=" + os.environ["FAKE_BACKUP"])
+    if os.environ.get("FAKE_SLOT"):
+        print("slot=3")
 elif head == "-m" and "install" in a:
     base_install()
 elif a[:3] == ["-m", "modkit", "build"]:
@@ -329,6 +331,85 @@ class ManualInstallSavepaths(InstallHarness):
 
 
 @unittest.skipUnless(shutil.which("powershell"), "install.ps1 needs Windows PowerShell")
+class DeathRecapUpgrade(InstallHarness):
+    def setUp(self):
+        super().setUp()
+        self.loader = self.game / "mods" / MOD / "d2rloader"
+        self.old = self.loader / "plugins/death-recap.dll"
+        self.new = self.loader / "plugins/zz-death-recap.dll"
+        self.old.parent.mkdir(parents=True)
+        self.settings = self.loader / "config/death-recap.toml"
+        self.bindings = self.game / "d2rloader/config/input-bindings.toml"
+        self.player = {self.settings: b"[death-recap]\nwindow_seconds = 17\nhistory_limit = 7\n",
+                       self.bindings: b'[bindings."controller-qol-updates/aim-toggle"]\nprimary_key = 119\n'}
+        for path, data in self.player.items():
+            path.parent.mkdir(parents=True)
+            path.write_bytes(data)
+        self.env["HUD_OVERLAY"] = "1"
+        cached = self.repo / "generated/companions/d2rloader/plugins" / self.new.name
+        cached.parent.mkdir(parents=True)
+        cached.write_bytes(b"published")
+
+    def mode(self, slot):
+        self.env["FAKE_SLOT"] = "3" if slot else ""
+        self.env["MODKIT_RUN"] = "fixture"
+
+    def check_player(self):
+        for path, data in self.player.items():
+            self.assertEqual(path.read_bytes(), data)
+
+    def test_global_copies_refused_before_writes(self):
+        for slot in (False, True):
+            self.mode(slot)
+            for filename in ("death-recap.dll", "ZZ-Death-Recap.dll"):
+                conflict = self.game / "d2rloader/plugins" / filename
+                conflict.parent.mkdir(exist_ok=True)
+                conflict.write_bytes(b"player")
+                for flags in ((), ("-KeepExtras",)):
+                    with self.subTest(slot=slot, filename=filename, flags=flags):
+                        result = self.run_install("", *flags)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("game-wide plugins folder", result.stderr)
+                        self.assertEqual(self.calls(), [])
+                        self.assertFalse(self.new.exists())
+                        self.assertEqual(conflict.read_bytes(), b"player")
+                        self.check_player()
+                conflict.unlink()
+
+    def test_keep_extras_cannot_leave_mod_duplicate(self):
+        self.old.write_bytes(b"standalone")
+        self.new.write_bytes(b"prior")
+        for slot in (False, True):
+            self.mode(slot)
+            result = self.run_install("", "-KeepExtras")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("without -KeepExtras", result.stderr)
+            self.assertEqual(self.calls(), [])
+            self.assertEqual(self.old.read_bytes(), b"standalone")
+            self.assertEqual(self.new.read_bytes(), b"prior")
+            self.check_player()
+
+    def upgrade(self, slot):
+        self.mode(slot)
+        self.old.write_bytes(b"standalone")
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(self.old.exists())
+        self.assertEqual((self.tmp / "backup/d2rloader/plugins/death-recap.dll").read_bytes(), b"standalone")
+        self.assertEqual(self.new.read_bytes(), b"published")
+        self.check_player()
+        result = self.run_install("", "-KeepExtras")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.new.read_bytes(), b"published")
+        self.check_player()
+
+    def test_manual_upgrade(self):
+        self.upgrade(False)
+
+    def test_slot_upgrade(self):
+        self.upgrade(True)
+
+
 class DroppedCompanionCleanup(InstallHarness):
     """#1920, #2687, #2875: a full -Data install backs up, through the toolkit's move_retired, every unlisted DLL that is
     not ours with its config, and the dropped companions' configs; listed companions, first-party plugins and
