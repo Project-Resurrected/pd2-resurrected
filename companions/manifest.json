@@ -4,6 +4,7 @@
     "companions/config/"
   ],
   "project_files": {
+    "plugin/common/packed-mpq-v1.txt": "d2rloader/packed-mpq-v1.txt",
     "plugin/buffhud/licenses/Buff-HUD.txt": "licenses/pd2r-buffhud/Buff-HUD.txt",
     "plugin/buffhud/licenses/PD2R.txt": "licenses/pd2r-buffhud/PD2R.txt",
     "plugin/buffhud/licenses/PluginSDK.txt": "licenses/pd2r-buffhud/PluginSDK.txt",

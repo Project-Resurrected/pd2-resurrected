@@ -1,0 +1,1 @@
+// core-rules, core-events, core-ui: this build reads PD2R v1 MPQs.

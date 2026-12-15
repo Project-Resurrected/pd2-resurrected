@@ -124,7 +124,9 @@ class InstallHarness(unittest.TestCase):
         (repo / "mod.json").write_text(json.dumps({"name": MOD}), encoding="utf-8")
         (repo / "companions").mkdir()
         shutil.copy(TOOLS.parent / "companions" / "manifest.json", repo / "companions" / "manifest.json")
-        shutil.copytree(TOOLS.parent / "plugin/buffhud/licenses", repo / "plugin/buffhud/licenses")
+        for source in json.loads((repo / "companions/manifest.json").read_text("utf-8"))["project_files"]:
+            (repo / source).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(TOOLS.parent / source, repo / source)
         release = repo / "plugin" / "build" / "Release"
         release.mkdir(parents=True)
         for name in ("core-rules", "core-events", "core-ui", "aa-settings-host", "d2rl-buffhud"):
