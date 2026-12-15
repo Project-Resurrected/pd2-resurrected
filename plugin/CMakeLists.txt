@@ -63,6 +63,26 @@ target_link_libraries(core_common INTERFACE plugin_common)
 
 # SQLite is part of core-rules.dll. Only a build needs the pinned source archive.
 include(FetchContent)
+# Read the same MPQ format used in the #3124 trial. Link statically so packed installs need no extra DLL.
+set(STORM_UNICODE ON)
+set(STORM_SKIP_INSTALL ON)
+set(STORM_USE_BUNDLED_LIBRARIES ON)
+FetchContent_Declare(stormlib
+    URL https://codeload.github.com/ladislav-zezula/StormLib/zip/44ebfbfc109d76e2a85bbd5d8b0c949df7e65c6f
+    URL_HASH SHA256=f41099372958a149134751090047105d75020f5c0ad0003505151b4b5d6c2fac)
+FetchContent_MakeAvailable(stormlib)
+if(MSVC)
+    set_property(TARGET storm PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
+    file(TO_NATIVE_PATH "${stormlib_SOURCE_DIR}" _storm_root)
+    target_compile_options(storm PRIVATE /Brepro "/d1trimfile:${_storm_root}")
+endif()
+add_library(mod_resources STATIC common/mod_resources.cpp)
+target_compile_features(mod_resources PRIVATE cxx_std_20)
+target_compile_definitions(mod_resources PRIVATE UNICODE _UNICODE)
+target_link_libraries(mod_resources PRIVATE plugin_common StormLib::storm)
+core_options(mod_resources)
+target_link_libraries(core_common INTERFACE mod_resources)
+
 FetchContent_Declare(sqlite
     URL https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip
     URL_HASH SHA256=0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9)
@@ -154,6 +174,8 @@ target_include_directories(guest_receipt_check PRIVATE "${CMAKE_CURRENT_BINARY_D
 # The one check that needs SQLite links the store library instead of a source.
 target_include_directories(player_store_check PRIVATE "${sqlite_SOURCE_DIR}")
 target_link_libraries(player_store_check PRIVATE player_store)
+target_compile_definitions(mod_resources_check PRIVATE UNICODE _UNICODE)
+target_link_libraries(mod_resources_check PRIVATE StormLib::storm)
 # Under build.ps1 -Tests, each native check source must have a matching CTest target.
 if(MODKIT_BUILD_TESTS)
 	enable_testing()

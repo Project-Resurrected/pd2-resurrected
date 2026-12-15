@@ -329,7 +329,7 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	}
 	try {
 		std::string table;
-		if (!propids::ReadExcel(context, L"itemstatcost.txt", &table) || !g_statCost.Parse(std::move(table))) {
+		if (!propids::ReadExcel(context, "itemstatcost.txt", &table) || !g_statCost.Parse(std::move(table))) {
 			std::snprintf(report, size, "FAILED (cannot read itemstatcost.txt)");
 			return;
 		}

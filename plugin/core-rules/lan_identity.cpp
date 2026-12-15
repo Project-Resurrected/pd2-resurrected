@@ -7,6 +7,7 @@
 #include <sddl.h>
 
 #include "lan_identity.h"
+#include "mod_resources.h"
 #include "combat_stats.h"
 #include "chat_commands.h"
 #include "host_game.h"
@@ -519,8 +520,9 @@ void Start(const D2RL::PluginContext* context) noexcept {
 	                        d2r::BoundCoreStamp().value_or(0) == image_gate::CacheCoreStamp;
 	if (knownImage) BCryptOpenAlgorithmProvider(&g_sha, BCRYPT_SHA256_ALGORITHM, nullptr, 0);
 	try {
-		if (!context->modDirectory) return;
-		const auto path = std::filesystem::path(context->modDirectory) / "pd2r-lan-host.txt";
+		const auto directory = resources::SidecarDirectory(context);
+		if (directory.empty()) return;
+		const auto path = directory / "pd2r-lan-host.txt";
 		g_requested = std::filesystem::exists(path);
 		if (!g_requested) return;
 		std::ifstream config(path);

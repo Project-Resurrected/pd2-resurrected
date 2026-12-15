@@ -5,6 +5,7 @@
 // No hooks and no D2RCore writes; on any error it changes nothing and says why once.
 #include "lod_records.h"
 #include "part_registry.h"
+#include "mod_resources.h"
 
 #include "../common/lod_records.h"
 
@@ -35,19 +36,9 @@ auto ReadAll(const std::wstring& path, std::string* text) -> bool {
 
 void InstallLodRecords(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
 	try {
-		if (context->modDirectory == nullptr || context->modDirectory[0] == L'\0' || context->activeMod == nullptr) {
-			std::snprintf(report, size, "off: no mod folder");
-			return;
-		}
-		std::wstring mod;
-		for (const char* c = context->activeMod; *c != '\0'; ++c) {
-			mod += static_cast<wchar_t>(static_cast<unsigned char>(*c));
-		}
-		const std::wstring dir = context->modDirectory;
-		const std::wstring tail = L"\\data\\hd\\pd2r_model_lod_records.json";
 		std::string shipped;
-		if (!ReadAll(dir + L"\\" + mod + L".mpq" + tail, &shipped) && !ReadAll(dir + tail, &shipped)) {
-			std::snprintf(report, size, "off: no shipped records (%ls\\%ls.mpq%ls)", dir.c_str(), mod.c_str(), tail.c_str());
+		if (!pd2::resources::Read(context, "data/hd/pd2r_model_lod_records.json", &shipped)) {
+			std::snprintf(report, size, "off: no shipped LOD records");
 			return;
 		}
 		wchar_t exe[MAX_PATH];

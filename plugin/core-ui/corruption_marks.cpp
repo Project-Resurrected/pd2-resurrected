@@ -82,7 +82,7 @@ auto FixedStats(int32_t func, std::vector<int32_t>* out) -> void {
 
 auto Load(const D2RL::PluginContext* context) -> bool {
 	std::string propText, statText;
-	if (!propids::ReadExcel(context, L"properties.txt", &propText) || !propids::ReadExcel(context, L"itemstatcost.txt", &statText)) {
+	if (!propids::ReadExcel(context, "properties.txt", &propText) || !propids::ReadExcel(context, "itemstatcost.txt", &statText)) {
 		return false;
 	}
 	const lines::Table stats = lines::ParseTable(statText);

@@ -23,6 +23,7 @@
 
 #include "level_types_v1.h"
 #include "log.h"
+#include "mod_resources.h"
 #include "property_ids.h"
 
 #include <D2RLPlugin/mutations.h>
@@ -62,12 +63,11 @@ constexpr const char* RefusalText[] = {"", "no map level", "not Hell", "characte
                                        "Rite of Passage not done in Hell", "not in Harrogath",
                                        "a map or uber area is already open in this game", "its DS1 or level type is not installed"};
 
-// Each map level's lvlprest DS1 names (read once at install) and whether they are on disk: 0 not looked yet, 1 yes, 2 no.
-// Every map DS1 is a mod path (pd2r25d/...), never in D2R's storage, so the mod folder is the whole answer. Looked up
+// Each map level's lvlprest DS1 names (read once at install) and whether the mod contains them: 0 unchecked, 1 yes, 2 no.
+// Every map DS1 is a mod path (pd2r25d/...). Looked up
 // once per level on its first map use: the files only change with an install, which needs the game closed.
 std::vector<std::string> g_ds1Files[native_open::TierLevels];
 std::atomic<uint8_t> g_ds1State[native_open::TierLevels] {};
-std::vector<std::wstring> g_tileRoots;  // <mod folder>\<mod>.mpq\data\global\tiles\ and <mod folder>\data\global\tiles\
 
 // core-ui's automap hook answers lvltypes 36+ (pd2r.level-types.v1). Leased lazily: core-ui may load after core-events;
 // a miss is retried on the next check.
@@ -93,39 +93,33 @@ auto Ds1Installed(int32_t level) noexcept -> bool {
 		return false;
 	}
 	if (g_ds1State[i] == 0) {
-		bool all = !g_ds1Files[i].empty();  // no lvlprest row: nothing to build the level from
-		for (const std::string& name : g_ds1Files[i]) {
-			bool found = false;
-			for (const std::wstring& root : g_tileRoots) {
-				std::wstring path = root;
-				for (const char c : name) {
-					path += c == '/' ? L'\\' : static_cast<wchar_t>(static_cast<unsigned char>(c));
-				}
-				if (FILE* f = nullptr; _wfopen_s(&f, path.c_str(), L"rb") == 0 && f != nullptr) {
-					fclose(f);
-					found = true;
+		bool all = false;
+		try {
+			const pd2::resources::Reader resources(g_context);
+			all = !g_ds1Files[i].empty();
+			for (const std::string& name : g_ds1Files[i]) {
+				const std::string path = "data/global/tiles/" + name;
+				if (!resources.Contains(path)) {
+					plog::Warn("native maps: level %d has a missing or unreadable DS1: %s", level, path.c_str());
+					all = false;
 					break;
 				}
 			}
-			all = all && found;
+		} catch (...) {
+			plog::Warn("native maps: could not check DS1 files for level %d", level);
+			all = false;
 		}
 		g_ds1State[i] = all ? 1 : 2;
 	}
 	return g_ds1State[i] == 1;
 }
 
-// Reads lvlprest.txt from the mod folder (both layouts, as property_ids.h); returns how many map levels name a DS1
+// Returns how many map levels in the bundled lvlprest.txt name a DS1.
 auto LoadDs1Names(const D2RL::PluginContext* context) -> int {
 	std::string text;
-	if (!propids::ReadExcel(context, L"lvlprest.txt", &text)) {
+	if (!propids::ReadExcel(context, "lvlprest.txt", &text)) {
 		return 0;
 	}
-	const std::wstring dir = context->modDirectory;
-	std::wstring mod;
-	for (const char* c = context->activeMod; *c != '\0'; ++c) {
-		mod += static_cast<wchar_t>(static_cast<unsigned char>(*c));
-	}
-	g_tileRoots = {dir + L"\\" + mod + L".mpq\\data\\global\\tiles\\", dir + L"\\data\\global\\tiles\\"};
 	int named = 0;
 	for (int32_t i = 0; i < native_open::TierLevels; ++i) {
 		g_ds1Files[i] = native_open::Ds1Files(text, native_open::FirstTierLevel + i);

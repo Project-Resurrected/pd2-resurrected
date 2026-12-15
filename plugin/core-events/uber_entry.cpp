@@ -7,6 +7,7 @@
 #include "ai_hooks.h"
 #include "arena_spots.h"
 #include "log.h"
+#include "mod_resources.h"
 #include "placements.h"
 #include "rathma.h"
 
@@ -76,7 +77,7 @@ std::atomic<uint32_t> g_keyChecks {0};
 std::atomic<uint32_t> g_keyRefused {0};
 std::atomic<uint32_t> g_keyUses {0};
 // Level 170's DS1, lvlprest.txt row 1095's File1 under data/global/tiles (#2321); set once at load
-constexpr wchar_t FortDs1[] = L"\\data\\global\\tiles\\pd2r25d\\uberdiablolvl.ds1";
+constexpr char FortDs1[] = "data/global/tiles/pd2r25d/uberdiablolvl.ds1";
 bool g_fortReady = false;
 
 std::atomic<uint32_t> g_ubers {0};
@@ -429,17 +430,13 @@ auto InstallUberKey(const D2RL::PluginContext* context, char* report, size_t rep
 }
 
 auto InstallDcloneFort(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> void {
-	// The mod folder from the loader's context, both layouts probed as property_ids.h's ReadExcel does
-	std::wstring dir = context->modDirectory != nullptr ? context->modDirectory : L"";
-	std::wstring mod;
-	for (const char* c = context->activeMod != nullptr ? context->activeMod : ""; *c != '\0'; ++c) {
-		mod += static_cast<wchar_t>(static_cast<unsigned char>(*c));
+	try {
+		g_fortReady = pd2::resources::Reader(context).Contains(FortDs1);
+	} catch (...) {
+		g_fortReady = false;
 	}
-	for (const std::wstring& path : {dir + L"\\" + mod + L".mpq" + FortDs1, dir + FortDs1}) {
-		if (FILE* f = nullptr; !dir.empty() && _wfopen_s(&f, path.c_str(), L"rb") == 0 && f != nullptr) {
-			fclose(f);
-			g_fortReady = true;
-		}
+	if (!g_fortReady) {
+		plog::Warn("uber entry: missing or unreadable %s", FortDs1);
 	}
 	std::snprintf(report, reportSize, g_fortReady ? "Dclone key opens level %d (its DS1 is installed)"
 	                                              : "Dclone key falls back to level %d (no level 170 DS1 installed)",

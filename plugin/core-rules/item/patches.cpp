@@ -1,6 +1,7 @@
 // Byte patches and small hooks: telekinesis, shrine potions, freeze, chill, stun, curse length, dual wield, pierce cap.
 // Moved verbatim from item_rules.cpp (#2198).
 #include "shared.h"
+#include "mod_resources.h"
 
 // --- Telekinesis skips arrows and bolts (#1833) --------------------------------------------------------------------
 // PD2's Telekinesis item test (0x102fb340) keeps types 4, 9, 22, 38, 41; D2R's (93847: 0x33f170, called only by
@@ -290,34 +291,23 @@ constexpr const char* HitBlindState = "41 0f bf 85 a2 00 00 00 48 8d 55 ?? 48 8b
 
 // The row of state `name` in the mod's states.txt (D2R numbers states by row under the header), or -1.
 auto StateRow(const D2RL::PluginContext* context, std::string_view name) noexcept -> int32_t {
-	if (context->modDirectory == nullptr || context->activeMod == nullptr) {
+	std::string text;
+	if (!pd2::resources::Read(context, "data/global/excel/states.txt", &text)) {
 		return -1;
 	}
-	const std::wstring tail = L"\\data\\global\\excel\\states.txt";
-	const std::wstring dir = context->modDirectory;
-	std::wstring mod;
-	for (const char* c = context->activeMod; *c != '\0'; ++c) {
-		mod += static_cast<wchar_t>(static_cast<unsigned char>(*c));
-	}
-	for (const std::wstring& path : {dir + L"\\" + mod + L".mpq" + tail, dir + tail}) {  // both layouts, as propids
-		FILE* f = nullptr;
-		if (_wfopen_s(&f, path.c_str(), L"rb") != 0 || f == nullptr) {
+	int32_t row = -1;  // the header line is row -1
+	std::string_view remaining = text;
+	while (!remaining.empty()) {
+		const size_t eol = remaining.find('\n');
+		const auto line = remaining.substr(0, eol);
+		remaining = eol == std::string_view::npos ? std::string_view {} : remaining.substr(eol + 1);
+		if (line.empty() || line.front() == '\r') {
 			continue;
 		}
-		char line[512];
-		int32_t row = -1;  // the header line is row -1
-		bool start = true;  // a line longer than the buffer comes in pieces; only its first piece counts
-		while (std::fgets(line, sizeof(line), f) != nullptr) {
-			const size_t cell = std::strcspn(line, "\t\r\n");
-			if (start && row >= 0 && cell == name.size() && std::memcmp(line, name.data(), cell) == 0) {
-				std::fclose(f);
-				return row;
-			}
-			row += start && line[0] != '\n' && line[0] != '\r' ? 1 : 0;
-			start = std::strchr(line, '\n') != nullptr;
+		if (row >= 0 && line.substr(0, line.find_first_of("\t\r")) == name) {
+			return row;
 		}
-		std::fclose(f);
-		return -1;
+		++row;
 	}
 	return -1;
 }

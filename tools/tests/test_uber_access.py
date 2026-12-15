@@ -33,9 +33,9 @@ class UberAccessTests(unittest.TestCase):
         """#2328: a plain install (no level 170 DS1) keeps the key on 145; the probe names lvlprest 170's own DS1."""
         data_tables.need(self)
         src = (ROOT / "plugin/core-events/uber_entry.cpp").read_text(encoding="utf-8")
-        tail = re.search(r'FortDs1\[\] = L"([^"]+)"', src).group(1).replace("\\\\", "/")
+        tail = re.search(r'FortDs1\[\] = "([^"]+)"', src).group(1)
         fort = [r for r in data_tables.rows("lvlprest") if r["LevelId"] == "170"]
-        assert len(fort) == 1 and tail == "/data/global/tiles/" + fort[0]["File1"].lower(), tail
+        assert len(fort) == 1 and tail == "data/global/tiles/" + fort[0]["File1"].lower(), tail
         # the decision: 145 -> 170 only when the DS1 is there, and 170 -> 145 when it is not
         assert "KeyDestination(10, 10, 20, false) == 10" in src and "KeyDestination(10, 10, 20, true) == 20" in src
         assert "KeyDestination(20, 10, 20, false) == 10" in src
