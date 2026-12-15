@@ -83,7 +83,9 @@ if ($LootFilterBundle) {
     try {
         [IO.File]::Copy((Resolve-Path -LiteralPath $source).Path, $temp)
         if ((Get-FileHash -LiteralPath $temp).Hash -ne $digest) { throw "Staged filter checksum mismatch" }
-        [IO.File]::Replace($temp, $target, $savedDll)
+        # Replace requires a same-volume backup. Copy first so a failed backup leaves the game untouched.
+        [IO.File]::Copy($target, $savedDll)
+        [IO.File]::Replace($temp, $target, [System.Management.Automation.Language.NullString]::Value)
     } finally {
         if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force }
     }

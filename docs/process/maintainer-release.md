@@ -133,7 +133,7 @@ Use `-DryRun` to check the bundle. The next normal companion install can restore
 Local builds stay out of both public packages.
 
 **Replacement gate (#3446).** Keep the current pin until the standalone MIT plugin has a tested release.
-Before changing the guard in `prepare_release.py`, compare the seven unchanged profiles and custom v1?v3 filters
+Before changing the guard in `prepare_release.py`, compare the seven unchanged profiles and custom v1 through v3 filters
 on loose and packed installs. Check named and numeric stats, skill and type lookups, rule order, labels, names,
 colors, icons and all sounds. Verify more than 32 eligible labels, model hiding, both reveal inputs, beam matches
 and misses, frame times, pickup, save and rejoin. Record the exact DLL and player entry result.

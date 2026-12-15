@@ -199,13 +199,34 @@ class ManualInstallSavepaths(InstallHarness):
         conflict.write_bytes(b"other")
         self.assertIn("Conflicting loot filter", run().stderr)
         conflict.unlink()
+        # A backup destination that cannot be written must leave the original installed.
+        backup = Path(self.env["FAKE_BACKUP"])
+        backup.write_bytes(b"occupied")
+        self.assertNotEqual(run().returncode, 0)
+        self.assertEqual(target.read_bytes(), b"old")
+        self.assertFalse(list(target.parent.glob("*.new")))
+        backup.unlink()
+        # CI may have only one volume. Local runs can exercise a second SSD.
+        if other := os.environ.get("PD2_TEST_BACKUP_ROOT"):
+            backup = Path(self.enterContext(tempfile.TemporaryDirectory(dir=other)))
+            self.env["FAKE_BACKUP"] = str(backup)
         result = run()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(target.read_bytes(), b"replacement")
-        self.assertEqual([p.read_bytes() for p in (self.tmp / "backup").glob("*.dll")], [b"old"])
+        self.assertEqual([p.read_bytes() for p in backup.glob("*.dll")], [b"old"])
         self.assertIn("current", run().stdout)
         self.assertEqual([p.read_bytes() for p in paths], [b"player edits"] * 2)
         self.assertEqual(self.calls(), [])
+
+        # The next normal overlay restores the pinned DLL without replacing player files.
+        sys.path.insert(0, str(KIT))
+        from release.companions import overlay
+        pinned = self.repo / "generated/companions/d2rloader/plugins" / target.name
+        pinned.parent.mkdir(parents=True)
+        pinned.write_bytes(b"old")
+        overlay(self.repo, loader.parent, prune=True, backup=backup)
+        self.assertEqual(target.read_bytes(), b"old")
+        self.assertEqual([p.read_bytes() for p in paths], [b"player edits"] * 2)
 
     def test_conflicting_filter_stops_before_install(self):
         for base in (self.game, self.game / "mods" / MOD):
