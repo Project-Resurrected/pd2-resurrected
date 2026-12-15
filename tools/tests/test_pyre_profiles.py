@@ -1,4 +1,5 @@
 """Pyre uses the first matching rule. Check the shipped files, independently of the builder."""
+import csv
 import json
 import unittest
 from pathlib import Path
@@ -7,6 +8,22 @@ PROFILES = Path(__file__).resolve().parents[2] / "companions/config/filter"
 
 
 class PyreProfileTests(unittest.TestCase):
+    def test_shield_threshold_is_attainable(self):
+        excel = Path(__file__).resolve().parents[2] / "files/data/global/excel"
+        with (excel / "armor.txt").open(encoding="latin-1") as stream:
+            group = next(r["auto prefix"] for r in csv.DictReader(stream, delimiter="\t") if r["code"] == "pab")
+        with (excel / "automagic.txt").open(encoding="latin-1") as stream:
+            maximum = max(int(r["mod1max"]) for r in csv.DictReader(stream, delimiter="\t")
+                          if r["group"] == group and r["spawnable"] == "1" and r["mod1code"] == "res-all")
+        profiles = list(PROFILES.glob("pd2r-*.json"))
+        self.assertEqual(len(profiles), 7)
+        for path in profiles:
+            rules = json.loads(path.read_text(encoding="utf-8"))["rules"]
+            shows = [r.get("show", {}).get("conditions", {}) for r in rules]
+            shield = next(c for c in shows if c.get("itemType") == "ashd" and "stats" in c)
+            self.assertEqual(shield["stats"], [{"stat": "allResist", "gte": 25}], path.name)
+            self.assertLessEqual(shield["stats"][0]["gte"], maximum)
+
     def test_visible_skill_roll_priority(self):
         for profile in ("ultra-strict", "endgame"):
             path = PROFILES / f"pd2r-{profile}.json"

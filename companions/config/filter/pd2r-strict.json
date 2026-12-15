@@ -2042,7 +2042,7 @@
     },
     {
       "show": {
-        "ruleName": "Skill rolls & bases: Paladin shields with 35+ all resistances",
+        "ruleName": "Skill rolls & bases: Paladin shields with 25+ all resistances",
         "conditions": {
           "rarity": [
             "normal",
@@ -2052,7 +2052,7 @@
           "stats": [
             {
               "stat": "allResist",
-              "gte": 35
+              "gte": 25
             }
           ]
         },
@@ -2908,6 +2908,6 @@
       "picks": [],
       "imported": null
     },
-    "fingerprint": "33429-546378413-2407792259"
+    "fingerprint": "33429-2624131817-4270526211"
   }
 }
