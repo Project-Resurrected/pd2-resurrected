@@ -76,3 +76,6 @@ art/monsters/writhing_deceiver/maps/r2/*/*.png :: ^screenshot$|@
 art/monsters/writhing_deceiver/ref/B.png :: ^screenshot$
 art/monsters/writhing_deceiver/master.blend :: @
 files/data/hd/character/enemy/writhing_deceiver/torso_lod0.model :: @
+
+# Eight binary bytes at offset 0x7f802 match the email pattern (#3446).
+companions/pyre-lootfilter.dll :: ^x@jDtH\.L$

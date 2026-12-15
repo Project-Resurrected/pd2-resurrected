@@ -14,6 +14,7 @@ new fragments into the same section. --dry-run prints the plan and changes nothi
 "Release PR shape"); else it says why on stderr and exits 1.
 """
 from datetime import date
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -49,6 +50,20 @@ def with_heading(changelog: str, version: str, day: str) -> str:
         return changelog
     start = changelog.index("### ")
     return changelog[:start] + f"### {version} ({day})\n\n" + changelog[start:]
+
+
+FILTER_SOURCE = "companions/pyre-lootfilter.dll"
+FILTER_TARGET = "d2rloader/plugins/pyre-lootfilter.dll"
+
+
+def verify_filter(root: Path, manifest: dict) -> None:
+    sources = [src for src, dst in manifest["project_files"].items() if dst.casefold() == FILTER_TARGET]
+    upstream = any(dst.casefold() == FILTER_TARGET for c in manifest["companions"] for dst in c["files"].values())
+    if upstream or sources != [FILTER_SOURCE]:
+        raise ValueError("expected exactly one project loot filter")
+    dll = root / FILTER_SOURCE
+    if not dll.is_file() or hashlib.sha256(dll.read_bytes()).hexdigest() != manifest.get("loot_filter_sha256"):
+        raise ValueError("missing or mismatched loot filter")
 
 
 def pyre_lookups(manifest: dict) -> dict[str, str]:
@@ -87,6 +102,7 @@ def prepare(root: Path, packs: bool = True) -> Path:
     if settings["stage"].get("companions"):
         # Stage the very same build inputs twice, before either distribution is hashed.
         manifest = json.loads((root / "companions/manifest.json").read_text("utf-8"))
+        verify_filter(root, manifest)
         manifest["project_files"].update(pyre_lookups(manifest))
         (output / "release-companions.json").write_text(json.dumps(manifest, indent=2), "utf-8")
     (output / "release-changelog.md").write_text(changelog, "utf-8", newline="\n")

@@ -112,8 +112,12 @@ $dlls = foreach ($name in @("core-rules", "core-events", "core-ui", "aa-settings
 $keepOthers = $KeepExtras -or -not $slot
 $gamePlugins = Join-Path $Game "d2rloader\plugins"
 $harness = @("test-harness.dll", "d2r-testharness-console.txt")  # the toolkit's test harness stays game-wide
-$companionDlls = @((Get-Content (Join-Path $PSScriptRoot "..\companions\manifest.json") -Raw | ConvertFrom-Json).companions |
-    ForEach-Object { $_.files.PSObject.Properties.Value } | Where-Object { $_ -like "d2rloader/plugins/*.dll" } | ForEach-Object { Split-Path $_ -Leaf })
+function Get-CompanionTargets($manifest) {
+    $manifest.companions | ForEach-Object { $_.files.PSObject.Properties.Value }
+    $manifest.project_files.PSObject.Properties.Value
+}
+$repoManifest = Get-Content (Join-Path $PSScriptRoot "..\companions\manifest.json") -Raw | ConvertFrom-Json
+$companionDlls = @(Get-CompanionTargets $repoManifest | Where-Object { $_ -like "d2rloader/plugins/*.dll" } | ForEach-Object { Split-Path $_ -Leaf })
 # Both names export the same plugin ID. Never relocate a standalone installation
 # shared by other mods, even on a slot that would normally move game-wide extras.
 foreach ($name in @("death-recap.dll", "zz-death-recap.dll")) {
@@ -124,10 +128,20 @@ foreach ($name in @("death-recap.dll", "zz-death-recap.dll")) {
 }
 $upstreamRecap = Join-Path $plugins "death-recap.dll"
 $installRecap = $false
+$filterTarget = $null
 # Refuse before overlay, including -KeepExtras. Never move a player's standalone filter or settings.
 if ($Data -and (Test-Path (Join-Path $Data "companions\manifest.json"))) {
-    $targets = @((Get-Content (Join-Path $Data "companions\manifest.json") -Raw | ConvertFrom-Json).companions |
-        ForEach-Object { $_.files.PSObject.Properties.Value })
+    $manifest = Get-Content (Join-Path $Data "companions\manifest.json") -Raw | ConvertFrom-Json
+    $targets = @(Get-CompanionTargets $manifest)
+    $filterTarget = "d2rloader/plugins/pyre-lootfilter.dll"
+    $filterSource = "companions/pyre-lootfilter.dll"
+    $filterPath = Join-Path $Data $filterSource
+    if ($manifest.project_files.$filterSource -ne $filterTarget -or
+        @($targets | Where-Object { $_ -eq $filterTarget }).Count -ne 1 -or
+        !(Test-Path -LiteralPath $filterPath -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $filterPath).Hash -ne $manifest.loot_filter_sha256) {
+        throw "Expected one verified project loot filter. Check the manifest and DLL."
+    }
     $installRecap = $targets -contains "d2rloader/plugins/zz-death-recap.dll"
     if ($installRecap -and $targets -contains "d2rloader/plugins/death-recap.dll") {
         throw "Death Recap conflict: keep only zz-death-recap.dll in the companion manifest."
@@ -136,8 +150,8 @@ if ($Data -and (Test-Path (Join-Path $Data "companions\manifest.json"))) {
         if ($targets -notcontains "d2rloader/plugins/$pair") { continue }
         $other = if ($pair -eq "loot-filter.dll") { "pyre-lootfilter.dll" } else { "loot-filter.dll" }
         if ($targets -contains "d2rloader/plugins/$other" -or (Test-Path (Join-Path $plugins $other)) -or
-            (Test-Path (Join-Path $gamePlugins $other))) {
-            throw "Cannot install $pair alongside $other. Keep only one loot filter active."
+            (Test-Path (Join-Path $gamePlugins $other)) -or (Test-Path (Join-Path $gamePlugins $pair))) {
+            throw "Cannot install $pair alongside another loot filter. Keep only one loot filter active."
         }
     }
 }
@@ -199,6 +213,18 @@ if ($Data) {
     $mod = (Get-Content (Join-Path $Data "mod.json") -Raw | ConvertFrom-Json).name
     $root = Join-Path $Game "mods\$mod"
     $modinfos = @((Join-Path $root "modinfo.json"), (Join-Path $root "$mod.mpq\modinfo.json"))
+    # Both toolkit overlays copy shipped defaults over the player's choices.
+    $playerFiles = @{}
+    if ($filterTarget) {
+        $configDir = Join-Path $root "d2rloader/config"
+        $settings = Join-Path $configDir "pyre-lootfilter.toml"
+        if (Test-Path -LiteralPath $settings -PathType Leaf) { $playerFiles[$settings] = [IO.File]::ReadAllBytes($settings) }
+        Get-ChildItem (Join-Path $configDir "filter") -File -Filter *.json -ErrorAction SilentlyContinue | ForEach-Object {
+            if (!(Test-Path -LiteralPath (Join-Path $Data "companions/config/filter/$($_.Name)"))) {
+                $playerFiles[$_.FullName] = [IO.File]::ReadAllBytes($_.FullName)
+            }
+        }
+    }
     $saved = @{}
     foreach ($f in $modinfos) { if (Test-Path $f) { $saved[$f] = (Get-Content $f -Raw | ConvertFrom-Json).savepath } }
     # Fetch the companions before modkit install: a network failure must not leave the savepath reset by modkit install (#1188).
@@ -250,6 +276,9 @@ if ($Data) {
             py -3 -m modkit --game $Game install $Data
             if ($LASTEXITCODE -ne 0) { throw "modkit install failed ($LASTEXITCODE)" }
         }
+        if ($companionsInstalled -and (Get-FileHash -LiteralPath (Join-Path $root $filterTarget)).Hash -ne $manifest.loot_filter_sha256) {
+            throw "Installed loot filter checksum mismatch"
+        }
         # The Cosmetics tab's art is derived from Blizzard art and not in git: the release package carries it, and a dev
         # install without it renders it once (tools\cosmetics_art.py, cached). Without it the plugin keeps the tab off.
         if (-not (Test-Path (Join-Path $modData "hd\global\ui\panel\pd2r\cosmetics_backdrop.sprite"))) {
@@ -275,6 +304,9 @@ if ($Data) {
             $info.savepath = $saved[$f]
             [IO.File]::WriteAllText($f, ($info | ConvertTo-Json))  # UTF-8 without a BOM, as modkit writes it
             Write-Output "savepath kept: $($saved[$f]) in $f"
+        }
+        foreach ($path in $playerFiles.Keys) {
+            [IO.File]::WriteAllBytes($path, $playerFiles[$path])
         }
     }
 }

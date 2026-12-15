@@ -53,6 +53,12 @@ elif a[:3] == ["-m", "modkit", "build"]:
         raise RuntimeError("validator crashed")
 elif head.endswith("companions.py") and "install" in a:
     base_install()
+    if not os.environ.get("HUD_OVERLAY"):
+        import shutil
+        mod = Path(a[a.index("--game") + 1]) / "mods" / os.environ["FAKE_MOD"]
+        target = mod / "d2rloader/plugins/pyre-lootfilter.dll"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile("companions/pyre-lootfilter.dll", target)
     if os.environ.get("HUD_OVERLAY"):
         sys.path.insert(0, str(Path(head).parents[1]))
         from release.companions import overlay
@@ -268,13 +274,45 @@ class ManualInstallSavepaths(InstallHarness):
         pinned.parent.mkdir(parents=True)
         pinned.write_bytes(b"old")
         overlay(self.repo, loader.parent, prune=True, backup=backup)
-        self.assertEqual(target.read_bytes(), b"old")
+        self.assertEqual(target.read_bytes(), (self.repo / "companions/pyre-lootfilter.dll").read_bytes())
         self.assertEqual([p.read_bytes() for p in paths], [b"player edits"] * 2)
 
+    def test_filter_upgrade_keeps_player_choices(self):
+        self.env["HUD_OVERLAY"] = "1"
+        mod = self.game / "mods" / MOD
+        config = mod / "d2rloader/config"
+        defaults = self.repo / "generated/companions/d2rloader/config"
+        shutil.copytree(TOOLS.parent / "companions/config", defaults)
+        (config / "filter").mkdir(parents=True)
+        player = {config / "pyre-lootfilter.toml": b'[pyre-lootfilter]\nenabled = false\nselected_filter = "filter/mine.json"\n',
+                  config / "filter/mine.json": b'{"version":3}', config / "other.ini": b"untouched"}
+        for path, data in player.items():
+            path.write_bytes(data)
+        for fail in ("companions", ""):
+            result = self.run_install(fail)
+            self.assertEqual(result.returncode == 0, not fail, result.stderr)
+            self.assertEqual({p: p.read_bytes() for p in player}, player)
+            self.assertEqual(len(list((config / "filter").glob("pd2r-*.json"))), 7)
+            dll = mod / "d2rloader/plugins/pyre-lootfilter.dll"
+            self.assertEqual(hashlib.sha256(dll.read_bytes()).hexdigest(),
+                             "6d4feda5dd26d7653bb722788899c14885cf1180a1a872d9a6d1cb0cc8b6abc0")
+
+    def test_missing_or_corrupt_filter_stops_before_writes(self):
+        dll = self.repo / "companions/pyre-lootfilter.dll"
+        dll.unlink()
+        for data in (None, b"wrong"):
+            if data:
+                dll.write_bytes(data)
+            result = self.run_install()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("verified project loot filter", result.stderr)
+            self.assertEqual(self.calls(), [])
+
     def test_conflicting_filter_stops_before_install(self):
-        for base in (self.game, self.game / "mods" / MOD):
-            with self.subTest(base=base):
-                other = base / "d2rloader/plugins/loot-filter.dll"
+        for base, name in ((self.game, "pyre-lootfilter.dll"), (self.game, "loot-filter.dll"),
+                           (self.game / "mods" / MOD, "loot-filter.dll")):
+            with self.subTest(base=base, name=name):
+                other = base / "d2rloader/plugins" / name
                 other.parent.mkdir(parents=True, exist_ok=True)
                 other.write_bytes(b"standalone")
                 config = base / "d2rloader/config/filter/mine.json"

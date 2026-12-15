@@ -3,7 +3,9 @@
   "config": [
     "companions/config/"
   ],
+  "loot_filter_sha256": "6d4feda5dd26d7653bb722788899c14885cf1180a1a872d9a6d1cb0cc8b6abc0",
   "project_files": {
+    "companions/pyre-lootfilter.dll": "d2rloader/plugins/pyre-lootfilter.dll",
     "plugin/common/packed-mpq-v1.txt": "d2rloader/packed-mpq-v1.txt",
     "plugin/buffhud/licenses/Buff-HUD.txt": "licenses/pd2r-buffhud/Buff-HUD.txt",
     "plugin/buffhud/licenses/PD2R.txt": "licenses/pd2r-buffhud/PD2R.txt",
@@ -18,7 +20,6 @@
       "asset": "Pyre-Loot-Filter-1.4.0+rev.0-PyreFly.zip",
       "sha256": "8221fcedb126ef0df0602d151b96aea5fd4cd407fc50bd00def205e51094c34a",
       "files": {
-        "d2rloader/plugins/pyre-lootfilter.dll": "d2rloader/plugins/pyre-lootfilter.dll",
         "Reimagined.mpq/data/hd/global/sfx/item/": "PD2Resurrected.mpq/data/hd/global/sfx/item/"
       },
       "filter_tables": [

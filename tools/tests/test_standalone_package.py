@@ -90,8 +90,13 @@ class ManifestTests(unittest.TestCase):
 
     def test_pyre_requires_managed_copies_from_this_archive(self):
         man = json.loads(self.manifest.read_text("utf-8"))
-        man["files"].append({"path": "d2rloader/plugins/pyre-lootfilter.dll"})
         companions = json.loads((sp.ROOT / "companions/manifest.json").read_text("utf-8"))
+        dll = dict(path=sp.FILTER_TARGET, ownership="managed", sha256=companions["loot_filter_sha256"])
+        for edits in ({"sha256": "0" * 64}, {"ownership": "shipped_default"}):
+            self.manifest.write_text(json.dumps(man | {"files": man["files"] + [dll | edits]}), "utf-8")
+            with self.assertRaisesRegex(sp.PackageError, "managed loot filter"):
+                sp.read_manifest(self.manifest)
+        man["files"].append(dll)
         for rel in sp.pyre_lookups(companions).values():
             for prefix in ("M.mpq/", ""):
                 man["files"].append(dict(path=prefix + rel, size=1, sha256="a" * 64, ownership="managed"))

@@ -22,7 +22,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 import pd2_table
-from prepare_release import pyre_lookups
+from prepare_release import FILTER_TARGET, pyre_lookups
 
 ROOT = Path(__file__).resolve().parent.parent
 V1_LIMIT = 4 << 30
@@ -91,11 +91,14 @@ def read_manifest(path: Path):
         if rel.startswith(f"{folder}.mpq/") and item.get("ownership", "managed") != "managed":
             raise PackageError(f"cannot pack a writable file: {rel}")
     plugins = {rel.casefold() for rel in files}
-    if "d2rloader/plugins/pyre-lootfilter.dll" in plugins:
+    if folder == "PD2Resurrected" or FILTER_TARGET in plugins:
         if "d2rloader/plugins/loot-filter.dll" in plugins:
             raise PackageError("cannot ship two loot filters together")
         # This manifest also goes to the launcher. Refuse a missing, preserved or stale lookup in either build.
         companions = json.loads((ROOT / "companions/manifest.json").read_text("utf-8"))
+        dll = files.get(FILTER_TARGET, {})
+        if dll.get("ownership") != "managed" or dll.get("sha256") != companions["loot_filter_sha256"]:
+            raise PackageError("missing or mismatched managed loot filter")
         for rel in pyre_lookups(companions).values():
             source = files.get(f"{folder}.mpq/{rel}")
             lookup = files.get(rel)

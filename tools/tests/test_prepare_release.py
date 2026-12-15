@@ -25,6 +25,24 @@ class PrepareRelease(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "packed migration gate"):
                 prepare_release.pyre_lookups(manifest)
 
+    def test_filter_must_be_the_single_reviewed_project_file(self):
+        repo = Path(__file__).resolve().parents[2]
+        manifest = json.loads((repo / "companions/manifest.json").read_text("utf-8"))
+        self.assertEqual(manifest["loot_filter_sha256"], "6d4feda5dd26d7653bb722788899c14885cf1180a1a872d9a6d1cb0cc8b6abc0")
+        prepare_release.verify_filter(repo, manifest)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dll = root / prepare_release.FILTER_SOURCE
+            dll.parent.mkdir()
+            for data in (None, b"wrong"):
+                if data:
+                    dll.write_bytes(data)
+                with self.assertRaisesRegex(ValueError, "mismatched loot filter"):
+                    prepare_release.verify_filter(root, manifest)
+        manifest["companions"][0]["files"]["old.dll"] = prepare_release.FILTER_TARGET.upper()
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            prepare_release.verify_filter(repo, manifest)
+
     def test_packaging_uses_a_seed_copy_and_keeps_sources_and_notes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -60,6 +78,7 @@ class PrepareRelease(unittest.TestCase):
                 shutil.copy2(repo / name, root / name)
             (root / "companions").mkdir()
             shutil.copy2(repo / "companions/manifest.json", root / "companions")
+            shutil.copy2(repo / prepare_release.FILTER_SOURCE, root / "companions")
             (root / "changelog.d").mkdir()
             (root / "changelog.d/2427-content-packs.md").write_text("- Packs.\n")
             (root / "changelog.d/1-fix.md").write_text("- Fix.\n")
@@ -97,7 +116,7 @@ class ReleasePr(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
-        names = {p for p, *_ in prepare_release.SITES} | {"CHANGELOG.md", "release.toml", "companions/manifest.json"}
+        names = {p for p, *_ in prepare_release.SITES} | {"CHANGELOG.md", "release.toml", "companions/manifest.json", prepare_release.FILTER_SOURCE}
         for name in names:
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(self.repo / name, self.root / name)
