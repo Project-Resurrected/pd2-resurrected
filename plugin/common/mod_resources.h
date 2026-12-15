@@ -1,3 +1,4 @@
+// core-rules, core-events, core-ui: these plugins and d2rl-buffhud read the active mod from its loose folder or MPQ.
 #pragma once
 
 #include <D2RLPlugin/context.h>

@@ -16,9 +16,12 @@ int main() {
 	const auto content = loose / L"mod.mpq";
 	const auto archive = root / L"mod.mpq";
 	constexpr char Table[] = "data/global/excel/states.txt";
+	constexpr char Art[] = "data/hd/global/ui/panel/pd2r/cosmetics_backdrop.sprite";
 	constexpr char Tile[] = "data/global/tiles/pd2r25d/map.ds1";
 	const std::string bytes = "state\r\n" + std::string(4096, 'x') + "\r\n";
 	fs::create_directories((content / Table).parent_path());
+	fs::create_directories((content / Art).parent_path());
+	std::ofstream(content / Art) << "sprite";
 	fs::create_directories((content / Tile).parent_path());
 	fs::create_directories((loose / Table).parent_path());
 	std::ofstream(content / Table, std::ios::binary) << bytes;
@@ -40,6 +43,7 @@ int main() {
 			return SFileAddFileEx(mpq, (content / name).c_str(), entry, MPQ_FILE_COMPRESS, MPQ_COMPRESSION_ZLIB, 0);
 		};
 		check("add zlib inputs", add(Table, "data\\global\\excel\\states.txt") &&
+		      add(Art, "data\\hd\\global\\ui\\panel\\pd2r\\cosmetics_backdrop.sprite") &&
 		      add(Tile, "data\\global\\tiles\\pd2r25d\\map.ds1") && add("modinfo.json", "modinfo.json"));
 		check("close archive", SFileCloseArchive(mpq));
 	}
@@ -52,6 +56,7 @@ int main() {
 		const resources::Reader reader(&context);
 		check("table bytes match", reader.Read(Table, &text) && text == bytes);
 		check("size limit enforced", !reader.Read(Table, &text, 16));
+		check("Cosmetics art is available", reader.Contains(Art));
 		check("DS1 exists without reading its payload", reader.Contains(Tile));
 		check("missing paths fail", !reader.Contains("missing") && !reader.Read("missing", &text));
 		check("correct save profile metadata", reader.Read("modinfo.json", &text) &&

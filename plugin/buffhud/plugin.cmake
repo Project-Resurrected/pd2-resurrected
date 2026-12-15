@@ -11,7 +11,7 @@ add_library(d2rl-buffhud SHARED
 function(buffhud_options target)
     core_options(${target})
     target_include_directories(${target} PRIVATE ${hud} common)
-    target_link_libraries(${target} PRIVATE plugin_common shell32 ole32)
+    target_link_libraries(${target} PRIVATE plugin_common mod_resources shell32 ole32)
     target_compile_features(${target} PRIVATE cxx_std_20)
     target_compile_definitions(${target} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endfunction()

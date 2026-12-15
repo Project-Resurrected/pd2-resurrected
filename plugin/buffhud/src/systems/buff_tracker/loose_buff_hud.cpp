@@ -1,4 +1,5 @@
 #include "loose_buff_hud.hpp"
+#include "mod_resources.h"
 
 #include <Windows.h>
 
@@ -133,12 +134,13 @@ inline constexpr std::uint32_t SharedStashProxyStateId = 186u;
 
 class ExcelTable final {
 public:
-    [[nodiscard]] bool Load(const std::filesystem::path& path, const char* label, std::string& error) {
+    [[nodiscard]] bool Load(const pd2::resources::Reader& reader, const char* label, std::string& error) {
         rows_.clear();
         header_.clear();
         text_.clear();
 
-        if (!ReadFileBounded(path, MaximumExcelBytes, label, text_, error)) {
+        if (!reader.Read(label, &text_, MaximumExcelBytes)) {
+            error = std::string("cannot read ") + label;
             return false;
         }
         if (text_.empty()) {
@@ -494,8 +496,12 @@ bool LoadCatalogFromExcelDirectory(
     try {
         entries.clear();
 
+        D2RL::PluginContext context {};
+        context.modDirectory = excelDir.c_str();
+        const pd2::resources::Reader reader(&context);
+        const bool packed = std::filesystem::is_regular_file(excelDir);
         ExcelTable statsTable;
-        if (!statsTable.Load(excelDir / "itemstatcost.txt", "itemstatcost.txt", error)) {
+        if (!statsTable.Load(reader, packed ? "data/global/excel/itemstatcost.txt" : "itemstatcost.txt", error)) {
             return false;
         }
         const auto statNameCol = statsTable.Column("Stat");
@@ -514,7 +520,7 @@ bool LoadCatalogFromExcelDirectory(
         }
 
         ExcelTable statesTable;
-        if (!statesTable.Load(excelDir / "states.txt", "states.txt", error)) {
+        if (!statesTable.Load(reader, packed ? "data/global/excel/states.txt" : "states.txt", error)) {
             return false;
         }
         const auto stateNameCol = statesTable.Column("state");
@@ -560,7 +566,7 @@ bool LoadCatalogFromExcelDirectory(
         }
 
         ExcelTable skillsTable;
-        if (!skillsTable.Load(excelDir / "skills.txt", "skills.txt", error)) {
+        if (!skillsTable.Load(reader, packed ? "data/global/excel/skills.txt" : "skills.txt", error)) {
             return false;
         }
         auto skillIdCol = skillsTable.Column("*Id");
@@ -769,7 +775,19 @@ CatalogResolution ResolveCatalog(
     CatalogResolution result;
     try {
         // 1. Honor an explicit loose buff-hud.txt override if one was placed in the mod.
-        const auto loose = Select(modDirectory, activeMod, DefaultCatalogTsv);
+        const bool packed = modDirectory && std::filesystem::is_regular_file(modDirectory);
+        auto loose = Select(packed ? nullptr : modDirectory, activeMod, DefaultCatalogTsv);
+        if (packed && loose.source == Source::Embedded) {
+            D2RL::PluginContext context {};
+            context.modDirectory = modDirectory;
+            const pd2::resources::Reader reader(&context);
+            if (reader.Contains(VirtualPath)) {
+                loose.path = modDirectory;
+                loose.source = reader.Read(VirtualPath, &loose.bytes, MaximumBytes) &&
+                               ValidateAndNormalize(loose.bytes, loose.error)
+                    ? Source::ActiveMod : Source::InvalidOverride;
+            }
+        }
         if (loose.source == Source::InvalidOverride) {
             result.source = CatalogSource::InvalidOverride;
             result.path = loose.path;
@@ -789,7 +807,9 @@ CatalogResolution ResolveCatalog(
 
         // 2. Read states.txt, skills.txt, and itemstatcost.txt directly from the active mod's files.
         std::filesystem::path excelDir;
-        if (modSupportDirectory != nullptr && modSupportDirectory[0] != L'\0') {
+        if (packed) {
+            excelDir = modDirectory;
+        } else if (modSupportDirectory != nullptr && modSupportDirectory[0] != L'\0') {
             excelDir = FindExcelDirInModRoot(std::filesystem::path(modSupportDirectory), activeMod);
         }
         if (excelDir.empty() && modDirectory != nullptr && modDirectory[0] != L'\0') {

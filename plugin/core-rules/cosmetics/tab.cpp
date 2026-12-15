@@ -31,6 +31,7 @@
 #include "../character_time.h"
 #include "../chat_commands.h"
 #include "log.h"
+#include "mod_resources.h"
 #include "part_registry.h"
 #include "../player_persistence.h"
 
@@ -301,12 +302,13 @@ bool g_art = false;
 bool ArtInstalled(const D2RL::PluginContext* context) noexcept {
 	if (!context->modDirectory || !*context->modDirectory || !context->activeMod || !*context->activeMod) return false;
 	try {
+		constexpr auto art = "data/hd/global/ui/panel/pd2r/cosmetics_backdrop.sprite";
+		if (pd2::resources::Reader(context).Contains(art)) return true;
+		// Some loose installs supply the shared mods directory.
 		const std::filesystem::path root(context->modDirectory), mod(context->activeMod);
-		const auto mpq = std::filesystem::path(mod.native() + L".mpq");
-		const std::filesystem::path art = "data/hd/global/ui/panel/pd2r/cosmetics_backdrop.sprite";
 		std::error_code ec;
-		for (const auto& path : {root / mpq / art, root / mod / mpq / art, root / art})
-			if (std::filesystem::exists(path, ec)) return true;
+		return std::filesystem::is_directory(root, ec) &&
+		       std::filesystem::exists(root / mod / (mod.native() + L".mpq") / art, ec);
 	} catch (...) {
 	}
 	return false;

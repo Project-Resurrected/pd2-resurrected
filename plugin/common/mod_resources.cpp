@@ -1,3 +1,4 @@
+// core-rules, core-events, core-ui: these plugins and d2rl-buffhud read the active mod from its loose folder or MPQ.
 #include "mod_resources.h"
 
 #include "log.h"
