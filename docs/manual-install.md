@@ -4,7 +4,7 @@ This is for `PD2Resurrected-<version>-standalone.7z`. It needs no launcher. The 
 `PD2Resurrected.mpq`; settings and plugins stay as ordinary files beside it.
 
 **Needs:** Diablo II: Resurrected 3.4.0 or 3.3.0 with Reign of the Warlock, and
-[D2RLoader 1.4.0-beta](https://d2rloader.net/download.html) (that exact version). Alpha updates can break saves.
+[D2RLoader 1.4.0-beta](https://github.com/D2RLoader/D2RLoader/releases/tag/v1.4.0-beta) (download the official `D2RLoader-1.4.0-beta.zip`; use that exact version). Alpha updates can break saves.
 
 **Launcher users:** do not unpack this over a launcher install. Keep updating with the launcher, or uninstall in the
 launcher first and then follow the upgrade steps below.
