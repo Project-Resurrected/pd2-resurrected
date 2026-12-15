@@ -1,5 +1,4 @@
 """install.ps1 installs our plugins mod-scoped and moves our old game-wide copies out (#1017, #1180)."""
-import hashlib
 import json
 import os
 import re
