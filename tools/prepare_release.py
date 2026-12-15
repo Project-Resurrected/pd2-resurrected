@@ -56,6 +56,24 @@ FILTER_SOURCE = "plugin/loot-filter/loot-filter.dll"
 FILTER_TARGET = "d2rloader/plugins/loot-filter.dll"
 
 
+RECAP_SOURCE = "plugin/death-recap/death-recap.dll"
+RECAP_TARGET = "d2rloader/plugins/zz-death-recap.dll"
+RECAP_LAYOUT = "data/global/ui/layouts/youdiedmodalhd.json"
+
+
+def verify_recap(root: Path, manifest: dict) -> None:
+    files = manifest["project_files"]
+    targets = [dst.casefold() for dst in files.values()]
+    targets.extend(dst.casefold() for c in manifest["companions"] for dst in c["files"].values())
+    if (files.get(RECAP_SOURCE) != RECAP_TARGET or targets.count(RECAP_TARGET) != 1
+            or "d2rloader/plugins/death-recap.dll" in targets):
+        raise ValueError("expected a single project Death Recap after gameplay plugins")
+    for name, key in ((RECAP_SOURCE, "death_recap_sha256"), ("files/" + RECAP_LAYOUT, "death_recap_layout_sha256")):
+        path = root / name
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != manifest.get(key):
+            raise ValueError(f"missing or mismatched Death Recap file: {name}")
+
+
 def verify_filter(root: Path, manifest: dict) -> None:
     sources = [src for src, dst in manifest["project_files"].items() if dst.casefold() == FILTER_TARGET]
     upstream = any(dst.casefold() == FILTER_TARGET for c in manifest["companions"] for dst in c["files"].values())
@@ -102,6 +120,7 @@ def prepare(root: Path, packs: bool = True) -> Path:
         # Stage the very same build inputs twice, before either distribution is hashed.
         manifest = json.loads((root / "companions/manifest.json").read_text("utf-8"))
         verify_filter(root, manifest)
+        verify_recap(root, manifest)
         manifest["project_files"].update(filter_lookups(manifest))
         (output / "release-companions.json").write_text(json.dumps(manifest, indent=2), "utf-8")
     (output / "release-changelog.md").write_text(changelog, "utf-8", newline="\n")

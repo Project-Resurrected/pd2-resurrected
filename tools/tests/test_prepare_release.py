@@ -14,6 +14,17 @@ from prepare_release import prepare
 
 
 class PrepareRelease(unittest.TestCase):
+    def test_only_pinned_project_recap_can_be_staged(self):
+        repo = Path(__file__).resolve().parents[2]
+        manifest = json.loads((repo / "companions/manifest.json").read_text("utf-8"))
+        prepare_release.verify_recap(repo, manifest)
+        for pin in ("death_recap_sha256", "death_recap_layout_sha256"):
+            with self.assertRaisesRegex(ValueError, "mismatched Death Recap"):
+                prepare_release.verify_recap(repo, manifest | {pin: "0" * 64})
+        manifest["companions"].append({"files": {"death-recap.dll": prepare_release.RECAP_TARGET}})
+        with self.assertRaisesRegex(ValueError, "single project Death Recap"):
+            prepare_release.verify_recap(repo, manifest)
+
     def test_unverified_filter_cannot_enter_either_distribution(self):
         for key in ("companions", "project_files"):
             manifest = json.loads((Path(__file__).resolve().parents[2] / "companions/manifest.json").read_text("utf-8"))
@@ -83,8 +94,9 @@ class PrepareRelease(unittest.TestCase):
                 shutil.copy2(repo / name, root / name)
             (root / "companions").mkdir()
             shutil.copy2(repo / "companions/manifest.json", root / "companions")
-            (root / prepare_release.FILTER_SOURCE).parent.mkdir(parents=True)
-            shutil.copy2(repo / prepare_release.FILTER_SOURCE, root / prepare_release.FILTER_SOURCE)
+            for rel in (prepare_release.FILTER_SOURCE, prepare_release.RECAP_SOURCE, "files/" + prepare_release.RECAP_LAYOUT):
+                (root / rel).parent.mkdir(parents=True)
+                shutil.copy2(repo / rel, root / rel)
             (root / "changelog.d").mkdir()
             (root / "changelog.d/2427-content-packs.md").write_text("- Packs.\n")
             (root / "changelog.d/1-fix.md").write_text("- Fix.\n")
@@ -123,6 +135,7 @@ class ReleasePr(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         names = {p for p, *_ in prepare_release.SITES} | {"CHANGELOG.md", "release.toml", "companions/manifest.json", prepare_release.FILTER_SOURCE}
+        names.update((prepare_release.RECAP_SOURCE, "files/" + prepare_release.RECAP_LAYOUT))
         for name in names:
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(self.repo / name, self.root / name)

@@ -107,8 +107,20 @@ if ($Data -and (Test-Path (Join-Path $Data "companions\manifest.json"))) {
         (Get-FileHash -LiteralPath $filterPath).Hash -ne $manifest.loot_filter_sha256) {
         throw "Expected one verified project loot filter. Check the manifest and DLL."
     }
-    $installRecap = $targets -contains "d2rloader/plugins/zz-death-recap.dll"
-    if ($installRecap -and $targets -contains "d2rloader/plugins/death-recap.dll") {
+    $recapTarget = "d2rloader/plugins/zz-death-recap.dll"
+    $recapSource = "plugin/death-recap/death-recap.dll"
+    $recapPath = Join-Path $Data $recapSource
+    $recapLayout = Join-Path $Data "files/data/global/ui/layouts/youdiedmodalhd.json"
+    if ($manifest.project_files.$recapSource -ne $recapTarget -or
+        @($targets | Where-Object { $_ -eq $recapTarget }).Count -ne 1 -or
+        !(Test-Path -LiteralPath $recapPath -PathType Leaf) -or
+        !(Test-Path -LiteralPath $recapLayout -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $recapPath).Hash -ne $manifest.death_recap_sha256 -or
+        (Get-FileHash -LiteralPath $recapLayout).Hash -ne $manifest.death_recap_layout_sha256) {
+        throw "Expected one verified Death Recap DLL and matching HD layout. Check the project files."
+    }
+    $installRecap = $true
+    if ($targets -contains "d2rloader/plugins/death-recap.dll") {
         throw "Death Recap conflict: keep only zz-death-recap.dll in the companion manifest."
     }
     if ($targets -contains "d2rloader/plugins/pyre-lootfilter.dll" -or $targets -contains "d2rloader/plugins/unhoarder.dll") {

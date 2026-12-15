@@ -120,6 +120,12 @@ the variable at `src-tauri/target/release/examples/validate-release.exe` in that
 exe where it was built rather than a copy, unless the launcher documents it as relocatable. With packs on, the build job (the toolkit's `release/release_validate.py`) and the publish job
 (`github_release.py --assets`) both run it; packs-off runs do not use it.
 
+**Death Summary (#3452).** Ship the reviewed binary from [d2r-tools #619](https://github.com/synpoox/d2r-tools/pull/619)
+and its matching HD layout together. The tested build at `e63ea0b9` has the same tree as the upstream squash
+`034bbab4`. Check both SHA-256 values in `companions/manifest.json` against the installed files and the packed
+layout. Keep the DLL under `d2rloader/plugins/zz-death-recap.dll` after gameplay plugins, with both notices in
+`licenses/death-recap/`. The old release ZIP shares a version string but contains a different DLL.
+
 **Loot filter (#3446).** Check the reviewed project DLL against the manifest digest. The only installed
 filter must be `d2rloader/plugins/loot-filter.dll` under the mod. Check both plugin folders. The filter reads
 six tables and all sixteen project sound files under `data/`. Verify each managed copy against the packed

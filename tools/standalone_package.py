@@ -22,7 +22,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 import pd2_table
-from prepare_release import FILTER_TARGET, filter_lookups
+from prepare_release import FILTER_TARGET, RECAP_LAYOUT, RECAP_TARGET, filter_lookups
 
 ROOT = Path(__file__).resolve().parent.parent
 V1_LIMIT = 4 << 30
@@ -105,6 +105,15 @@ def read_manifest(path: Path):
             if (not source or not lookup or lookup.get("ownership") != "managed"
                     or (lookup["size"], lookup["sha256"]) != (source["size"], source["sha256"])):
                 raise PackageError(f"missing or mismatched managed filter lookup: {rel}")
+    if folder == "PD2Resurrected" or RECAP_TARGET in plugins:
+        if "d2rloader/plugins/death-recap.dll" in plugins:
+            raise PackageError("duplicate Death Recap plugin")
+        pins = json.loads((ROOT / "companions/manifest.json").read_text("utf-8"))
+        for rel, key in ((RECAP_TARGET, "death_recap_sha256"),
+                         (f"{folder}.mpq/{RECAP_LAYOUT}", "death_recap_layout_sha256")):
+            item = files.get(rel, {})
+            if item.get("ownership") != "managed" or item.get("sha256") != pins[key]:
+                raise PackageError(f"missing or mismatched managed Death Recap file: {rel}")
     dirs = man.get("empty_dirs", [])
     for rel in [folder, *files, *dirs]:   # these become paths under --out
         p = PurePosixPath(rel)

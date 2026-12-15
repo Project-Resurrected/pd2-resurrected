@@ -17,20 +17,22 @@ TOP = {".claude", ".github", ".gitignore", ".gitattributes", "AGENTS.md", "CHANG
        "LICENSE", "NOTICE.md", "art"}
 
 
-# This project plugin is distributed in binary form. No other path or build is approved.
+# Only these exact project plugin paths and reviewed builds may be tracked.
 FILTER = "plugin/loot-filter/loot-filter.dll"
 FILTER_SHA256 = "6ea161095b355b7304b2c0432a487e2526d59ef33a70161f2574e3a411ca7d66"
+RECAP = "plugin/death-recap/death-recap.dll"
+REVIEWED = {FILTER: FILTER_SHA256, RECAP: "6f6a5494933f679136dc542dc6627bba856644e87fb745d4c9fb67c752b72e93"}
 
 
-def reviewed_filter(root: Path, path: str) -> bool:
+def reviewed_plugin(root: Path, path: str) -> bool:
     dll = root / path
-    return (path == FILTER and not dll.is_symlink() and dll.is_file()
-            and hashlib.sha256(dll.read_bytes()).hexdigest() == FILTER_SHA256)
+    return (path in REVIEWED and not dll.is_symlink() and dll.is_file()
+            and hashlib.sha256(dll.read_bytes()).hexdigest() == REVIEWED[path])
 
 
 def offenders(paths: list[str], root: Path = ROOT) -> list[str]:
     return [p for p in paths if p.startswith(DIRS) or CASC.search(p)
-            or (Path(p).suffix.lower() in EXT and not reviewed_filter(root, p))
+            or (Path(p).suffix.lower() in EXT and not reviewed_plugin(root, p))
             or (p.split("/")[0] not in TOP and not re.fullmatch(r"release/notes/[^/]+\.md", p))
             or (p.startswith("files/") and not p.startswith("files/data/"))]
 
@@ -56,6 +58,15 @@ class NoGameFiles(unittest.TestCase):
             other = "plugin/loot-filter/other.dll"
             (root / other).write_bytes(data)
             self.assertEqual(offenders([FILTER, other], root), [FILTER, other])
+
+    def test_recap_is_the_reviewed_build(self):
+        self.assertEqual(offenders([RECAP]), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dll = root / RECAP
+            dll.parent.mkdir(parents=True)
+            dll.write_bytes((ROOT / FILTER).read_bytes())
+            self.assertEqual(offenders([RECAP], root), [RECAP])
 
     def test_tracked_tree(self):
         try:

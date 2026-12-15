@@ -1,0 +1,227 @@
+{
+  "type": "YouDiedModal",
+  "name": "YouDiedModal",
+  "fields": {
+    "anchor": {
+      "x": 0.5,
+      "y": 0
+    },
+    "drawTint": false,
+    "isDismissable": false
+  },
+  "children": [
+    {
+      "type": "NineTileImageWidget",
+      "name": "BannerFrame",
+      "fields": {
+        "rect": {
+          "x": -847,
+          "y": 1314,
+          "width": 1694,
+          "height": 287
+        },
+        "filename": "PANEL/TooltipBorder/TooltipBorder",
+        "tileScale": 0.54,
+        "backgroundColor": [
+          0.035,
+          0.024,
+          0.017,
+          0.95
+        ]
+      }
+    },
+    {
+      "type": "NineTileImageWidget",
+      "name": "DeathRecapBridgeV1",
+      "fields": {
+        "rect": {
+          "x": -446,
+          "y": 1566,
+          "width": 892,
+          "height": 162
+        },
+        "filename": "PANEL/TooltipBorder/TooltipBorder",
+        "tileScale": 0.54,
+        "backgroundColor": [
+          0.035,
+          0.024,
+          0.017,
+          0.95
+        ]
+      }
+    },
+    {
+      "type": "ImageWidget",
+      "name": "Banner",
+      "fields": {
+        "rect": {
+          "x": -833,
+          "y": 1328,
+          "scale": 1.44
+        },
+        "filename": "PANEL/Chronicle/Slot_List_XL"
+      }
+    },
+    {
+      "type": "RectangleWidget",
+      "name": "BannerInset",
+      "fields": {
+        "rect": {
+          "x": -818,
+          "y": 1337,
+          "width": 1636,
+          "height": 240
+        },
+        "color": [
+          0.035,
+          0.015,
+          0.01,
+          0.62
+        ]
+      }
+    },
+    {
+      "type": "ImageWidget",
+      "name": "BannerEdgeL",
+      "fields": {
+        "rect": {
+          "x": -818,
+          "y": 1333,
+          "scale": 0.89
+        },
+        "filename": "Frontend/HD/Frontend_CCBottomFiligreeL"
+      }
+    },
+    {
+      "type": "ImageWidget",
+      "name": "BannerEdgeR",
+      "fields": {
+        "rect": {
+          "x": 444,
+          "y": 1333,
+          "scale": 0.89
+        },
+        "filename": "Frontend/HD/Frontend_CCBottomFiligreeR"
+      }
+    },
+    {
+      "type": "ImageWidget",
+      "name": "BannerSkull",
+      "fields": {
+        "rect": {
+          "x": -78,
+          "y": 1170,
+          "scale": 1.7
+        },
+        "filename": "Frontend/HD/Frontend_CharSelectScrollSkull"
+      }
+    },
+    {
+      "type": "NineTileImageWidget",
+      "name": "ActionFrame",
+      "fields": {
+        "rect": {
+          "x": -483,
+          "y": 1631,
+          "width": 966,
+          "height": 190
+        },
+        "filename": "PANEL/TooltipBorder/TooltipBorder",
+        "tileScale": 0.59,
+        "backgroundColor": [
+          0.035,
+          0.024,
+          0.017,
+          0.95
+        ]
+      }
+    },
+    {
+      "type": "ImageWidget",
+      "name": "ActionMount",
+      "fields": {
+        "rect": {
+          "x": -468,
+          "y": 1646,
+          "scale": 2.22
+        },
+        "filename": "PANEL/Quest_Log/QuestLogDialogueButton",
+        "frame": 2
+      }
+    },
+    {
+      "type": "TextBoxWidget",
+      "name": "MainText",
+      "fields": {
+        "rect": {
+          "x": 0,
+          "y": 1436,
+          "width": 0,
+          "height": 0
+        },
+        "style": {
+          "fontColor": {
+            "r": 200,
+            "g": 20,
+            "b": 0,
+            "a": 255
+          },
+          "pointSize": 57,
+          "alignment": {
+            "h": "center",
+            "v": "center"
+          },
+          "options": {
+            "newlineHandling": "standard"
+          },
+          "dropShadow": "$DefaultDropShadow"
+        }
+      }
+    },
+    {
+      "type": "TextBoxWidget",
+      "name": "SubText",
+      "fields": {
+        "rect": {
+          "x": 0,
+          "y": 1515,
+          "width": 0,
+          "height": 0
+        },
+        "style": {
+          "fontColor": {
+            "r": 202,
+            "g": 173,
+            "b": 118,
+            "a": 255
+          },
+          "pointSize": 32,
+          "alignment": {
+            "h": "center",
+            "v": "center"
+          },
+          "options": {
+            "newlineHandling": "standard"
+          },
+          "dropShadow": "$DefaultDropShadow"
+        }
+      }
+    },
+    {
+      "type": "ButtonWidget",
+      "name": "ContinueButton",
+      "fields": {
+        "rect": {
+          "x": -276,
+          "y": 1666
+        },
+        "filename": "PauseMenu/PauseButton",
+        "textString": "@Continue",
+        "onClickMessage": "YouDiedModalMessage:Continue",
+        "textColor": "$LightButtonTextColor",
+        "text/style": "$StyleFEButtonText",
+        "hoveredFrame": 3
+      }
+    }
+  ]
+}

@@ -4,13 +4,18 @@
     "companions/config/"
   ],
   "loot_filter_sha256": "6ea161095b355b7304b2c0432a487e2526d59ef33a70161f2574e3a411ca7d66",
+  "death_recap_sha256": "6f6a5494933f679136dc542dc6627bba856644e87fb745d4c9fb67c752b72e93",
+  "death_recap_layout_sha256": "293be2db40f78cb4480e6ff3f3c8ff39e8cf307d010e78caa743b7f3b04190cb",
   "project_files": {
     "plugin/common/packed-mpq-v1.txt": "d2rloader/packed-mpq-v1.txt",
     "plugin/buffhud/licenses/Buff-HUD.txt": "licenses/pd2r-buffhud/Buff-HUD.txt",
     "plugin/buffhud/licenses/PD2R.txt": "licenses/pd2r-buffhud/PD2R.txt",
     "plugin/buffhud/licenses/PluginSDK.txt": "licenses/pd2r-buffhud/PluginSDK.txt",
     "plugin/buffhud/licenses/toolkit.txt": "licenses/pd2r-buffhud/toolkit.txt",
-    "plugin/loot-filter/loot-filter.dll": "d2rloader/plugins/loot-filter.dll"
+    "plugin/loot-filter/loot-filter.dll": "d2rloader/plugins/loot-filter.dll",
+    "plugin/death-recap/death-recap.dll": "d2rloader/plugins/zz-death-recap.dll",
+    "plugin/death-recap/LICENSE": "licenses/death-recap/LICENSE",
+    "plugin/death-recap/THIRD_PARTY_NOTICES.md": "licenses/death-recap/THIRD_PARTY_NOTICES.md"
   },
   "companions": [
     {
@@ -137,17 +142,6 @@
       "sha256": "cddcf117c03836fcae533cd216bc746f0d4f0643e30c6d7690b317ca2a42b124",
       "files": {
         "potion-counter.dll": "d2rloader/plugins/potion-counter.dll"
-      }
-    },
-    {
-      "name": "Death Recap",
-      "repo": "synpoox/d2r-tools",
-      "tag": "release-2026.12.15.1",
-      "asset": "death-recap-0.1.0-alpha.2.zip",
-      "sha256": "92c2b7f2383357a5cf5eae1b3ba75d02be46b6aa29bf48dd221dafbe7867b207",
-      "files": {
-        "death-recap.dll": "d2rloader/plugins/zz-death-recap.dll",
-        "LICENSE": "licenses/death-recap/LICENSE"
       }
     }
   ],
