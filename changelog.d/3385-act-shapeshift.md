@@ -1,1 +1,0 @@
-- Werewolf, Werebear and Vampire Form stay on when you travel to another act, as in PD2 (#3385).

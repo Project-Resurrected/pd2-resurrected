@@ -1,1 +1,0 @@
-- Nightmare Fire Enchanted monsters explode on death for a third of the base, as in PD2, not half.

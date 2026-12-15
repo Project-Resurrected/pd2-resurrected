@@ -1,1 +1,0 @@
-- Town healers cure Battle Cry, Open Wounds, freeze and chill again, as in PD2 (#3381).

@@ -2,11 +2,11 @@
   "name": "PD2Resurrected",
   "savepath": "PD2Resurrected/",
   "title": "PD2 Resurrected",
-  "version": "0.7.0-alpha",
+  "version": "0.8.0-alpha",
   "extendedSaves": true,
   "plugins": [],
   "pluginValues": {
     "skills.ItemTarget": ["5"]
   },
-  "description": "Alpha 0.7.0 of Project Diablo II for Diablo II: Resurrected, offline single-player: every Project Diablo II class is complete, with maps and the uber bosses; the Warlock redesign comes in a later alpha."
+  "description": "Alpha 0.8.0 of Project Diablo II for Diablo II: Resurrected, offline single-player: every Project Diablo II class is complete, with maps and the uber bosses; the Warlock redesign comes in a later alpha."
 }

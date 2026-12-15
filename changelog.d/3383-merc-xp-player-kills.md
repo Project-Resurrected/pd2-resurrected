@@ -1,1 +1,0 @@
-- Mercenaries get the full XP of their owner's kills again, but never level past their owner.

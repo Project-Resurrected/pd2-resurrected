@@ -2,6 +2,21 @@
 
 Player-facing changes, newest first. Entries follow PD2 unless noted. Until multiplayer, a build may break characters (ADR 0003).
 
+### 0.8.0-alpha (2026-12-15)
+
+- Packed mod installs now load the same plugin data as loose installs.
+- Releases now check the packed size and build a standalone manual package that needs no launcher.
+- Nightmare Fire Enchanted monsters explode on death for a third of the base, as in PD2, not half.
+- Belt potions now work during Whirlwind and other uninterruptable skills, as in PD2 (#3380).
+- Town healers cure Battle Cry, Open Wounds, freeze and chill again, as in PD2 (#3381).
+- Monster targeting no longer stops at 55 tiles before the monster's own range, as in PD2 (#3382).
+- Mercenaries get the full XP of their owner's kills again, but never level past their owner.
+- Werewolf, Werebear and Vampire Form stay on when you travel to another act, as in PD2 (#3385).
+- Your DPS meter counts mercenaries, summons, Open Wounds, and Crushing Blow, also in TCP/IP (#3386).
+- Restore Blind, Slow, Open Wounds, and Crushing Blow on outer Multiple Shot arrows (#3391).
+- Cosmetics adds Footsteps, a controller menu tab and Legacy view; /aura and /portal only report.
+- TCP/IP guests verify from the Cosmetics tab and show their chosen backlight to the host.
+
 ### 0.7.0-alpha (2026-12-14)
 
 - Cross-act portals and Zhar's blue portal now show their Legacy colors in HD.

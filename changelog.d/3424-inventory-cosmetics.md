@@ -1,1 +1,0 @@
-- Cosmetics adds Footsteps, a controller menu tab and Legacy view; /aura and /portal only report.
