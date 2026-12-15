@@ -169,6 +169,23 @@ class ManualInstallSavepaths(InstallHarness):
             self.assertEqual(info["savepath"], save, rel)
         return r.returncode
 
+    def test_conflicting_filter_stops_before_install(self):
+        for base in (self.game, self.game / "mods" / MOD):
+            with self.subTest(base=base):
+                other = base / "d2rloader/plugins/loot-filter.dll"
+                other.parent.mkdir(parents=True, exist_ok=True)
+                other.write_bytes(b"standalone")
+                config = base / "d2rloader/config/filter/mine.json"
+                config.parent.mkdir(parents=True, exist_ok=True)
+                config.write_bytes(b"custom")
+                result = self.run_install("", "-KeepExtras")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Cannot install pyre-lootfilter.dll", result.stderr)
+                self.assertEqual(self.calls(), [])
+                self.assertEqual(other.read_bytes(), b"standalone")
+                self.assertEqual(config.read_bytes(), b"custom")
+                other.unlink()
+
     def test_success(self):
         self.assertEqual(self.install(), 0)
 

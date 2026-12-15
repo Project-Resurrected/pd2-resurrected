@@ -90,7 +90,10 @@ def read_manifest(path: Path):
     for rel, item in files.items():
         if rel.startswith(f"{folder}.mpq/") and item.get("ownership", "managed") != "managed":
             raise PackageError(f"cannot pack a writable file: {rel}")
-    if "d2rloader/plugins/pyre-lootfilter.dll" in files:
+    plugins = {rel.casefold() for rel in files}
+    if "d2rloader/plugins/pyre-lootfilter.dll" in plugins:
+        if "d2rloader/plugins/loot-filter.dll" in plugins:
+            raise PackageError("cannot ship two loot filters together")
         # This manifest also goes to the launcher. Refuse a missing, preserved or stale lookup in either build.
         companions = json.loads((ROOT / "companions/manifest.json").read_text("utf-8"))
         for rel in pyre_lookups(companions).values():

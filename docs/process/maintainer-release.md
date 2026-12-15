@@ -125,6 +125,15 @@ from the current build and its 16 selectable sounds to the release overlay. Both
 copies under the mod's `data/` beside the MPQ. The standalone check compares each to its archive member in the
 shared release manifest before publication. Keep the full sound set for custom profiles when updating Pyre.
 
+**Replacement gate (#3446).** Keep the current pin until the standalone MIT plugin has a tested release.
+Before changing the guard in `prepare_release.py`, compare the seven unchanged profiles and custom v1?v3 filters
+on loose and packed installs. Check named and numeric stats, skill and type lookups, rule order, labels, names,
+colors, icons and all sounds. Verify more than 32 eligible labels, model hiding, both reveal inputs, beam matches
+and misses, frame times, pickup, save and rejoin. Record the exact DLL and player entry result.
+Test launcher update, repair, manual upgrade and rollback. Keep the selection, custom TOML and JSON byte-for-byte,
+including when filtering is disabled. Check both plugin directories before launch. Never load both DLLs.
+Retain the loader settings and verify redistribution terms for every asset independently of the plugin license.
+
 **Packed MPQ size and standalone package (#3237).** After `stage.py`, the build job runs
 `tools/standalone_package.py` on the complete 7z and `release-manifest.json`. It checks every file against the manifest,
 packs `PD2Resurrected.mpq/` as one MPQ v1 (zlib, listfile, attributes), reads it back, and prints its exact size. At

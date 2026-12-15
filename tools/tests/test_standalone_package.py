@@ -80,6 +80,14 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(sp.PackageError, "below"):
             sp.build(self.tree, self.manifest, self.root / "out", self.root / "no.dll", sp.V1_LIMIT)
 
+    def test_filters_are_mutually_exclusive(self):
+        man = json.loads(self.manifest.read_text("utf-8"))
+        for dll in ("Pyre-LootFilter.dll", "LOOT-FILTER.dll"):
+            man["files"].append({"path": "d2rloader/plugins/" + dll})
+        self.manifest.write_text(json.dumps(man), "utf-8")
+        with self.assertRaisesRegex(sp.PackageError, "two loot filters"):
+            sp.read_manifest(self.manifest)
+
     def test_pyre_requires_managed_copies_from_this_archive(self):
         man = json.loads(self.manifest.read_text("utf-8"))
         man["files"].append({"path": "d2rloader/plugins/pyre-lootfilter.dll"})

@@ -14,6 +14,17 @@ from prepare_release import prepare
 
 
 class PrepareRelease(unittest.TestCase):
+    def test_unverified_filter_cannot_enter_either_distribution(self):
+        for key in ("companions", "project_files"):
+            manifest = json.loads((Path(__file__).resolve().parents[2] / "companions/manifest.json").read_text("utf-8"))
+            target = {"candidate": "d2rloader/plugins/Loot-Filter.dll"}
+            if key == "companions":
+                manifest[key].append({"files": target})
+            else:
+                manifest[key].update(target)
+            with self.assertRaisesRegex(ValueError, "packed migration gate"):
+                prepare_release.pyre_lookups(manifest)
+
     def test_packaging_uses_a_seed_copy_and_keeps_sources_and_notes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

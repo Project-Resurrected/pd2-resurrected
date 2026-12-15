@@ -77,6 +77,19 @@ $gamePlugins = Join-Path $Game "d2rloader\plugins"
 $harness = @("test-harness.dll", "d2r-testharness-console.txt")  # the toolkit's test harness stays game-wide
 $companionDlls = @((Get-Content (Join-Path $PSScriptRoot "..\companions\manifest.json") -Raw | ConvertFrom-Json).companions |
     ForEach-Object { $_.files.PSObject.Properties.Value } | Where-Object { $_ -like "d2rloader/plugins/*.dll" } | ForEach-Object { Split-Path $_ -Leaf })
+# Refuse before overlay, including -KeepExtras. Never move a player's standalone filter or settings.
+if ($Data -and (Test-Path (Join-Path $Data "companions\manifest.json"))) {
+    $targets = @((Get-Content (Join-Path $Data "companions\manifest.json") -Raw | ConvertFrom-Json).companions |
+        ForEach-Object { $_.files.PSObject.Properties.Value })
+    foreach ($pair in @("pyre-lootfilter.dll", "loot-filter.dll")) {
+        if ($targets -notcontains "d2rloader/plugins/$pair") { continue }
+        $other = if ($pair -eq "loot-filter.dll") { "pyre-lootfilter.dll" } else { "loot-filter.dll" }
+        if ($targets -contains "d2rloader/plugins/$other" -or (Test-Path (Join-Path $plugins $other)) -or
+            (Test-Path (Join-Path $gamePlugins $other))) {
+            throw "Cannot install $pair alongside $other. Keep only one loot filter active."
+        }
+    }
+}
 $isOurs = { param($n) $n -like "core-*.dll" -or $n -in @("aa-settings-host.dll", "pd2r-buffhud.dll", "pd2r-buffhud.mpq", "d2rl-buffhud.dll", "d2rl-buffhud.mpq") -or $companionDlls -contains $n -or $n -eq "cartographer.dll" -or $n -like "d2rl-charm-inv.*" }
 $moved = @(Get-ChildItem $gamePlugins -Force -ErrorAction SilentlyContinue | Where-Object {
     $harness -notcontains $_.Name -and ((& $isOurs $_.Name) -or -not $keepOthers) })

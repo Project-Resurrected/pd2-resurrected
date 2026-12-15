@@ -53,6 +53,10 @@ def with_heading(changelog: str, version: str, day: str) -> str:
 
 def pyre_lookups(manifest: dict) -> dict[str, str]:
     """Release-only project_files. Pyre reads the filesystem even when D2R loads the MPQ."""
+    targets = {path.casefold() for c in manifest["companions"] for path in c.get("files", {}).values()}
+    targets.update(path.casefold() for path in manifest.get("project_files", {}).values())
+    if "d2rloader/plugins/loot-filter.dll" in targets:
+        raise ValueError("loot-filter.dll has not passed the packed migration gate (#3446)")
     pyre = next(c for c in manifest["companions"] if c["name"] == "Pyre Loot Filter")
     paths = {}
     for table in pyre["filter_tables"]:
