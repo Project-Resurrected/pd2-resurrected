@@ -1,1 +1,1 @@
-Loot filters can show colored light beams over matching drops.
+- Loot filters can show colored light beams over matching drops.

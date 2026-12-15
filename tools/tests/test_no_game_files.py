@@ -1,5 +1,7 @@
 """No game install, CASC, save or dump files in git (ADR 0007): the only committed game data is the built files/data/."""
+import hashlib
 import re
+import tempfile
 import subprocess
 import unittest
 from pathlib import Path
@@ -15,8 +17,20 @@ TOP = {".claude", ".github", ".gitignore", ".gitattributes", "AGENTS.md", "CHANG
        "LICENSE", "NOTICE.md", "art"}
 
 
-def offenders(paths: list[str]) -> list[str]:
-    return [p for p in paths if p.startswith(DIRS) or Path(p).suffix.lower() in EXT or CASC.search(p)
+# This project plugin is distributed in binary form. No other path or build is approved.
+FILTER = "companions/pyre-lootfilter.dll"
+FILTER_SHA256 = "6d4feda5dd26d7653bb722788899c14885cf1180a1a872d9a6d1cb0cc8b6abc0"
+
+
+def reviewed_filter(root: Path, path: str) -> bool:
+    dll = root / path
+    return (path == FILTER and not dll.is_symlink() and dll.is_file()
+            and hashlib.sha256(dll.read_bytes()).hexdigest() == FILTER_SHA256)
+
+
+def offenders(paths: list[str], root: Path = ROOT) -> list[str]:
+    return [p for p in paths if p.startswith(DIRS) or CASC.search(p)
+            or (Path(p).suffix.lower() in EXT and not reviewed_filter(root, p))
             or (p.split("/")[0] not in TOP and not re.fullmatch(r"release/notes/[^/]+\.md", p))
             or (p.startswith("files/") and not p.startswith("files/data/"))]
 
@@ -29,6 +43,19 @@ class NoGameFiles(unittest.TestCase):
         good = ["files/data/global/excel/skills.txt", "files/data/hd/x.sprite", "merge/art/items/a.png", "tools/x.py",
                 "release/notes/0.2.5-alpha.md"]
         self.assertEqual(offenders(bad + good), bad)
+
+    def test_only_reviewed_filter_at_its_exact_path(self):
+        self.assertEqual(offenders([FILTER]), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dll = root / FILTER
+            dll.parent.mkdir()
+            self.assertEqual(offenders([FILTER], root), [FILTER])
+            data = (ROOT / FILTER).read_bytes()
+            dll.write_bytes(data + b"x")
+            other = "companions/other.dll"
+            (root / other).write_bytes(data)
+            self.assertEqual(offenders([FILTER, other], root), [FILTER, other])
 
     def test_tracked_tree(self):
         try:
