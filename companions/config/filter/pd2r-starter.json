@@ -375,28 +375,32 @@
             "m07",
             "m09",
             "m11",
+            "m12",
             "m14",
-            "m17",
             "m18",
             "m19",
             "m22",
-            "m25",
+            "m27",
             "m02",
-            "m03",
+            "m05",
             "m08",
             "m10",
-            "m13",
             "m15",
-            "m16",
+            "m17",
             "m21",
+            "m25",
+            "m28",
+            "m29",
             "m01",
+            "m03",
             "m04",
-            "m05",
             "m06",
-            "m12",
+            "m13",
+            "m16",
             "m20",
             "m23",
-            "m24"
+            "m24",
+            "m26"
           ]
         },
         "tooltip": {
@@ -471,6 +475,249 @@
             "gcw",
             "skc"
           ]
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +2 to all skills",
+        "conditions": {
+          "rarity": "magic",
+          "identified": true,
+          "stats": [
+            {
+              "id": 127,
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(66, 66, 140, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +2 to all skills",
+        "conditions": {
+          "rarity": "rare",
+          "identified": true,
+          "stats": [
+            {
+              "id": 127,
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(140, 140, 55, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +2 to all skills",
+        "conditions": {
+          "rarity": "crafted",
+          "identified": true,
+          "stats": [
+            {
+              "id": 127,
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(140, 92, 0, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +2 to class skills",
+        "conditions": {
+          "rarity": "magic",
+          "identified": true,
+          "stats": [
+            {
+              "id": 83,
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(66, 66, 140, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +2 to class skills",
+        "conditions": {
+          "rarity": "rare",
+          "identified": true,
+          "stats": [
+            {
+              "id": 83,
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(140, 140, 55, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +2 to class skills",
+        "conditions": {
+          "rarity": "crafted",
+          "identified": true,
+          "stats": [
+            {
+              "id": 83,
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(140, 92, 0, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +3 to one skill tab",
+        "conditions": {
+          "rarity": "magic",
+          "identified": true,
+          "stats": [
+            {
+              "id": 188,
+              "gte": 3
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(66, 66, 140, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +3 to one skill tab",
+        "conditions": {
+          "rarity": "rare",
+          "identified": true,
+          "stats": [
+            {
+              "id": 188,
+              "gte": 3
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(140, 140, 55, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +3 to one skill tab",
+        "conditions": {
+          "rarity": "crafted",
+          "identified": true,
+          "stats": [
+            {
+              "id": 188,
+              "gte": 3
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(140, 92, 0, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
         }
       }
     },
@@ -1092,6 +1339,7 @@
             "7cs",
             "7ta",
             "7m7",
+            "7cr2",
             "7s7",
             "bac",
             "7ls",
@@ -1134,8 +1382,7 @@
             "xkp",
             "xrn",
             "xui",
-            "8cb",
-            "9kr"
+            "8cb"
           ],
           "rarity": "unique"
         },
@@ -1155,6 +1402,7 @@
         "ruleName": "Uniques & sets: Good",
         "conditions": {
           "code": [
+            "9kr",
             "kri",
             "lbb",
             "vbt",
@@ -1217,8 +1465,7 @@
             "lxb",
             "mxb",
             "hxb",
-            "rxb",
-            "skp"
+            "rxb"
           ],
           "rarity": "unique"
         },
@@ -1238,6 +1485,7 @@
         "ruleName": "Uniques & sets: Good",
         "conditions": {
           "code": [
+            "skp",
             "hlm",
             "bhm",
             "ghm",
@@ -1300,8 +1548,7 @@
             "9dg",
             "9bl",
             "9tr",
-            "9br",
-            "9st"
+            "9br"
           ],
           "rarity": "unique"
         },
@@ -1321,6 +1568,7 @@
         "ruleName": "Uniques & sets: Good",
         "conditions": {
           "code": [
+            "9st",
             "9p9",
             "9b7",
             "9vo",
@@ -1618,6 +1866,268 @@
         "ruleName": "Uniques & sets: Any other set item",
         "conditions": {
           "rarity": "set"
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Skill rolls & bases: +3 caster, trap or buff skill",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "stats": [
+            {
+              "id": 107,
+              "skill": [
+                47,
+                58,
+                59,
+                64,
+                70,
+                74,
+                84,
+                92,
+                112,
+                117,
+                121,
+                122,
+                123,
+                149,
+                245,
+                248,
+                271,
+                276,
+                438
+              ],
+              "gte": 3
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(85, 85, 85, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Skill rolls & bases: +3 Bow or Javelin skills",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "itemType": [
+            "abow",
+            "aspe",
+            "ajav"
+          ],
+          "stats": [
+            {
+              "id": 188,
+              "tab": [
+                0,
+                2
+              ],
+              "gte": 3
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(85, 85, 85, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Skill rolls & bases: +2 caster, trap or buff skill",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "stats": [
+            {
+              "id": 107,
+              "skill": [
+                47,
+                58,
+                59,
+                64,
+                70,
+                74,
+                84,
+                92,
+                112,
+                117,
+                121,
+                122,
+                123,
+                149,
+                245,
+                248,
+                271,
+                276,
+                438
+              ],
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "borderColor": "RGBA(154, 154, 154, 1)",
+          "backgroundColor": "RGBA(0, 0, 0, 0.85)"
+        },
+        "dropSound": "Filter07",
+        "minimapIcon": {
+          "shape": "kite",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 210, 74, 1)",
+          "size": 10
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Skill rolls & bases: +2 Bow or Javelin skills",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "itemType": [
+            "abow",
+            "aspe",
+            "ajav"
+          ],
+          "stats": [
+            {
+              "id": 188,
+              "tab": [
+                0,
+                2
+              ],
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "borderColor": "RGBA(154, 154, 154, 1)",
+          "backgroundColor": "RGBA(0, 0, 0, 0.85)"
+        },
+        "dropSound": "Filter07",
+        "minimapIcon": {
+          "shape": "kite",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 210, 74, 1)",
+          "size": 10
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Skill rolls & bases: Paladin shields with 35+ all resistances",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "itemType": "ashd",
+          "stats": [
+            {
+              "stat": "allResist",
+              "gte": 35
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(85, 85, 85, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Skill rolls & bases: Ethereal elite polearms and spears for Infinity or Insight",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "itemType": [
+            "pole",
+            "spea"
+          ],
+          "tier": "elite",
+          "ethereal": true,
+          "sockets": {
+            "eq": 4
+          }
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(85, 85, 85, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Skill rolls & bases: Four-socket Flail for Heart of the Oak",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "code": "fla",
+          "sockets": {
+            "eq": 4
+          }
+        },
+        "tooltip": {
+          "borderColor": "RGBA(154, 154, 154, 1)",
+          "backgroundColor": "RGBA(0, 0, 0, 0.85)"
+        },
+        "dropSound": "Filter07",
+        "minimapIcon": {
+          "shape": "kite",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 210, 74, 1)",
+          "size": 10
         }
       }
     },
