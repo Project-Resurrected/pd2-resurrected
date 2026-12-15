@@ -1,0 +1,1 @@
+- Loot filters highlight useful skill rolls and runeword bases across all seven profiles.
