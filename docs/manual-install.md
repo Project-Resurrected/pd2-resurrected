@@ -1,7 +1,7 @@
 # Manual install and upgrade (standalone package)
 
 This is for `PD2Resurrected-<version>-standalone.7z`. It needs no launcher. The mod's content is one file,
-`PD2Resurrected.mpq`. Keep the adjacent `data` folder too. Pyre Loot Filter reads its item tables and drop sounds
+`PD2Resurrected.mpq`. Keep the adjacent `data` folder too. The loot filter reads its item tables and drop sounds
 there. Settings and plugins stay in `d2rloader`.
 
 **Needs:** Diablo II: Resurrected 3.4.0 or 3.3.0 with Reign of the Warlock, and
@@ -18,7 +18,15 @@ Below, `<D2R>` is the game folder and `<mod>` is `<D2R>\mods\PD2Resurrected`.
 2. Extract the archive into `<D2R>\mods\`. You should have the **file** `<mod>\PD2Resurrected.mpq` and the folder
    `<mod>\d2rloader\`. Check that `<mod>\data\global\excel\itemtypes.txt` is present. If there is a second
    `PD2Resurrected` folder inside the first, move its content up one level.
-3. Set `default_mod = "PD2Resurrected"` in `<D2R>\d2rloader\config\d2rloader.toml`, then start `D2RLoader.exe`.
+3. Keep only `loot-filter.dll` in the mod for filtering. Move any game-wide loot filter outside the game first.
+4. Set `default_mod = "PD2Resurrected"` in `<D2R>\d2rloader\config\d2rloader.toml`, then start `D2RLoader.exe`.
+
+## Ground labels
+
+Mouse and keyboard default to 64 ground labels. Controller mode shows up to 32 at once.
+In the mod's `d2rloader/config/d2rloader.toml`, keep your preferred `floor_item_display_limit` under
+`[d2rcore.items]` (32 through 128). When transferring an older file without that key, add
+`floor_item_display_limit = 64` under the same heading to use the new default.
 
 ## Custom loot filters
 
@@ -44,17 +52,21 @@ a file, and old plugin DLLs would stay behind. A safe clean moves the whole old 
 
    | From the old folder | What it is |
    |---|---|
-   | `d2rloader\config\d2rloader.toml` and `pyre-lootfilter.toml` | Keep your loader and filter settings |
+   | `d2rloader\config\d2rloader.toml` and `loot-filter.toml` | Keep your loader and filter settings |
    | Other TOML files | Transfer only your own edits to new defaults |
    | `d2rloader\config\bind-and-summon\`, `controller-qol-skills\` | Per-character binds, if present |
    | `d2rloader\config\*.locked` | Inventory locks |
    | `d2rloader\config\*-off.txt` | Parts you switched off |
-   | your own files in `d2rloader\config\filter\` | Custom loot filters. Not the `pd2r-*.json` that came with the mod |
+   | your own files in `d2rloader\config\filter\` | Include edited bundled profiles and any separate `d2rloader\config\filter.json` |
    | plugins you added to `d2rloader\plugins\` | Only your own. Never PD2 Resurrected's or its bundled DLLs |
    | `pd2r-lan-host.txt` | TCP/IP host pipe name; it goes beside `PD2Resurrected.mpq` |
 
    In `d2rloader.toml`, keep `mode = "extended"` under `[d2rcore.save_format]`. If you never edited a file, leave the
    new one in place.
+   If your old folder has only `pyre-lootfilter.toml`, copy it as `loot-filter.toml` and change only
+   the section header from `[pyre-lootfilter]` to `[loot-filter]`. Keep your selection, sound switches and
+   `enabled` setting. Never bring the old filter DLL into the new folder.
+
 6. Do **not** copy the old `PD2Resurrected.mpq` folder back. Loose edits you made inside it (your own data overrides)
    do not load with the packed file: the loader reads either a folder or one MPQ, never both. Keep them in your backup.
 7. Start `D2RLoader.exe` and check the version and your characters. Then delete the old folder when you are happy.

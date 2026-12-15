@@ -27,14 +27,24 @@ github = "synpoox/pd2-resurrected"
 [stage]
 plugins = ["core-rules", "core-events", "core-ui", "aa-settings-host", "d2rl-buffhud"]
 companions = true
-companions_manifest = "dist/release-companions.json"  # prepare_release.py adds Pyre's filesystem inputs
+companions_manifest = "dist/release-companions.json"  # prepare_release.py adds the filter's filesystem inputs
 item_type_check = false   # not checked before the toolkit either: a mod table's item type ids are its own
 loader_from_game = true   # pin --game's official D2RLoader.exe in the catalog: it must be [d2rloader] version
 notes = "release/notes/{version}.md"   # the only player notes, without issue numbers (CHANGELOG.md keeps them)
 
 # Files players may edit: shipped_default in the launcher manifest, kept on Update and Repair.
 [package]
-preserve = ["d2rloader/config/d2rloader.toml", "d2rloader/config/pyre-lootfilter.toml"]
+preserve = [
+  "d2rloader/config/d2rloader.toml",
+  "d2rloader/config/loot-filter.toml",
+  "d2rloader/config/filter/pd2r-endgame.json",
+  "d2rloader/config/filter/pd2r-regular.json",
+  "d2rloader/config/filter/pd2r-semi-strict.json",
+  "d2rloader/config/filter/pd2r-starter.json",
+  "d2rloader/config/filter/pd2r-strict.json",
+  "d2rloader/config/filter/pd2r-ultra-strict.json",
+  "d2rloader/config/filter/pd2r-very-strict.json",
+]
 
 # release-manifest.json for the Resurrected launcher (schema 4 with [packs] below, schema 3 without); each release is
 # merged into the shared feed below (pass the tested D2R.exe with --game-exe).
@@ -72,8 +82,8 @@ budget = 1073741824                # 1 GiB unpacked per pack
 max_archive_size = 1073741824      # a built pack 7z must stay below this
 complete_archive = true
 groups = [
-  # Pyre reads these directly. Shipping them separately keeps the existing core pack reusable.
-  {name = "pyre-lookups", paths = ["data/global/excel/", "data/hd/global/sfx/item/"]},
+  # The filter reads these directly. Shipping them separately keeps the existing core pack reusable.
+  {name = "filter-lookups", paths = ["data/global/excel/", "data/hd/global/sfx/item/"]},
   {name = "layouts", paths = ["PD2Resurrected.mpq/data/global/tiles/pd2r25d/", "PD2Resurrected.mpq/data/hd/env/preset/pd2r25d/",
                               "PD2Resurrected.mpq/data/hd/env/biome/pd2r25d_*", "PD2Resurrected.mpq/data/hd/env/vis/pd2r25d_*"]},
   {name = "pd2-tiles", paths = ["PD2Resurrected.mpq/data/global/tiles/PD2assets/"]},

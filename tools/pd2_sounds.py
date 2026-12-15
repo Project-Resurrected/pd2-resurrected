@@ -4,7 +4,7 @@ other columns than PD2's, so D2R's table is kept (docs/deviations.md) and the li
 merge/sounds.tsv has one line per PD2 sound to port: `sound <tab> like`, a D2R HD row (channel `*_hd`) whose D2R-only
 columns (Channel, pitch, 3dSpread and the rest) the new row copies. The other columns D2R shares with PD2 take PD2's
 values; PD2's `Volume` sets `Volume Min` and `Volume Max`. The WAV is written as FLAC at PD2's path under
-data/hd/global/sfx, where the Pyre-Flies filter's `*_hd` drop sounds already play from. Rows append in PD2's order, so
+data/hd/global/sfx, where the loot filter's `*_hd` drop sounds already play from. Rows append in PD2's order, so
 a group (`Group Size`) stays together when all its rows are listed. A line for a sound D2R has or PD2 lacks fails the
 merge, as does a missing WAV.
 """

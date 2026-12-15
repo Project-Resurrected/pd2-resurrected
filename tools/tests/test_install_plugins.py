@@ -56,9 +56,9 @@ elif head.endswith("companions.py") and "install" in a:
     if not os.environ.get("HUD_OVERLAY"):
         import shutil
         mod = Path(a[a.index("--game") + 1]) / "mods" / os.environ["FAKE_MOD"]
-        target = mod / "d2rloader/plugins/pyre-lootfilter.dll"
+        target = mod / "d2rloader/plugins/loot-filter.dll"
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile("companions/pyre-lootfilter.dll", target)
+        shutil.copyfile("plugin/loot-filter/loot-filter.dll", target)
     if os.environ.get("HUD_OVERLAY"):
         sys.path.insert(0, str(Path(head).parents[1]))
         from release.companions import overlay
@@ -80,6 +80,39 @@ elif head.endswith("link_maps.py"):
 
 
 class KnownPlugins(unittest.TestCase):
+    def test_loader_defaults_with_empty_companion_cache(self):
+        sys.path.insert(0, str(KIT))
+        from release.companions import overlay
+        repo = TOOLS.parent
+        data = json.loads((repo / "companions/manifest.json").read_text("utf-8"))
+        self.assertEqual(data["loot_filter_tables"], ["armor", "weapons", "misc", "itemtypes", "skills", "itemstatcost"])
+        self.assertFalse(any("loot filter" in c["name"].lower() for c in data["companions"]))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "companions").mkdir()
+            (root / "generated/companions").mkdir(parents=True)
+            shutil.copyfile(repo / "companions/manifest.json", root / "companions/manifest.json")
+            for src in data["project_files"]:
+                (root / src).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(repo / src, root / src)
+            overlay(root, root / MOD)
+            loader = root / MOD / "d2rloader"
+            settings = tomllib.loads((loader / "config/d2rloader.toml").read_text("utf-8"))
+            self.assertEqual(settings["d2rcore"]["stash"], dict(add_shared_tabs=19, set_materials_limit=255,
+                                                               use_shared_gold_for_payments=False))
+            self.assertEqual(settings["d2rcore"]["game_rules"]["shared_stash_gold_per_tab"], 25000000)
+            self.assertEqual(settings["d2rcore"]["items"], dict(item_stat_ranges=True, floor_item_display_limit=64))
+            config = loader / "config/d2rloader.toml"
+            for choice in (32, 128):
+                config.write_text(f"[d2rcore.items]\nfloor_item_display_limit = {choice}\n", "utf-8")
+                overlay(root, root / MOD)
+                upgraded = tomllib.loads(config.read_text("utf-8"))
+                self.assertEqual(upgraded["d2rcore"]["items"], dict(item_stat_ranges=True, floor_item_display_limit=choice))
+            self.assertTrue(settings["d2rcore"]["player"]["drop_mercenary_equipment_on_hire"])
+            self.assertTrue(settings["d2rcore"]["gold"]["enabled"])
+            self.assertEqual(settings["d2rloader"]["advanced"]["entity_pool_mb"], 2040)
+            self.assertEqual([p.name for p in (loader / "plugins").glob("*.dll")], ["loot-filter.dll"])
+
     def test_death_recap_package_and_load_order(self):
         import io
         import zipfile
@@ -170,6 +203,7 @@ class InstallHarness(unittest.TestCase):
         repo = self.tmp / "repo"
         (repo / "tools").mkdir(parents=True)
         shutil.copy(TOOLS / "install.ps1", repo / "tools" / "install.ps1")
+        shutil.copy(TOOLS / "loot_filter_upgrade.ps1", repo / "tools")
         (repo / "tools" / "pd2_25d_install.py").write_text("", encoding="utf-8")
         (repo / "mod.json").write_text(json.dumps({"name": MOD}), encoding="utf-8")
         (repo / "companions").mkdir()
@@ -219,63 +253,37 @@ class ManualInstallSavepaths(InstallHarness):
             self.assertEqual(info["savepath"], save, rel)
         return r.returncode
 
-    def test_local_filter_upgrade_is_atomic_and_preserves_profiles(self):
-        loader = self.game / "mods" / MOD / "d2rloader"
-        target = loader / "plugins/pyre-lootfilter.dll"
-        target.parent.mkdir(parents=True)
-        target.write_bytes(b"old")
-        paths = [loader / "config/pyre-lootfilter.toml", loader / "config/filter/custom.json"]
-        for path in paths:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"player edits")
-        bundle = self.tmp / "candidate"
-        bundle.mkdir()
-        dll = bundle / target.name
-        dll.write_bytes(b"replacement")
-        digest = bundle / (target.name + ".sha256")
-        digest.write_text("0" * 64)
-
-        def run(*args):
-            return subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                                   str(self.repo / "tools/install.ps1"), "-Game", str(self.game), "-Toolkit", str(KIT),
-                                   "-LootFilterBundle", str(bundle), *args], env=self.env, capture_output=True, text=True)
-
-        self.assertIn("checksum mismatch", run().stderr)
-        digest.write_text(hashlib.sha256(dll.read_bytes()).hexdigest())
-        self.assertEqual(run("-DryRun").returncode, 0)
-        self.assertEqual(target.read_bytes(), b"old")
-        conflict = target.with_name("loot-filter.dll")
-        conflict.write_bytes(b"other")
-        self.assertIn("Conflicting loot filter", run().stderr)
-        conflict.unlink()
-        # A backup destination that cannot be written must leave the original installed.
-        backup = Path(self.env["FAKE_BACKUP"])
-        backup.write_bytes(b"occupied")
-        self.assertNotEqual(run().returncode, 0)
-        self.assertEqual(target.read_bytes(), b"old")
-        self.assertFalse(list(target.parent.glob("*.new")))
-        backup.unlink()
-        # CI may have only one volume. Local runs can exercise a second SSD.
-        if other := os.environ.get("PD2_TEST_BACKUP_ROOT"):
-            backup = Path(self.enterContext(tempfile.TemporaryDirectory(dir=other)))
-            self.env["FAKE_BACKUP"] = str(backup)
-        result = run()
+    def test_old_filter_is_backed_up_and_migrated_once(self):
+        mod = self.game / "mods" / MOD
+        old = mod / "d2rloader/plugins/pyre-lootfilter.dll"
+        target = old.with_name("loot-filter.dll")
+        old.parent.mkdir(parents=True)
+        old.write_bytes(b"previous")
+        config = mod / "d2rloader/config"
+        (config / "filter").mkdir(parents=True)
+        old_config = config / "pyre-lootfilter.toml"
+        settings = config / "loot-filter.toml"
+        original = b'[pyre-lootfilter]\r\nenabled = false\r\nselected_filter = "filter/mine.json"\r\nunknown = 7 # keep\r\n'
+        old_config.write_bytes(original)
+        (config / "filter.json").write_bytes(b"legacy")
+        (config / "filter/pd2r-starter.json").write_bytes(b"edited")
+        shutil.copytree(TOOLS.parent / "companions/config", self.repo / "generated/companions/d2rloader/config")
+        self.env["HUD_OVERLAY"] = "1"
+        self.assertNotEqual(self.run_install("companions").returncode, 0)
+        self.assertEqual(old.read_bytes(), b"previous")
+        self.assertFalse(target.exists())
+        self.assertFalse(settings.exists())
+        result = self.run_install()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(target.read_bytes(), b"replacement")
-        self.assertEqual([p.read_bytes() for p in backup.glob("*.dll")], [b"old"])
-        self.assertIn("current", run().stdout)
-        self.assertEqual([p.read_bytes() for p in paths], [b"player edits"] * 2)
-        self.assertEqual(self.calls(), [])
-
-        # The next normal overlay restores the pinned DLL without replacing player files.
-        sys.path.insert(0, str(KIT))
-        from release.companions import overlay
-        pinned = self.repo / "generated/companions/d2rloader/plugins" / target.name
-        pinned.parent.mkdir(parents=True)
-        pinned.write_bytes(b"old")
-        overlay(self.repo, loader.parent, prune=True, backup=backup)
-        self.assertEqual(target.read_bytes(), (self.repo / "companions/pyre-lootfilter.dll").read_bytes())
-        self.assertEqual([p.read_bytes() for p in paths], [b"player edits"] * 2)
+        self.assertFalse(old.exists())
+        self.assertTrue(target.exists())
+        self.assertTrue(any(p.read_bytes() == b"previous" for p in (self.tmp / "backup").rglob(old.name)))
+        self.assertEqual(settings.read_bytes(), original.replace(b"[pyre-lootfilter]", b"[loot-filter]"))
+        settings.write_bytes(b"[loot-filter]\nenabled = true\n")
+        self.assertEqual(self.run_install().returncode, 0)
+        self.assertEqual(settings.read_bytes(), b"[loot-filter]\nenabled = true\n")
+        self.assertEqual((config / "filter.json").read_bytes(), b"legacy")
+        self.assertEqual((config / "filter/pd2r-starter.json").read_bytes(), b"edited")
 
     def test_filter_upgrade_keeps_player_choices(self):
         self.env["HUD_OVERLAY"] = "1"
@@ -284,7 +292,7 @@ class ManualInstallSavepaths(InstallHarness):
         defaults = self.repo / "generated/companions/d2rloader/config"
         shutil.copytree(TOOLS.parent / "companions/config", defaults)
         (config / "filter").mkdir(parents=True)
-        player = {config / "pyre-lootfilter.toml": b'[pyre-lootfilter]\nenabled = false\nselected_filter = "filter/mine.json"\n',
+        player = {config / "loot-filter.toml": b'[loot-filter]\nenabled = false\nselected_filter = "filter/mine.json"\n',
                   config / "filter/mine.json": b'{"version":3}', config / "other.ini": b"untouched"}
         for path, data in player.items():
             path.write_bytes(data)
@@ -293,12 +301,14 @@ class ManualInstallSavepaths(InstallHarness):
             self.assertEqual(result.returncode == 0, not fail, result.stderr)
             self.assertEqual({p: p.read_bytes() for p in player}, player)
             self.assertEqual(len(list((config / "filter").glob("pd2r-*.json"))), 7)
-            dll = mod / "d2rloader/plugins/pyre-lootfilter.dll"
-            self.assertEqual(hashlib.sha256(dll.read_bytes()).hexdigest(),
-                             "6d4feda5dd26d7653bb722788899c14885cf1180a1a872d9a6d1cb0cc8b6abc0")
+            dll = mod / "d2rloader/plugins/loot-filter.dll"
+            if fail:
+                self.assertFalse(dll.exists())
+            else:
+                self.assertEqual(dll.read_bytes(), (self.repo / "plugin/loot-filter/loot-filter.dll").read_bytes())
 
     def test_missing_or_corrupt_filter_stops_before_writes(self):
-        dll = self.repo / "companions/pyre-lootfilter.dll"
+        dll = self.repo / "plugin/loot-filter/loot-filter.dll"
         dll.unlink()
         for data in (None, b"wrong"):
             if data:
@@ -310,7 +320,7 @@ class ManualInstallSavepaths(InstallHarness):
 
     def test_conflicting_filter_stops_before_install(self):
         for base, name in ((self.game, "pyre-lootfilter.dll"), (self.game, "loot-filter.dll"),
-                           (self.game / "mods" / MOD, "loot-filter.dll")):
+                           (self.game / "mods" / MOD, "unhoarder.dll")):
             with self.subTest(base=base, name=name):
                 other = base / "d2rloader/plugins" / name
                 other.parent.mkdir(parents=True, exist_ok=True)
@@ -320,7 +330,7 @@ class ManualInstallSavepaths(InstallHarness):
                 config.write_bytes(b"custom")
                 result = self.run_install("", "-KeepExtras")
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn("Cannot install pyre-lootfilter.dll", result.stderr)
+                self.assertIn("Cannot install loot-filter.dll", result.stderr)
                 self.assertEqual(self.calls(), [])
                 self.assertEqual(other.read_bytes(), b"standalone")
                 self.assertEqual(config.read_bytes(), b"custom")
@@ -456,8 +466,8 @@ class DroppedCompanionCleanup(InstallHarness):
     MOVED = ("plugins/Item Roll Ranges.dll", "plugins/d2rl-mercenary-drop-on-hire.dll", "plugins/BindAndSummon.dll",
              "plugins/someone-else.dll", "config/someone-else.toml", "config/mercenary-drop-on-hire.toml",
              "config/item-roll-ranges.toml", "config/celestialrayone.left-click-auras.toml")
-    KEPT = ("plugins/d2rl-buffhud.dll", "plugins/core-rules.dll", "plugins/aa-settings-host.dll", "plugins/pyre-lootfilter.dll",
-            "plugins/bind-and-summon.dll", "config/d2rloader.toml", "config/pyre-lootfilter.toml",
+    KEPT = ("plugins/d2rl-buffhud.dll", "plugins/core-rules.dll", "plugins/aa-settings-host.dll", "plugins/loot-filter.dll",
+            "plugins/bind-and-summon.dll", "config/d2rloader.toml", "config/loot-filter.toml",
             "config/bindandsummon.toml")  # still read by the retained Bind And Summon
 
     def lay(self, base):

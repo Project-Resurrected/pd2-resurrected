@@ -1,7 +1,7 @@
 """Esc > Loot Filter in every character mode (#3100). D2R's Loot Filter button is only in the RotW pause layouts
 (pauselayoutgarden*); the mod's Classic/Expansion pause layouts are D2RLoader 1.4's own with that native row added, so
-settings-host's PausePanelMessage:OpenLootFilter route opens Pyre's panel there too. D2R opens its own screen for RotW
-characters only, so the host hides that button (settings_rows::PauseLootFilterWidgets) while Pyre's panel cannot open."""
+settings-host's PausePanelMessage:OpenLootFilter route opens the filter's panel there too. D2R opens its own screen for RotW
+characters only, so the host hides that button (settings_rows::PauseLootFilterWidgets) while the filter's panel cannot open."""
 import json
 import re
 import unittest

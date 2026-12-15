@@ -18,8 +18,8 @@ TOP = {".claude", ".github", ".gitignore", ".gitattributes", "AGENTS.md", "CHANG
 
 
 # This project plugin is distributed in binary form. No other path or build is approved.
-FILTER = "companions/pyre-lootfilter.dll"
-FILTER_SHA256 = "6d4feda5dd26d7653bb722788899c14885cf1180a1a872d9a6d1cb0cc8b6abc0"
+FILTER = "plugin/loot-filter/loot-filter.dll"
+FILTER_SHA256 = "6ea161095b355b7304b2c0432a487e2526d59ef33a70161f2574e3a411ca7d66"
 
 
 def reviewed_filter(root: Path, path: str) -> bool:
@@ -49,11 +49,11 @@ class NoGameFiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             dll = root / FILTER
-            dll.parent.mkdir()
+            dll.parent.mkdir(parents=True)
             self.assertEqual(offenders([FILTER], root), [FILTER])
             data = (ROOT / FILTER).read_bytes()
             dll.write_bytes(data + b"x")
-            other = "companions/other.dll"
+            other = "plugin/loot-filter/other.dll"
             (root / other).write_bytes(data)
             self.assertEqual(offenders([FILTER, other], root), [FILTER, other])
 

@@ -1,3 +1,3 @@
 #### Installation
 
-- Prevent two loot filters from loading together during a development install (#3446).
+- Show up to 64 ground labels by default with mouse and keyboard (#3446).

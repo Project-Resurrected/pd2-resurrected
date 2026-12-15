@@ -56,7 +56,7 @@ class DryRun(Slots):
     def strays(self, game):
         g = game / "d2rloader" / "plugins"
         g.mkdir(parents=True)
-        for n in ("core-rules.dll", "pyre-lootfilter.dll", "third-party.dll", "test-harness.dll"):
+        for n in ("core-rules.dll", "pyre-stashsearch.dll", "third-party.dll", "test-harness.dll"):
             (g / n).write_bytes(b"x")
         return sorted(p.name for p in g.iterdir())
 
@@ -67,7 +67,7 @@ class DryRun(Slots):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("manual development install", r.stdout)
         self.assertIn("core-rules.dll ->", r.stdout.split("would move", 1)[1])
-        self.assertIn("pyre-lootfilter.dll ->", r.stdout)  # a pre-#1180 game-wide companion would load twice
+        self.assertIn("pyre-stashsearch.dll ->", r.stdout)  # a pre-#1180 game-wide companion would load twice
         self.assertNotIn("third-party.dll ->", r.stdout)
         self.assertIn("dry run: nothing written", r.stdout)
         self.assertEqual(sorted(p.name for p in (dev / "d2rloader" / "plugins").iterdir()), before)

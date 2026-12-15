@@ -22,7 +22,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 import pd2_table
-from prepare_release import FILTER_TARGET, pyre_lookups
+from prepare_release import FILTER_TARGET, filter_lookups
 
 ROOT = Path(__file__).resolve().parent.parent
 V1_LIMIT = 4 << 30
@@ -92,19 +92,19 @@ def read_manifest(path: Path):
             raise PackageError(f"cannot pack a writable file: {rel}")
     plugins = {rel.casefold() for rel in files}
     if folder == "PD2Resurrected" or FILTER_TARGET in plugins:
-        if "d2rloader/plugins/loot-filter.dll" in plugins:
+        if plugins & {"d2rloader/plugins/pyre-lootfilter.dll", "d2rloader/plugins/unhoarder.dll"}:
             raise PackageError("cannot ship two loot filters together")
         # This manifest also goes to the launcher. Refuse a missing, preserved or stale lookup in either build.
         companions = json.loads((ROOT / "companions/manifest.json").read_text("utf-8"))
         dll = files.get(FILTER_TARGET, {})
         if dll.get("ownership") != "managed" or dll.get("sha256") != companions["loot_filter_sha256"]:
             raise PackageError("missing or mismatched managed loot filter")
-        for rel in pyre_lookups(companions).values():
+        for rel in filter_lookups(companions).values():
             source = files.get(f"{folder}.mpq/{rel}")
             lookup = files.get(rel)
             if (not source or not lookup or lookup.get("ownership") != "managed"
                     or (lookup["size"], lookup["sha256"]) != (source["size"], source["sha256"])):
-                raise PackageError(f"missing or mismatched managed Pyre lookup: {rel}")
+                raise PackageError(f"missing or mismatched managed filter lookup: {rel}")
     dirs = man.get("empty_dirs", [])
     for rel in [folder, *files, *dirs]:   # these become paths under --out
         p = PurePosixPath(rel)

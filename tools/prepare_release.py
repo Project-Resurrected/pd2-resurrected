@@ -52,8 +52,8 @@ def with_heading(changelog: str, version: str, day: str) -> str:
     return changelog[:start] + f"### {version} ({day})\n\n" + changelog[start:]
 
 
-FILTER_SOURCE = "companions/pyre-lootfilter.dll"
-FILTER_TARGET = "d2rloader/plugins/pyre-lootfilter.dll"
+FILTER_SOURCE = "plugin/loot-filter/loot-filter.dll"
+FILTER_TARGET = "d2rloader/plugins/loot-filter.dll"
 
 
 def verify_filter(root: Path, manifest: dict) -> None:
@@ -66,21 +66,20 @@ def verify_filter(root: Path, manifest: dict) -> None:
         raise ValueError("missing or mismatched loot filter")
 
 
-def pyre_lookups(manifest: dict) -> dict[str, str]:
-    """Release-only project_files. Pyre reads the filesystem even when D2R loads the MPQ."""
+def filter_lookups(manifest: dict) -> dict[str, str]:
+    """Release-only project_files. The filter reads the filesystem even when D2R loads the MPQ."""
     targets = {path.casefold() for c in manifest["companions"] for path in c.get("files", {}).values()}
     targets.update(path.casefold() for path in manifest.get("project_files", {}).values())
-    if "d2rloader/plugins/loot-filter.dll" in targets:
-        raise ValueError("loot-filter.dll has not passed the packed migration gate (#3446)")
-    pyre = next(c for c in manifest["companions"] if c["name"] == "Pyre Loot Filter")
+    if targets & {"d2rloader/plugins/pyre-lootfilter.dll", "d2rloader/plugins/unhoarder.dll"}:
+        raise ValueError("legacy filter conflicts with loot-filter.dll")
     paths = {}
-    for table in pyre["filter_tables"]:
+    for table in manifest["loot_filter_tables"]:
         rel = f"data/global/excel/{table}.txt"
         paths[f"out/{rel}"] = rel
-    # All 16 sounds in the pinned companion are selectable by custom filters.
+    # All 16 project sounds are selectable by custom filters.
     for number in range(1, 17):
         rel = f"data/hd/global/sfx/item/Filter{number:02}.flac"
-        paths[f"generated/companions/PD2Resurrected.mpq/{rel}"] = rel
+        paths[f"out/{rel}"] = rel
     return paths
 
 
@@ -103,7 +102,7 @@ def prepare(root: Path, packs: bool = True) -> Path:
         # Stage the very same build inputs twice, before either distribution is hashed.
         manifest = json.loads((root / "companions/manifest.json").read_text("utf-8"))
         verify_filter(root, manifest)
-        manifest["project_files"].update(pyre_lookups(manifest))
+        manifest["project_files"].update(filter_lookups(manifest))
         (output / "release-companions.json").write_text(json.dumps(manifest, indent=2), "utf-8")
     (output / "release-changelog.md").write_text(changelog, "utf-8", newline="\n")
     old = f'changelog = "{repos["changelog"]}"'

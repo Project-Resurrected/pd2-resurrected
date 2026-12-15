@@ -17,23 +17,28 @@ class PrepareRelease(unittest.TestCase):
     def test_unverified_filter_cannot_enter_either_distribution(self):
         for key in ("companions", "project_files"):
             manifest = json.loads((Path(__file__).resolve().parents[2] / "companions/manifest.json").read_text("utf-8"))
-            target = {"candidate": "d2rloader/plugins/Loot-Filter.dll"}
+            target = {"candidate": "d2rloader/plugins/Pyre-LootFilter.dll"}
             if key == "companions":
                 manifest[key].append({"files": target})
             else:
                 manifest[key].update(target)
-            with self.assertRaisesRegex(ValueError, "packed migration gate"):
-                prepare_release.pyre_lookups(manifest)
+            with self.assertRaisesRegex(ValueError, "legacy filter conflicts"):
+                prepare_release.filter_lookups(manifest)
 
     def test_filter_must_be_the_single_reviewed_project_file(self):
         repo = Path(__file__).resolve().parents[2]
         manifest = json.loads((repo / "companions/manifest.json").read_text("utf-8"))
-        self.assertEqual(manifest["loot_filter_sha256"], "6d4feda5dd26d7653bb722788899c14885cf1180a1a872d9a6d1cb0cc8b6abc0")
+        self.assertEqual(manifest["loot_filter_sha256"], "6ea161095b355b7304b2c0432a487e2526d59ef33a70161f2574e3a411ca7d66")
+        preserve = tomllib.loads((repo / "release.toml").read_text("utf-8"))["package"]["preserve"]
+        presets = list((repo / "companions/config/filter").glob("*.json"))
+        self.assertEqual(len(presets), 7)
+        for preset in presets:
+            self.assertIn(f"d2rloader/config/filter/{preset.name}", preserve)
         prepare_release.verify_filter(repo, manifest)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             dll = root / prepare_release.FILTER_SOURCE
-            dll.parent.mkdir()
+            dll.parent.mkdir(parents=True)
             for data in (None, b"wrong"):
                 if data:
                     dll.write_bytes(data)
@@ -78,7 +83,8 @@ class PrepareRelease(unittest.TestCase):
                 shutil.copy2(repo / name, root / name)
             (root / "companions").mkdir()
             shutil.copy2(repo / "companions/manifest.json", root / "companions")
-            shutil.copy2(repo / prepare_release.FILTER_SOURCE, root / "companions")
+            (root / prepare_release.FILTER_SOURCE).parent.mkdir(parents=True)
+            shutil.copy2(repo / prepare_release.FILTER_SOURCE, root / prepare_release.FILTER_SOURCE)
             (root / "changelog.d").mkdir()
             (root / "changelog.d/2427-content-packs.md").write_text("- Packs.\n")
             (root / "changelog.d/1-fix.md").write_text("- Fix.\n")
@@ -91,7 +97,7 @@ class PrepareRelease(unittest.TestCase):
             self.assertEqual(staged["project_files"], {
                 **original["project_files"],
                 **{f"out/{p}": p for p in excel},
-                **{f"generated/companions/PD2Resurrected.mpq/{p}": p for p in sounds},
+                **{f"out/{p}": p for p in sounds},
             })
             self.assertEqual(staged["companions"], original["companions"])
             self.assertTrue((excel | sounds).isdisjoint(packs["package"]["preserve"]))
