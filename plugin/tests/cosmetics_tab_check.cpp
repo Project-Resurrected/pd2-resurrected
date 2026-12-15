@@ -3,7 +3,8 @@
 // unlocks has nothing equipped but None, and the level 99 aura is earned by level only; D2R's own Chronicle options
 // need their category complete and show the stock animation for the player's class; a missing read equips nothing; an
 // unknown choice stays locked; the grid centres one short row and fills longer ones row by row. The sync follows the
-// bound character, takes changes made in the stock Chronicle panel, and never asks for a state the host owns.
+// bound character, takes changes made in the stock Chronicle panel, and never asks for a state the host owns. A panel
+// draws whole on each opening, so a game's rebuilt panel never keeps its layout defaults (#3439).
 #include "cosmetics/tab_view.h"
 
 #include <string_view>
@@ -147,5 +148,14 @@ int main() {
 	if (g.X(2, 0) != (546 - 348) / 2 || g.X(2, 1) != g.X(2, 0) + 183) return 17;  // two options: one centred pair
 	if (g.X(14, 0) != 7 || g.X(14, 3) != 7 || g.X(14, 13) != 190 || g.Y(13) != 1000) return 18;
 	if (g.ContentHeight(7) != 3 * 250 - 18 || g.ContentHeight(0) != 0 || g.Rows(12) != 4) return 19;
+
+	// #3439: game 1 draws on open and only on a change; game 2 rebuilds the panel at its defaults with the same key, so
+	// the next opening draws it again, as does each one after it.
+	pd2::cosmetics::DrawCache cache;
+	if (!cache.Update(false, 7) || cache.Update(false, 7)) return 20;  // closed: draws once, then waits for a change
+	if (!cache.Update(true, 7) || cache.Update(true, 7) || !cache.Update(true, 8)) return 21;  // game 1 opens
+	if (cache.Update(false, 8) || cache.Update(false, 8)) return 22;  // closed between games, the view unchanged
+	if (!cache.Update(true, 8) || cache.Update(true, 8)) return 23;   // game 2: the same view draws on opening
+	if (cache.Update(false, 8) || !cache.Update(true, 8)) return 24;  // game 3 too
 	return ChronicleSync();
 }

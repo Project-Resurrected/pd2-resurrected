@@ -102,7 +102,7 @@ int g_open = -1;
 uint32_t g_frames = 0;
 // Per panel: what was drawn. The pad and mouse layouts are separate widget trees that D2R swaps when the input changes,
 // so the key holds which one, and a swap draws the new tree whole (its layout's "visible": false hides nothing).
-uint64_t g_drawn[2] = {~0ull, ~0ull};
+DrawCache g_drawn[2];
 chronicle::Progress g_progress;
 char g_class = 0;
 ULONGLONG g_nextPoll = 0;
@@ -314,7 +314,7 @@ bool ArtInstalled(const D2RL::PluginContext* context) noexcept {
 	return false;
 }
 
-void Sync(WidgetHandle panel, size_t slot) noexcept {
+void Sync(WidgetHandle panel, size_t slot, bool visible) noexcept {
 	WidgetHandle probe {};
 	const bool supported = g_art && CosmeticCommandsAvailable() && g_rowCount > 0 && Find(panel, "CosmeticsBackdrop", probe);
 	if (!supported) g_cosmetics = false;
@@ -357,8 +357,7 @@ void Sync(WidgetHandle panel, size_t slot) noexcept {
 	                       static_cast<uint64_t>(snapshot.progress.portal) << 9 |
 	                       static_cast<uint64_t>(snapshot.progress.backlight) << 8 | static_cast<uint64_t>(g_open + 1) << 2 |
 	                       static_cast<uint64_t>(supported) << 1 | static_cast<uint64_t>(on);
-	if (drawn != g_drawn[slot]) {
-		g_drawn[slot] = drawn;
+	if (g_drawn[slot].Update(visible, drawn)) {
 		Draw(panel, std::span<const Row>(rows, count), snapshot);
 	}
 }
@@ -432,15 +431,17 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 	g_progress = chronicle::ReadProgress();
 	g_class = chronicle::ClassLetter();
 	WidgetHandle found[std::size(Panels)] {};
+	bool shown[std::size(Panels)] {};
 	bool open = false;
 	for (size_t i = 0; i < std::size(Panels); ++i) {
 		if (g_widgets->findPanel(g_context, Panels[i], &found[i]) != Result::Success) continue;
 		D2RL::Widgets::State state {};
-		open |= g_widgets->getWidgetState(g_context, found[i], &state) != Result::Success || state.visible;
+		shown[i] = g_widgets->getWidgetState(g_context, found[i], &state) != Result::Success || state.visible;
+		open |= shown[i];
 	}
 	if (!open) g_cosmetics = false;  // a closed panel reopens on Inventory, with the grid shown
 	for (size_t i = 0; i < std::size(Panels); ++i)
-		if (found[i] != D2RL::Widgets::InvalidHandle) Sync(found[i], i);
+		if (found[i] != D2RL::Widgets::InvalidHandle) Sync(found[i], i, shown[i]);
 	WidgetHandle pad {};
 	if (g_widgets->findPanel(g_context, PadPanel, &pad) == Result::Success) SyncPad(pad);
 	else g_padOpen = false;

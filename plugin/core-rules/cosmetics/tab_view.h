@@ -142,4 +142,19 @@ struct Grid {
 	auto Y(size_t i) const noexcept -> int { return static_cast<int>(i / columns) * (tileHeight + gap); }
 };
 
+// What a panel last drew. D2R builds a panel's widgets again for each game, at their layout defaults (cards, labels and
+// checks shown), and a widget handle is a path that outlives that, so a panel draws whole on each opening, else only on
+// a change of what it shows. Returns true when the panel must be drawn now.
+struct DrawCache {
+	uint64_t key = ~0ull;
+	bool shown = false;
+	auto Update(bool visible, uint64_t next) noexcept -> bool {
+		const bool opened = visible && !shown;
+		shown = visible;
+		if (!opened && next == key) return false;
+		key = next;
+		return true;
+	}
+};
+
 }  // namespace pd2::cosmetics
