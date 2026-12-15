@@ -29,3 +29,6 @@ auto SocketChatAvailable() noexcept -> bool;
 namespace pd2::combat { struct Display; }
 auto SendCombatDisplay(const D2RL::PluginContext* context, const pd2::combat::Display& report) noexcept -> bool;
 auto SendChatCommandToHost(const D2RL::PluginContext* context, const char* text, uint32_t size) noexcept -> bool;
+// The same from any thread: a client's host connection answers only on the UI thread (a worker-thread send returns
+// NotConnected, #3431), so this queues the send there. True when queued.
+auto QueueChatCommandToHost(const D2RL::PluginContext* context, const char* text, uint32_t size) noexcept -> bool;

@@ -1,0 +1,1 @@
+- TCP/IP guests verify from the Cosmetics tab and show their chosen backlight to the host.

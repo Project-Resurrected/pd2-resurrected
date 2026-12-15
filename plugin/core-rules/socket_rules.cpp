@@ -45,6 +45,7 @@
 #include <cstring>
 #include <iterator>
 #include <mutex>
+#include <new>
 
 namespace {
 
@@ -587,6 +588,30 @@ auto SendCombatDisplay(const D2RL::PluginContext* context, const pd2::combat::Di
 auto SendChatCommandToHost(const D2RL::PluginContext* context, const char* text, uint32_t size) noexcept -> bool {
 	return SocketChatAvailable() && size > 0 &&
 	       g_network->sendToHost(context, g_channel, MessageChatCommand, text, size) == net::Result::Success;
+}
+
+namespace {
+struct QueuedChat {
+	uint32_t size;
+	char text[256];
+};
+
+void SendQueuedChat(const D2RL::PluginContext* context, void* data) noexcept {
+	auto* chat = static_cast<QueuedChat*>(data);
+	SendChatCommandToHost(context, chat->text, chat->size);
+	delete chat;
+}
+}  // namespace
+
+auto QueueChatCommandToHost(const D2RL::PluginContext* context, const char* text, uint32_t size) noexcept -> bool {
+	if (!SocketChatAvailable() || !g_threads || size == 0 || size > sizeof(QueuedChat::text)) return false;
+	auto* chat = new (std::nothrow) QueuedChat {size, {}};
+	if (!chat) return false;
+	std::memcpy(chat->text, text, size);
+	// shortcut: an unload discards queued work, so a send queued then leaks its 260 bytes once
+	if (g_threads->runOnUiThread(context, SendQueuedChat, chat) == D2RL::Threads::Result::Success) return true;
+	delete chat;
+	return false;
 }
 
 auto RemotePlayerNamed(uint32_t unitId) noexcept -> bool {

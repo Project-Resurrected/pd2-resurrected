@@ -234,7 +234,7 @@ void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 		if (!size) return;
 		const bool changed = next.aura != g_choices.aura || next.portal != g_choices.portal ||
 		                     next.unlocked != g_choices.unlocked;
-		if ((changed || g_displayRetries || notify) && !SendChatCommandToHost(context, display, size)) return;
+		if ((changed || g_displayRetries || notify) && !QueueChatCommandToHost(context, display, size)) return;
 		// A host can miss the first display while binding the peer. Replay only these cosmetic choices.
 		if (changed) g_displayRetries = 2;
 		else if (g_displayRetries) --g_displayRetries;
@@ -444,7 +444,7 @@ auto RequestReplicaBinding(const D2RL::PluginContext* context) noexcept -> bool 
 		if (!g_ready || g_local.game || !g_replicaNonce[0] || g_replica.key[0]) return false;
 		std::snprintf(request, sizeof(request), "%s%s", lan::TimeBindPrefix, g_replicaNonce);
 	}
-	return SendChatCommandToHost(context, request, sizeof(request));
+	return QueueChatCommandToHost(context, request, sizeof(request));
 }
 
 void ReceiveReplicaBinding(const lan::TimeBinding& binding) noexcept {
