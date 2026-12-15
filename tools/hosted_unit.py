@@ -26,6 +26,8 @@ EXPECTED_SKIPS = {
     "test_pd2_25d_upscale.DeterministicUpscaleTests.test_two_cold_4x_builds_match_and_the_warm_cache_agrees":
         "trusted-tier: set PD2R_MXL, PD2R_S14, PD2R_D2R_EXTRACT, PD2R_ESRGAN to the local inputs",
     "test_skill_icons.ApplyTests.test_hireable_lines_match_the_hireableiconcel_cells": MISSING_PD2,
+    "test_standalone_package.PackageTests.test_round_trip_and_size_limit":
+        "trusted-tier: no StormLib DLL: set PD2R_STORMLIB",
     "test_teleport_blockers.TeleportBlockers.test_only_the_monastery_map_places_blockers":
         "no PD2 s14-alliance map extract (PD2R_S14)",
     "test_vendor_sell_refusals.VendorSellRefusals.test_pd2s_type_ids_are_those_codes": MISSING_PD2,

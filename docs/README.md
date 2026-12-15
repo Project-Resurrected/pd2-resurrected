@@ -19,6 +19,7 @@ Lane IDs (W36, IR3, MS4, UB2, ...) in file names are the research ticket codes; 
 ## Player guides
 
 - [linux.md](linux.md) — playing on Linux with Wine/Proton and Lutris
+- [manual-install.md](manual-install.md) — players: standalone package install, safe clean and upgrade from 0.7
 
 ## Cartographer in PD2R (migration done in #1058, retired in #2367)
 

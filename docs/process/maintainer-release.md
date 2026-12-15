@@ -120,6 +120,18 @@ the variable at `src-tauri/target/release/examples/validate-release.exe` in that
 exe where it was built rather than a copy, unless the launcher documents it as relocatable. With packs on, the build job (the toolkit's `release/release_validate.py`) and the publish job
 (`github_release.py --assets`) both run it; packs-off runs do not use it.
 
+**Packed MPQ size and standalone package (#3237).** After `stage.py`, the build job runs
+`tools/standalone_package.py` on the complete 7z and `release-manifest.json`. It checks every file against the manifest,
+packs `PD2Resurrected.mpq/` as one MPQ v1 (zlib, listfile, attributes), reads it back, and prints its exact size. At
+3.75 GiB (4,026,531,840 bytes) or more the job fails, so nothing is published; v1 ends at 4 GiB. It writes
+`dist/standalone/`: the manual and Nexus `PD2Resurrected-<version>-standalone.7z` with
+[the install guide](../manual-install.md) inside as `INSTALL.md`, and its `SHA256SUMS`. The 7z's size is printed
+separately. It is a workflow artifact only (`standalone`, 14 days), never a GitHub release asset: at full size it is
+over GitHub's 2 GiB asset limit. Uploading it anywhere is a separate owner step. The runner needs StormLib at pin
+`44ebfbfc109d` ([local tools](../agents/local-tools.md)); set the repository variable `PD2R_STORMLIB` when the DLL is
+not under the runner user's profile. The packed layout needs plugins that read from the archive (#3235): do not hand
+out the standalone 7z from a build without them.
+
 The `release` workflow (Actions > release > Run workflow, from `main` only; untick `dry_run`, on by default, to
 publish) runs the whole build and this script, then publishes a GitHub
 release `v<version>` with the 7z, the notes and `SHA256SUMS`, marked Latest (a pre-release would not show on the

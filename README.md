@@ -62,7 +62,7 @@
 
 - Supported D2R versions: **3.4.0 or 3.3.0** with Reign of the Warlock. Allow about **51 GB free** for the first launcher install, including temporary files; the installed mod takes about **24.5 GB**.
 - **Updating?** Back up your characters first. Alpha updates can break save compatibility. If you’re coming from an older loader, read the [loader migration notes](docs/loader-1.4.md) before opening your saves.
-- **Manual installation:** Get the `PD2Resurrected-<version>.7z` archive from [PD2R Releases](https://github.com/synpoox/pd2-resurrected/releases), not the launcher’s `pack-*.7z` files. Extract it into the game’s `mods` folder, set `PD2Resurrected` as D2RLoader’s default mod, and start `D2RLoader.exe`. For updates, see the release instructions before replacing an existing installation.
+- **Manual installation:** Get the `PD2Resurrected-<version>.7z` archive from [PD2R Releases](https://github.com/synpoox/pd2-resurrected/releases), not the launcher’s `pack-*.7z` files. Extract it into the game’s `mods` folder, set `PD2Resurrected` as D2RLoader’s default mod, and start `D2RLoader.exe`. For updates, and for the packed `-standalone.7z`, follow the [manual install and upgrade guide](docs/manual-install.md) before replacing an existing installation.
 </details>
 
 **Linux:** [Installation guide for Wine and Proton](docs/linux.md).

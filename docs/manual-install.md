@@ -1,0 +1,59 @@
+# Manual install and upgrade (standalone package)
+
+This is for `PD2Resurrected-<version>-standalone.7z`. It needs no launcher. The mod's content is one file,
+`PD2Resurrected.mpq`; settings and plugins stay as ordinary files beside it.
+
+**Needs:** Diablo II: Resurrected 3.4.0 or 3.3.0 with Reign of the Warlock, and
+[D2RLoader 1.4.0-beta](https://d2rloader.net/download.html) (that exact version). Alpha updates can break saves.
+
+**Launcher users:** do not unpack this over a launcher install. Keep updating with the launcher, or uninstall in the
+launcher first and then follow the upgrade steps below.
+
+Below, `<D2R>` is the game folder and `<mod>` is `<D2R>\mods\PD2Resurrected`.
+
+## Fresh install
+
+1. Close the game and D2RLoader.
+2. Extract the archive into `<D2R>\mods\`. You should have the **file** `<mod>\PD2Resurrected.mpq` and the folder
+   `<mod>\d2rloader\`. If there is a second `PD2Resurrected` folder inside the first, move its content up one level.
+3. Set `default_mod = "PD2Resurrected"` in `<D2R>\d2rloader\config\d2rloader.toml`, then start `D2RLoader.exe`.
+
+## Upgrade from 0.7.0 or earlier (and every later update)
+
+Do not extract over the old install. Older installs have a **folder** named `PD2Resurrected.mpq` where this package has
+a file, and old plugin DLLs would stay behind. A safe clean moves the whole old mod folder away.
+
+1. Close the game and D2RLoader.
+2. Back up your saves: copy the whole folder
+   `%USERPROFILE%\Saved Games\Diablo II Resurrected\mods\PD2Resurrected\` somewhere else. It holds characters, the
+   shared stash and the player database (`pd2r-player.sqlite3` and its backup). The upgrade never needs you to move or
+   delete it.
+3. **Move** `<mod>` out of `<D2R>\mods\`, for example to `<D2R>\PD2Resurrected-old`. Do not delete it yet, and do not
+   leave the copy inside `mods\`.
+4. Extract the new archive into `<D2R>\mods\`.
+5. Copy your settings and overrides from the old folder into the new one. Copy only what is yours:
+
+   | From the old folder | What it is |
+   |---|---|
+   | `d2rloader\config\*.toml` | Loader, loot filter choice, hotkeys, controller and companion settings |
+   | `d2rloader\config\bind-and-summon\`, `controller-qol-skills\` | Per-character binds, if present |
+   | `d2rloader\config\*.locked` | Inventory locks |
+   | `d2rloader\config\*-off.txt` | Parts you switched off |
+   | your own files in `d2rloader\config\filter\` | Custom loot filters. Not the `pd2r-*.json` that came with the mod |
+   | plugins you added to `d2rloader\plugins\` | Only your own. Never PD2 Resurrected's or its bundled DLLs |
+   | `pd2r-lan-host.txt` | TCP/IP host pipe name; it goes beside `PD2Resurrected.mpq` |
+
+   In `d2rloader.toml`, keep `mode = "extended"` under `[d2rcore.save_format]`. If you never edited a file, leave the
+   new one in place.
+6. Do **not** copy the old `PD2Resurrected.mpq` folder back. Loose edits you made inside it (your own data overrides)
+   do not load with the packed file: the loader reads either a folder or one MPQ, never both. Keep them in your backup.
+7. Start `D2RLoader.exe` and check the version and your characters. Then delete the old folder when you are happy.
+
+**To go back:** close the game, move the new `<mod>` away and the old one back. If a release notes a save format change,
+restore the saves from your backup too.
+
+## Uninstall
+
+Delete `<mod>` and remove the `default_mod` line. Your saves in `Saved Games` stay.
+
+Releases before 0.4.0 also need the [loader 1.4 migration notes](loader-1.4.md). Linux: [Wine and Proton](linux.md).

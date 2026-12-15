@@ -1,0 +1,1 @@
+- Releases now check the packed size and build a standalone manual package that needs no launcher.

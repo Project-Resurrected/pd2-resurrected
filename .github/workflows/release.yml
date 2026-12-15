@@ -118,6 +118,21 @@ jobs:
             # every pack the manifest names: the new ones from dist/, the reused ones declared (packaging checked them on their releases)
             py -3 "$env:D2R_TOOLKIT\release\release_validate.py" dist; if ($LASTEXITCODE) { throw "the launcher's validate-release refused dist/" }
           }
+      # Release precheck (#3237): the complete 7z is the staged tree; packs its content as one MPQ v1, prints the exact
+      # size and fails at the limit. The standalone 7z goes to its own artifact, never to the GitHub release.
+      - name: Packed MPQ size and standalone package
+        env:
+          PD2R_STORMLIB: ${{ vars.PD2R_STORMLIB }}  # optional: the StormLib.dll of docs/agents/local-tools.md
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          py -3 tools/standalone_package.py --tree "dist\PD2Resurrected-$env:VERSION.7z" --manifest dist\release-manifest.json
+          if ($LASTEXITCODE) { throw "packed MPQ size check or standalone package failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone
+          path: dist/standalone/*
+          retention-days: 14
+          compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
           name: release

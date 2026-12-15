@@ -1,0 +1,96 @@
+"""tools/standalone_package.py: the manifest check everywhere; the MPQ round trip where StormLib is built (#3237)."""
+import hashlib
+import json
+import random
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import standalone_package as sp  # noqa: E402
+
+FILES = {
+    "M.mpq/data/global/excel/big.txt": b"row\tvalue\r\n" * 20000,   # many sectors: they must all compress
+    "M.mpq/data/hd/noise.bin": random.Random(1).randbytes(9000),
+    "M.mpq/data/empty.txt": b"",
+    "M.mpq/modinfo.json": b"{}",
+    "modinfo.json": b'{"name":"M"}',
+    "d2rloader/config/d2rloader.toml": b"[x]\n",
+    "d2rloader/plugins/p.mpq": b"sidecar",
+    "LICENSE": b"license",
+}
+
+
+def release(root: Path) -> tuple:
+    tree = root / "M"
+    for rel, data in FILES.items():
+        (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tree / rel).write_bytes(data)
+    (tree / "d2rloader/patches").mkdir()
+    manifest = root / "release-manifest.json"
+    manifest.write_text(json.dumps({
+        "install_root": "mods/M", "display_version": "1.0.0", "empty_dirs": ["d2rloader/patches"],
+        "files": [{"path": r, "size": len(d), "sha256": hashlib.sha256(d).hexdigest()} for r, d in FILES.items()]}), "utf-8")
+    return tree, manifest
+
+
+class ManifestTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.tree, self.manifest = release(self.root)
+        self.files = sp.read_manifest(self.manifest)[2]
+
+    def test_the_tree_must_be_exactly_the_manifest(self):
+        sp.check_tree(self.tree, self.files)
+        (self.tree / "extra.d2s").write_bytes(b"x")
+        with self.assertRaisesRegex(sp.PackageError, "extra"):
+            sp.check_tree(self.tree, self.files)
+        (self.tree / "extra.d2s").unlink()
+        (self.tree / "LICENSE").write_bytes(b"LICENSE")   # same size, other bytes
+        with self.assertRaisesRegex(sp.PackageError, "differs"):
+            sp.check_tree(self.tree, self.files)
+
+    def test_a_manifest_path_cannot_leave_the_output(self):
+        man = json.loads(self.manifest.read_text("utf-8"))
+        man["files"][0]["path"] = "../x"
+        self.manifest.write_text(json.dumps(man), "utf-8")
+        with self.assertRaisesRegex(sp.PackageError, "unsafe"):
+            sp.read_manifest(self.manifest)
+
+    def test_the_limit_stays_below_mpq_v1(self):
+        self.assertLess(sp.MAX_MPQ, sp.V1_LIMIT)
+        with self.assertRaisesRegex(sp.PackageError, "below"):
+            sp.build(self.tree, self.manifest, self.root / "out", self.root / "no.dll", sp.V1_LIMIT)
+
+
+@unittest.skipUnless(sp.default_stormlib().is_file(), "trusted-tier: no StormLib DLL: set PD2R_STORMLIB")
+class PackageTests(unittest.TestCase):
+    def test_round_trip_and_size_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tree, manifest = release(root)
+            out = root / "out"
+            final = sp.build(tree, manifest, out, sp.default_stormlib())
+            sevenzip = sp.toolkit_release().find_7z()
+            subprocess.run([sevenzip, "x", "-y", f"-o{root / 'got'}", str(final)], check=True, stdout=subprocess.DEVNULL)
+            mod = root / "got" / "M"
+            for rel, data in FILES.items():
+                if not rel.startswith("M.mpq/"):
+                    self.assertEqual((mod / rel).read_bytes(), data, rel)
+            self.assertTrue((mod / "d2rloader/patches").is_dir())
+            self.assertTrue((mod / "INSTALL.md").is_file())
+            self.assertTrue((mod / "M.mpq").is_file())
+            self.assertLess((mod / "M.mpq").stat().st_size, 100_000)   # 240 KB of rows compressed past the first sector
+            self.assertIn(final.name, (out / "SHA256SUMS").read_text("utf-8"))
+            self.assertFalse((out / ".w").exists())
+            with self.assertRaisesRegex(sp.PackageError, "limit"):
+                sp.build(tree, manifest, out, sp.default_stormlib(), 1000)
+            self.assertFalse(final.exists(), "a refused run leaves no archive from an earlier one")
+
+
+if __name__ == "__main__":
+    unittest.main()

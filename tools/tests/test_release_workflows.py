@@ -45,6 +45,11 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("contents: read", job(self.release, "build"))
         self.assertIn("permissions:\n  contents: read\n", self.release)
 
+    def test_the_packed_size_check_gates_the_build_and_publish_never_sees_its_archive(self):
+        build, publish = job(self.release, "build"), job(self.release, "publish")
+        self.assertLess(build.index("tools/standalone_package.py"), build.index("name: release\n"))
+        self.assertNotIn("standalone", publish)
+
     def test_publish_refuses_an_existing_tag_and_a_failed_lookup(self):
         publish = job(self.release, "publish")
         self.assertIn("if ($code -eq 0) { throw", publish)
