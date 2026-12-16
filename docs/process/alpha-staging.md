@@ -17,6 +17,9 @@ Inputs are read only. The run stops, and leaves no output, when any check fails:
   (`LOADER` in the tool).
 - **Tree:** `--tree` must hold exactly the manifest's files, sizes and hashes. Any extra file or folder, missing
   file, changed byte, player edit, link or junction refuses.
+- **Mod info:** after their hashes match, both `modinfo.json` files must parse as JSON that is exactly
+  `{"name": "PD2Resurrected", "savepath": "PD2Resurrected/"}`. Line endings and spacing do not matter (the published
+  0.8.1 files are CRLF). A duplicate or extra key, another type or another path refuses.
 - **Loader config:** the mod's `d2rloader/config/d2rloader.toml` must parse as TOML and must set the manifest's
   required settings (`d2rcore.save_format.mode = "extended"`). Its only tables are `d2rcore.*` and
   `d2rloader.advanced.entity_pool_mb`. No key or value may name debug, console, cheat, trust or `allow_*`.
@@ -31,7 +34,9 @@ The tool writes three things to `--out`:
 - `PD2RLeague-<version>.7z`: the folder, packed by the toolkit's `write_7z`.
 - `release-manifest.json`: schema 3, product `pd2r-alpha`, release `pd2r-alpha-<version>`, with the same version,
   date, game builds and loader pin. `d2rloader.toml` is `managed`, so the launcher restores its bytes. It needs no
-  player setting (`required_settings` is empty). The archive URL is on the reserved `.invalid` domain: the launcher's
+  player setting (`required_settings` is empty). Standard's save-break warning is not carried over: the new
+  profile has no earlier saves, so `save_breaking` is false. The manifest is compact JSON, and the tool refuses one
+  over the launcher's schema 3 limit (8 MiB). The archive URL is on the reserved `.invalid` domain: the launcher's
   local fixture server must serve the 7z instead. No feed is written, so no catalog product appears.
 
 Before writing the manifest, the tool checks the result three ways. The staged tree must match the new manifest

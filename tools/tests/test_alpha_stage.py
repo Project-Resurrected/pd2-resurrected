@@ -198,6 +198,56 @@ class AlphaStageTests(unittest.TestCase):
             self.run_stage()
         self.assertEqual((self.out / "keep.txt").read_text("utf-8"), "player")
 
+    def test_crlf_modinfo_stages(self):
+        # The published v0.8.1-alpha modinfo files: CRLF, 66 B, written out here rather than by al.modinfo.
+        crlf = b'{\r\n  "name": "PD2Resurrected",\r\n  "savepath": "PD2Resurrected/"\r\n}'
+        self.assertEqual(len(crlf), 66)
+        with mock.patch.dict(FILES, {rel: (crlf, "managed") for rel in al.MODINFO}):
+            for rel in al.MODINFO:
+                (self.tree / rel).write_bytes(crlf)
+            self.write_manifest(saves={"folder": "PD2Resurrected", "save_breaking": True,
+                                       "incompatibility_notice": "Standard-only warning", "save_format_version": 2})
+            data = self.run_stage().read_bytes()
+        self.assertNotIn(b"\n ", data, "compact JSON")
+        alpha = json.loads(data)
+        self.assertEqual(alpha["saves"], {"folder": "PD2RLeague", "save_breaking": False,
+                                          "incompatibility_notice": None, "save_format_version": 2})
+        for rel in al.MODINFO:
+            self.assertEqual(json.loads((self.out / "PD2RLeague" / al.alpha_path(rel)).read_bytes()),
+                             {"name": "PD2RLeague", "savepath": "PD2RLeague/"})
+
+    def test_bad_modinfo_refused_in_both_places(self):
+        for rel in al.MODINFO:
+            with self.subTest(rel=rel), mock.patch.dict(FILES, {rel: (b'{"name": "PD2Resurrected"}', "managed")}):
+                (self.tree / rel).write_bytes(FILES[rel][0])
+                self.write_manifest()
+                self.refused(f"{rel} is not the Standard modinfo")
+            (self.tree / rel).write_bytes(FILES[rel][0])
+
+    def test_manifest_over_schema3_cap_refused(self):
+        with mock.patch.object(al.toolkit_release(), "MAX_SCHEMA3_MANIFEST", 100):
+            self.refused("over the launcher's schema 3 cap")
+
+
+class ModinfoTests(unittest.TestCase):
+    def test_semantic_check(self):
+        name = "PD2Resurrected"
+        self.assertIsNone(al.modinfo_problem(al.modinfo(name), name))
+        self.assertIsNone(al.modinfo_problem(b'\xef\xbb\xbf{"savepath":"PD2Resurrected/",\r\n"name":"PD2Resurrected"}', name))
+        cases = {
+            b'{"name": "PD2Resurrected", "name": "PD2Resurrected", "savepath": "PD2Resurrected/"}': "duplicate",
+            b'{"name": "PD2Resurrected", "savepath": "PD2Resurrected/", "extra": 1}': "not",
+            b'{"name": ["PD2Resurrected"], "savepath": "PD2Resurrected/"}': "not",
+            b'{"name": "PD2Resurrected", "savepath": "PD2Resurrected"}': "not",
+            b'{"name": "PD2RLeague", "savepath": "PD2RLeague/"}': "not",
+            b'["PD2Resurrected"]': "not",
+            b'{"name": "PD2Resurrected",': "unreadable",
+            b'\xff': "unreadable",
+        }
+        for data, why in cases.items():
+            with self.subTest(data=data):
+                self.assertIn(why, al.modinfo_problem(data, name) or "")
+
 
 
 class LoaderTomlTests(unittest.TestCase):

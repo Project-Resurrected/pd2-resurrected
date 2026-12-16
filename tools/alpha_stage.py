@@ -59,6 +59,23 @@ def modinfo(name: str) -> bytes:
     return json.dumps({"name": name, "savepath": f"{name}/"}, indent=2).encode()  # toolkit stage.py's layout
 
 
+def modinfo_problem(data: bytes, name: str) -> str | None:
+    """Why `data` is not {"name": name, "savepath": "<name>/"}. Compares the parsed JSON, so line endings and
+    whitespace do not matter (the published v0.8.1-alpha files are CRLF); duplicate or extra keys and wrong types do."""
+    def pairs(items):
+        keys = [k for k, _ in items]
+        if len(keys) != len(set(keys)):
+            raise ValueError(f"duplicate keys {sorted(k for k in set(keys) if keys.count(k) > 1)}")
+        return dict(items)
+    try:
+        doc = json.loads(data.decode("utf-8-sig"), object_pairs_hook=pairs)
+    except (UnicodeDecodeError, ValueError) as e:
+        return f"unreadable JSON: {e}"
+    if doc != {"name": name, "savepath": f"{name}/"}:
+        return f"not {{name: {name!r}, savepath: {name + '/'!r}}}: {doc!r}"[:300]
+    return None
+
+
 def alpha_path(rel: str) -> str:
     head, sep, rest = rel.partition("/")
     return f"{ALPHA}.mpq/{rest}" if sep and head == f"{STANDARD}.mpq" else rel
@@ -168,7 +185,9 @@ def check_out(out: Path, tree: Path) -> None:
 
 def derive(standard: dict, files: list, archive: Path, pr) -> dict:
     s = standard
-    saves = {k: s["saves"][k] for k in ("save_breaking", "incompatibility_notice", "save_format_version") if k in s["saves"]}
+    # A new profile has no earlier saves to break, so Standard's save-break warning stays with Standard.
+    saves = {"save_breaking": False, "incompatibility_notice": None,
+             **{k: s["saves"][k] for k in ("save_format_version",) if k in s["saves"]}}
     return {
         "schema_version": pr.CATALOG_SCHEMA,
         "product_id": ALPHA_PRODUCT,
@@ -202,7 +221,7 @@ def alpha_problems(alpha: dict, standard: dict) -> list:
         bad.append(f"file sets differ: {sorted(set(a) ^ set(s))[:5]}")
     for p in set(a) & set(s):
         if p in {alpha_path(m) for m in MODINFO}:
-            if a[p]["sha256"] != hashlib.sha256(modinfo(ALPHA)).hexdigest():
+            if (a[p]["size"], a[p]["sha256"]) != (len(modinfo(ALPHA)), hashlib.sha256(modinfo(ALPHA)).hexdigest()):
                 bad.append(f"{p} is not the PD2RLeague modinfo")
         elif (a[p]["size"], a[p]["sha256"]) != (s[p]["size"], s[p]["sha256"]):
             bad.append(f"{p}: bytes differ from Standard")
@@ -225,8 +244,9 @@ def stage(manifest: Path, manifest_sha: str, tree: Path, loader: Path, out: Path
     required = [(r["key"], r["value"]) for r in standard["compatibility"]["required_settings"] if r["file"] == LOADER_TOML]
     bad = toml_problems((tree / LOADER_TOML).read_bytes(), required)
     for rel in MODINFO:
-        if (tree / rel).read_bytes() != modinfo(STANDARD):
-            bad.append(f"{rel} is not the Standard modinfo")
+        why = modinfo_problem((tree / rel).read_bytes(), STANDARD)
+        if why:
+            bad.append(f"{rel} is not the Standard modinfo: {why}")
     if bad:
         raise StageError("\n".join(bad))
 
@@ -254,7 +274,10 @@ def stage(manifest: Path, manifest_sha: str, tree: Path, loader: Path, out: Path
         archive = out / f"{ALPHA}-{standard['display_version']}.7z"
         pr.write_7z(mod, archive)
         alpha = derive(standard, files, archive, pr)
-        data = pr.json_bytes(alpha)
+        data = pr.json_bytes(alpha, compact=True)
+        if len(data) > pr.MAX_SCHEMA3_MANIFEST:  # catalog_problems checks it too; refuse here whatever it does
+            raise StageError(f"the Alpha manifest is {len(data)} B, over the launcher's schema 3 cap "
+                             f"{pr.MAX_SCHEMA3_MANIFEST} B")
         bad = tree_problems(mod, alpha, pr) + alpha_problems(alpha, standard) + \
             pr.catalog_problems(alpha, man_bytes=data, archive=archive)
         if bad:
