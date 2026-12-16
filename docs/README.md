@@ -75,6 +75,7 @@ Generic D2RLoader, D2R engine and agent-workflow knowledge lives in the d2rAI-to
 - [process/upstream-reference-fixtures.md](process/upstream-reference-fixtures.md) — offline parity, stock validation and fixture refresh
 - [process/release-rehearsal.md](process/release-rehearsal.md) — Release rehearsal: install, upgrade, roll back (#966)
 - [process/maintainer-release.md](process/maintainer-release.md) — Maintainer build, import and release
+- [process/alpha-staging.md](process/alpha-staging.md) — Alpha League local staging from the same release (#3473)
 - [process/art-generation.md](process/art-generation.md) — Map remaster: Codex generation runbook (#2922)
 - [process/contributor-qualification.md](process/contributor-qualification.md) — Contributor qualification runbook
 - [process/next-main-cutover.md](process/next-main-cutover.md) — next/main cutover plan (done: #2449, #2450)

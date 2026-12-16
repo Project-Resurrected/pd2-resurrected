@@ -1,0 +1,1 @@
+- Prepares the Alpha League as a separate PD2RLeague profile built from the same release (#3473).

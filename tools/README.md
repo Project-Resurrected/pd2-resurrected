@@ -107,3 +107,4 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `prepare_release.py`: release preparation; never tags or publishes (#2108, #2447).
 - `release_precheck.py`: refuses an `out/data` that still holds the retired converter's output (#965).
 - `standalone_package.py`: packs a staged release into one MPQ v1 and the standalone manual 7z; fails near the 4 GiB limit (#3237).
+- `alpha_stage.py`: stages the Alpha League profile (PD2RLeague) and its local manifest from a verified release; publishes nothing (#3473).
