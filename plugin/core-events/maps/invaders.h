@@ -12,6 +12,9 @@
 auto InstallInvaders(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int;
 // Live counters for the status command.
 auto InvadersCounters(char* out, size_t size) noexcept -> void;
+// Removes a dead InvaderPortal or LucionSpawner from the game once it reaches the dead mode, so HD stops drawing its
+// portal (both draw the invaderportal unit); no-op without the SDK thread service.
+auto QueueRemoveDeadPortal(d2r::Game* game, d2r::Unit* unit) noexcept -> void;
 
 // As in DropMendelnLoot, the monster itself supplies a valid TC source when no player owns the kill.
 inline auto InvaderDropSource(d2r::Game* game, d2r::Unit* monster, const D2RL::Lifecycle::MonsterDeathEvent& event) noexcept

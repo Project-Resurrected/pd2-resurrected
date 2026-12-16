@@ -52,6 +52,7 @@ using d2r::Unit;
 
 constexpr int32_t OverseerRow = 120;   // monai.txt `Overseer`: shared with Lucion's classes (lucion_ai.cpp)
 constexpr int32_t PortalClass = 1199;  // monstats InvaderPortal
+constexpr int32_t LucionSpawnerClass = 1158;  // Lucion's Veiled Portal: the same HD unit, invaderportal (#3454)
 constexpr int32_t FirstInvader = 1200, InvaderCount = 7;  // Amazon, Assassin, Barbarian, Druid, Necromancer, Paladin, Sorceress
 constexpr int32_t InvadersEvent = 20;
 constexpr int32_t StatLevel = 12;
@@ -170,26 +171,27 @@ auto GameOf(uint32_t gameId) noexcept -> Game* {
 
 // --- The portal's think ---------------------------------------------------------------------------------------------
 
-// The closed portal leaves the game once its death anim ends (#1711). Legacy draws its corpse from an empty DD frame;
-// HD has no art per mode and drew the red portal forever. The SDK runs the removal on the game thread, outside the
-// think (RemoveUnit frees the unit at once); user = runs << 48 | game id << 32 | unit id.
+// The closed portal leaves the game once its death anim ends (#1711, and Lucion's Veiled Portal: #3454). Legacy draws
+// its corpse from an empty DD frame; HD has no art per mode and drew the portal forever. The SDK runs the removal on
+// the game thread, outside the think (RemoveUnit frees the unit at once); user = runs << 48 | game id << 32 | unit id.
 const D2RL::PluginContext* g_context = nullptr;
 const D2RL::ThreadService* g_threads = nullptr;
 constexpr uint64_t MaxRemoveRuns = 250;  // game updates to wait for the dead mode (the close anim is 15 frames)
 
-void RemoveClosedPortal(const D2RL::PluginContext*, void* user) noexcept {
+void RemoveDeadPortal(const D2RL::PluginContext*, void* user) noexcept {
 	using namespace d2r::rva;
 	const auto packed = reinterpret_cast<uint64_t>(user);
 	const auto unitId = static_cast<uint32_t>(packed);
 	Game* game = GameOf(static_cast<uint32_t>(packed >> 32) & 0xffff);
 	Unit* unit = game != nullptr ? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, UnitMonster, unitId)
 	                             : nullptr;
-	if (unit == nullptr || At<int32_t>(unit, UnitClassId) != PortalClass) {
+	const int32_t classId = unit != nullptr ? At<int32_t>(unit, UnitClassId) : -1;
+	if (classId != PortalClass && classId != LucionSpawnerClass) {
 		return;  // the game, the room or the unit is gone already
 	}
 	if (At<int32_t>(unit, UnitMode) != MonModeDead) {
 		const uint64_t runs = (packed >> 48) + 1;
-		if (runs > MaxRemoveRuns || g_threads->runOnGameThread(g_context, RemoveClosedPortal,
+		if (runs > MaxRemoveRuns || g_threads->runOnGameThread(g_context, RemoveDeadPortal,
 		                                                      reinterpret_cast<void*>(runs << 48 | (packed & 0xffffffffffffULL))) !=
 		                                D2RL::Threads::Result::Success) {
 			plog::Warn("invaders: portal %u not removed (mode %d after %llu runs)", unitId, At<int32_t>(unit, UnitMode), runs);
@@ -201,17 +203,25 @@ void RemoveClosedPortal(const D2RL::PluginContext*, void* user) noexcept {
 	d2r::Engine<void (*)(Game*, Unit*) noexcept>(d2r::sig::RemoveUnit)(game, unit);
 }
 
-void ClosePortal(Game* game, Unit* unit) noexcept {
-	KillQuietly(game, unit);
+}  // namespace
+
+auto QueueRemoveDeadPortal(Game* game, Unit* unit) noexcept -> void {
 	if (g_threads == nullptr) {
 		return;  // no thread service: the corpse stays (drawn in HD)
 	}
 	const uint64_t packed = static_cast<uint64_t>(At<uint16_t>(game, d2r::rva::GameIdField)) << 32 |
 	                        At<uint32_t>(unit, d2r::rva::UnitIdField);
-	if (g_threads->runOnGameThread(g_context, RemoveClosedPortal, reinterpret_cast<void*>(packed)) !=
+	if (g_threads->runOnGameThread(g_context, RemoveDeadPortal, reinterpret_cast<void*>(packed)) !=
 	    D2RL::Threads::Result::Success) {
 		plog::Warn("invaders: portal %u removal not queued", At<uint32_t>(unit, d2r::rva::UnitIdField));
 	}
+}
+
+namespace {
+
+void ClosePortal(Game* game, Unit* unit) noexcept {
+	KillQuietly(game, unit);
+	QueueRemoveDeadPortal(game, unit);
 }
 
 void ThinkPortal(Game* game, Unit* unit, uint8_t* tick) noexcept {
@@ -551,11 +561,6 @@ void OnInvaderDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 }  // namespace
 
 auto InstallInvaders(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int {
-	const bool ok = ai_registry::RegisterAt(context, OverseerRow, d2r::sig::AiOverseer.address, PortalClass, &ThinkPortal);
-	if (!ok) {
-		std::snprintf(report, reportSize, "off: monai %d think not swapped", OverseerRow);
-		return 0;
-	}
 	const D2RL::ThreadService* threads = nullptr;
 	if (context->QueryService(&threads) == D2RL::ServiceQueryResult::Success &&
 	    D2RL::HasThreadServiceField(threads, D2RL::ThreadServiceRequiredSize) && d2r::sig::FindUnit.state == sigscan::State::Ok &&
@@ -565,6 +570,11 @@ auto InstallInvaders(const D2RL::PluginContext* context, char* report, size_t re
 		g_threads = threads;
 	} else {
 		plog::Warn("invaders: a closed portal is not removed (no thread service or entry): HD keeps drawing it");
+	}
+	const bool ok = ai_registry::RegisterAt(context, OverseerRow, d2r::sig::AiOverseer.address, PortalClass, &ThinkPortal);
+	if (!ok) {
+		std::snprintf(report, reportSize, "off: monai %d think not swapped", OverseerRow);
+		return 0;
 	}
 	const D2RL::LifecycleService* lifecycle = nullptr;
 	const D2RL::Lifecycle::MonsterDeathListener listener {
