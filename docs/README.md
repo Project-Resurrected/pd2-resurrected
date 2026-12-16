@@ -14,6 +14,7 @@ Lane IDs (W36, IR3, MS4, UB2, ...) in file names are the research ticket codes; 
 - [console-commands.md](console-commands.md) — console commands the plugins add
 - [testing/TESTING.md](testing/TESTING.md) — regression checks
 - [player-persistence.md](player-persistence.md) — the player SQLite database core-rules keeps
+- [alpha-session-hint.md](alpha-session-hint.md) — the opt-in Alpha League session file the launcher reads
 - [release-notes/](release-notes/) — archival player release notes, 0.2.1 to 0.2.6; later notes are in [release/notes/](../release/notes/)
 
 ## Player guides
