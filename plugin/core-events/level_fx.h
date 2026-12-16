@@ -3,6 +3,9 @@
 
 #include "pd2_engine.h"
 
+#include <D2RLPlugin/api.h>
+
+#include <cstddef>
 #include <cstdint>
 
 // Packets 0x53 and 0x2c: the d2rAI-toolkit's knowledge/d2r-93847-addresses.md, "Level packets: act darkness (0x53) and level sound (0x2c)".
@@ -14,3 +17,7 @@ auto SetLevelDarkness(d2r::Game* game, int32_t level, bool on) noexcept -> bool;
 // PD2 0x1037f240: plays sounds.txt row `sound` on each player in `level` (packet 0x2c), or on every player in game
 // for a level of 0 or less (PD2's 0).
 auto PlayLevelSound(d2r::Game* game, int32_t level, int32_t sound) noexcept -> void;
+// The local player's HD look of a dark act in a map level (#3457): D2R's TaintedSun visual event, which the native
+// client posts only in levels 40-46. Shown while the act's eclipse is on and the player is in a map level, cleared on
+// its end, on leaving the maps and on the game's end. Returns 1 when installed.
+auto InstallMapDarkness(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int;
