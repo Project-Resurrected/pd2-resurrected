@@ -84,3 +84,17 @@ plugin/loot-filter/loot-filter.dll :: ^x@jDtH\.L$
 # public weak MPQ signing fixture and bzlib.c embeds the upstream bug contact.
 plugin/death-recap/death-recap.dll :: ^-{5}BEGIN PRIVATE KEY-{5}[A-Za-z0-9+/=]{424}-{5}END PRIVATE KEY-{5}$
 plugin/death-recap/death-recap.dll :: ^jseward@bzip\.org$
+# Rathma (#3456) authored grayscale glow masks and binary matches in Blender DATA blocks and LOD2 triangle indices.
+art/monsters/rathma/src/figure_glow.png :: ^screenshot$
+art/monsters/rathma/src/cathedral_glow.png :: ^screenshot$
+art/monsters/rathma/rathma.blend :: ^m@u\.f$
+art/monsters/rathma/rathma.blend :: ^HY@J\.G$
+files/data/hd/character/enemy/rathmabone/torso_lod2.model :: ^3\-373B343G303G343@3B373A333\.3J333J3$
+files/data/hd/character/enemy/rathmabone/torso_lod2.model :: ^L@L1L\.LCLEL$
+files/data/hd/character/enemy/rathmabone/torso_lod2.model :: ^L5L9L0L3L1L@L\.L3LCL$
+files/data/hd/character/enemy/rathmabone/glow_s0_lod2.model :: ^3\-373B343G303G343@3B373A333\.3J333J3$
+files/data/hd/character/enemy/rathmabone/glow_s0_lod2.model :: ^L@L1L\.LCLEL$
+files/data/hd/character/enemy/rathmabone/glow_s0_lod2.model :: ^L5L9L0L3L1L@L\.L3LCL$
+files/data/hd/character/enemy/rathmabone/glow_s1_lod2.model :: ^3\-373B343G303G343@3B373A333\.3J333J3$
+files/data/hd/character/enemy/rathmabone/glow_s1_lod2.model :: ^L@L1L\.LCLEL$
+files/data/hd/character/enemy/rathmabone/glow_s1_lod2.model :: ^L5L9L0L3L1L@L\.L3LCL$

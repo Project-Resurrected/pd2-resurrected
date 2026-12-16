@@ -17,7 +17,7 @@ for mode,m in json.load(open('monster.json'))['modes'].items():
    a=np.frombuffer(px,np.uint8).reshape(h,w)
    assert 0<a.max()<=224
    boxes.append((x,x+w,y,y+h));n+=1
-   tile=np.zeros((260,240),np.uint8);tile[200+y:200+y+h,120+x:120+x+w]=a
+   tile=np.zeros((320,288),np.uint8);tile[220+y:220+y+h,144+x:144+x+w]=a
    seq.append(tile)
   frames.append(seq)
  bb=np.array(boxes);assert b==(bb[:,0].min(),bb[:,1].max(),bb[:,2].min(),bb[:,3].max())
@@ -27,7 +27,7 @@ for mode,m in json.load(open('monster.json'))['modes'].items():
   z=np.abs(np.diff(pal[A].astype('i'),axis=1,prepend=pal[A[:,-1:]].astype('i'))).mean((2,3,4))
   print('seam / mean by dir',(z[:,0]/z.mean(1)).round(2))
  if mode=='DT':dt=A[:,-1]
- if mode=='DD':print('DT19 DD0 unequal DCC pixels',np.count_nonzero(dt!=A[:,0]))
+ if mode=='DD':assert np.array_equal(dt,A[:,0]);print('DT19 DD0 unequal DCC pixels',np.count_nonzero(dt!=A[:,0]))
  f=int(next(iter(m.get('events',{})),m['frames']//2))
  u=np.hstack(A[:,f]);rgb=pal[u];rgb[u==0]=[32,32,36];rows.append(rgb)
 print(n,'frames')

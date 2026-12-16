@@ -1,8 +1,9 @@
-import json, sys
+import json, struct, sys
+from assetkit.formats import hd_cbvm
 from pathlib import Path
 import numpy as np
-from assetkit.formats import d2r_mesh, d2r_texture, hd_particles as hp
-from assetkit.monster3d import common, s5_glow
+from assetkit.formats import hd_particles as hp
+from assetkit.monster3d import common
 from assetkit.view import casc
 
 W = Path(__file__).resolve().parents[1]
@@ -11,21 +12,8 @@ GRADIENTS = ['data/hd/vfx/textures/gradient/T_FX_flame_gradient_07.texture',
              'data/hd/vfx/textures/gradient/T_FX_flame_gradient_09.texture',
              'data/hd/vfx/textures/gradient/FX_T_FireGolemGradientTest.texture']
 from scipy.spatial.transform import Rotation
-# rest targets in game axes. Crest follows chest, as does the full bone mesh.
-targets=[
- ('back','chest',(0,10,-.98),.87),
- ('shoulder_R','R_Clavicle',(-1.09,9.84,-.24),.8),
- ('shoulder_L','L_Clavicle',(1.09,9.84,-.24),.8),
- ('spire','chest',(-1.42,14.63,-1.36),.42),
- ('spire_L','chest',(1.25,12.36,-1.2),.36),
- ('crown','chest',(0,13.44,-1.32),.38),
- ('inner_R','chest',(-.65,13.9,-1.34),.38),
- ('inner_L','chest',(.67,12.93,-1.22),.36),
- ('shoulder_blade_R','chest',(-.78,10.25,-.76),.72),
- ('shoulder_blade_L','chest',(.78,10.25,-.76),.72),
- ('hand_R','R_Wrist',(-2.59,7.36,.45),.36),
- ('hand_L','L_Wrist',(2.59,7.36,.45),.36)]
-EMITTERS=[('vfx_rathma_'+n,'vfx_fire_golem_'+('RShoulder' if n.startswith('hand') else 'back')+'_fire',bone) for n,bone,_,_ in targets]
+from fire_anchors import anchors, load_bind
+
 def recolour(data: bytes, grad: str, drop_untinted: bool) -> tuple[bytes, dict]:
     pf = hp.ParticleFile(data)
     n = sum(pf.replace_string(g, grad) for g in GRADIENTS)
@@ -38,15 +26,42 @@ def recolour(data: bytes, grad: str, drop_untinted: bool) -> tuple[bytes, dict]:
     return pf.data(), {'gradients_swapped': n, 'renderers_off': off}
 
 
+def palm_fire(data):
+    """Keep the crest effect's animated tongues, with a palm-sized core."""
+    pf = hp.ParticleFile(data)
+    edits = []
+    for script in hd_cbvm.scripts(pf):
+        # The centre billboard adds world-up rise AFTER transforming the source.
+        # A wrist-local counter-offset swings beyond the fingers on a raised arm.
+        if len(script.consts) <= 19 or not np.allclose(np.frombuffer(script.consts[19], '<f4'), [0, .24] * 4):
+            continue
+        if script.consts[9] != struct.pack('<f', .30) * 8:
+            raise ValueError('unexpected centre flame size')
+        script.consts[19] = struct.pack('<2f', 0, .081) * 4
+        script.consts[9] = struct.pack('<f', .261) * 8
+        if script.consts[12] != struct.pack('<4f', 1, 0, .5, 0) * 2:
+            raise ValueError('unexpected centre flame tint')
+        script.consts[12] = struct.pack('<4f', 1, 0, 1.18, 0) * 2
+        edits.append(script)
+    if len(edits) != 8:  # evolve and newborn for each of four centre layers
+        raise ValueError('unexpected centre flame layout')
+    return hd_cbvm.write_scripts(pf, edits)
+
+
 def main():
     a = sys.argv[1:]
     out = Path(a[0])
     common.need_monster()
-    name, folder = common.NAME, common.FOLDER
+    name = common.NAME
     tex_dir, fx_dir = common.MONSTER['vfx_textures'], common.MONSTER['vfx_particles']
     unit_path = out / common.UNIT_JSON
     unit = json.loads(unit_path.read_text(encoding='utf-8'))
-    unit['entities'] = [e for e in unit['entities'] if not e['name'].startswith('vfx_rathma_')]
+    world = load_bind(W / 'export/bind.npz')
+    points = list(anchors(world))
+    owned = {'vfx_rathma_' + n for n, *_ in points}
+    unit['entities'] = [e for e in unit['entities'] if e['name'] not in owned]
+    if any(e.get('id') in range(4200000010, 4200000010 + len(points)) for e in unit['entities']):
+        raise ValueError('Rathma fire entity ID already occupied')
     dep = unit['dependencies']
     report = {}
     grad_rel = '%s/%s_flame_gradient.texture' % (tex_dir, name)
@@ -58,32 +73,32 @@ def main():
     def write(rel, data):
         (out / rel).parent.mkdir(parents=True, exist_ok=True); (out / rel).write_bytes(data); return 'data/' + rel
     parts = []
-    for i, (ent, golem, bone) in enumerate(EMITTERS):
-        data, done = recolour(src(golem), grad, True)
+    golem = 'vfx_fire_golem_back_fire'
+    source = src(golem)
+    root.close()
+    for i, (label, bone, anchor, size) in enumerate(points):
+        ent = 'vfx_rathma_' + label
+        data, done = recolour(source, grad, True)
+        if bone.endswith('_Wrist'):
+            data = palm_fire(data)
         rel = write('%s/%s_%s.particles' % (fx_dir, name, ent.replace('vfx_rathma_', 'fire_')), data)
         unit['entities'].append({'type': 'Entity', 'name': ent, 'id': 4200000010 + i, 'components': [
             {'type': 'VfxDefinitionComponent', 'name': ent + '_VfxDefinition', 'filename': rel, 'hardKillOnDestroy': True},
             {'type': 'EntityAttachmentDefinitionComponent', 'name': ent + '_EntityAttachmentDefinition', 'targetbone': bone}]})
-        bind=np.load(W/'export/bind.npz')
-        mat=bind['world'][list(bind['names']).index(bone)]
-        _,_,pos,size=targets[i]
-        # Native sources carry authored spawn offsets in addition to the bind.
-        pos=np.array(pos)
-        if "Wrist" in bone:
-            pos+=[.39,.17,.06]
-            size=.68
-        elif "shoulder" in ent:
-            pos+=[np.sign(pos[0])*.11,-.81,0]
-        elif ent.endswith("_back"):
-            pos[1]-=.96
-        else:
-            pos[1]-=1.04
+        mat = world[bone]
+        # Apply source offsets in game axes AFTER moving the rest target.
+        pos = anchor.copy()
+        if "shoulder" in ent:
+            pos += [np.sign(pos[0]) * .11, -.81, 0]
+        elif label == 'back':
+            pos[1] -= .96
+        elif bone == 'chest':
+            pos[1] -= 1.04
         local=np.linalg.solve(mat[:3,:3],pos-mat[:3,3])
         rot=Rotation.from_matrix(mat[:3,:3]).inv().as_quat()
         unit['entities'][-1]['components'].append(dict(type='TransformDefinitionComponent',name=ent+'_Transform',position=dict(zip('xyz',local.tolist())),scale=dict.fromkeys('xyz',size),orientation=dict(zip('xyzw',rot.tolist())),inheritOnlyPosition=False))
-        done.update(local_offset=local.tolist(),target=pos.tolist(),scale=size)
+        done.update(anchor=anchor.tolist(), local_offset=local.tolist(),target=pos.tolist(),scale=size)
         parts.append(rel); report[ent] = dict(done, source=golem, bone=bone)
-    root.close()
     dep['particles'] = [d for d in dep.get('particles', []) if d['path'] not in parts] + [{'path': p} for p in dict.fromkeys(parts)]
     dep['textures'] = [t for t in dep['textures'] if t['path'] != grad] + [{'path': grad}]
     unit_path.write_text(json.dumps(unit, separators=(',', ':')), encoding='utf-8')

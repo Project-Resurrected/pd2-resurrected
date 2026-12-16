@@ -64,7 +64,8 @@ for n in ['cathedral','figure']:
   col+=(face*22+fore*9+ribs*6)[...,None]
   o[:,:,0]+=face*.57*(250-o[:,:,0])
   eye=np.exp(-(((r-.185)/.072)**2+((z-11.44)/.049)**2)*.65)*(y<-.65)
-  glow=np.maximum.reduce([eye*1.62,.92*np.exp(-((r-2.59)/.192)**2-((z-7.38)/.203)**2),sat((r-2.37)/.56)*.36,sat((z-9.47)/.63)*sat((10.55-z)/.27)*sat((r-.51)/.42)*sat((1.54-r)/.41)*.075,sat((z-8.69)/1.19)*sat((10.5-z)/.3)*sat((y+.04)/.2)*.33])
+  # Fingers and palms use the skin material. Wrist particles supply the fire.
+  glow=np.maximum.reduce([eye*1.62,sat((z-9.47)/.63)*sat((10.55-z)/.27)*sat((r-.51)/.42)*sat((1.54-r)/.41)*.075,sat((z-8.69)/1.19)*sat((10.5-z)/.3)*sat((y+.04)/.2)*.33])
   o[:,:,1]=np.clip(o[:,:,1]*.28+np.where(cloth,151,120)-trim*69,90,226)
   o[:,:,2]=np.maximum(o[:,:,2]*.27,trim*197)
  else:

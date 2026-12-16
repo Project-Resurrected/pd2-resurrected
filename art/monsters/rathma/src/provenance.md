@@ -1,3 +1,30 @@
+# Bone form and clone rebuild (#3456)
+
+The upright torso and reweighted arms support native Mephisto motion with mirrored
+Vampire1 clavicle through wrist on A1, hit and knockback. Fingers retain their
+Mephisto source. Vampire1 supplies death and dead. A1 adds a spine drive and bent
+lead claw at frame 4. S1 uses attack2 with a frame 6 release. S2 and S3 use cast
+with different fitted gestures on frame 5. The S3 press lands at waist height.
+The separate attack2 and cast actions are archived but unbound. Both bone IDs
+use the same 17 states and 289 transitions. See motion.json for exact sources
+and the approved motion sample index.
+
+The owner approved the motion reel before export. Independent technical and frame
+inspection covered the fitted master. The maximum world matrix component differences
+on decoded HD endpoints were 0.00045 for neutral, 0.00448 for walk and 0.00071 from
+death frame 19 to dead. Dead is static. All twelve durations match the previous archive.
+Both hand effects hash to 6c334d9c4cb3b2cada161317efea219bedf2ca3a3c2ee58f53037bda8cad6922.
+The skin maps are unchanged. The figure glow mask removes the painted blue hand
+light and separate particles follow the wrists.
+
+Legacy used 888 new frames at twice classic resolution. The spectral pass includes
+raised pins in its crop. The wider corpse fits the 288 by 320 canvas. After locking
+DD to decoded DT19, the two agree at every indexed pixel in eight directions.
+The sampled Legacy blue ramp disappears by death frame 12 and remains absent in DD.
+These are offline checks. See NOTES.md for reproduction and runtime checks.
+
+## Original production record
+
 # Rathma | concept round 1 | 2026-12-12
 
 Original designs from the owner brief in ORCHESTRATOR.md. Codex Astra 6.3 Medium concept author, OpenAI ImageGen through AssetKit codex. No PD2 art, character reference, or extracted mesh used as image input. No game files shipped. Toolkit main 1d5a6a644bd3a5fdcf3d38167e74d6e7bd7e299a. From the toolkit root set PYTHONPATH=. and ASSETKIT_CONFIG=C:/pd2r-cache/monster3d/assetkit.toml. Work is C:/pd2r-cache/monster3d/rathma.

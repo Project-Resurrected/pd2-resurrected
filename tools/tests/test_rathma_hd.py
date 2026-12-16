@@ -10,6 +10,41 @@ HD = ROOT / "files/data/hd/character"
 
 
 class RathmaHD(unittest.TestCase):
+    def test_shared_motion(self):
+        import hashlib
+
+        receipt = json.loads((ART / "src/motion.json").read_bytes())
+        base = HD / "enemy/rathmabone"
+        archive = base / "animation/combined.animations"
+        self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), receipt["archive_sha256"])
+        machine = json.loads((base / "rathmaBone_state_machine.json").read_bytes())
+        states = {s["_name"]: s["animationBindings"]["hth"] for s in machine["states"]}
+        self.assertEqual(states, {s["name"]: s["clips"] for s in receipt["bindings"]})
+        self.assertEqual(sum(len(t["settings"]) for t in machine["transitions"]), 289)
+        self.assertEqual({a["name"] for a in machine["animations"]}, set(receipt["clips"]))
+        self.assertEqual(states["Attack2"], ["attack1"])
+        self.assertEqual(states["Cast"], ["skill2"])
+        self.assertEqual(states["Knockback"], ["knockback"])
+        self.assertEqual(states["Block"], ["gethit"])
+        self.assertEqual(states["Run"], ["walk"])
+        self.assertEqual(set(receipt["clips"]) - {c for row in states.values() for c in row},
+                         {"attack2", "cast"})
+
+    def test_palm_effects(self):
+        unit = json.loads((HD / "enemy/rathmabone.json").read_bytes())
+        hands = [e for e in unit["entities"] if e["name"].startswith("vfx_rathma_hand_")]
+        self.assertEqual(sorted(e["id"] for e in hands), [4200000020, 4200000021])
+        self.assertEqual({e["name"][-1] for e in hands}, {"L", "R"})
+        for hand in hands:
+            side = hand["name"][-1]
+            parts = {c["type"]: c for c in hand["components"]}
+            self.assertEqual(parts["EntityAttachmentDefinitionComponent"]["targetbone"], side + "_Wrist")
+            self.assertFalse(parts["TransformDefinitionComponent"]["inheritOnlyPosition"])
+            fx = parts["VfxDefinitionComponent"]
+            self.assertTrue(fx["hardKillOnDestroy"])
+            self.assertTrue(fx["filename"].endswith(f"/rathmaBone_fire_hand_{side}.particles"))
+            self.assertIn(b"rathmaBone_flame_gradient.texture", (ROOT / "files" / fx["filename"]).read_bytes())
+
     def test_corpse_binding(self):
         spec = json.loads((ART / "monster.json").read_bytes())
         units = json.loads((HD / "monsters.json").read_bytes())
