@@ -24,6 +24,20 @@ class PyreProfileTests(unittest.TestCase):
             self.assertEqual(shield["stats"], [{"stat": "allResist", "gte": 25}], path.name)
             self.assertLessEqual(shield["stats"][0]["gte"], maximum)
 
+    def test_light_beams_follow_icon_tiers(self):
+        # Beams ride on the icon tier (24 chase, 18 high, 10 notable); Good tier and hides stay beamless.
+        sizes = {24: (12, 300), 18: (8, 180), 10: (4, 100)}
+        for path in PROFILES.glob("pd2r-*.json"):
+            for rule in json.loads(path.read_text(encoding="utf-8"))["rules"]:
+                (action, block), = rule.items()
+                beam, icon = block.get("lightBeam"), block.get("minimapIcon")
+                self.assertNotIn("continue", block, path.name)
+                if action == "show" and icon and icon["size"] in sizes:
+                    self.assertRegex(beam["color"], r"^RGBA\(\d+, \d+, \d+, 1\)$", block["ruleName"])
+                    self.assertEqual((beam["width"], beam["height"]), sizes[icon["size"]], block["ruleName"])
+                else:
+                    self.assertIsNone(beam, f"{path.name}: {block['ruleName']}")
+
     def test_visible_skill_roll_priority(self):
         for profile in ("ultra-strict", "endgame"):
             path = PROFILES / f"pd2r-{profile}.json"

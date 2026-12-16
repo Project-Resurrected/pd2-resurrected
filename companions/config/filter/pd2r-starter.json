@@ -26,6 +26,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 140, 0, 1)",
+          "width": 12,
+          "height": 300
         }
       }
     },
@@ -52,6 +57,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 140, 0, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -75,6 +85,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 140, 0, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -144,6 +159,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(0, 220, 255, 1)",
+          "width": 12,
+          "height": 300
         }
       }
     },
@@ -185,6 +205,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(0, 220, 255, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -266,6 +291,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 40, 40, 1)",
+          "width": 12,
+          "height": 300
         }
       }
     },
@@ -314,6 +344,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 40, 40, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -338,6 +373,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 40, 40, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -413,6 +453,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(190, 90, 255, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -502,6 +547,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(110, 110, 255, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -529,6 +579,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -556,6 +611,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -583,6 +643,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(110, 110, 255, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -610,6 +675,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -637,6 +707,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -664,6 +739,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(110, 110, 255, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -691,6 +771,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -718,6 +803,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -738,6 +828,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 200, 40, 1)",
+          "width": 12,
+          "height": 300
         }
       }
     },
@@ -759,6 +854,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 200, 40, 1)",
+          "width": 12,
+          "height": 300
         }
       }
     },
@@ -779,6 +879,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 200, 40, 1)",
+          "width": 12,
+          "height": 300
         }
       }
     },
@@ -799,6 +904,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 200, 40, 1)",
+          "width": 12,
+          "height": 300
         }
       }
     },
@@ -823,6 +933,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 200, 40, 1)",
+          "width": 12,
+          "height": 300
         }
       }
     },
@@ -844,6 +959,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 200, 40, 1)",
+          "width": 12,
+          "height": 300
         }
       }
     },
@@ -867,6 +987,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(30, 255, 0, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -887,6 +1012,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -910,6 +1040,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -933,6 +1068,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -1025,6 +1165,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(110, 110, 255, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -1166,6 +1311,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 200, 40, 1)",
+          "width": 12,
+          "height": 300
         }
       }
     },
@@ -1234,6 +1384,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 200, 40, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -1311,6 +1466,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 200, 40, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -1682,6 +1842,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(30, 255, 0, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -1705,6 +1870,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(30, 255, 0, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -1916,6 +2086,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -1954,6 +2129,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -2003,6 +2183,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -2040,6 +2225,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -2070,6 +2260,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -2102,6 +2297,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -2128,6 +2328,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -2165,6 +2370,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -2196,6 +2406,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -2238,6 +2453,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -2268,6 +2488,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -2345,6 +2570,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -2394,6 +2624,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -2464,6 +2699,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -2528,6 +2768,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(110, 110, 255, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -2553,6 +2798,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 8,
+          "height": 180
         }
       }
     },
@@ -2579,6 +2829,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
@@ -2691,6 +2946,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 4,
+          "height": 100
         }
       }
     },
