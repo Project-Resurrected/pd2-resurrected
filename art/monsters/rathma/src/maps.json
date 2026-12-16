@@ -1,14 +1,14 @@
 {
-  "C:/pd2r-cache/monster3d/rathma/parts/figure/calibrated.png": "0a64814d0af024670794b1bdf1cf99a8aaa57ca8ef37f353b91fa05da6fe6965",
-  "C:/pd2r-cache/monster3d/rathma/parts/figure/finish.png": "e879537d845c1adddd0359c79cabe92127e7449111ea522cfbe7438cc4558632",
-  "C:/pd2r-cache/monster3d/rathma/parts/figure/detail.png": "1e5fa19100bc786bd4c0e4a3c95536b60b8b7ab161a79d7a1c3051e0c8f89339",
-  "C:/pd2r-cache/monster3d/rathma/parts/figure/roughness.png": "33dff6d54c20bb4a8ba5b1a829f7c878162d819283d92267f323211fdb144f6e",
-  "C:/pd2r-cache/monster3d/rathma/parts/figure/metal.png": "1682f13feaf4acd3753636e99b6a74aa343d45adb984d596cc9f27b5bd5d9ea6",
-  "C:/pd2r-cache/monster3d/rathma/parts/cathedral/calibrated.png": "31deda3ccfeb0e9805823d806d9dfdbe148a71194474668c3ac7587f591f7ed8",
-  "C:/pd2r-cache/monster3d/rathma/parts/cathedral/finish.png": "bd0f51da28553197e85c7b32795216d3c297310d64c84f717f6bea0f8885fedf",
-  "C:/pd2r-cache/monster3d/rathma/parts/cathedral/detail.png": "0c8d96c1b1dcb19896f26e5f13c8f058fd53f25e4c3911d22173b11cf375b6b7",
-  "C:/pd2r-cache/monster3d/rathma/parts/cathedral/roughness.png": "7182fc934182687ad9b178d9fb3219c2c707a60eeedac737ea8cba8192f82d2c",
-  "C:/pd2r-cache/monster3d/rathma/parts/cathedral/metal.png": "863100354a621fb533ccdff403d08fa6b46cb599eedeaf0b5e04a24dc67f7d25",
-  "C:/pd2r-cache/monster3d/rathma/parts/accents_albedo.png": "241a754d172e18bd046bec44f1ef3eae1a44e2bc3f14942cc3b0e9cdce316b6f",
-  "C:/pd2r-cache/monster3d/rathma/parts/accents_orm.png": "e0d2016ee34d6af4467fce500b96d3ccde44c9b299859422733915cfafcb11fa"
+  "figure/calibrated.png": "0a64814d0af024670794b1bdf1cf99a8aaa57ca8ef37f353b91fa05da6fe6965",
+  "figure/finish.png": "e879537d845c1adddd0359c79cabe92127e7449111ea522cfbe7438cc4558632",
+  "figure/detail.png": "1e5fa19100bc786bd4c0e4a3c95536b60b8b7ab161a79d7a1c3051e0c8f89339",
+  "figure/roughness.png": "33dff6d54c20bb4a8ba5b1a829f7c878162d819283d92267f323211fdb144f6e",
+  "figure/metal.png": "1682f13feaf4acd3753636e99b6a74aa343d45adb984d596cc9f27b5bd5d9ea6",
+  "cathedral/calibrated.png": "31deda3ccfeb0e9805823d806d9dfdbe148a71194474668c3ac7587f591f7ed8",
+  "cathedral/finish.png": "bd0f51da28553197e85c7b32795216d3c297310d64c84f717f6bea0f8885fedf",
+  "cathedral/detail.png": "0c8d96c1b1dcb19896f26e5f13c8f058fd53f25e4c3911d22173b11cf375b6b7",
+  "cathedral/roughness.png": "7182fc934182687ad9b178d9fb3219c2c707a60eeedac737ea8cba8192f82d2c",
+  "cathedral/metal.png": "863100354a621fb533ccdff403d08fa6b46cb599eedeaf0b5e04a24dc67f7d25",
+  "accents_albedo.png": "241a754d172e18bd046bec44f1ef3eae1a44e2bc3f14942cc3b0e9cdce316b6f",
+  "accents_orm.png": "e0d2016ee34d6af4467fce500b96d3ccde44c9b299859422733915cfafcb11fa"
 }

@@ -10,8 +10,10 @@ Use toolkit 39a33e97eeffb1eafd4c9d41c185476ffee547ae, Blender 4.5.17 LTS and a l
 build 95032 extract. Set PYTHONPATH to the toolkit, ASSETKIT_CONFIG to the local site,
 ASSETKIT_M3D_BLENDER to Blender and ASSETKIT_M3D_MONSTER to the absolute work folder
 monster.json. Copy src, ref and monster.json into a fresh author folder. Copy
-rathma.blend as master.blend. Keep the twelve external authored maps at the paths
-in src/maps.json. The master includes the upright fit, 12 degree crest adjustment,
+rathma.blend as master.blend. Set RATHMA_MAPS to the local parts directory containing figure,
+cathedral and the accent maps. It defaults to parts in the work folder. The build
+checks all twelve hashes in src/maps.json and relinks images in memory for both
+Blender passes. The master includes the upright fit, 12 degree crest adjustment,
 repaired weights and twelve fitted actions.
 
 Restore the local state.json, clips/report.json, clips/{mephisto,vampire1}_src.npz,
