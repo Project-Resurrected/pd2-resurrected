@@ -1,6 +1,6 @@
-// Host self-check of core-rules/alpha_session.h (#3472).
+// Host self-check of core-rules/alpha/alpha_session.h (#3472).
 //   cmake -S plugin -B plugin/build -A x64 && cmake --build plugin/build --config Release --target alpha_session_check
-#include "alpha_session.h"
+#include "alpha/alpha_session.h"
 
 #include <cstdio>
 #include <cstring>

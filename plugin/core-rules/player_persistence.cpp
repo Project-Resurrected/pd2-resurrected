@@ -1,6 +1,6 @@
 #include "player_persistence.h"
 
-#include "alpha_session.h"
+#include "alpha/alpha_session.h"
 #include "log.h"
 #include "lan_identity.h"
 #include "mod_resources.h"
