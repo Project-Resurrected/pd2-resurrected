@@ -1,0 +1,1 @@
+- Loot filter light beams are wider and taller so drops stand out.

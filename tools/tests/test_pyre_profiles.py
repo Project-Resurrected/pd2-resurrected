@@ -26,7 +26,7 @@ class PyreProfileTests(unittest.TestCase):
 
     def test_light_beams_follow_icon_tiers(self):
         # Beams ride on the icon tier (24 chase, 18 high, 10 notable); Good tier and hides stay beamless.
-        sizes = {24: (12, 300), 18: (8, 180), 10: (4, 100)}
+        sizes = {24: (63, 610), 18: (51, 455), 10: (39, 330)}
         for path in PROFILES.glob("pd2r-*.json"):
             for rule in json.loads(path.read_text(encoding="utf-8"))["rules"]:
                 (action, block), = rule.items()

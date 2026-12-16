@@ -29,8 +29,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 140, 0, 1)",
-          "width": 12,
-          "height": 300
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -60,8 +60,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 140, 0, 1)",
-          "width": 8,
-          "height": 180
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -88,8 +88,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 140, 0, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -144,8 +144,8 @@
         },
         "lightBeam": {
           "color": "RGBA(0, 220, 255, 1)",
-          "width": 12,
-          "height": 300
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -190,8 +190,8 @@
         },
         "lightBeam": {
           "color": "RGBA(0, 220, 255, 1)",
-          "width": 8,
-          "height": 180
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -276,8 +276,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 40, 40, 1)",
-          "width": 12,
-          "height": 300
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -329,8 +329,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 40, 40, 1)",
-          "width": 8,
-          "height": 180
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -358,8 +358,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 40, 40, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -438,8 +438,8 @@
         },
         "lightBeam": {
           "color": "RGBA(190, 90, 255, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -538,8 +538,8 @@
         },
         "lightBeam": {
           "color": "RGBA(110, 110, 255, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -569,8 +569,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 100, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -600,8 +600,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 100, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -631,8 +631,8 @@
         },
         "lightBeam": {
           "color": "RGBA(110, 110, 255, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -662,8 +662,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 100, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -693,8 +693,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 100, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -724,8 +724,8 @@
         },
         "lightBeam": {
           "color": "RGBA(110, 110, 255, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -755,8 +755,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 100, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -786,8 +786,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 100, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -811,8 +811,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 200, 40, 1)",
-          "width": 12,
-          "height": 300
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -837,8 +837,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 200, 40, 1)",
-          "width": 12,
-          "height": 300
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -862,8 +862,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 200, 40, 1)",
-          "width": 12,
-          "height": 300
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -887,8 +887,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 200, 40, 1)",
-          "width": 12,
-          "height": 300
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -916,8 +916,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 200, 40, 1)",
-          "width": 12,
-          "height": 300
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -942,8 +942,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 200, 40, 1)",
-          "width": 12,
-          "height": 300
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -991,8 +991,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 100, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -1019,8 +1019,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 100, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -1116,8 +1116,8 @@
         },
         "lightBeam": {
           "color": "RGBA(110, 110, 255, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -1262,8 +1262,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 200, 40, 1)",
-          "width": 12,
-          "height": 300
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -1335,8 +1335,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 200, 40, 1)",
-          "width": 8,
-          "height": 180
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -1731,8 +1731,8 @@
         },
         "lightBeam": {
           "color": "RGBA(30, 255, 0, 1)",
-          "width": 8,
-          "height": 180
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -1759,8 +1759,8 @@
         },
         "lightBeam": {
           "color": "RGBA(30, 255, 0, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -1956,8 +1956,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 255, 1)",
-          "width": 8,
-          "height": 180
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -1999,8 +1999,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 255, 1)",
-          "width": 8,
-          "height": 180
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -2099,8 +2099,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 255, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -2136,8 +2136,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 255, 1)",
-          "width": 8,
-          "height": 180
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -2193,8 +2193,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 255, 1)",
-          "width": 8,
-          "height": 180
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -2229,8 +2229,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 255, 1)",
-          "width": 8,
-          "height": 180
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -2265,8 +2265,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 255, 1)",
-          "width": 8,
-          "height": 180
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -2333,8 +2333,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 255, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -2368,8 +2368,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 255, 1)",
-          "width": 8,
-          "height": 180
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -2603,8 +2603,8 @@
         },
         "lightBeam": {
           "color": "RGBA(110, 110, 255, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -2632,8 +2632,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 255, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -2764,8 +2764,8 @@
         },
         "lightBeam": {
           "color": "RGBA(255, 255, 100, 1)",
-          "width": 4,
-          "height": 100
+          "width": 39,
+          "height": 330
         }
       }
     },
