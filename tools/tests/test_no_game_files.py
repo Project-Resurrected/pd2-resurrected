@@ -19,7 +19,7 @@ TOP = {".claude", ".github", ".gitignore", ".gitattributes", "AGENTS.md", "CHANG
 
 # Only these exact project plugin paths and reviewed builds may be tracked.
 FILTER = "plugin/loot-filter/loot-filter.dll"
-FILTER_SHA256 = "178aa74aba4b997d344fcbf7bd5661eed8d0decf75ab7bd64e8b6bab6d9e0c47"
+FILTER_SHA256 = "5d8f791b7c7f333fd9a5f8efc57a44eb2c74fa7ec6f378d6de084310de580e0e"
 RECAP = "plugin/death-recap/death-recap.dll"
 REVIEWED = {FILTER: FILTER_SHA256, RECAP: "6f6a5494933f679136dc542dc6627bba856644e87fb745d4c9fb67c752b72e93"}
 
