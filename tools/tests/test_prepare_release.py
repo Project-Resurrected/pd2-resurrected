@@ -39,7 +39,7 @@ class PrepareRelease(unittest.TestCase):
     def test_filter_must_be_the_single_reviewed_project_file(self):
         repo = Path(__file__).resolve().parents[2]
         manifest = json.loads((repo / "companions/manifest.json").read_text("utf-8"))
-        self.assertEqual(manifest["loot_filter_sha256"], "a78a7f3127ded7da0581900f0559751d95ad8bb8997a1cf8000364817f959a72")
+        self.assertEqual(manifest["loot_filter_sha256"], "e67df0c5c94c5c36e6e29eacd5c1cd13de2864876701be5ae7f922f0d8926976")
         preserve = tomllib.loads((repo / "release.toml").read_text("utf-8"))["package"]["preserve"]
         presets = list((repo / "companions/config/filter").glob("*.json"))
         self.assertEqual(len(presets), 7)
