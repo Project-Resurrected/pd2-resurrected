@@ -1,0 +1,1 @@
+- The Keys of Terror and Hate show the game's stock key icon again.

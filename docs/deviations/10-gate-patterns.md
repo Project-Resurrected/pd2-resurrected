@@ -53,6 +53,7 @@ is thousands of cells), so the cell count shows breadth, not work left.
 | The Potion of Life, Scroll of Resistance and Book of Skill keep D2R's item spell | `misc.xyz.pSpell` `misc.xyz.spelldesc` `misc.xyz.spelldescstr` `misc.tr2.pSpell` `misc.tr2.spelldesc` `misc.tr2.spelldescstr` `misc.ass.pSpell` `misc.ass.spelldesc` `misc.ass.spelldescstr` |
 | The small Rejuvenation Potion uses D2R's percentage formatter | `misc.rvs.spelldesc` `misc.rvs.spelldesccalc` |
 | The Token of Absolution keeps D2R's respec item spell | `misc.toa.pSpell` |
+| The Keys of Terror and Hate keep D2R's stock inventory art | `misc.pk1.invfile` `misc.pk2.invfile` |
 | Object graphics: objects keep D2R's Token | `objects.*.token` |
 | Hireling descriptions: D2R's hirelings keep D2R's HireDesc | `hireling.*.hiredesc` `hiredesc.*` |
 | Hireling ids 30 to 38: PD2's Ascendant and second Rogue Scout set are at ids 39 to 47 | `hireling.*.[*]` |
