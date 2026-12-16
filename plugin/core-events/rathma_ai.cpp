@@ -1,7 +1,8 @@
 // PD2's Summoner AI (ProjectDiablo.dll 0x10358510; docs/pd2/uber-bosses-dll.md, section 5) for rathmaBone,
 // rathmaPoison and their two clones: the life events every 10% (stat 446 the event index, life held at each mark),
 // the retreat below 15% through a ghostly portal to the next level, the immunity rules, the stage-6 RathmaDeath buff
-// and the attack picks by the aip numbers. Every other Summoner monster keeps D2R's think.
+// and the attack picks by the aip numbers. Every other Summoner monster keeps D2R's think. Also the blood golem's walk
+// to Mendeln and heal (monai 141) and spireFire (monai 93).
 //
 // The four register on monai row 53 through ai_hooks (no SDK service runs monster AI; see ai_hooks.cpp). PD2 keeps
 // the fight's stage in game +0x262a and each boss's state, sub-step and last state in its AI control (+0x14, +0x18,
@@ -42,6 +43,7 @@ constexpr int32_t ImmuneStats[] = {39, 43, 41, 45, 37, 36};  // fire, cold, ligh
 constexpr int32_t SummonerRow = 53;      // monai.txt
 constexpr uint64_t AiSummoner = 0x5b4d50;  // row 53's think, read from rva::AiTable
 constexpr int32_t ArcaneTowerRow = 93;     // monai.txt; its think is read from the table at install
+constexpr int32_t BaalMinionRow = 141;     // monai.txt; the blood golem's row, read the same way
 
 constexpr uint32_t TierKey = 0x55425254;   // 'UBRT', as map_open.cpp
 constexpr uint32_t StageKey = 0x55425247;  // 'UBRG': PD2 game +0x262a
@@ -60,6 +62,11 @@ std::atomic<uint32_t> g_portals {0};
 std::atomic<uint32_t> g_casts {0};
 std::atomic<uint32_t> g_buffs {0};
 std::atomic<uint32_t> g_survivorCasts {0};
+std::atomic<uint32_t> g_heals {0};
+
+// D2R's walk (1.13c D2Game 0xf2540): (game, unit, target, mode, x, y, flags, distance), from AiApproach's call at +0x1d
+using WalkFn = void (*)(Game*, Unit*, Unit*, int32_t, int32_t, int32_t, uint8_t, uint16_t) noexcept;
+WalkFn g_walk = nullptr;
 
 auto Counter(Game* game, uint32_t key) noexcept -> int32_t& {
 	return *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::rva::GameCounter)(
@@ -729,6 +736,41 @@ void ThinkSpire(Game* game, Unit* unit, uint8_t* tick) noexcept {
 	}
 }
 
+// PD2 0x10358110's heal: life + max x aip1(H) / 100, capped at max (both in 256ths)
+constexpr auto GolemHeal(int64_t life, int64_t max, int32_t percent) noexcept -> int32_t {
+	return static_cast<int32_t>(std::min(life + max * percent / 100, max));
+}
+static_assert(GolemHeal(100 << 8, 1000 << 8, 8) == 180 << 8 && GolemHeal(950 << 8, 1000 << 8, 8) == 1000 << 8 &&
+              GolemHeal(500 << 8, 1000 << 8, 0) == 500 << 8);
+
+// rathmaBloodGolem's think on monai row 141 (BaalMinion): PD2 0x10358110's branch for hcIdx 0x3aa. In the idle window
+// it idles 10; else it walks to the stage's spot (D2Game 0xf2540 with mode 2, flags 1 and 4) until within 2 subtiles
+// (squared distance below 5), then heals Mendeln (rathmaPoison, or the poison clone) by its aip1(H) percent of his max
+// life and dies with no drop (0x10356e70). D2R's BaalMinion think rolls blank aip1/aip2, so the golem stood idle (#3455).
+// PD2 takes Mendeln from its boss slots; the port takes the first live one in the golem's level.
+void ThinkBloodGolem(Game* game, Unit* unit, uint8_t* tick) noexcept {
+	using namespace d2r::rva;
+	const auto* rec = tick != nullptr ? At<const uint8_t*>(tick, AiTickMonStats) : nullptr;
+	int32_t ux = 0, uy = 0;
+	if (IdleWindow(game, nullptr, false) || rec == nullptr || g_walk == nullptr || !d2r::UnitXY(unit, &ux, &uy)) {
+		Idle(game, unit, 10);
+		return;
+	}
+	const auto [x, y] = Spot(Counter(game, StageKey));
+	if ((ux - x) * (ux - x) + (uy - y) * (uy - y) > 4) {
+		g_walk(game, unit, nullptr, 2, x, y, 1, 4);
+		return;
+	}
+	const int32_t mendeln[] = {RathmaPoison, PoisonClone};
+	Unit* boss[1] = {};
+	if (FindMonsters(game, mendeln, LevelOf(unit), boss, 1) > 0) {
+		SetStat(boss[0], StatLife, GolemHeal(Stat(boss[0], StatLife), Stat(boss[0], StatMaxLife), Mon {rec}.P(2)));
+		d2r::Engine<void (*)(Unit*) noexcept>(QueueUnitUpdate)(boss[0]);  // D2Common 10158, as PD2
+		++g_heals;
+	}
+	KillQuietly(game, unit);
+}
+
 }  // namespace
 
 auto KillRathmaAdds(Game* game) noexcept -> int {
@@ -766,16 +808,29 @@ auto InstallRathmaAi(const D2RL::PluginContext* context, char* report, size_t re
 	                                                                ArcaneTowerRow * d2r::rva::AiRowSize)
 	                           : 0;
 	const bool spire = ok && ai_registry::RegisterAt(context, ArcaneTowerRow, tower, SpireFire, &ThinkSpire);
+	const auto* approach = reinterpret_cast<const uint8_t*>(d2r::sig::AiApproach.address);
+	if (approach != nullptr && approach[0x1d] == 0xe8) {
+		g_walk = reinterpret_cast<WalkFn>(approach + 0x22 + *reinterpret_cast<const int32_t*>(approach + 0x1e));
+	}
+	// Row 141's slot: D2R's think, or megademonai's trampoline when it registered Urzael first (then only the class is
+	// added and the address is not used)
+	const uint64_t minion = d2r::sig::AiTable.address != 0
+	                            ? *reinterpret_cast<const uint64_t*>(d2r::sig::AiTable.address +
+	                                                                 BaalMinionRow * d2r::rva::AiRowSize)
+	                            : 0;
+	const bool golem = ok && g_walk != nullptr &&
+	                   ai_registry::RegisterAt(context, BaalMinionRow, minion, BloodGolem, &ThinkBloodGolem);
 	std::snprintf(report, reportSize,
-	              ok ? "monai %d (Summoner) think: rathmaBone, rathmaPoison and the clones; monai %d spireFire: %s"
+	              ok ? "monai %d (Summoner) think: rathmaBone, rathmaPoison and the clones; monai %d spireFire: %s; "
+	                   "monai %d blood golem: %s"
 	                 : "off: monai %d think not swapped",
-	              SummonerRow, ArcaneTowerRow, spire ? "on" : "off");
+	              SummonerRow, ArcaneTowerRow, spire ? "on" : "off", BaalMinionRow, golem ? "on" : "off");
 	return ok ? 1 : 0;
 }
 
 auto RathmaAiCounters(char* out, size_t size) noexcept -> void {
 	std::snprintf(out, size, "rathma ai: %u thinks, %u life events, %u stages, %u portals, %u casts, %u AI buffs, "
-	              "%u survivor casts",
+	              "%u survivor casts, %u golem heals",
 	              g_thinks.load(), g_events.load(), g_stages.load(), g_portals.load(), g_casts.load(), g_buffs.load(),
-	              g_survivorCasts.load());
+	              g_survivorCasts.load(), g_heals.load());
 }
