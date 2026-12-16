@@ -523,10 +523,12 @@ void OnSession(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*
 	}
 	if (ready) {
 		characterTime::LocalReady(event->playerId);
+		store::QueueSessionHint(true);
 	} else {
 		characterTime::GameLeft();
 		lan::GameLeft();
 		store::CheckpointPlayerPersistence();
+		store::QueueSessionHint(false);  // after the checkpoint request; the late Recreate Game leave returned above
 	}
 }
 

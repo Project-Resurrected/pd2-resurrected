@@ -1,5 +1,6 @@
 #include "player_persistence.h"
 
+#include "alpha/alpha_session.h"
 #include "log.h"
 #include "lan_identity.h"
 #include "mod_resources.h"
@@ -17,6 +18,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <thread>
@@ -46,14 +48,19 @@ size_t g_progressCount = 0;
 bool g_progressOverflow = false;
 bool g_stopping = false;
 bool g_checkpoint = false;
+// Alpha League session hint (#3472): latest state only. Empty path = off (Standard, no opt-in or bad opt-in).
+std::filesystem::path g_hintPath;
+char g_run[alpha::RunLength + 1] = {};
+alpha::Hint g_hint;
 
-auto SaveDirectory(const D2RL::PluginContext* context) -> std::filesystem::path {
+auto SaveDirectory(const D2RL::PluginContext* context, bool* alphaProfile) -> std::filesystem::path {
 	std::string json;
 	char savepath[260];
 	if (!resources::Read(context, "modinfo.json", &json, 8190) ||
 	    !sethome::SavePath(json.c_str(), savepath, sizeof(savepath))) {
 		return {};
 	}
+	*alphaProfile = alpha::Profile(savepath);
 	const std::filesystem::path profile = savepath;
 	if (profile.has_root_path()) {
 		return {};
@@ -84,6 +91,53 @@ auto Backup() noexcept -> bool {
 	return false;
 }
 
+// Atomic replace: a reader sees the old document or the new one, never a partial one.
+void PublishHint(uint64_t generation, bool inGame) noexcept {
+	static bool warned = false;
+	char text[160];
+	const size_t size = alpha::Format(text, sizeof(text), g_run, GetCurrentProcessId(), generation, inGame);
+	bool ok = false;
+	try {
+		auto temp = g_hintPath;
+		temp += L".tmp";
+		const HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+		if (file != INVALID_HANDLE_VALUE) {
+			DWORD written = 0;
+			ok = size != 0 && WriteFile(file, text, static_cast<DWORD>(size), &written, nullptr) && written == size &&
+			     FlushFileBuffers(file);
+			CloseHandle(file);
+			ok = ok && MoveFileExW(temp.c_str(), g_hintPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+			if (!ok) DeleteFileW(temp.c_str());
+		}
+	} catch (...) {
+		ok = false;
+	}
+	if (!ok && !warned) {
+		plog::Warn("Alpha session hint: could not publish pd2r-session.json");
+		warned = true;
+	}
+}
+
+void StartHint(bool alphaProfile) noexcept {
+	char run[64] = {};
+	size_t length = 0;
+	if (getenv_s(&length, run, sizeof(run), "PD2R_ALPHA_RUN") != 0 || length == 0) {
+		if (length > sizeof(run)) plog::Warn("Alpha session hint off: PD2R_ALPHA_RUN is malformed");
+		return;  // opt-out: no env, no file
+	}
+	if (!alpha::ValidRun(run)) {
+		plog::Warn("Alpha session hint off: PD2R_ALPHA_RUN is malformed");
+		return;
+	}
+	if (!alphaProfile) {
+		plog::Warn("Alpha session hint off: PD2R_ALPHA_RUN is set but this is not the Alpha profile");
+		return;
+	}
+	std::memcpy(g_run, run, sizeof(g_run));
+	g_hintPath = g_saveDir / alpha::HintFile;
+	plog::Info("Alpha session hint on");
+}
+
 void RunWriter() noexcept {
 	bool changed = false;
 	bool warned = false;
@@ -96,7 +150,7 @@ void RunWriter() noexcept {
 		bool stopping = false;
 		{
 			std::unique_lock lock(g_lock);
-			g_ready.wait(lock, [] { return g_count || g_progressCount || g_stopping || g_checkpoint; });
+			g_ready.wait(lock, [] { return g_count || g_progressCount || g_stopping || g_checkpoint || g_hint.pending; });
 			overflow = g_progressOverflow;
 			g_progressOverflow = false;
 			haveWrite = g_count != 0;
@@ -117,6 +171,13 @@ void RunWriter() noexcept {
 				stopping = g_stopping;
 				g_checkpoint = false;
 			}
+		}
+		bool publish = false;
+		uint64_t hintGeneration = 0;
+		bool hintInGame = false;
+		if (!haveWrite && !batchCount) {
+			std::lock_guard lock(g_lock);
+			publish = g_hint.Take(&hintGeneration, &hintInGame);
 		}
 		if (overflow && !warned) {
 			plog::Warn("LAN progress: writer queue full; some events were lost");
@@ -157,6 +218,8 @@ void RunWriter() noexcept {
 			}
 		} else {
 			changed = changed && !Backup();
+			// After the writes queued before it and the backup, so "left" follows this session's SQLite data.
+			if (publish) PublishHint(hintGeneration, hintInGame);
 			if (stopping) {
 				break;
 			}
@@ -169,7 +232,8 @@ void RunWriter() noexcept {
 
 auto StartPlayerPersistence(const D2RL::PluginContext* context, HomeWriteComplete complete) noexcept -> bool {
 	try {
-		g_saveDir = SaveDirectory(context);
+		bool alphaProfile = false;
+		g_saveDir = SaveDirectory(context, &alphaProfile);
 		if (g_saveDir.empty()) {
 			plog::Warn("player persistence: could not resolve the mod's save directory");
 			return false;
@@ -178,6 +242,7 @@ auto StartPlayerPersistence(const D2RL::PluginContext* context, HomeWriteComplet
 		g_database = g_saveDir / "pd2r-player.sqlite3";
 		g_writer = OpenPlayerStore(g_database);
 		if (g_writer) {
+			StartHint(alphaProfile);
 			g_stopping = false;
 			g_complete = complete;
 			g_worker = new std::thread(RunWriter);
@@ -197,6 +262,17 @@ void CheckpointPlayerPersistence() noexcept {
 			return;
 		}
 		g_checkpoint = true;
+	}
+	g_ready.notify_one();
+}
+
+void QueueSessionHint(bool inGame) noexcept {
+	{
+		std::lock_guard lock(g_lock);
+		if (g_hintPath.empty() || g_stopping || g_worker == nullptr) {
+			return;
+		}
+		g_hint.Queue(inGame);
 	}
 	g_ready.notify_one();
 }

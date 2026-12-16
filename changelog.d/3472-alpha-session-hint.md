@@ -1,0 +1,1 @@
+- Alpha League tells the launcher when you enter and leave a game, so saves can sync after Save and Exit.
