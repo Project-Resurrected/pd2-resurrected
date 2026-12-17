@@ -211,7 +211,8 @@ class InstallHarness(unittest.TestCase):
         self.repo, self.log = repo, self.tmp / "calls.log"
         self.env = dict(os.environ, PATH=f"{bin_}{os.pathsep}{os.environ['PATH']}", FAKE_LOG=str(self.log), FAKE_MOD=MOD,
                         FAKE_BACKUP=str(self.tmp / "backup"))
-        for k in ("MODKIT_TESTING_CONFIG", "MODKIT_RUN", "D2R_TOOLKIT"):
+        # PSModulePath: a pwsh 7 parent leaves its own there, and Windows PowerShell then misses Get-FileHash (#3491)
+        for k in ("MODKIT_TESTING_CONFIG", "MODKIT_RUN", "D2R_TOOLKIT", "PSMODULEPATH"):
             self.env.pop(k, None)
 
     def run_install(self, fail="", *extra):
