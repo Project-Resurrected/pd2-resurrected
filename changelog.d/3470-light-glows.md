@@ -1,0 +1,1 @@
+- Control loot beams and glows separately in filter rules and settings (#3470).

@@ -223,13 +223,66 @@
                                         "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
                                         "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                                         "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/loot-filter/loot-filter_light_beams",
-                                        "tooltipString": "Show beams for marked drops.",
+                                        "tooltipString": "Show vertical beams above marked drops, even when Light Glows is off.",
                                         "tooltipStyle": { "showAfterDelay": true }
                                     },
                                     "children": [
                                         {
                                             "type": "ImageWidget",
                                             "name": "loot-filter/loot-filter_light_beams:on",
+                                            "fields": {
+                                                "rect": {
+                                                    "x": 0,
+                                                    "y": 0
+                                                },
+                                                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                                                "frame": 4,
+                                                "visible": false
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "type": "TableRowWidget",
+                            "name": "Row loot-filter/loot-filter_light_glows",
+                            "children": [
+                                {
+                                    "type": "TextBoxWidget",
+                                    "name": "loot-filter/loot-filter_light_glows:text",
+                                    "fields": {
+                                        "text": "Light Glows",
+                                        "style": "$StyleSettingsText"
+                                    },
+                                    "children": [
+                                        {
+                                            "type": "Widget",
+                                            "name": "AutoPartyInvite"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "ButtonWidget",
+                                    "name": "loot-filter/loot-filter_light_glows:off",
+                                    "fields": {
+                                        "rect": "$OptionsToggleRect",
+                                        "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                                        "normalFrame": 0,
+                                        "pressedFrame": 1,
+                                        "hoveredFrame": 3,
+                                        "disabledFrame": 2,
+                                        "sound": "cursor_menu_select_hd",
+                                        "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
+                                        "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
+                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/loot-filter/loot-filter_light_glows",
+                                        "tooltipString": "Show circular glows around marked drops, even when Light Beams is off.",
+                                        "tooltipStyle": { "showAfterDelay": true }
+                                    },
+                                    "children": [
+                                        {
+                                            "type": "ImageWidget",
+                                            "name": "loot-filter/loot-filter_light_glows:on",
                                             "fields": {
                                                 "rect": {
                                                     "x": 0,

@@ -274,14 +274,23 @@ class ManualInstallSavepaths(InstallHarness):
         defaults = self.repo / "generated/companions/d2rloader/config"
         shutil.copytree(TOOLS.parent / "companions/config", defaults)
         (config / "filter").mkdir(parents=True)
-        player = {config / "loot-filter.toml": b'[loot-filter]\nenabled = false\nselected_filter = "filter/mine.json"\n',
-                  config / "filter/mine.json": b'{"version":3}', config / "other.ini": b"untouched"}
+        profile = {"name": "Mine", "version": 3, "rules": [
+            {"show": {"ruleName": "Blue Zod glow", "conditions": {"code": ["r33"]},
+                      "lightGlow": {"enabled": True, "color": "RGBA(35, 100, 255, 1)"}}},
+            {"show": {"ruleName": "No Cham glow", "conditions": {"code": ["r32"]},
+                      "lightBeam": {"color": "RGBA(255, 255, 255, 1)", "width": 63, "height": 610},
+                      "lightGlow": {"enabled": False}}},
+        ]}
+        player = {config / "loot-filter.toml": (b'[loot-filter]\nenabled = false\nlight_beams = false\n'
+                                               b'light_glows = true\nselected_filter = "filter/mine.json"\n'),
+                  config / "filter/mine.json": json.dumps(profile).encode(), config / "other.ini": b"untouched"}
         for path, data in player.items():
             path.write_bytes(data)
         for fail in ("companions", ""):
             result = self.run_install(fail)
             self.assertEqual(result.returncode == 0, not fail, result.stderr)
             self.assertEqual({p: p.read_bytes() for p in player}, player)
+            self.assertEqual(json.loads((config / "filter/mine.json").read_bytes()), profile)
             self.assertEqual(len(list((config / "filter").glob("pd2r-*.json"))), 7)
             dll = mod / "d2rloader/plugins/loot-filter.dll"
             if fail:
