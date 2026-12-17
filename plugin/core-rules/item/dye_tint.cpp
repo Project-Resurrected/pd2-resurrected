@@ -88,6 +88,7 @@ auto DyedSpriteDraw(void* sprite, int32_t* xy, float* record, float scale) noexc
 		g_drawPlain = false;  // the item draw's one sprite, as below
 		alignas(16) float copy[0x2a];
 		std::memcpy(copy, record, sizeof(copy));
+		copy[0] = copy[1] = copy[2] = copy[3] = 1.0f;  // white multiplier, weight 1: +0x1d alone leaves the invtransform tint
 		reinterpret_cast<uint8_t*>(copy)[0x1d] = 0;
 		return g_spriteDrawOriginal(sprite, xy, copy, scale);
 	}
