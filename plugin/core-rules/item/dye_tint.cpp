@@ -24,6 +24,10 @@ PaletteShiftFn g_paletteShift = nullptr;
 ItemDrawFn g_itemDrawOriginal = nullptr;
 SpriteDrawFn g_spriteDrawOriginal = nullptr;
 thread_local int32_t g_drawDye = -1;  // the dye of the item whose HD draw is running, -1 none
+// PD2's alternate skins (alt_skins.cpp): an alt-skinned item's HD draw drops the colour transform, as a dye does, but keeps
+// its own colours (no RGB multiplier). These hooks own the HD draw sites, so alt_skins.cpp installs none of its own here.
+thread_local bool g_drawPlain = false;
+auto AltSkinned(Unit* item) noexcept -> bool;  // alt_skins.cpp
 
 // RGB multiplier per colors.txt row, in its order (the test checks the codes).
 constexpr float DyeRgb[21][3] = {
@@ -72,12 +76,21 @@ auto DyedItemColor(Unit* player, Unit* item, uint8_t* index, int32_t inventory) 
 
 auto DyedItemDraw(Unit* item, void* sprite, uint64_t xy, float scale, void* alpha) noexcept -> void {
 	g_drawDye = DyeOf(item);
+	g_drawPlain = g_drawDye < 0 && AltSkinned(item);  // a dye wins: it already drops the transform
 	g_itemDrawOriginal(item, sprite, xy, scale, alpha);
 	g_drawDye = -1;
+	g_drawPlain = false;
 }
 
 auto DyedSpriteDraw(void* sprite, int32_t* xy, float* record, float scale) noexcept -> void {
 	const int32_t color = g_drawDye;
+	if (color < 0 && g_drawPlain && record != nullptr) {
+		g_drawPlain = false;  // the item draw's one sprite, as below
+		alignas(16) float copy[0x2a];
+		std::memcpy(copy, record, sizeof(copy));
+		reinterpret_cast<uint8_t*>(copy)[0x1d] = 0;
+		return g_spriteDrawOriginal(sprite, xy, copy, scale);
+	}
 	if (color < 0 || record == nullptr) {
 		return g_spriteDrawOriginal(sprite, xy, record, scale);
 	}
