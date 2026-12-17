@@ -1,1 +1,0 @@
-- Keep loot beams anchored to drops and control beams and glows separately (#3478).

@@ -1,1 +1,0 @@
-- Chase drops, high-value runes, and high-value Uber and boss drops now use white loot beams.

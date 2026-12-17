@@ -1,1 +1,0 @@
-- Death Summary now shows debuffs and overkill and is available only while dead.

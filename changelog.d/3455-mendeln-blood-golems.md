@@ -1,1 +1,0 @@
-- Mendeln's Blood Golems now walk to him and heal him on arrival; kill them first to stop the heal.

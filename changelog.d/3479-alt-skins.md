@@ -1,1 +1,0 @@
-- Add PD2's rare alternate inventory skins to 23 uniques (#3479).

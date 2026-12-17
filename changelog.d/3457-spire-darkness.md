@@ -1,1 +1,0 @@
-- The Spire of Darkness darkens the map again in HD and clears when it ends or you leave.

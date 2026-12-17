@@ -1,1 +1,0 @@
-- Esc > Loot Filter adds a Light Beams checkbox, and each control there has a hover tooltip.

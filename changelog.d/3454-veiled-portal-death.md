@@ -1,1 +1,0 @@
-- Destroyed Veiled Portals in Lucion's fight now vanish after their death effect.

@@ -1,1 +1,0 @@
-- Keep death penalty lines clear of "Press ESC to continue." on the death screen.

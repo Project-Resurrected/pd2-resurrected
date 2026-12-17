@@ -1,1 +1,0 @@
-- Loot filters beam gold uniques, green sets, orange runes and map drops by value (#3464).
