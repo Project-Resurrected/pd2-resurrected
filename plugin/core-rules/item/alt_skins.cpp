@@ -12,10 +12,10 @@
 //   D2R's ApplyCubeMod, as core-events' CorruptItem does for corruption on a fresh drop.
 // - Sprite (client): the item HD sprite path resolver calls the uniques.json/sets.json name lookup once per draw (93847:
 //   CALL at 0xc787f, (asset manager, item) -> name like "helmet/cap_hat", appended to "items/" + the category dir). No
-//   service draws items, so that one call is redirected: an alt-skinned item gets its alt name, in the same form.
-//   Only a name the lookup gave is replaced, so an item D2R draws with its base art (unidentified) keeps it.
-// - Colour: dye_tint.cpp's HD draw hooks (it owns 0xc7020 and its sprite-draw call) drop the colour transform for an
-//   item AltSkinned() accepts, so the baked alternate shows its own colours.
+//   service draws items, so that one call is redirected, through a small stub: an identified alt-skinned item gets its
+//   alt name, in the same form, and the stub tells the resolver to use it even when the row names no invfile.
+// - Colour: dye_tint.cpp's colour lookup returns no palette shift during an AltSkinned() item's HD draw, so the baked
+//   alternate shows its own colours.
 // - Tooltip: PD2 prints "Anniversary Edition" on the value-5 items only. SharedEventService item tooltip listener +
 //   ItemService::getItemDetails, no hook.
 // Unique rows resolve by name from the mod's uniqueitems.txt at install (D2R numbers them by row, skipping "Expansion");
@@ -30,6 +30,8 @@
 #include <array>
 #include <map>
 #include <vector>
+
+auto AltSkinned(Unit* item) noexcept -> bool;  // below, outside the anonymous namespace (dye_tint.cpp calls it too)
 
 namespace {
 
@@ -100,6 +102,7 @@ std::array<int32_t, SkinCount> g_rows {};  // resolved uniqueitems row per skin,
 int32_t g_stat = -1;                       // item_shiny_appearance
 int32_t g_property = -1;                   // shiny-appearance
 const D2RL::ItemService* g_items = nullptr;
+bool g_spriteOn = false;  // the sprite redirect is in: only then does the colour transform go
 
 auto UnitStatOf(Unit* unit, uint32_t stat, uint32_t layer) noexcept -> int32_t {
 	const auto fn = d2r::Engine<int32_t (*)(Unit*, uint32_t, uint32_t) noexcept>(d2r::sig::UnitStat);
@@ -171,13 +174,49 @@ auto AltDrop(Game* game, Unit* source, int32_t row, int32_t quality, int32_t ind
 }
 
 // --- Sprite ---------------------------------------------------------------------------------------------------------
-auto AltName(void* assets, Unit* item) noexcept -> const char* {
+// The resolver (93847: 0xc7670) uses the looked-up name only when the unique row or its base names an inventory file
+// (r12b, set from uniqueitems invfile or items uniqueinvfile); 13 of the table's rows have neither, so their name was
+// dropped. AltNameStub sets r12b when *alt comes back true, so the alternate draws for those rows too; a normal copy of
+// the same item keeps the native path.
+auto AltNameGate(void* assets, Unit* item, bool* alt) noexcept -> const char* {
 	const char* const name = g_nameOriginal(assets, item);
-	if (name == nullptr) {
-		return name;  // D2R draws this item with its base art (unidentified, or no unique entry): keep it
+	if (!AltSkinned(item)) {
+		return name;
 	}
-	const char* const alt = AltSprite(item);
-	return alt != nullptr ? LookupName(alt) : name;
+	*alt = true;
+	return LookupName(AltSprite(item));
+}
+
+// sub rsp,38 / mov byte [rsp+30],0 / lea r8,[rsp+30] / call [AltNameGate] / cmp byte [rsp+30],0 / je +3 / mov r12b,1 /
+// add rsp,38 / ret / &AltNameGate. r12 is read only at 0xc7910 and reloaded at 0xc795a before the resolver returns.
+constexpr uint8_t AltNameStub[] = {0x48, 0x83, 0xec, 0x38, 0xc6, 0x44, 0x24, 0x30, 0x00, 0x4c, 0x8d, 0x44, 0x24, 0x30,
+                                   0xff, 0x15, 0x0f, 0x00, 0x00, 0x00, 0x80, 0x7c, 0x24, 0x30, 0x00, 0x74, 0x03, 0x41,
+                                   0xb4, 0x01, 0x48, 0x83, 0xc4, 0x38, 0xc3};
+
+// The stub in its own executable page, or 0.
+auto BuildNameStub() noexcept -> uint64_t {
+	auto* const page = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+	if (page == nullptr) {
+		return 0;
+	}
+	const auto gate = reinterpret_cast<uint64_t>(&AltNameGate);
+	std::memcpy(page, AltNameStub, sizeof(AltNameStub));
+	std::memcpy(page + sizeof(AltNameStub), &gate, sizeof(gate));
+	DWORD old = 0;
+	if (VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &old) == 0) {
+		VirtualFree(page, 0, MEM_RELEASE);
+		return 0;
+	}
+	FlushInstructionCache(GetCurrentProcess(), page, sizeof(AltNameStub) + sizeof(gate));
+	return reinterpret_cast<uint64_t>(page);
+}
+
+// The resolver's r12b test (0xc7903) and its r12 reload (0xc795a), each once, as the stub relies on them.
+auto ResolverMatches(const D2RL::PluginContext* context) noexcept -> bool {
+	uint64_t at = 0;
+	return sigscan::ScanUnique(context->exeBase,
+	                           "45 84 ff 4c 8b bc 24 20 01 00 00 75 05 45 84 e4 74 0a 48 85 ff 74 05 40 b6 01", 0, &at) == 1 &&
+	       sigscan::ScanUnique(context->exeBase, "4c 8b a4 24 70 01 00 00 0f b6 f8 84 c0 74 65 40 84 f6 75 60", 0, &at) == 1;
 }
 
 // --- Tooltip --------------------------------------------------------------------------------------------------------
@@ -265,10 +304,12 @@ void InstallAltSkins(const D2RL::PluginContext* context, pd2r::ItemReport& rule)
 	                               reinterpret_cast<uint64_t>(&AltDrop), reinterpret_cast<uint64_t*>(&g_dropOriginal));
 	rule(roll, "alt skin roll", data ? " FAILED (signature, bytes or relay)" : " FAILED (no shiny-appearance row)");
 	// The HD item sprite path resolver's one call of the uniques/sets name lookup (93847: 0xc787f, at +14 of this match)
-	const bool sprite = g_stat >= 0 &&
+	const uint64_t stub = g_stat >= 0 && ResolverMatches(context) ? BuildNameStub() : 0;
+	const bool sprite = stub != 0 &&
 	                    RedirectCall(context, "e8 ?? ?? ?? ?? 48 8b d3 48 8b c8 4c 8b f0 e8 ?? ?? ?? ?? 0f 57 c0 4c 8d 0d", 14,
-	                                 reinterpret_cast<uint64_t>(&AltName), reinterpret_cast<uint64_t*>(&g_nameOriginal));
-	rule(sprite, "alt skin sprite", " FAILED (signature, bytes or relay)");
+	                                 stub, reinterpret_cast<uint64_t*>(&g_nameOriginal));
+	rule(sprite, "alt skin sprite", " FAILED (signature, bytes, stub or relay)");
+	g_spriteOn = sprite;
 	const D2RL::SharedEventService* events = nullptr;
 	bool tooltip = context->QueryService(&g_items) == D2RL::ServiceQueryResult::Success &&
 	               D2RL::HasItemServiceField(g_items, D2RL::ItemServiceDetailsFieldEnd) && g_items->getItemDetails != nullptr &&
@@ -295,7 +336,7 @@ void InstallAltSkins(const D2RL::PluginContext* context, pd2r::ItemReport& rule)
 // For dye_tint.cpp's HD item draw: true for an identified item drawn with its alternate skin (no colour transform).
 auto AltSkinned(Unit* item) noexcept -> bool {
 	const auto testFlag = d2r::Engine<int32_t (*)(Unit*, uint32_t) noexcept>(d2r::sig::ItemTestFlag);
-	return AltSprite(item) != nullptr && testFlag != nullptr && testFlag(item, ItemIdentified) != 0;
+	return g_spriteOn && AltSprite(item) != nullptr && testFlag != nullptr && testFlag(item, ItemIdentified) != 0;
 }
 
 PD2R_ITEM_RULE(InstallAltSkins, 260)
