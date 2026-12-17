@@ -87,9 +87,9 @@ constexpr int32_t QualityUnique = 7;
 constexpr uint32_t ItemIdentified = 0x10;
 constexpr int32_t AnniversaryValue = 5;
 
-// PD2's StrAnniversaryEdition line, in the unique gold (D2R's native colour lead U+E07E, then c4; the legacy \xC3\xBF
-// lead prints literally in this tooltip)
-constexpr char TooltipLine[] = "\xEE\x81\xBE" "c4Anniversary Edition";
+// PD2's StrAnniversaryEdition line, plain: the SDK tooltip listener parses no colour code (every lead printed literally
+// in game)
+constexpr char TooltipLine[] = "Anniversary Edition";
 
 using DropItemAtFn = Unit* (*)(Game* game, Unit* source, int32_t row, int32_t quality, int32_t index, uint32_t flags) noexcept;
 using UniqueNameFn = const char* (*)(void* assets, Unit* item) noexcept;

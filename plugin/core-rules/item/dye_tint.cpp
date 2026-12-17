@@ -24,8 +24,9 @@ PaletteShiftFn g_paletteShift = nullptr;
 ItemDrawFn g_itemDrawOriginal = nullptr;
 SpriteDrawFn g_spriteDrawOriginal = nullptr;
 thread_local int32_t g_drawDye = -1;  // the dye of the item whose HD draw is running, -1 none
-// PD2's alternate skins (alt_skins.cpp): an alt-skinned item's HD draw drops the colour transform, as a dye does, but keeps
-// its own colours (no RGB multiplier). These hooks own the HD draw sites, so alt_skins.cpp installs none of its own here.
+// PD2's alternate skins (alt_skins.cpp): during an alt-skinned item's HD draw, DyedItemColor returns no palette shift, so the
+// draw writes no colour transform and the sprite keeps its own colours. These hooks own the HD draw sites, so alt_skins.cpp
+// installs none of its own here.
 thread_local bool g_drawPlain = false;
 auto AltSkinned(Unit* item) noexcept -> bool;  // alt_skins.cpp
 
@@ -60,6 +61,12 @@ auto DyeOf(Unit* item) noexcept -> int32_t {
 }
 
 auto DyedItemColor(Unit* player, Unit* item, uint8_t* index, int32_t inventory) noexcept -> const uint8_t* {
+	// An alternate skin is drawn in its own colours: with no shift, the HD draw (0xc7020, which asks this through 0x3760b0)
+	// skips the invtransform and writes no transform fields, as for an item that has none.
+	if (g_drawPlain) {
+		*index = 0;
+		return nullptr;
+	}
 	const int32_t color = DyeOf(item);
 	const auto* row = color >= 0 ? d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::rva::ItemRecord)(
 	                                   d2r::api.unitDataFlag(item), At<int32_t>(item, d2r::rva::UnitClassId))
@@ -84,14 +91,6 @@ auto DyedItemDraw(Unit* item, void* sprite, uint64_t xy, float scale, void* alph
 
 auto DyedSpriteDraw(void* sprite, int32_t* xy, float* record, float scale) noexcept -> void {
 	const int32_t color = g_drawDye;
-	if (color < 0 && g_drawPlain && record != nullptr) {
-		g_drawPlain = false;  // the item draw's one sprite, as below
-		alignas(16) float copy[0x2a];
-		std::memcpy(copy, record, sizeof(copy));
-		copy[0] = copy[1] = copy[2] = copy[3] = 1.0f;  // white multiplier, weight 1: +0x1d alone leaves the invtransform tint
-		reinterpret_cast<uint8_t*>(copy)[0x1d] = 0;
-		return g_spriteDrawOriginal(sprite, xy, copy, scale);
-	}
 	if (color < 0 || record == nullptr) {
 		return g_spriteDrawOriginal(sprite, xy, record, scale);
 	}
