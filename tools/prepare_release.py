@@ -54,6 +54,12 @@ def with_heading(changelog: str, version: str, day: str) -> str:
 
 FILTER_SOURCE = "plugin/loot-filter/loot-filter.dll"
 FILTER_TARGET = "d2rloader/plugins/loot-filter.dll"
+FILTER_PARTICLES = {
+    "data/hd/vfx/particles/pd2r_private/beam.particles":
+        "8d1652818037d38dc10aa023b48d882a4464ec3cc427391bf8ac9306a9db2f9e",
+    "data/hd/vfx/particles/pd2r_private/aura_fanatic_fade.particles":
+        "4bd7e4304fe40be7fa370125f7efa8db11faa013ee754e12008ca5c2d0182884",
+}
 
 
 RECAP_SOURCE = "plugin/death-recap/death-recap.dll"
@@ -82,6 +88,10 @@ def verify_filter(root: Path, manifest: dict) -> None:
     dll = root / FILTER_SOURCE
     if not dll.is_file() or hashlib.sha256(dll.read_bytes()).hexdigest() != manifest.get("loot_filter_sha256"):
         raise ValueError("missing or mismatched loot filter")
+    for rel, digest in FILTER_PARTICLES.items():
+        graph = root / "files" / rel
+        if not graph.is_file() or hashlib.sha256(graph.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"missing or mismatched loot filter particle graph: files/{rel}")
 
 
 def filter_lookups(manifest: dict) -> dict[str, str]:
@@ -97,6 +107,8 @@ def filter_lookups(manifest: dict) -> dict[str, str]:
     # All 16 project sounds are selectable by custom filters.
     for number in range(1, 17):
         rel = f"data/hd/global/sfx/item/Filter{number:02}.flac"
+        paths[f"out/{rel}"] = rel
+    for rel in FILTER_PARTICLES:
         paths[f"out/{rel}"] = rel
     return paths
 

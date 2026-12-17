@@ -1,8 +1,8 @@
 # Manual install and upgrade (standalone package)
 
 This is for `PD2Resurrected-<version>-standalone.7z`. It needs no launcher. The mod's content is one file,
-`PD2Resurrected.mpq`. Keep the adjacent `data` folder too. The loot filter reads its item tables and drop sounds
-there. Settings and plugins stay in `d2rloader`.
+`PD2Resurrected.mpq`. Keep the adjacent `data` folder too. The loot filter reads its item tables, drop sounds
+and beam/glow effect files there. Settings and plugins stay in `d2rloader`.
 
 **Needs:** Diablo II: Resurrected 3.4.0 or 3.3.0 with Reign of the Warlock, and
 [D2RLoader 1.4.0-beta](https://github.com/D2RLoader/D2RLoader/releases/tag/v1.4.0-beta) (download the official `D2RLoader-1.4.0-beta.zip`; use that exact version). Alpha updates can break saves.
@@ -69,7 +69,7 @@ a file, and old plugin DLLs would stay behind. A safe clean moves the whole old 
 3. **Move** `<mod>` out of `<D2R>\mods\`, for example to `<D2R>\PD2Resurrected-old`. Do not delete it yet, and do not
    leave the copy inside `mods\`.
 4. Extract the new archive into `<D2R>\mods\`. Keep its `data` folder with the matching MPQ. Never copy the old
-   filter tables or sounds over the new ones.
+   filter tables, sounds or effect files over the new ones.
 5. Copy your settings and overrides from the old folder into the new one. Keep the new defaults for settings you never changed.
 
    | From the old folder | What it is |

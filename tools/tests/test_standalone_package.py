@@ -1,7 +1,9 @@
 """tools/standalone_package.py: the manifest check everywhere; the MPQ round trip where StormLib is built (#3237)."""
 import hashlib
+import importlib.util
 import json
 import random
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,6 +11,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import pd2_table  # noqa: E402
+import prepare_release  # noqa: E402
 import standalone_package as sp  # noqa: E402
 
 FILES = {
@@ -110,17 +114,22 @@ class ManifestTests(unittest.TestCase):
             with self.assertRaisesRegex(sp.PackageError, "managed loot filter"):
                 sp.read_manifest(self.manifest)
         man["files"].append(dll)
-        for rel in sp.filter_lookups(companions).values():
+        lookups = list(sp.filter_lookups(companions).values())
+        self.assertTrue(set(prepare_release.FILTER_PARTICLES).issubset(lookups))
+        for rel in lookups:
             for prefix in ("M.mpq/", ""):
                 man["files"].append(dict(path=prefix + rel, size=1, sha256="a" * 64, ownership="managed"))
         self.manifest.write_text(json.dumps(man), "utf-8")
         sp.read_manifest(self.manifest)
-        lookup = man["files"].pop()
-        for edits in (None, {"ownership": "shipped_default"}, {"sha256": "b" * 64}):
-            entries = man["files"] + ([] if edits is None else [lookup | edits])
-            self.manifest.write_text(json.dumps(man | {"files": entries}), "utf-8")
-            with self.assertRaisesRegex(sp.PackageError, "filter lookup"):
-                sp.read_manifest(self.manifest)
+        for rel in prepare_release.FILTER_PARTICLES:
+            for target_path in (rel, "M.mpq/" + rel):
+                rest = [f for f in man["files"] if f["path"] != target_path]
+                entry = next(f for f in man["files"] if f["path"] == target_path)
+                for edits in (None, {"ownership": "shipped_default"}, {"sha256": "b" * 64}):
+                    entries = rest + ([] if edits is None else [entry | edits])
+                    self.manifest.write_text(json.dumps(man | {"files": entries}), "utf-8")
+                    with self.assertRaisesRegex(sp.PackageError, "filter lookup|writable"):
+                        sp.read_manifest(self.manifest)
 
 
 @unittest.skipUnless(sp.default_stormlib().is_file(), "trusted-tier: no StormLib DLL: set PD2R_STORMLIB")
@@ -146,6 +155,76 @@ class PackageTests(unittest.TestCase):
             with self.assertRaisesRegex(sp.PackageError, "limit"):
                 sp.build(tree, manifest, out, sp.default_stormlib(), 1000)
             self.assertFalse(final.exists(), "a refused run leaves no archive from an earlier one")
+
+    def test_tracked_filter_dll_and_particle_graphs_stage_and_pack(self):
+        repo = sp.ROOT
+        kit = pd2_table.toolkit(repo)
+        spec_cfg = importlib.util.spec_from_file_location("pinned_release_config_sp", kit / "release" / "release_config.py")
+        release_config = importlib.util.module_from_spec(spec_cfg)
+        spec_cfg.loader.exec_module(release_config)
+        spec_stage = importlib.util.spec_from_file_location("pinned_stage_sp", kit / "release" / "stage.py")
+        stage_mod = importlib.util.module_from_spec(spec_stage)
+        spec_stage.loader.exec_module(stage_mod)
+        companions = json.loads((repo / "companions/manifest.json").read_text("utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            root.mkdir()
+            for name in ("mod.json", "CHANGELOG.md", "release.toml", "LICENSE"):
+                shutil.copy2(repo / name, root / name)
+            shutil.copytree(repo / "changelog.d", root / "changelog.d")
+            shutil.copytree(repo / "companions/config", root / "companions/config")
+            shutil.copy2(repo / "companions/manifest.json", root / "companions/manifest.json")
+            for src in companions["project_files"]:
+                (root / src).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(repo / src, root / src)
+            tracked_data = [prepare_release.RECAP_LAYOUT, *prepare_release.filter_lookups(companions).values()]
+            for rel in tracked_data:
+                for dst in (root / "files" / rel, root / "out" / rel):
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(repo / "files" / rel, dst)
+            cfg = release_config.load(prepare_release.prepare(root))
+            for name in cfg["stage"]["plugins"]:
+                dll = root / cfg["stage"]["plugin_build_dir"] / f"{name}.dll"
+                dll.parent.mkdir(parents=True, exist_ok=True)
+                dll.write_bytes(b"stub")
+            (root / "generated/companions").mkdir(parents=True)
+            staged = stage_mod.stage(root, Path(tmp) / "stage", cfg)
+            preserve = {p.upper() for p in cfg["package"]["preserve"]}
+            files = []
+            for p in sorted(staged.rglob("*"), key=lambda q: q.relative_to(staged).as_posix()):
+                if not p.is_file():
+                    continue
+                rel = p.relative_to(staged).as_posix()
+                files.append({
+                    "path": rel,
+                    "size": p.stat().st_size,
+                    "sha256": sp.sha256(p),
+                    "ownership": "shipped_default" if rel.upper() in preserve else "managed",
+                })
+            version = json.loads((repo / "mod.json").read_text("utf-8"))["version"]
+            manifest = Path(tmp) / "release-manifest.json"
+            manifest.write_text(json.dumps({
+                "install_root": f"mods/{staged.name}",
+                "display_version": version,
+                "empty_dirs": [],
+                "files": files,
+            }), "utf-8")
+            out = Path(tmp) / "out"
+            final = sp.build(staged, manifest, out, sp.default_stormlib())
+            sevenzip = sp.toolkit_release().find_7z()
+            subprocess.run([sevenzip, "x", "-y", f"-o{Path(tmp) / 'got'}", str(final)], check=True, stdout=subprocess.DEVNULL)
+            mod = Path(tmp) / "got" / staged.name
+            self.assertEqual(sp.sha256(mod / sp.FILTER_TARGET), companions["loot_filter_sha256"])
+            storm = sp.load_stormlib(sp.default_stormlib())
+            mpq = mod / f"{staged.name}.mpq"
+            expected_packed = {
+                f["path"][len(f"{staged.name}.mpq/"):]: f
+                for f in files if f["path"].startswith(f"{staged.name}.mpq/")
+            }
+            sp.verify_mpq(storm, mpq, expected_packed)
+            for rel, digest in prepare_release.FILTER_PARTICLES.items():
+                self.assertEqual(sp.sha256(mod / rel), digest, rel)
+                self.assertEqual(expected_packed[rel]["sha256"], digest, f"MPQ {rel}")
 
 
 if __name__ == "__main__":
