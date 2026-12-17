@@ -56,7 +56,7 @@ checked is **not yet game-checked on 1.4**.
 | Cast Triggers | synpoox/d2r-tools, 1.2.0 (`companions/manifest.json`) | activated on loader 1.4 ([#2540][i2540]); the retired Hub build 1.1.12 loaded inert ([runtime audit][r]) | live skill-on-cast (Ormus' Robes, cast-skill items) and skill-on-block procs not yet game-checked on 1.4 |
 | Ethereal Item Rules | RuffDood/RuffnecKk-D2RLoader-Suite `v1.4.2`, 1.0.3 | loads, no problem line ([runtime audit][r]) | item results not yet game-checked on 1.4 |
 | Progressive Affixes | same suite, 0.3.5 | loads, no problem line ([runtime audit][r]) | item results not yet game-checked on 1.4 |
-| [Death Recap](#death-recap) | [project build 034bbab4](https://github.com/synpoox/d2r-tools/tree/034bbab4eb3c0fe2e7951da49ccc6fc835aab05f/plugins/death-recap) | mod-scoped, after gameplay plugins (#3449) | partial observations, see below |
+| [Death Recap](#death-recap) | [project build e56e0eeb](https://github.com/synpoox/d2r-tools/tree/e56e0eeb22c1ee953c36fa1439aaa0f6208781ac/plugins/death-recap) | mod-scoped, after gameplay plugins (#3449) | partial observations, see below |
 | DPS Counter | synpoox/d2r-tools `release-2026.11.24.1`, 1.0.1 | loads, counter on ([runtime audit][r]) | the display is not yet game-checked on 1.4 |
 | Potion Counter | synpoox/d2r-tools `release-2026.11.18.2`, 1.0.1 | loads, counter on ([runtime audit][r]) | the display is not yet game-checked on 1.4; no counts under the controller HUD ([#1469][i1469]) |
 | Bind And Summon | synpoox/d2r-tools `release-2026.12.07.1`, 1.0.1 | source build `038113a2` loaded; summons and bound demons came back after a full restart, clean exits ([#2701][i2701]) | the check used that source build, not the release download; TCP/IP not yet game-checked on 1.4 |
