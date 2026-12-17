@@ -140,7 +140,7 @@ $moved += @(Get-ChildItem $plugins -Force -ErrorAction SilentlyContinue | Where-
 if ($DryRun) {
     foreach ($dll in $dlls) { Write-Output "would install $(Split-Path $dll -Leaf) -> $plugins$(if (-not (Test-Path $dll)) { ' (missing: run plugin\build.ps1 first)' })" }
     foreach ($f in $moved) { Write-Output "would move $($f.FullName) -> $backup" }
-    if ($Data) { Write-Output "would build $Data and install it $(if ($slot) { "with testing\slot_install.py --slot $slot (the slot's own savepath)" } else { 'with modkit install (savepath kept)' })" }
+    if ($Data) { Write-Output "would build $Data and install it $(if ($slot) { "with testing\slot_install.py --slot $slot --rollback (the slot's own savepath; the old mod folder renamed aside and recorded)" } else { 'with modkit install (savepath kept)' })" }
     Write-Output "dry run: nothing written"
     return
 }
@@ -211,7 +211,8 @@ if ($Data) {
         }
         if ($slot) {
             if (-not $env:MODKIT_RUN) { throw "$Game is test slot ${slot}: set MODKIT_RUN to the owner of its lock (testing\game_slots.py lock $slot <owner>)" }
-            py -3 testing\slot_install.py --slot $slot $Data
+            # --rollback renames the old mod folder aside once per run; the toolkit's slot_finish.py deletes it at verified closeout (#3476)
+            py -3 testing\slot_install.py --slot $slot --rollback $Data
             if ($LASTEXITCODE -ne 0) { throw "slot_install failed ($LASTEXITCODE)" }
             $saved = @{}  # slot_install wrote the slot's savepath
             # modkit install is skipped for a slot, so lay the companions into the slot's mod folder ourselves

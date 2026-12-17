@@ -74,8 +74,11 @@ Compare the installed files used by the check with the exact build source. Fetch
 candidate (exit 1). Investigate other exits. A squash merge does not change the SHA of an installed candidate.
 
 Run `python <toolkit>/testing/slot_finish.py --slot <N> --sha <installed-sha> --kind <candidate-or-merged> --evidence "<comparison or evidence path>"`
-with the lane environment. Verify the slot is free with `game_slots.py status`. Leave same-parent backups in place.
-Restore the named backup by same-parent renames only after a failed or incomplete install or a requested rollback.
+with the lane environment. `install.ps1 -Data` records the run's rollback (`slot_install.py --rollback`, the old mod
+folder renamed to `<Mod>.pre-test-<time>`), and `slot_finish.py` deletes exactly that folder before it unlocks (#3476).
+If it exits 2 the lock and rollback stay: fix what it names and rerun it. Verify the slot is free with `game_slots.py status`.
+Leave other same-parent backups in place. Restore the recorded rollback by same-parent renames only after a failed or
+incomplete install or a requested rollback.
 After recovery, verify the slot and use `game_slots.py unlock <N> <owner>` with the lane environment.
 Keep the lock if recovery is incomplete. Published release rehearsals still use their explicit restore procedure.
 

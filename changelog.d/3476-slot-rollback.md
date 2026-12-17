@@ -1,0 +1,1 @@
+- Test slot installs record their rollback mod folder, and verified closeout deletes it.
