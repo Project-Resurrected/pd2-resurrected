@@ -321,9 +321,7 @@ void InstallAltSkins(const D2RL::PluginContext* context, pd2r::ItemReport& rule)
 	const uint64_t stub = tint && g_stat >= 0 && ResolverMatches(context) ? BuildNameStub() : 0;
 	const bool sprite = stub != 0 &&
 	                    RedirectCall(context, ResolverCall, ResolverCallAt, stub, reinterpret_cast<uint64_t*>(&g_nameOriginal));
-	if (stub != 0 && !sprite) {
-		VirtualFree(reinterpret_cast<void*>(stub), 0, MEM_RELEASE);
-	}
+	// The stub page stays allocated on failure: RedirectCall keeps its relay, which jumps to the stub, when it cannot confirm the rollback.
 	rule(sprite, "alt skin sprite", tint ? " FAILED (signature, bytes, stub or relay)" : " FAILED (dye tint draw hooks not in)");
 	g_spriteOn = sprite;
 	const D2RL::SharedEventService* events = nullptr;
