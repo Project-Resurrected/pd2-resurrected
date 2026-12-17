@@ -1,0 +1,65 @@
+"""Pyre uses the first matching rule. Check the shipped files, independently of the builder."""
+import csv
+import json
+import unittest
+from pathlib import Path
+
+PROFILES = Path(__file__).resolve().parents[2] / "companions/config/filter"
+
+
+class PyreProfileTests(unittest.TestCase):
+    def test_shield_threshold_is_attainable(self):
+        excel = Path(__file__).resolve().parents[2] / "files/data/global/excel"
+        with (excel / "armor.txt").open(encoding="latin-1") as stream:
+            group = next(r["auto prefix"] for r in csv.DictReader(stream, delimiter="\t") if r["code"] == "pab")
+        with (excel / "automagic.txt").open(encoding="latin-1") as stream:
+            maximum = max(int(r["mod1max"]) for r in csv.DictReader(stream, delimiter="\t")
+                          if r["group"] == group and r["spawnable"] == "1" and r["mod1code"] == "res-all")
+        profiles = list(PROFILES.glob("pd2r-*.json"))
+        self.assertEqual(len(profiles), 7)
+        for path in profiles:
+            rules = json.loads(path.read_text(encoding="utf-8"))["rules"]
+            shows = [r.get("show", {}).get("conditions", {}) for r in rules]
+            shield = next(c for c in shows if c.get("itemType") == "ashd" and "stats" in c)
+            self.assertEqual(shield["stats"], [{"stat": "allResist", "gte": 25}], path.name)
+            self.assertLessEqual(shield["stats"][0]["gte"], maximum)
+
+    def test_light_beams_follow_icon_tiers(self):
+        # Beams ride on the icon tier (24 chase, 18 high, 10 notable); Good tier and hides stay beamless.
+        sizes = {24: (63, 610), 18: (51, 455), 10: (39, 330)}
+        for path in PROFILES.glob("pd2r-*.json"):
+            for rule in json.loads(path.read_text(encoding="utf-8"))["rules"]:
+                (action, block), = rule.items()
+                beam, icon = block.get("lightBeam"), block.get("minimapIcon")
+                self.assertNotIn("continue", block, path.name)
+                if action == "show" and icon and icon["size"] in sizes:
+                    self.assertRegex(beam["color"], r"^RGBA\(\d+, \d+, \d+, 1\)$", block["ruleName"])
+                    self.assertEqual((beam["width"], beam["height"]), sizes[icon["size"]], block["ruleName"])
+                else:
+                    self.assertIsNone(beam, f"{path.name}: {block['ruleName']}")
+
+    def test_visible_skill_roll_priority(self):
+        for profile in ("ultra-strict", "endgame"):
+            path = PROFILES / f"pd2r-{profile}.json"
+            rules = json.loads(path.read_text(encoding="utf-8"))["rules"]
+            shows = [r.get("show", {}).get("conditions", {}) for r in rules]
+            eth = next(i for i, c in enumerate(shows) if c.get("tier") == "elite"
+                       and c.get("ethereal") and "sockets" not in c and "itemType" not in c)
+            merc = next(i for i, c in enumerate(shows) if c.get("ethereal")
+                        and "spea" in c.get("itemType", []) and c.get("sockets") == {"eq": 4})
+            self.assertLess(merc, eth)
+            for stat, layer, example in ((107, "skill", 84), (188, "tab", 2)):
+                with self.subTest(profile=profile, stat=stat):
+                    # +3 also satisfies the +2 threshold, so the show must win first.
+                    hits = [(i, action, c, test) for i, rule in enumerate(rules)
+                            for action, block in rule.items() for c in [block.get("conditions", {})]
+                            for test in c.get("stats", []) if example in test.get(layer, [])
+                            and test.get("id") == stat]
+                    self.assertEqual([(a, t["gte"]) for _, a, _, t in hits], [("show", 3), ("hide", 2)])
+                    high, low = hits
+                    self.assertNotIn("ethereal", high[2])
+                    self.assertIs(low[2].get("ethereal"), False)
+                    self.assertLess(low[0], merc)
+                    if stat == 188:
+                        for _, _, conditions, _ in hits:
+                            self.assertIn("aspe", conditions["itemType"])

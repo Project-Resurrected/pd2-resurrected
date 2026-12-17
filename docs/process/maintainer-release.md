@@ -95,7 +95,7 @@ python <toolkit>/release/release_validate.py dist   # packs only: the launcher's
 
 **Packs (#2427).** `release.toml` `[packs]` splits the release into content-addressed packs (manifest schema 4,
 toolkit `docs/release.md` "Content-addressed packs"): `core` (tables, strings, companion plugins, loader config: everything no
-group matches), `pyre-lookups` (the loot filter's tables and sounds), `layouts` (2.5D DS1s, presets, biome and vis JSON), `pd2-tiles` (PD2 DT1s), `shared-art`
+group matches), `filter-lookups` (the loot filter's tables and sounds), `layouts` (2.5D DS1s, presets, biome and vis JSON), `pd2-tiles` (PD2 DT1s), `shared-art`
 (`model_lod_desc.bin` and the textures every 2.5D map uses), one `art-<act>-<tileset>` group per D2R tileset,
 `art-pd2assets`, `art-floors` (per-map floors), `art-other` (a tileset not listed yet), `hd-ui`, `release-meta` (`d2rloader/metadata.json`, which carries the
 version) and `plugins` (the four DLLs this repo builds, byte-reproducible: `tools/check_plugin_repro.py`, #2537). A group over 1 GiB
@@ -120,10 +120,26 @@ the variable at `src-tauri/target/release/examples/validate-release.exe` in that
 exe where it was built rather than a copy, unless the launcher documents it as relocatable. With packs on, the build job (the toolkit's `release/release_validate.py`) and the publish job
 (`github_release.py --assets`) both run it; packs-off runs do not use it.
 
-**Loot filter (#3441).** Pyre reads files directly. `prepare_release.py` adds the companion's `filter_tables`
-from the current build and its 16 selectable sounds to the release overlay. Both distributions keep these managed
-copies under the mod's `data/` beside the MPQ. The standalone check compares each to its archive member in the
-shared release manifest before publication. Keep the full sound set for custom profiles when updating Pyre.
+**Death Summary (#3452).** Ship the reviewed binary from [d2r-tools #619](https://github.com/synpoox/d2r-tools/pull/619)
+and its matching HD layout together. The tested build at `e63ea0b9` has the same tree as the upstream squash
+`034bbab4`. Check both SHA-256 values in `companions/manifest.json` against the installed files and the packed
+layout. Keep the DLL under `d2rloader/plugins/zz-death-recap.dll` after gameplay plugins, with both notices in
+`licenses/death-recap/`. The old release ZIP shares a version string but contains a different DLL.
+
+**Loot filter (#3446).** Check the reviewed project DLL against the manifest digest. The only installed
+filter must be `d2rloader/plugins/loot-filter.dll` under the mod. Check both plugin folders. The filter reads
+six tables and all sixteen project sound files under `data/`. Verify each managed copy against the packed
+member before publication. The loader defaults travel with the project-maintained DPS Counter manifest entry.
+
+Exercise both fresh install and upgrade on a disposable packed player build. Keep the disabled state, selected
+profile, edited presets, custom JSON and sound preferences. Check manual rollback, native labels, both
+inputs, pickup and restart. Require direct pickup of the indicated item before shipping.
+
+**Launcher migration is a release blocker.** The development installer migrates the previous filter
+settings. The launcher preserve list alone cannot rename a file or its TOML section. Before publishing,
+verify Update and Repair from a previous installation with a nondefault profile and sound disabled.
+Confirm the new filter reads those choices after restart and that exactly one filter loads.
+Use the existing attribution and confirm permission independently for every asset.
 
 **Packed MPQ size and standalone package (#3237).** After `stage.py`, the build job runs
 `tools/standalone_package.py` on the complete 7z and `release-manifest.json`. It checks every file against the manifest,

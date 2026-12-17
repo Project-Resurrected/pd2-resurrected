@@ -66,6 +66,9 @@ Put the item down and reopen the altar to confirm again.
 | [UB6](https://github.com/synpoox/pd2-resurrected/issues/231) | Lucion: the kit, Royal Fire (srvdo 143, cltdo 83; Radament's too), the portal phases, the death novas, the Temple and its chests, the Demonic Cube roll, the Talisman's Terror Zone source | core-events, core-rules (skills) | [UB2](https://github.com/synpoox/pd2-resurrected/issues/227) |
 | [UB7](https://github.com/synpoox/pd2-resurrected/issues/232) | Desecration at the Sacrifice Altar's panel (above), stats 206/207 | core-events | [UB6](https://github.com/synpoox/pd2-resurrected/issues/231) |
 
+A destroyed Veiled Portal (LucionSpawner) leaves the game once its death anim ends, as a closed Invader portal does:
+both draw the HD `invaderportal` unit, which has no per-mode art ([#3454](https://github.com/synpoox/pd2-resurrected/issues/3454)).
+
 ## Game check
 
 The uber bosses are done when all of the following pass, on a level 90+ character in Hell:

@@ -26,6 +26,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -52,6 +57,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -75,6 +85,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 140, 0, 1)",
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -144,6 +159,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -185,6 +205,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(0, 220, 255, 1)",
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -266,6 +291,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -314,6 +344,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -338,6 +373,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 40, 40, 1)",
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -375,28 +415,32 @@
             "m07",
             "m09",
             "m11",
+            "m12",
             "m14",
-            "m17",
             "m18",
             "m19",
             "m22",
-            "m25",
+            "m27",
             "m02",
-            "m03",
+            "m05",
             "m08",
             "m10",
-            "m13",
             "m15",
-            "m16",
+            "m17",
             "m21",
+            "m25",
+            "m28",
+            "m29",
             "m01",
+            "m03",
             "m04",
-            "m05",
             "m06",
-            "m12",
+            "m13",
+            "m16",
             "m20",
             "m23",
-            "m24"
+            "m24",
+            "m26"
           ]
         },
         "tooltip": {
@@ -409,6 +453,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(190, 90, 255, 1)",
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -485,6 +534,285 @@
     },
     {
       "show": {
+        "ruleName": "Identified skill gear: +2 to all skills",
+        "conditions": {
+          "rarity": "magic",
+          "identified": true,
+          "stats": [
+            {
+              "id": 127,
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "borderColor": "RGBA(120, 120, 255, 1)",
+          "backgroundColor": "RGBA(0, 0, 0, 0.85)"
+        },
+        "dropSound": "Filter07",
+        "minimapIcon": {
+          "shape": "kite",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 210, 74, 1)",
+          "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(110, 110, 255, 1)",
+          "width": 39,
+          "height": 330
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +2 to all skills",
+        "conditions": {
+          "rarity": "rare",
+          "identified": true,
+          "stats": [
+            {
+              "id": 127,
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "borderColor": "RGBA(255, 255, 100, 1)",
+          "backgroundColor": "RGBA(0, 0, 0, 0.85)"
+        },
+        "dropSound": "Filter07",
+        "minimapIcon": {
+          "shape": "kite",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 210, 74, 1)",
+          "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 39,
+          "height": 330
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +2 to all skills",
+        "conditions": {
+          "rarity": "crafted",
+          "identified": true,
+          "stats": [
+            {
+              "id": 127,
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "borderColor": "RGBA(255, 168, 0, 1)",
+          "backgroundColor": "RGBA(0, 0, 0, 0.85)"
+        },
+        "dropSound": "Filter07",
+        "minimapIcon": {
+          "shape": "kite",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 210, 74, 1)",
+          "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 39,
+          "height": 330
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +2 to class skills",
+        "conditions": {
+          "rarity": "magic",
+          "identified": true,
+          "stats": [
+            {
+              "id": 83,
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "borderColor": "RGBA(120, 120, 255, 1)",
+          "backgroundColor": "RGBA(0, 0, 0, 0.85)"
+        },
+        "dropSound": "Filter07",
+        "minimapIcon": {
+          "shape": "kite",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 210, 74, 1)",
+          "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(110, 110, 255, 1)",
+          "width": 39,
+          "height": 330
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +2 to class skills",
+        "conditions": {
+          "rarity": "rare",
+          "identified": true,
+          "stats": [
+            {
+              "id": 83,
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "borderColor": "RGBA(255, 255, 100, 1)",
+          "backgroundColor": "RGBA(0, 0, 0, 0.85)"
+        },
+        "dropSound": "Filter07",
+        "minimapIcon": {
+          "shape": "kite",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 210, 74, 1)",
+          "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 39,
+          "height": 330
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +2 to class skills",
+        "conditions": {
+          "rarity": "crafted",
+          "identified": true,
+          "stats": [
+            {
+              "id": 83,
+              "gte": 2
+            }
+          ]
+        },
+        "tooltip": {
+          "borderColor": "RGBA(255, 168, 0, 1)",
+          "backgroundColor": "RGBA(0, 0, 0, 0.85)"
+        },
+        "dropSound": "Filter07",
+        "minimapIcon": {
+          "shape": "kite",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 210, 74, 1)",
+          "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 39,
+          "height": 330
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +3 to one skill tab",
+        "conditions": {
+          "rarity": "magic",
+          "identified": true,
+          "stats": [
+            {
+              "id": 188,
+              "gte": 3
+            }
+          ]
+        },
+        "tooltip": {
+          "borderColor": "RGBA(120, 120, 255, 1)",
+          "backgroundColor": "RGBA(0, 0, 0, 0.85)"
+        },
+        "dropSound": "Filter07",
+        "minimapIcon": {
+          "shape": "kite",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 210, 74, 1)",
+          "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(110, 110, 255, 1)",
+          "width": 39,
+          "height": 330
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +3 to one skill tab",
+        "conditions": {
+          "rarity": "rare",
+          "identified": true,
+          "stats": [
+            {
+              "id": 188,
+              "gte": 3
+            }
+          ]
+        },
+        "tooltip": {
+          "borderColor": "RGBA(255, 255, 100, 1)",
+          "backgroundColor": "RGBA(0, 0, 0, 0.85)"
+        },
+        "dropSound": "Filter07",
+        "minimapIcon": {
+          "shape": "kite",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 210, 74, 1)",
+          "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 39,
+          "height": 330
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Identified skill gear: +3 to one skill tab",
+        "conditions": {
+          "rarity": "crafted",
+          "identified": true,
+          "stats": [
+            {
+              "id": 188,
+              "gte": 3
+            }
+          ]
+        },
+        "tooltip": {
+          "borderColor": "RGBA(255, 168, 0, 1)",
+          "backgroundColor": "RGBA(0, 0, 0, 0.85)"
+        },
+        "dropSound": "Filter07",
+        "minimapIcon": {
+          "shape": "kite",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 210, 74, 1)",
+          "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 39,
+          "height": 330
+        }
+      }
+    },
+    {
+      "show": {
         "ruleName": "Charms, jewels & jewelry: Sunder charms",
         "conditions": {
           "code": "cs2"
@@ -500,6 +828,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -521,6 +854,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -541,6 +879,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -561,6 +904,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -585,6 +933,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -606,6 +959,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -668,6 +1026,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -691,6 +1054,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -783,6 +1151,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(110, 110, 255, 1)",
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -924,6 +1297,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 68, 68, 1)",
           "size": 24
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 63,
+          "height": 610
         }
       }
     },
@@ -992,6 +1370,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 200, 40, 1)",
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -1095,6 +1478,7 @@
             "7cs",
             "7ta",
             "7m7",
+            "7cr2",
             "7s7",
             "bac",
             "7ls",
@@ -1137,8 +1521,7 @@
             "xkp",
             "xrn",
             "xui",
-            "8cb",
-            "9kr"
+            "8cb"
           ],
           "rarity": "unique"
         }
@@ -1149,6 +1532,7 @@
         "ruleName": "Uniques & sets: Hide",
         "conditions": {
           "code": [
+            "9kr",
             "kri",
             "lbb",
             "vbt",
@@ -1211,8 +1595,7 @@
             "spt",
             "pik",
             "bar",
-            "vou",
-            "scy"
+            "vou"
           ],
           "rarity": "unique"
         }
@@ -1223,6 +1606,7 @@
         "ruleName": "Uniques & sets: Hide",
         "conditions": {
           "code": [
+            "scy",
             "pax",
             "hal",
             "wsc",
@@ -1285,8 +1669,7 @@
             "9cl",
             "9sc",
             "9qs",
-            "9ws",
-            "9sp"
+            "9ws"
           ],
           "rarity": "unique"
         }
@@ -1297,6 +1680,7 @@
         "ruleName": "Uniques & sets: Hide",
         "conditions": {
           "code": [
+            "9sp",
             "9ma",
             "9mt",
             "9wh",
@@ -1391,6 +1775,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(30, 255, 0, 1)",
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -1414,6 +1803,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(30, 255, 0, 1)",
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -1571,6 +1965,255 @@
     },
     {
       "show": {
+        "ruleName": "Skill rolls & bases: +3 caster, trap or buff skill",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "stats": [
+            {
+              "id": 107,
+              "skill": [
+                47,
+                58,
+                59,
+                64,
+                70,
+                74,
+                84,
+                92,
+                112,
+                117,
+                121,
+                122,
+                123,
+                149,
+                245,
+                248,
+                271,
+                276,
+                438
+              ],
+              "gte": 3
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(85, 85, 85, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 51,
+          "height": 455
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Skill rolls & bases: +3 Bow or Javelin skills",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "itemType": [
+            "abow",
+            "aspe",
+            "ajav"
+          ],
+          "stats": [
+            {
+              "id": 188,
+              "tab": [
+                0,
+                2
+              ],
+              "gte": 3
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(85, 85, 85, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 51,
+          "height": 455
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Skill rolls & bases: +2 caster, trap or buff skill",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "stats": [
+            {
+              "id": 107,
+              "skill": [
+                47,
+                58,
+                59,
+                64,
+                70,
+                74,
+                84,
+                92,
+                112,
+                117,
+                121,
+                122,
+                123,
+                149,
+                245,
+                248,
+                271,
+                276,
+                438
+              ],
+              "gte": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Skill rolls & bases: +2 Bow or Javelin skills",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "itemType": [
+            "abow",
+            "aspe",
+            "ajav"
+          ],
+          "stats": [
+            {
+              "id": 188,
+              "tab": [
+                0,
+                2
+              ],
+              "gte": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Skill rolls & bases: Paladin shields with 25+ all resistances",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "itemType": "ashd",
+          "stats": [
+            {
+              "stat": "allResist",
+              "gte": 25
+            }
+          ]
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(85, 85, 85, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 51,
+          "height": 455
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Skill rolls & bases: Ethereal elite polearms and spears for Infinity or Insight",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "itemType": [
+            "pole",
+            "spea"
+          ],
+          "tier": "elite",
+          "ethereal": true,
+          "sockets": {
+            "eq": 4
+          }
+        },
+        "tooltip": {
+          "textColor": "RGBA(255, 255, 255, 1)",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "backgroundColor": "RGBA(85, 85, 85, 0.95)"
+        },
+        "dropSound": "Filter05",
+        "minimapIcon": {
+          "shape": "diamond",
+          "borderColor": "RGBA(255, 255, 255, 1)",
+          "fillColor": "RGBA(255, 145, 0, 1)",
+          "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 51,
+          "height": 455
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Skill rolls & bases: Four-socket Flail for Heart of the Oak",
+        "conditions": {
+          "rarity": [
+            "normal",
+            "superior"
+          ],
+          "code": "fla",
+          "sockets": {
+            "eq": 4
+          }
+        }
+      }
+    },
+    {
+      "show": {
         "ruleName": "Runeword & crafting bases: High Value",
         "conditions": {
           "code": [
@@ -1603,6 +2246,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -1634,6 +2282,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -1671,6 +2324,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -1731,6 +2389,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 145, 0, 1)",
           "size": 18
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 51,
+          "height": 455
         }
       }
     },
@@ -1958,6 +2621,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(110, 110, 255, 1)",
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -1982,6 +2650,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 255, 1)",
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -2109,6 +2782,11 @@
           "borderColor": "RGBA(255, 255, 255, 1)",
           "fillColor": "RGBA(255, 210, 74, 1)",
           "size": 10
+        },
+        "lightBeam": {
+          "color": "RGBA(255, 255, 100, 1)",
+          "width": 39,
+          "height": 330
         }
       }
     },
@@ -2255,6 +2933,7 @@
       "itemLooks": {},
       "picks": [],
       "imported": null
-    }
+    },
+    "fingerprint": "30314-3177148745-2672830871"
   }
 }

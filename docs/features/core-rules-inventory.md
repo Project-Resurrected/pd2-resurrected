@@ -81,7 +81,7 @@ Counts are live rows / all rows. Names are a sample.
 | pSrvDmgFunc 18, 19 (not in [#2](https://github.com/synpoox/pd2-resurrected/issues/2)) | 18 rathmabonespear, 19 bladefragment1 | none |
 | auraeventfunc 32, 3; states remfunc 12 (not in [#2](https://github.com/synpoox/pd2-resurrected/issues/2)) | 32 Revive, 3 Chilling Armor (+ SelfAura); 12 state `skilldelay` | none |
 | cube op | 16: 989 enabled / 1,028; 18: 137 / 139; 28: 5 / 8; 30: 26 / 26; 31: 16 / 16 | disabled rows only |
-| descfunc | 0 corruptor, 1-4 and 6-9 (hundreds of stats), 20 six pierce/target-AC stats; 30 `item_shiny_appearance` | **descfunc 30**: `item_shiny_appearance` is on no item or monprop row |
+| descfunc | 0 corruptor, 1-4 and 6-9 (hundreds of stats), 20 six pierce/target-AC stats | none: `item_shiny_appearance`'s descfunc 30 is cleared (the alternate-skin rule prints its line) |
 | events.txt extra rows | `dospellcast` -> `item_skilloncast` (62 live rows, itemeventfunc 33), `doblock` -> `item_skillonblock` (5 live rows) | **`docrit`** (`item_skilloncrit`: 0 rows), **`dopierce`** (`item_skillonpierce`: 0 rows), **`corpsefinish`** (no stat or skill listens). `map_mon_skillondeath` is also on no row |
 | misc pSpell (missed by [#2](https://github.com/synpoox/pd2-resurrected/issues/2)) | 12: 48 map items; 13: TP Book Unlimited, ID Book Unlimited | none |
 | properties func 3, 8, 22, 24 | many; D2R's own properties with the same codes use the same functions | none |

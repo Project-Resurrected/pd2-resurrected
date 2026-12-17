@@ -9,6 +9,7 @@
 #include "horazon.h"
 #include "invader_art.h"
 #include "invaders.h"
+#include "level_fx.h"
 #include "map_events.h"
 #include "megademon_ai.h"
 #include "ormus_ring.h"
@@ -47,6 +48,9 @@ parts::PartReg r190(190, "invaders", parts::Counted<InstallInvaders, 1>);
 parts::PartReg r195(195, "invaderart", parts::Counted<InstallInvaderArt, 1>);
 parts::PartReg r260(260, "gheedstore", parts::Counted<InstallGheedStore, 1>);  // The map event's Gheed (#1842): PD2's unique stock in his store, and he stands still
 parts::PartReg r270(270, "megademonai", parts::Counted<InstallMegademonAi, 1>);  // Lieutenant of Sin's cooldown casts (#1871), map boss AIs (Urzael: #3080)
+// The map darkness' client side (level_fx.cpp, #3457): the local player's act and its eclipse
+sigscan::Entry* const MapDarknessUses[] = {&d2r::sig::ClientPlayer, &d2r::sig::LocalPlayerSlot, &d2r::sig::RecordOffsets};
+parts::PartReg r290(290, "mapdarkness", parts::Counted<InstallMapDarkness, 1>, MapDarknessUses);  // the Spire's darkness in HD (#3457)
 parts::PartReg r280(280, "ormusring", parts::Counted<InstallOrmusRing, 1>, OrmusRingUses);  // Ormus' Gidbinn ring is corrupted (#1950)
 parts::CountersReg c40(40, MapEventsCounters);
 parts::CountersReg c120(120, EventPortalsCounters);

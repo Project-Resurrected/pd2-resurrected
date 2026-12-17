@@ -1,5 +1,7 @@
 """No game install, CASC, save or dump files in git (ADR 0007): the only committed game data is the built files/data/."""
+import hashlib
 import re
+import tempfile
 import subprocess
 import unittest
 from pathlib import Path
@@ -15,8 +17,22 @@ TOP = {".claude", ".github", ".gitignore", ".gitattributes", "AGENTS.md", "CHANG
        "LICENSE", "NOTICE.md", "art"}
 
 
-def offenders(paths: list[str]) -> list[str]:
-    return [p for p in paths if p.startswith(DIRS) or Path(p).suffix.lower() in EXT or CASC.search(p)
+# Only these exact project plugin paths and reviewed builds may be tracked.
+FILTER = "plugin/loot-filter/loot-filter.dll"
+FILTER_SHA256 = "b0208fe69084a9c4754620413737b2f0e85d76b65d0c72af05575b7c5aba838b"
+RECAP = "plugin/death-recap/death-recap.dll"
+REVIEWED = {FILTER: FILTER_SHA256, RECAP: "6f6a5494933f679136dc542dc6627bba856644e87fb745d4c9fb67c752b72e93"}
+
+
+def reviewed_plugin(root: Path, path: str) -> bool:
+    dll = root / path
+    return (path in REVIEWED and not dll.is_symlink() and dll.is_file()
+            and hashlib.sha256(dll.read_bytes()).hexdigest() == REVIEWED[path])
+
+
+def offenders(paths: list[str], root: Path = ROOT) -> list[str]:
+    return [p for p in paths if p.startswith(DIRS) or CASC.search(p)
+            or (Path(p).suffix.lower() in EXT and not reviewed_plugin(root, p))
             or (p.split("/")[0] not in TOP and not re.fullmatch(r"release/notes/[^/]+\.md", p))
             or (p.startswith("files/") and not p.startswith("files/data/"))]
 
@@ -29,6 +45,28 @@ class NoGameFiles(unittest.TestCase):
         good = ["files/data/global/excel/skills.txt", "files/data/hd/x.sprite", "merge/art/items/a.png", "tools/x.py",
                 "release/notes/0.2.5-alpha.md"]
         self.assertEqual(offenders(bad + good), bad)
+
+    def test_only_reviewed_filter_at_its_exact_path(self):
+        self.assertEqual(offenders([FILTER]), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dll = root / FILTER
+            dll.parent.mkdir(parents=True)
+            self.assertEqual(offenders([FILTER], root), [FILTER])
+            data = (ROOT / FILTER).read_bytes()
+            dll.write_bytes(data + b"x")
+            other = "plugin/loot-filter/other.dll"
+            (root / other).write_bytes(data)
+            self.assertEqual(offenders([FILTER, other], root), [FILTER, other])
+
+    def test_recap_is_the_reviewed_build(self):
+        self.assertEqual(offenders([RECAP]), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dll = root / RECAP
+            dll.parent.mkdir(parents=True)
+            dll.write_bytes((ROOT / FILTER).read_bytes())
+            self.assertEqual(offenders([RECAP], root), [RECAP])
 
     def test_tracked_tree(self):
         try:

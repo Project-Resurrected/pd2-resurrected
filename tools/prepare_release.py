@@ -14,6 +14,7 @@ new fragments into the same section. --dry-run prints the plan and changes nothi
 "Release PR shape"); else it says why on stderr and exits 1.
 """
 from datetime import date
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -51,17 +52,64 @@ def with_heading(changelog: str, version: str, day: str) -> str:
     return changelog[:start] + f"### {version} ({day})\n\n" + changelog[start:]
 
 
-def pyre_lookups(manifest: dict) -> dict[str, str]:
-    """Release-only project_files. Pyre reads the filesystem even when D2R loads the MPQ."""
-    pyre = next(c for c in manifest["companions"] if c["name"] == "Pyre Loot Filter")
+FILTER_SOURCE = "plugin/loot-filter/loot-filter.dll"
+FILTER_TARGET = "d2rloader/plugins/loot-filter.dll"
+FILTER_PARTICLES = {
+    "data/hd/vfx/particles/pd2r_private/beam.particles":
+        "8d1652818037d38dc10aa023b48d882a4464ec3cc427391bf8ac9306a9db2f9e",
+    "data/hd/vfx/particles/pd2r_private/aura_fanatic_fade.particles":
+        "4bd7e4304fe40be7fa370125f7efa8db11faa013ee754e12008ca5c2d0182884",
+}
+
+
+RECAP_SOURCE = "plugin/death-recap/death-recap.dll"
+RECAP_TARGET = "d2rloader/plugins/zz-death-recap.dll"
+RECAP_LAYOUT = "data/global/ui/layouts/youdiedmodalhd.json"
+
+
+def verify_recap(root: Path, manifest: dict) -> None:
+    files = manifest["project_files"]
+    targets = [dst.casefold() for dst in files.values()]
+    targets.extend(dst.casefold() for c in manifest["companions"] for dst in c["files"].values())
+    if (files.get(RECAP_SOURCE) != RECAP_TARGET or targets.count(RECAP_TARGET) != 1
+            or "d2rloader/plugins/death-recap.dll" in targets):
+        raise ValueError("expected a single project Death Recap after gameplay plugins")
+    for name, key in ((RECAP_SOURCE, "death_recap_sha256"), ("files/" + RECAP_LAYOUT, "death_recap_layout_sha256")):
+        path = root / name
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != manifest.get(key):
+            raise ValueError(f"missing or mismatched Death Recap file: {name}")
+
+
+def verify_filter(root: Path, manifest: dict) -> None:
+    sources = [src for src, dst in manifest["project_files"].items() if dst.casefold() == FILTER_TARGET]
+    upstream = any(dst.casefold() == FILTER_TARGET for c in manifest["companions"] for dst in c["files"].values())
+    if upstream or sources != [FILTER_SOURCE]:
+        raise ValueError("expected exactly one project loot filter")
+    dll = root / FILTER_SOURCE
+    if not dll.is_file() or hashlib.sha256(dll.read_bytes()).hexdigest() != manifest.get("loot_filter_sha256"):
+        raise ValueError("missing or mismatched loot filter")
+    for rel, digest in FILTER_PARTICLES.items():
+        graph = root / "files" / rel
+        if not graph.is_file() or hashlib.sha256(graph.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"missing or mismatched loot filter particle graph: files/{rel}")
+
+
+def filter_lookups(manifest: dict) -> dict[str, str]:
+    """Release-only project_files. The filter reads the filesystem even when D2R loads the MPQ."""
+    targets = {path.casefold() for c in manifest["companions"] for path in c.get("files", {}).values()}
+    targets.update(path.casefold() for path in manifest.get("project_files", {}).values())
+    if targets & {"d2rloader/plugins/pyre-lootfilter.dll", "d2rloader/plugins/unhoarder.dll"}:
+        raise ValueError("legacy filter conflicts with loot-filter.dll")
     paths = {}
-    for table in pyre["filter_tables"]:
+    for table in manifest["loot_filter_tables"]:
         rel = f"data/global/excel/{table}.txt"
         paths[f"out/{rel}"] = rel
-    # All 16 sounds in the pinned companion are selectable by custom filters.
+    # All 16 project sounds are selectable by custom filters.
     for number in range(1, 17):
         rel = f"data/hd/global/sfx/item/Filter{number:02}.flac"
-        paths[f"generated/companions/PD2Resurrected.mpq/{rel}"] = rel
+        paths[f"out/{rel}"] = rel
+    for rel in FILTER_PARTICLES:
+        paths[f"out/{rel}"] = rel
     return paths
 
 
@@ -83,7 +131,9 @@ def prepare(root: Path, packs: bool = True) -> Path:
     if settings["stage"].get("companions"):
         # Stage the very same build inputs twice, before either distribution is hashed.
         manifest = json.loads((root / "companions/manifest.json").read_text("utf-8"))
-        manifest["project_files"].update(pyre_lookups(manifest))
+        verify_filter(root, manifest)
+        verify_recap(root, manifest)
+        manifest["project_files"].update(filter_lookups(manifest))
         (output / "release-companions.json").write_text(json.dumps(manifest, indent=2), "utf-8")
     (output / "release-changelog.md").write_text(changelog, "utf-8", newline="\n")
     old = f'changelog = "{repos["changelog"]}"'

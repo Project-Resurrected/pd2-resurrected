@@ -45,13 +45,19 @@ constexpr int32_t UnitMissile = 3;
 
 using DealFn = uint64_t (*)(Game*, Unit*, Unit*, void*) noexcept;
 DealFn g_missileDamage = nullptr, g_areaApply = nullptr;
-thread_local Unit* t_missile = nullptr;  // the missile of the innermost hooked deal on this thread, or null
+struct DamageSource {
+	Game* game;
+	const void* block;
+	Unit* missile;
+};
+thread_local DamageSource t_source {};
 
 auto Keep(DealFn original, Game* game, Unit* unit, Unit* defender, void* block) noexcept -> uint64_t {
-	Unit* const outer = t_missile;
-	t_missile = unit != nullptr && d2r::At<int32_t>(unit, d2r::rva::UnitType) == UnitMissile ? unit : nullptr;
+	const auto outer = t_source;
+	t_source = {game, block,
+	            unit != nullptr && d2r::At<int32_t>(unit, d2r::rva::UnitType) == UnitMissile ? unit : nullptr};
 	const uint64_t result = original(game, unit, defender, block);
-	t_missile = outer;
+	t_source = outer;
 	return result;
 }
 
@@ -66,7 +72,11 @@ auto AreaApply(Game* game, Unit* unit, Unit* defender, void* block) noexcept -> 
 }  // namespace
 
 auto SacrificeKillMissile() noexcept -> Unit* {
-	return t_missile;
+	return t_source.missile;
+}
+
+auto CurrentDamageMissile(Game* game, const void* block) noexcept -> Unit* {
+	return block != nullptr && t_source.game == game && t_source.block == block ? t_source.missile : nullptr;
 }
 
 auto InstallSacrificeMissile(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> bool {

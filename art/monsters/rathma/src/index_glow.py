@@ -17,5 +17,6 @@ for s in range(2):
     b = [mm["bounds"] for l in lods for mm in l["meshes"]]
     own["data/hd/character/enemy/rathmabone/glow_s%d.model" % s] = {"bounds": (tuple(np.min([x[0] for x in b], 0)), tuple(np.max([x[1] for x in b], 0))),
                                                               "model_type": 256, "lods": lods}
-table.write_bytes(model_lod_desc.add_own(table.read_bytes(), own))
+# Drop the replaced torso and glow streams after all three entries are current.
+table.write_bytes(model_lod_desc.compact(model_lod_desc.add_own(table.read_bytes(), own)))
 print("index:", ", ".join(own), "in", table)

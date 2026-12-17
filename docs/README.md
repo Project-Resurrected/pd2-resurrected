@@ -14,6 +14,7 @@ Lane IDs (W36, IR3, MS4, UB2, ...) in file names are the research ticket codes; 
 - [console-commands.md](console-commands.md) — console commands the plugins add
 - [testing/TESTING.md](testing/TESTING.md) — regression checks
 - [player-persistence.md](player-persistence.md) — the player SQLite database core-rules keeps
+- [alpha-session-hint.md](alpha-session-hint.md) — the opt-in Alpha League session file the launcher reads
 - [release-notes/](release-notes/) — archival player release notes, 0.2.1 to 0.2.6; later notes are in [release/notes/](../release/notes/)
 
 ## Player guides
@@ -75,6 +76,7 @@ Generic D2RLoader, D2R engine and agent-workflow knowledge lives in the d2rAI-to
 - [process/upstream-reference-fixtures.md](process/upstream-reference-fixtures.md) — offline parity, stock validation and fixture refresh
 - [process/release-rehearsal.md](process/release-rehearsal.md) — Release rehearsal: install, upgrade, roll back (#966)
 - [process/maintainer-release.md](process/maintainer-release.md) — Maintainer build, import and release
+- [process/alpha-staging.md](process/alpha-staging.md) — Alpha League local staging from the same release (#3473)
 - [process/art-generation.md](process/art-generation.md) — Map remaster: Codex generation runbook (#2922)
 - [process/contributor-qualification.md](process/contributor-qualification.md) — Contributor qualification runbook
 - [process/next-main-cutover.md](process/next-main-cutover.md) — next/main cutover plan (done: #2449, #2450)

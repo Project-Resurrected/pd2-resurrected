@@ -1,4 +1,4 @@
-// Exercise a Pyre reopen through the same message and frame callbacks as the game (#3115).
+// Exercise a the filter reopen through the same message and frame callbacks as the game (#3115).
 #define MODKIT_PLUGIN_NAME "aa-settings-host"
 #define MODKIT_PLUGIN_VERSION "0.0.0"
 #include "../settings-host/plugin.cpp"
@@ -22,7 +22,7 @@ int main() {
 	g_widgets = &widgets;
 	g_panels = &panels;
 	g_native = g_yield = true;
-	g_pyreRows = 1;
+	g_filterRows = 1;
 	LootConfig.address = reinterpret_cast<uint64_t>(+[]() noexcept -> uint8_t* { return nullptr; });
 	alignas(int32_t) static std::array<uint8_t, DropdownSelected + sizeof(int32_t)> widget {};
 	FetchPanel.address = reinterpret_cast<uint64_t>(+[](const char*) noexcept -> void* { return widget.data(); });

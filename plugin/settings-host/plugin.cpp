@@ -11,12 +11,12 @@
 // dropdowns off. Sliders need runtime text: refused (Unavailable), toml-only. Status rows are accepted, never shown.
 // A click applies at once (the Options panel's own Apply button does not cover plugin rows).
 //
-// Pyre's rows sit in this plugin's own panel (aa-settings-host/lootfilterhd.json, #2240, #2243). While Pyre has rows,
+// the filter's rows sit in this plugin's own panel (aa-settings-host/lootfilterhd.json, #2240, #2243). While the filter has rows,
 // Esc > Loot Filter opens that panel instead of D2R's screen, for every character mode: the mod's Classic/Expansion
-// pause layout carries RotW's button, which this plugin hides while Pyre's panel cannot open (#3100). D2R shows a panel's widgets on open, "visible": false
+// pause layout carries RotW's button, which this plugin hides while the filter's panel cannot open (#3100). D2R shows a panel's widgets on open, "visible": false
 // too, so rows kept inside D2R's own panel would show when no host runs. This plugin also clears D2R's active filter
 // name, which D2R sets from lootfilter.json when a character joins: the native filter goes by that name only, and
-// Pyre stops while it is set. lootfilter.json is not touched, so without Pyre D2R's own pick comes back.
+// the filter stops while it is set. lootfilter.json is not touched, so without the filter D2R's own pick comes back.
 #include <D2RLPlugin/api.h>
 
 #include "crash_guard.h"
@@ -43,7 +43,7 @@
 #define MODKIT_PLUGIN_NAME "aa-settings-host"
 #endif
 #ifndef MODKIT_PLUGIN_VERSION
-#define MODKIT_PLUGIN_VERSION "0.8.1"
+#define MODKIT_PLUGIN_VERSION "0.9.0"
 #endif
 
 namespace {
@@ -155,7 +155,7 @@ sigscan::Entry* const YieldSigs[] = {&LootConfig, &LootClear};
 // rows alone drop, see InstallHost), so only the gate's RecordOffsets is listed, not the six native entries.
 sigscan::Entry* const HostUses[] = {&d2r::sig::RecordOffsets};
 constexpr size_t ActiveNameSize = 0x28;
-bool g_yield = false;  // both found: Pyre's rows replace D2R's filter screen
+bool g_yield = false;  // both found: the filter's rows replace D2R's filter screen
 
 struct Row {
 	std::string name;  // settings_rows::RowName
@@ -175,18 +175,18 @@ struct Row {
 const D2RL::PluginContext* g_context = nullptr;
 const D2RL::WidgetService* g_widgets = nullptr;
 const D2RL::PanelService* g_panels = nullptr;
-D2RL::Panels::RegistrationHandle g_lootPanel {};  // Pyre's screen; registered only with g_yield
+D2RL::Panels::RegistrationHandle g_lootPanel {};  // the filter's screen; registered only with g_yield
 std::atomic<const D2RL::PluginCommunicationService*> g_comms {nullptr};  // until "ready" is published
 std::mutex g_lock;
 std::deque<Row> g_rows;  // handle = index + 1; a deque keeps the rows in place as more are added
 std::atomic<uint32_t> g_frames {0}, g_clicks {0};
 std::atomic<bool> g_dirty[std::size(Panels)] {true, true};
-std::atomic<int> g_pyreRows {0};    // Pyre's live rows: while any, Pyre owns Esc > Loot Filter
-std::atomic<bool> g_lootOpened {false};  // sync Pyre's rows on the next frame after opening its panel
+std::atomic<int> g_filterRows {0};    // the filter's live rows: while any, the filter owns Esc > Loot Filter
+std::atomic<bool> g_lootOpened {false};  // sync the filter's rows on the next frame after opening its panel
 bool g_panelSeen[std::size(Panels)] {};  // UI thread only
 
-auto PyreOwns() noexcept -> bool {
-	return g_yield && g_pyreRows > 0;
+auto FilterOwns() noexcept -> bool {
+	return g_yield && g_filterRows > 0;
 }
 
 void Dirty() noexcept {
@@ -195,7 +195,7 @@ void Dirty() noexcept {
 	}
 }
 
-auto IsPyre(const Row& row) -> bool {
+auto IsFilterRow(const Row& row) -> bool {
 	return settings_rows::PanelOf(row.name) == settings_rows::LootFilterPanel;
 }
 
@@ -210,7 +210,7 @@ auto Add(Row&& row, abi::RowHandle* handle) -> abi::Result {
 			return abi::Result::Conflict;
 		}
 	}
-	g_pyreRows += IsPyre(row) ? 1 : 0;
+	g_filterRows += IsFilterRow(row) ? 1 : 0;
 	g_rows.push_back(std::move(row));
 	*handle = g_rows.size();
 	Dirty();
@@ -275,7 +275,7 @@ void __cdecl RemoveRow(abi::RowHandle handle) noexcept {
 	const std::lock_guard guard(g_lock);
 	if (Row* row = Find(handle)) {
 		row->removed = true;
-		g_pyreRows -= IsPyre(*row) ? 1 : 0;
+		g_filterRows -= IsFilterRow(*row) ? 1 : 0;
 		Dirty();
 	}
 }
@@ -330,7 +330,7 @@ auto __cdecl Refuse(const void*, abi::RowHandle*) noexcept -> abi::Result {
 auto __cdecl SetSlider(abi::RowHandle, int32_t) noexcept -> abi::Result {
 	return abi::Result::InvalidArgument;
 }
-// A status row is accepted but never shown: a refusal makes Pyre log a warning at startup (#2244).
+// A status row is accepted but never shown: a refusal makes the filter log a warning at startup (#2244).
 // Find() never matches this handle, so RemoveRow ignores it.
 inline constexpr abi::RowHandle HiddenStatus = UINT64_MAX;
 auto __cdecl AddStatus(const void* spec, abi::RowHandle* handle) noexcept -> abi::Result {
@@ -449,7 +449,7 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 		plog::Info("published \"ready\" for the companions that loaded first (result %u)", static_cast<unsigned>(result));
 	}
 	// Every frame, so the native filter set on a character's join never gets to run.
-	if (PyreOwns()) {
+	if (FilterOwns()) {
 		auto* config = reinterpret_cast<uint8_t* (*)() noexcept>(LootConfig.address)();
 		if (config != nullptr && *reinterpret_cast<size_t*>(config + ActiveNameSize) != 0) {
 			reinterpret_cast<void (*)(void*) noexcept>(LootClear.address)(config);
@@ -459,7 +459,7 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 	if (D2RL::Widgets::WidgetHandle pause {};
 	    g_widgets->findPanel(g_context, settings_rows::PausePanel, &pause) == D2RL::Widgets::Result::Success) {
 		for (const char* name : settings_rows::PauseLootFilterWidgets) {
-			Show(pause, name, PyreOwns());
+			Show(pause, name, FilterOwns());
 		}
 	}
 	const bool lootOpened = g_lootOpened.exchange(false);
@@ -563,7 +563,7 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 		return D2RL::SharedEvents::UiMessageAction::Continue;
 	}
 	if (std::strcmp(event->target, "PausePanelMessage") == 0 && std::strcmp(event->command, "OpenLootFilter") == 0) {
-		if (!PyreOwns() || g_panels->openPanel(g_context, g_lootPanel) != D2RL::Panels::Result::Success) {
+		if (!FilterOwns() || g_panels->openPanel(g_context, g_lootPanel) != D2RL::Panels::Result::Success) {
 			return D2RL::SharedEvents::UiMessageAction::Continue;  // D2R's own screen
 		}
 		g_lootOpened = true;
@@ -637,7 +637,7 @@ void InstallHost(const D2RL::PluginContext* context, char* report, size_t size) 
 	for (const sigscan::Entry* e : YieldSigs) {
 		if (e->state != sigscan::State::Ok) {
 			g_yield = false;
-			plog::Info("signature %s %s: D2R's own loot filter screen stays, Pyre's rows are off", e->name,
+			plog::Info("signature %s %s: D2R's own loot filter screen stays, the filter's rows are off", e->name,
 			           sigscan::StateText(e->state));
 		}
 	}
@@ -647,7 +647,7 @@ void InstallHost(const D2RL::PluginContext* context, char* report, size_t size) 
 	if (g_yield && !(Query(g_panels, D2RL::HasPanelServiceField, D2RL::PanelServiceRequiredSize) &&
 	                 g_panels->registerPanel(context, &lootPanel, &g_lootPanel) == D2RL::Panels::Result::Success)) {
 		g_yield = false;
-		plog::Info("no loot filter panel: D2R's own loot filter screen stays, Pyre's rows are off");
+		plog::Info("no loot filter panel: D2R's own loot filter screen stays, the filter's rows are off");
 	}
 	const D2RL::SharedEvents::UiMessageListener listener {.structSize = D2RL::SharedEvents::UiMessageListenerSize,
 	                                                      .callback = OnUiMessage};
@@ -674,7 +674,7 @@ void InstallHost(const D2RL::PluginContext* context, char* report, size_t size) 
 		return;
 	}
 	g_comms = comms;  // the first frame publishes "ready"
-	std::snprintf(report, size, "the settings service is up: companion rows show in Options > Gameplay, Pyre's in Esc > Loot Filter");
+	std::snprintf(report, size, "the settings service is up: companion rows show in Options > Gameplay, the filter's in Esc > Loot Filter");
 }
 
 parts::Part g_parts[] = {
@@ -688,7 +688,7 @@ constexpr D2RL::PluginInfo Info {
 	.name = "PD2 Resurrected Settings Host",
 	.version = MODKIT_PLUGIN_VERSION,
 	.author = "Synpoo",
-	.description = "Shows the companions' settings rows in Options > Gameplay, and Pyre Loot Filter's in Esc > Loot Filter.",
+	.description = "Shows the companions' settings rows in Options > Gameplay, and filter settings in Esc > Loot Filter.",
 	.flags = D2RL::PluginFlags::Client,
 };
 

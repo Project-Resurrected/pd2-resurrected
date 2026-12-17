@@ -56,6 +56,8 @@ if (Get-Process D2R, D2RLoader -ErrorAction SilentlyContinue | Where-Object { $_
 # runs core-rules before Cast Triggers (d2rl-ruffneckk-cast-triggers.dll) with no load_order.
 $repoMod = (Get-Content (Join-Path $PSScriptRoot "..\mod.json") -Raw | ConvertFrom-Json).name
 $plugins = Join-Path $Game "mods\$repoMod\d2rloader\plugins"
+. (Join-Path $PSScriptRoot "loot_filter_upgrade.ps1")
+Assert-LootFilterFolders $Game (Join-Path $Game "mods\$repoMod")
 $hudMpq = Join-Path $plugins "d2rl-buffhud.mpq"
 $installHud = ($Data -and (Test-Path (Join-Path $Data "companions\manifest.json"))) -or
     ((Test-Path $hudMpq -PathType Leaf) -and
@@ -75,8 +77,60 @@ $dlls = foreach ($name in @("core-rules", "core-events", "core-ui", "aa-settings
 $keepOthers = $KeepExtras -or -not $slot
 $gamePlugins = Join-Path $Game "d2rloader\plugins"
 $harness = @("test-harness.dll", "d2r-testharness-console.txt")  # the toolkit's test harness stays game-wide
-$companionDlls = @((Get-Content (Join-Path $PSScriptRoot "..\companions\manifest.json") -Raw | ConvertFrom-Json).companions |
-    ForEach-Object { $_.files.PSObject.Properties.Value } | Where-Object { $_ -like "d2rloader/plugins/*.dll" } | ForEach-Object { Split-Path $_ -Leaf })
+function Get-CompanionTargets($manifest) {
+    $manifest.companions | ForEach-Object { $_.files.PSObject.Properties.Value }
+    $manifest.project_files.PSObject.Properties.Value
+}
+$repoManifest = Get-Content (Join-Path $PSScriptRoot "..\companions\manifest.json") -Raw | ConvertFrom-Json
+$companionDlls = @(Get-CompanionTargets $repoManifest | Where-Object { $_ -like "d2rloader/plugins/*.dll" } | ForEach-Object { Split-Path $_ -Leaf })
+# Both names export the same plugin ID. Never relocate a standalone installation
+# shared by other mods, even on a slot that would normally move game-wide extras.
+foreach ($name in @("death-recap.dll", "zz-death-recap.dll")) {
+    $copy = Join-Path $gamePlugins $name
+    if (Test-Path -LiteralPath $copy) {
+        throw "Death Recap conflict: move $copy outside the game-wide plugins folder before installing. Keep your config and bindings."
+    }
+}
+$upstreamRecap = Join-Path $plugins "death-recap.dll"
+$installRecap = $false
+$filterTarget = $null
+# Refuse before overlay, including -KeepExtras. Never move a player's standalone filter or settings.
+if ($Data -and (Test-Path (Join-Path $Data "companions\manifest.json"))) {
+    $manifest = Get-Content (Join-Path $Data "companions\manifest.json") -Raw | ConvertFrom-Json
+    $targets = @(Get-CompanionTargets $manifest)
+    $filterTarget = "d2rloader/plugins/loot-filter.dll"
+    $filterSource = "plugin/loot-filter/loot-filter.dll"
+    $filterPath = Join-Path $Data $filterSource
+    if ($manifest.project_files.$filterSource -ne $filterTarget -or
+        @($targets | Where-Object { $_ -eq $filterTarget }).Count -ne 1 -or
+        !(Test-Path -LiteralPath $filterPath -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $filterPath).Hash -ne $manifest.loot_filter_sha256) {
+        throw "Expected one verified project loot filter. Check the manifest and DLL."
+    }
+    $recapTarget = "d2rloader/plugins/zz-death-recap.dll"
+    $recapSource = "plugin/death-recap/death-recap.dll"
+    $recapPath = Join-Path $Data $recapSource
+    $recapLayout = Join-Path $Data "files/data/global/ui/layouts/youdiedmodalhd.json"
+    if ($manifest.project_files.$recapSource -ne $recapTarget -or
+        @($targets | Where-Object { $_ -eq $recapTarget }).Count -ne 1 -or
+        !(Test-Path -LiteralPath $recapPath -PathType Leaf) -or
+        !(Test-Path -LiteralPath $recapLayout -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $recapPath).Hash -ne $manifest.death_recap_sha256 -or
+        (Get-FileHash -LiteralPath $recapLayout).Hash -ne $manifest.death_recap_layout_sha256) {
+        throw "Expected one verified Death Recap DLL and matching HD layout. Check the project files."
+    }
+    $installRecap = $true
+    if ($targets -contains "d2rloader/plugins/death-recap.dll") {
+        throw "Death Recap conflict: keep only zz-death-recap.dll in the companion manifest."
+    }
+    if ($targets -contains "d2rloader/plugins/pyre-lootfilter.dll" -or $targets -contains "d2rloader/plugins/unhoarder.dll") {
+        throw "Legacy filter conflicts with loot-filter.dll."
+    }
+}
+# Only a full install without -KeepExtras backs up the old mod DLL.
+if ((Test-Path -LiteralPath $upstreamRecap) -and ($KeepExtras -or -not $installRecap)) {
+    throw "Death Recap conflict: move $upstreamRecap outside the mod plugins folder or run the full -Data install without -KeepExtras. Keep death-recap.toml."
+}
 $isOurs = { param($n) $n -like "core-*.dll" -or $n -in @("aa-settings-host.dll", "pd2r-buffhud.dll", "pd2r-buffhud.mpq", "d2rl-buffhud.dll", "d2rl-buffhud.mpq") -or $companionDlls -contains $n -or $n -eq "cartographer.dll" -or $n -like "d2rl-charm-inv.*" }
 $moved = @(Get-ChildItem $gamePlugins -Force -ErrorAction SilentlyContinue | Where-Object {
     $harness -notcontains $_.Name -and ((& $isOurs $_.Name) -or -not $keepOthers) })
@@ -86,7 +140,7 @@ $moved += @(Get-ChildItem $plugins -Force -ErrorAction SilentlyContinue | Where-
 if ($DryRun) {
     foreach ($dll in $dlls) { Write-Output "would install $(Split-Path $dll -Leaf) -> $plugins$(if (-not (Test-Path $dll)) { ' (missing: run plugin\build.ps1 first)' })" }
     foreach ($f in $moved) { Write-Output "would move $($f.FullName) -> $backup" }
-    if ($Data) { Write-Output "would build $Data and install it $(if ($slot) { "with testing\slot_install.py --slot $slot (the slot's own savepath)" } else { 'with modkit install (savepath kept)' })" }
+    if ($Data) { Write-Output "would build $Data and install it $(if ($slot) { "with testing\slot_install.py --slot $slot --rollback (the slot's own savepath; the old mod folder renamed aside and recorded)" } else { 'with modkit install (savepath kept)' })" }
     Write-Output "dry run: nothing written"
     return
 }
@@ -157,15 +211,18 @@ if ($Data) {
         }
         if ($slot) {
             if (-not $env:MODKIT_RUN) { throw "$Game is test slot ${slot}: set MODKIT_RUN to the owner of its lock (testing\game_slots.py lock $slot <owner>)" }
-            py -3 testing\slot_install.py --slot $slot $Data
+            # --rollback renames the old mod folder aside once per run; the toolkit's slot_finish.py deletes it at verified closeout (#3476)
+            py -3 testing\slot_install.py --slot $slot --rollback $Data
             if ($LASTEXITCODE -ne 0) { throw "slot_install failed ($LASTEXITCODE)" }
             $saved = @{}  # slot_install wrote the slot's savepath
             # modkit install is skipped for a slot, so lay the companions into the slot's mod folder ourselves
             if ($companions) {
                 Push-Location $Data
                 try {
-                    py -3 -c "import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; from release.companions import overlay; overlay(Path('.'), Path(sys.argv[2]), prune=True)" $Toolkit $root
-                    if ($LASTEXITCODE -ne 0) { throw "companions overlay failed ($LASTEXITCODE)" }
+                    Invoke-LootFilterOverlay $root $backup $manifest.loot_filter_sha256 {
+                        py -3 -c "import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; from release.companions import overlay; overlay(Path('.'), Path(sys.argv[2]), prune=True)" $Toolkit $root
+                        if ($LASTEXITCODE -ne 0) { throw "companions overlay failed ($LASTEXITCODE)" }
+                    }
                     $companionsInstalled = $true
                 } finally { Pop-Location }
             }
@@ -174,8 +231,10 @@ if ($Data) {
             # so it is the one base install (#2617).
             Push-Location $Data
             try {
-                py -3 (Join-Path $Toolkit "release\companions.py") install --game $Game
-                if ($LASTEXITCODE -ne 0) { throw "companions install failed ($LASTEXITCODE)" }
+                Invoke-LootFilterOverlay $root $backup $manifest.loot_filter_sha256 {
+                    py -3 (Join-Path $Toolkit "release\companions.py") install --game $Game
+                    if ($LASTEXITCODE -ne 0) { throw "companions install failed ($LASTEXITCODE)" }
+                }
                 $companionsInstalled = $true
             } finally { Pop-Location }
         } else {
@@ -238,6 +297,8 @@ if ($companionsInstalled -and -not $KeepExtras) {
     $rels += @($retiredConfigs.Keys | Where-Object { $listed -notcontains $_ } | ForEach-Object { "d2rloader/config/$($retiredConfigs[$_])" })
     # Never moved (-ne ignores case): the retained Bind And Summon still reads the original BindAndSummon.dll's settings.
     $rels = @($rels | Where-Object { $_ -ne "d2rloader/config/bindandsummon.toml" })
+    # Both DLL names use death-recap.toml. The new companion still reads the player's settings.
+    if ($installRecap) { $rels = @($rels | Where-Object { $_ -ne "d2rloader/config/death-recap.toml" }) }
     if ($rels) {
         py -3 -c "import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; from release.companions import move_retired; [print('moved unlisted companion ' + m) for m in move_retired(Path(sys.argv[2]), sys.argv[4:], set(), Path(sys.argv[3]))]" $Toolkit (Split-Path (Split-Path $plugins -Parent) -Parent) $backup @rels
         if ($LASTEXITCODE -ne 0) { throw "moving unlisted companions failed ($LASTEXITCODE)" }

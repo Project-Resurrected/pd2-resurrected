@@ -14,6 +14,10 @@ def paint(p):
  x0,y0,x1,y1=im.getbbox()
  assert x0>2 and y0>2 and x1<im.width-2 and y1<im.height-2,p
  if fade:
+  # A raised flame anchor can extend beyond the opaque silhouette.
+  px,py,_=zip(*pins.values())
+  x0,y0=min(x0,int(min(px))),min(y0,int(min(py)))
+  x1,y1=max(x1,math.ceil(max(px))),max(y1,math.ceil(max(py)))
   box=(max(0,x0-50),max(0,y0-88),min(im.width,x1+50),min(im.height,y1+32))
   a=np.array(im.crop(box),dtype='f')/255
   rgb=a[:,:,:3];alpha=a[:,:,3]
@@ -22,7 +26,7 @@ def paint(p):
    eye=n.startswith('eye');hand=n.startswith('hand')
    if eye and (d not in (0,3,4) or (d==0 and n=='eye-1') or (d==3 and n=='eye1')): continue
    x-=box[0];y-=box[1]
-   sl=np.s_[max(0,int(y)-82):int(y)+29,max(0,int(x)-45):int(x)+46]
+   sl=np.s_[max(0,int(y)-82):min(int(y)+29,alpha.shape[0]),max(0,int(x)-45):min(int(x)+46,alpha.shape[1])]
    v,u=np.mgrid[sl];u=(u-x).astype('f');v=(y-v).astype('f')
    if eye:
     q=(np.exp(-((u/2.3)**2+((v-1)/1.65)**2))*fade*.92)[:,:,None]

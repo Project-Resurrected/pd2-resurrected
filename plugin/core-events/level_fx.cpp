@@ -4,8 +4,15 @@
 #include "level_fx.h"
 
 #include "log.h"
+#include "map_events.h"
+#include "sig.h"
 
+#include <D2RLPlugin/lifecycle_events.h>
+#include <D2RLPlugin/threads.h>
+
+#include <cstdio>
 #include <cstring>
+#include <iterator>
 
 using d2r::At;
 using d2r::Game;
@@ -92,4 +99,109 @@ auto SetLevelDarkness(Game* game, int32_t level, bool on) noexcept -> bool {
 		SetDarkness(game, inLevel, on);
 	}
 	return inLevel != nullptr;
+}
+
+// --- The eclipse's HD look on a map (#3457) ------------------------------------------------------------------------
+// The packet above sets the client act's eclipse, but D2R's HD renderer shows it only as its "TaintedSun" visual event
+// (data/hd/env/weather/vis_event_map.json, act2_tainted_sun.json). The client's light update (1.4.0 0x3529e0, under
+// ActLightSet) posts that event only in levels 40-46, so a map's eclipse changed nothing in HD and the 2.5D maps' biomes
+// keep one look for every light period. This posts the same event for the local player while it stands in a map level
+// whose act is dark, and takes it off on the eclipse's end, a level change out of the maps and the game's end. It reads
+// only the client's own state, so a TCP/IP guest darkens from the host's packet too. No PluginSDK service reaches the
+// renderer's visual events, so this is two engine calls, found by the native post site.
+
+namespace {
+
+namespace life = D2RL::Lifecycle;
+
+// 1.4.0 0x352a6c: call the visual event bus (0x362360), then post {on, instant} to its TaintedSun signal at +0x468 (0x16e6a0)
+constexpr char VisPostSite[] = "e8 ?? ?? ?? ?? 48 8d 54 24 60 40 88 74 24 60 40 88 6c 24 61 48 8d 88 68 04 00 00 e8 ?? ?? ?? ??";
+sigscan::Entry VisBus {"VisEventBus", "levelfx", sigscan::Kind::Rip, 1, 5, VisPostSite};
+sigscan::Entry VisTaintedSun {"VisTaintedSun", "levelfx", sigscan::Kind::Rip, 28, 32, VisPostSite};
+sigscan::Entry* const VisSigs[] = {&VisBus, &VisTaintedSun};
+constexpr uint64_t TaintedSunSignal = 0x468;
+
+const D2RL::ThreadService* g_threads = nullptr;
+// UI thread only
+int32_t g_level = 0;
+bool g_shown = false;
+bool g_polling = false;
+
+auto LocalEclipse() noexcept -> bool {
+	using namespace d2r::rva;
+	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(d2r::sig::ClientPlayer)(
+		d2r::Engine<uint32_t (*)() noexcept>(d2r::sig::LocalPlayerSlot)());
+	uint8_t* act = local != nullptr ? At<uint8_t*>(local, UnitAct) : nullptr;
+	uint8_t* env = act != nullptr ? At<uint8_t*>(act, ActEnv) : nullptr;
+	return env != nullptr && At<int32_t>(env, EnvEclipse) != 0;
+}
+
+// Posting is idempotent: the event's handler (0x7cada0) skips an on while it is active and an off while it is not
+auto Show(bool on, bool instant) noexcept -> void {
+	auto* bus = reinterpret_cast<uint8_t* (*)() noexcept>(VisBus.address)();
+	if (bus == nullptr || *bus == 0) {
+		return;  // no HD renderer (the native post checks the same byte, 0x298800)
+	}
+	const uint8_t event[2] = {static_cast<uint8_t>(on), static_cast<uint8_t>(instant)};
+	reinterpret_cast<void (*)(void*, const uint8_t*) noexcept>(VisTaintedSun.address)(bus + TaintedSunSignal, event);
+	if (on != g_shown) {
+		plog::Info("level fx: map darkness %s in level %d", on ? "shown" : "cleared", g_level);
+	}
+	g_shown = on;
+}
+
+// Once per UI frame while the local player is in a map level: follows the act's eclipse (packet 0x53)
+void Poll(const D2RL::PluginContext* context, void*) noexcept {
+	g_polling = false;
+	if (!IsMapLevel(g_level)) {
+		return;
+	}
+	if (const bool dark = LocalEclipse(); dark != g_shown) {
+		Show(dark, false);
+	}
+	g_polling = g_threads->runOnUiThread(context, Poll, nullptr) == D2RL::Threads::Result::Success;
+}
+
+void OnGameplay(const D2RL::PluginContext* context, const life::GameplayEvent* event, void*) noexcept {
+	g_level = event->kind == life::GameplayEventKind::LevelChanged ? event->currentValue : 0;
+	const bool map = IsMapLevel(g_level);
+	// A new level's look starts at once. Only an event this part showed is taken off: D2R's own (Act II) stays.
+	if (const bool dark = map && LocalEclipse(); dark || g_shown) {
+		Show(dark, true);
+	}
+	if (map && !g_polling) {
+		g_polling = g_threads->runOnUiThread(context, Poll, nullptr) == D2RL::Threads::Result::Success;
+	}
+}
+
+}  // namespace
+
+auto InstallMapDarkness(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int {
+	sigscan::Resolve(VisSigs, std::size(VisSigs), context->exeBase, nullptr, 0);
+	for (const sigscan::Entry* e : VisSigs) {
+		if (e->state != sigscan::State::Ok) {
+			std::snprintf(report, reportSize, "off: signature %s %s", e->name, sigscan::StateText(e->state));
+			return 0;
+		}
+	}
+	const D2RL::LifecycleService* lifecycle = nullptr;
+	if (context->QueryService(&g_threads) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasThreadServiceField(g_threads, D2RL::ThreadServiceRequiredSize) ||
+	    context->QueryService(&lifecycle) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize)) {
+		g_threads = nullptr;
+		std::snprintf(report, reportSize, "off: no thread or lifecycle service");
+		return 0;
+	}
+	for (const auto kind : {life::GameplayEventKind::LevelChanged, life::GameplayEventKind::GameLeft}) {
+		const life::GameplayEventListener listener {.structSize = life::GameplayEventListenerSize, .kind = kind,
+		                                            .callback = OnGameplay};
+		life::ListenerHandle handle {};
+		if (const auto r = lifecycle->registerGameplayEventListener(context, &listener, &handle); r != life::Result::Success) {
+			std::snprintf(report, reportSize, "off: registerGameplayEventListener refused (result %d)", static_cast<int>(r));
+			return 0;
+		}
+	}
+	std::snprintf(report, reportSize, "map darkness: HD TaintedSun look at bus +0x%llx", static_cast<unsigned long long>(TaintedSunSignal));
+	return 1;
 }

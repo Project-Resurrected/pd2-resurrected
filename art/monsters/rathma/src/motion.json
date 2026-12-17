@@ -1,0 +1,680 @@
+{
+  "forms": [
+    "rathmaBone",
+    "rathmaBoneClone"
+  ],
+  "unit": "rathmabone",
+  "token": "$1",
+  "master_sha256": "3c1e68c2cc95cf1cc3d0b1cc8b21fd485886f90c4b93763d12c28f1f8a7a7d63",
+  "archive_sha256": "173afe92610caf9880db59e05f5d15e858cd7c6e97ef267988867daf7cabfaa1",
+  "state_machine_sha256": "ffa921fed0ed3c846c8992f04b0a09e3944d0ea10b067212645096a009d14268",
+  "transitions": 289,
+  "bindings": [
+    {
+      "name": "Death",
+      "mode": 0,
+      "skill": -1,
+      "clips": [
+        "death"
+      ]
+    },
+    {
+      "name": "Neutral",
+      "mode": 1,
+      "skill": -1,
+      "clips": [
+        "neutral"
+      ]
+    },
+    {
+      "name": "Walk",
+      "mode": 2,
+      "skill": -1,
+      "clips": [
+        "walk"
+      ]
+    },
+    {
+      "name": "GetHit",
+      "mode": 3,
+      "skill": -1,
+      "clips": [
+        "gethit"
+      ]
+    },
+    {
+      "name": "Attack1",
+      "mode": 4,
+      "skill": -1,
+      "clips": [
+        "attack1"
+      ]
+    },
+    {
+      "name": "Attack2",
+      "mode": 5,
+      "skill": -1,
+      "clips": [
+        "attack1"
+      ]
+    },
+    {
+      "name": "Block",
+      "mode": 6,
+      "skill": -1,
+      "clips": [
+        "gethit"
+      ]
+    },
+    {
+      "name": "Cast",
+      "mode": 7,
+      "skill": -1,
+      "clips": [
+        "skill2"
+      ]
+    },
+    {
+      "name": "Skill1",
+      "mode": 8,
+      "skill": -1,
+      "clips": [
+        "skill1"
+      ]
+    },
+    {
+      "name": "Skill2",
+      "mode": 9,
+      "skill": -1,
+      "clips": [
+        "skill2"
+      ]
+    },
+    {
+      "name": "Skill3",
+      "mode": 10,
+      "skill": -1,
+      "clips": [
+        "skill3"
+      ]
+    },
+    {
+      "name": "Skill4",
+      "mode": 11,
+      "skill": -1,
+      "clips": [
+        "neutral"
+      ]
+    },
+    {
+      "name": "Dead",
+      "mode": 12,
+      "skill": -1,
+      "clips": [
+        "dead"
+      ]
+    },
+    {
+      "name": "Knockback",
+      "mode": 13,
+      "skill": -1,
+      "clips": [
+        "knockback"
+      ]
+    },
+    {
+      "name": "Run",
+      "mode": 15,
+      "skill": -1,
+      "clips": [
+        "walk"
+      ]
+    },
+    {
+      "name": "Skill_PrimeBolt",
+      "mode": 14,
+      "skill": 186,
+      "clips": [
+        "neutral",
+        "neutral"
+      ]
+    },
+    {
+      "name": "Skill_PrimePoisonNova",
+      "mode": 14,
+      "skill": 192,
+      "clips": [
+        "neutral"
+      ]
+    }
+  ],
+  "clips": {
+    "neutral": {
+      "mode": "NU",
+      "seconds": 0.6399999856948853,
+      "frames": 16,
+      "events": {},
+      "sources": {
+        "body": {
+          "donor": "mephisto",
+          "clip": "neutral",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8",
+          "cache_sha": "e07970c5e86b21ee65f6ecea81f7597d1d2ef1b424dbaaf5a7b3a62866a379bc"
+        },
+        "R": {
+          "donor": "mephisto",
+          "clip": "neutral",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "L": {
+          "donor": "mephisto",
+          "clip": "neutral",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "cues": []
+      },
+      "states": [
+        "Neutral",
+        "Skill4",
+        "Skill_PrimeBolt",
+        "Skill_PrimePoisonNova"
+      ],
+      "cof_sha256": "e40ebaa81416481b9f3289b7f355dfd53a1b21cee9d47afb4e10a6fbdd6dc48c",
+      "speed": 256,
+      "sample_frames": [
+        0,
+        53
+      ]
+    },
+    "walk": {
+      "mode": "WL",
+      "seconds": 0.6399999856948853,
+      "frames": 16,
+      "events": {},
+      "sources": {
+        "body": {
+          "donor": "mephisto",
+          "clip": "walk",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8",
+          "cache_sha": "e07970c5e86b21ee65f6ecea81f7597d1d2ef1b424dbaaf5a7b3a62866a379bc"
+        },
+        "R": {
+          "donor": "mephisto",
+          "clip": "walk",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "L": {
+          "donor": "mephisto",
+          "clip": "walk",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "cues": []
+      },
+      "states": [
+        "Walk",
+        "Run"
+      ],
+      "cof_sha256": "2b95147dca7f308df31502d0ebe0f9e431ca9a875759b4a37e3aac7b7bcee390",
+      "speed": 256,
+      "sample_frames": [
+        53,
+        106
+      ]
+    },
+    "attack1": {
+      "mode": "A1",
+      "seconds": 0.6399999856948853,
+      "frames": 16,
+      "events": {
+        "4": 1
+      },
+      "sources": {
+        "body": {
+          "donor": "mephisto",
+          "clip": "attack1",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8",
+          "cache_sha": "e07970c5e86b21ee65f6ecea81f7597d1d2ef1b424dbaaf5a7b3a62866a379bc"
+        },
+        "R": {
+          "donor": "vampire1",
+          "clip": "attack1",
+          "driver_side": "L",
+          "archive_sha": "978ecd5811376f578f66aacadbdf76123c8e026662113eddf3ecd5787ea79332"
+        },
+        "L": {
+          "donor": "vampire1",
+          "clip": "attack1",
+          "driver_side": "R",
+          "archive_sha": "978ecd5811376f578f66aacadbdf76123c8e026662113eddf3ecd5787ea79332"
+        },
+        "cues": [
+          {
+            "frame": 4,
+            "kind": 1,
+            "seconds": 0.16,
+            "chest": -15.886,
+            "chin": -4.172,
+            "wrists": [
+              [
+                -0.9135145545005798,
+                -5.669918537139893,
+                8.287952423095703
+              ],
+              [
+                1.5461336374282837,
+                -1.1785954236984253,
+                9.680174827575684
+              ]
+            ]
+          }
+        ]
+      },
+      "states": [
+        "Attack1",
+        "Attack2"
+      ],
+      "cof_sha256": "030dc9ada2cecae1d92da93431eb47a4d3dfbe348dde78f00025959bde4c36ee",
+      "speed": 256,
+      "sample_frames": [
+        106,
+        134
+      ]
+    },
+    "skill1": {
+      "mode": "S1",
+      "seconds": 0.6399999856948853,
+      "frames": 16,
+      "events": {
+        "6": 2
+      },
+      "sources": {
+        "body": {
+          "donor": "mephisto",
+          "clip": "attack2",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8",
+          "cache_sha": "e07970c5e86b21ee65f6ecea81f7597d1d2ef1b424dbaaf5a7b3a62866a379bc"
+        },
+        "R": {
+          "donor": "mephisto",
+          "clip": "attack2",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "L": {
+          "donor": "mephisto",
+          "clip": "attack2",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "cues": [
+          {
+            "frame": 6,
+            "kind": 2,
+            "seconds": 0.24,
+            "chest": -8.797,
+            "chin": -4.683,
+            "wrists": [
+              [
+                -1.344400405883789,
+                -4.2905097007751465,
+                9.667013168334961
+              ],
+              [
+                0.6158509850502014,
+                -3.793915033340454,
+                9.12770938873291
+              ]
+            ]
+          }
+        ]
+      },
+      "states": [
+        "Skill1"
+      ],
+      "cof_sha256": "2b28e4f42ac02d3238b12ae2391bd38d61eec54810a5349685434bf196be9c34",
+      "speed": 256,
+      "sample_frames": [
+        134,
+        167
+      ]
+    },
+    "skill2": {
+      "mode": "S2",
+      "seconds": 0.6399999856948853,
+      "frames": 16,
+      "events": {
+        "5": 2
+      },
+      "sources": {
+        "body": {
+          "donor": "mephisto",
+          "clip": "cast",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8",
+          "cache_sha": "e07970c5e86b21ee65f6ecea81f7597d1d2ef1b424dbaaf5a7b3a62866a379bc"
+        },
+        "R": {
+          "donor": "mephisto",
+          "clip": "cast",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "L": {
+          "donor": "mephisto",
+          "clip": "cast",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "cues": [
+          {
+            "frame": 5,
+            "kind": 2,
+            "seconds": 0.2,
+            "chest": 11.371,
+            "chin": 10.707,
+            "wrists": [
+              [
+                -2.3980765342712402,
+                -1.3006658554077148,
+                11.427586555480957
+              ],
+              [
+                2.4176011085510254,
+                1.9944707155227661,
+                10.765395164489746
+              ]
+            ]
+          }
+        ]
+      },
+      "states": [
+        "Cast",
+        "Skill2"
+      ],
+      "cof_sha256": "ab2323a00259e99340a2a34d8d355f59d6cc627606103fd2e4b6e99e4fc6529c",
+      "speed": 256,
+      "sample_frames": [
+        167,
+        192
+      ]
+    },
+    "skill3": {
+      "mode": "S3",
+      "seconds": 0.4000000059604645,
+      "frames": 10,
+      "events": {
+        "5": 2
+      },
+      "sources": {
+        "body": {
+          "donor": "mephisto",
+          "clip": "cast",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8",
+          "cache_sha": "e07970c5e86b21ee65f6ecea81f7597d1d2ef1b424dbaaf5a7b3a62866a379bc"
+        },
+        "R": {
+          "donor": "mephisto",
+          "clip": "cast",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "L": {
+          "donor": "mephisto",
+          "clip": "cast",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "cues": [
+          {
+            "frame": 5,
+            "kind": 2,
+            "seconds": 0.2,
+            "chest": -10.521,
+            "chin": -5.441,
+            "wrists": [
+              [
+                -1.4574326276779175,
+                -2.4074039459228516,
+                7.052831649780273
+              ],
+              [
+                2.2209832668304443,
+                -1.6758990287780762,
+                7.177624702453613
+              ]
+            ]
+          }
+        ]
+      },
+      "states": [
+        "Skill3"
+      ],
+      "cof_sha256": "627053f6f7c9cd9fa402a8ddaeda2677fc5fdae2305a1b76ec9bbab3beb4f138",
+      "speed": 256,
+      "sample_frames": [
+        192,
+        217
+      ]
+    },
+    "death": {
+      "mode": "DT",
+      "seconds": 1.3653333187103271,
+      "frames": 20,
+      "events": {},
+      "sources": {
+        "body": {
+          "donor": "vampire1",
+          "clip": "death",
+          "archive_sha": "978ecd5811376f578f66aacadbdf76123c8e026662113eddf3ecd5787ea79332",
+          "cache_sha": "9cf1d7b2d03e54f0529408ad686b27c69e2208d849a0027e11e177c63980201b"
+        },
+        "R": {
+          "donor": "vampire1",
+          "clip": "death",
+          "driver_side": "same",
+          "archive_sha": "978ecd5811376f578f66aacadbdf76123c8e026662113eddf3ecd5787ea79332"
+        },
+        "L": {
+          "donor": "vampire1",
+          "clip": "death",
+          "driver_side": "same",
+          "archive_sha": "978ecd5811376f578f66aacadbdf76123c8e026662113eddf3ecd5787ea79332"
+        },
+        "cues": []
+      },
+      "states": [
+        "Death"
+      ],
+      "cof_sha256": "70563eb0ad6b2b8038a51f5bc8117fe29f9947c91bbdac97a8a4aa20309c1cdf",
+      "speed": 150,
+      "sample_frames": [
+        301,
+        335
+      ]
+    },
+    "dead": {
+      "mode": "DD",
+      "seconds": 0.03999999910593033,
+      "frames": 1,
+      "events": {},
+      "sources": {
+        "body": {
+          "donor": "vampire1",
+          "clip": "dead",
+          "archive_sha": "978ecd5811376f578f66aacadbdf76123c8e026662113eddf3ecd5787ea79332",
+          "cache_sha": "9cf1d7b2d03e54f0529408ad686b27c69e2208d849a0027e11e177c63980201b"
+        },
+        "R": {
+          "donor": "vampire1",
+          "clip": "dead",
+          "driver_side": "same",
+          "archive_sha": "978ecd5811376f578f66aacadbdf76123c8e026662113eddf3ecd5787ea79332"
+        },
+        "L": {
+          "donor": "vampire1",
+          "clip": "dead",
+          "driver_side": "same",
+          "archive_sha": "978ecd5811376f578f66aacadbdf76123c8e026662113eddf3ecd5787ea79332"
+        },
+        "cues": []
+      },
+      "states": [
+        "Dead"
+      ],
+      "cof_sha256": "b9dd1ae6923080821a9b75c3f874bb5884bdcfc62e4b5dc8a9af502dc3c3004a",
+      "speed": 256,
+      "sample_frames": [
+        335,
+        360
+      ]
+    },
+    "attack2": {
+      "mode": "hd:attack2",
+      "seconds": 0.6399999856948853,
+      "frames": 16,
+      "events": {},
+      "sources": {
+        "body": {
+          "donor": "mephisto",
+          "clip": "attack2",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8",
+          "cache_sha": "e07970c5e86b21ee65f6ecea81f7597d1d2ef1b424dbaaf5a7b3a62866a379bc"
+        },
+        "R": {
+          "donor": "mephisto",
+          "clip": "attack2",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "L": {
+          "donor": "mephisto",
+          "clip": "attack2",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "cues": []
+      },
+      "states": [],
+      "sample_frames": [
+        217,
+        250
+      ]
+    },
+    "cast": {
+      "mode": "hd:cast",
+      "seconds": 0.6399999856948853,
+      "frames": 16,
+      "events": {},
+      "sources": {
+        "body": {
+          "donor": "mephisto",
+          "clip": "cast",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8",
+          "cache_sha": "e07970c5e86b21ee65f6ecea81f7597d1d2ef1b424dbaaf5a7b3a62866a379bc"
+        },
+        "R": {
+          "donor": "mephisto",
+          "clip": "cast",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "L": {
+          "donor": "mephisto",
+          "clip": "cast",
+          "driver_side": "same",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8"
+        },
+        "cues": []
+      },
+      "states": [],
+      "sample_frames": [
+        250,
+        275
+      ]
+    },
+    "gethit": {
+      "mode": "hd:gethit",
+      "seconds": 0.1599999964237213,
+      "frames": 4,
+      "events": {},
+      "sources": {
+        "body": {
+          "donor": "mephisto",
+          "clip": "gethit",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8",
+          "cache_sha": "e07970c5e86b21ee65f6ecea81f7597d1d2ef1b424dbaaf5a7b3a62866a379bc"
+        },
+        "R": {
+          "donor": "vampire1",
+          "clip": "gethit",
+          "driver_side": "L",
+          "archive_sha": "978ecd5811376f578f66aacadbdf76123c8e026662113eddf3ecd5787ea79332"
+        },
+        "L": {
+          "donor": "vampire1",
+          "clip": "gethit",
+          "driver_side": "R",
+          "archive_sha": "978ecd5811376f578f66aacadbdf76123c8e026662113eddf3ecd5787ea79332"
+        },
+        "cues": []
+      },
+      "states": [
+        "GetHit",
+        "Block"
+      ],
+      "sample_frames": [
+        275,
+        291
+      ]
+    },
+    "knockback": {
+      "mode": "hd:knockback",
+      "seconds": 0.1599999964237213,
+      "frames": 4,
+      "events": {},
+      "sources": {
+        "body": {
+          "donor": "mephisto",
+          "clip": "knockback",
+          "archive_sha": "0303755a178b63b7d4b266e13b843653209b68c5231fb4ee636d81fe08be2ba8",
+          "cache_sha": "e07970c5e86b21ee65f6ecea81f7597d1d2ef1b424dbaaf5a7b3a62866a379bc"
+        },
+        "R": {
+          "donor": "vampire1",
+          "clip": "knockback",
+          "driver_side": "L",
+          "archive_sha": "978ecd5811376f578f66aacadbdf76123c8e026662113eddf3ecd5787ea79332"
+        },
+        "L": {
+          "donor": "vampire1",
+          "clip": "knockback",
+          "driver_side": "R",
+          "archive_sha": "978ecd5811376f578f66aacadbdf76123c8e026662113eddf3ecd5787ea79332"
+        },
+        "cues": []
+      },
+      "states": [
+        "Knockback"
+      ],
+      "sample_frames": [
+        291,
+        301
+      ]
+    }
+  },
+  "playback": {
+    "sample": "Owner-R8.mp4",
+    "sha256": "c8c6cd7e94015b7fc5f3431fd7deb5cbcfc4af2fd7f5e2caf7e76a4d1c8492e5",
+    "fps": 25,
+    "frames": 360,
+    "reviewer": "Owner",
+    "decision": "its fine, proceed.",
+    "scope": "Motion before combined export. Independent Astra checked technical data and frames only."
+  },
+  "report_sha256": "2622c589ead69a6cb8f9ef65dc7ba757b43d4ce2d49a7cd6e9c331481d6cd1ae",
+  "original_transfer_sha256": "1c2b9ef225bea325b76b1f8919ee9ae0b37044f92f5198c23774d7b5dee54f77",
+  "raw_state_sha256": "4101dcb92171f7ced6861aa478617f853f4c5953c2f36f213e063926bfa48641"
+}

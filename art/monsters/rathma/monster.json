@@ -14,12 +14,16 @@
   "NU": {
    "clip": "neutral",
    "frames": 16,
-   "speed": 256
+   "speed": 256,
+   "from": "neutral",
+   "hd_length": 0.64
   },
   "WL": {
    "clip": "walk",
    "frames": 16,
-   "speed": 256
+   "speed": 256,
+   "from": "walk",
+   "hd_length": 0.64
   },
   "A1": {
    "clip": "attack1",
@@ -27,7 +31,9 @@
    "speed": 256,
    "events": {
     "4": 1
-   }
+   },
+   "from": "attack1",
+   "from_event": 0.44
   },
   "S1": {
    "clip": "skill1",
@@ -35,7 +41,9 @@
    "speed": 256,
    "events": {
     "6": 2
-   }
+   },
+   "from": "attack2",
+   "from_event": 0.445
   },
   "S2": {
    "clip": "skill2",
@@ -43,7 +51,9 @@
    "speed": 256,
    "events": {
     "5": 2
-   }
+   },
+   "from": "cast",
+   "from_event": 0.24
   },
   "S3": {
    "clip": "skill3",
@@ -51,23 +61,29 @@
    "speed": 256,
    "events": {
     "5": 2
-   }
+   },
+   "from": "cast",
+   "from_event": 0.48
   },
   "DT": {
    "clip": "death",
    "frames": 20,
-   "speed": 150
+   "speed": 150,
+   "from": "death",
+   "hd_length": 1.3653333333333333,
+   "donor": "vampire1"
   },
   "DD": {
    "clip": "dead",
    "frames": 1,
-   "speed": 256
+   "speed": 256,
+   "from": "dead",
+   "donor": "vampire1"
   }
  },
  "aliases": {
   "walk2": "walk",
   "run": "walk",
-  "knockback": "gethit",
   "sequence": "neutral"
  },
  "legacy": {
@@ -75,5 +91,49 @@
   "style": "lit",
   "dirs": 8,
   "wclass": "hth"
+ },
+ "hd_clips": {
+  "attack2": {
+   "from": "attack2",
+   "frames": 16,
+   "hd_length": 0.64,
+   "span": [
+    0.13,
+    0.73
+   ]
+  },
+  "cast": {
+   "from": "cast",
+   "frames": 16,
+   "hd_length": 0.64,
+   "span": [
+    0.04,
+    0.84
+   ]
+  },
+  "gethit": {
+   "from": "gethit",
+   "frames": 4,
+   "hd_length": 0.16,
+   "span": [
+    0.16,
+    0.48
+   ]
+  },
+  "knockback": {
+   "from": "knockback",
+   "frames": 4,
+   "hd_length": 0.16,
+   "span": [
+    0.1,
+    0.6
+   ]
+  }
+ },
+ "native": {
+  "ground": [
+   "death",
+   "dead"
+  ]
  }
 }

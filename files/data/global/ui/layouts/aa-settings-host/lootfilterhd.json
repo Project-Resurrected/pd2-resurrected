@@ -78,11 +78,11 @@
             ]
         },
         {
-            "type": "Widget", "name": "PyreRows",
+            "type": "Widget", "name": "FilterRows",
             "fields": { "rect": { "x": 0, "y": 40 } },
             "children": [
                 {
-                    "type": "TableWidget", "name": "PyreTable",
+                    "type": "TableWidget", "name": "FilterTable",
                     "fields": {
                         "columns": [ "$OptionsTableColumn1", "$OptionsTableColumn2" ],
                         "rowHeight": "$OptionsTableRowHeight",
@@ -91,11 +91,11 @@
                     "children": [
                         {
                             "type": "TableRowWidget",
-                            "name": "Row pyre-lootfilter/pyre-lootfilter_selected_filter",
+                            "name": "Row loot-filter/loot-filter_selected_filter",
                             "children": [
                                 {
                                     "type": "TextBoxWidget",
-                                    "name": "pyre-lootfilter/pyre-lootfilter_selected_filter:text",
+                                    "name": "loot-filter/loot-filter_selected_filter:text",
                                     "fields": {
                                         "text": "Loot Filter Profile",
                                         "style": "$StyleSettingsText"
@@ -109,7 +109,7 @@
                                 },
                                 {
                                     "type": "DropdownListWidget",
-                                    "name": "pyre-lootfilter:pyre-lootfilter_selected_filter",
+                                    "name": "loot-filter:loot-filter_selected_filter",
                                     "fields": {
                                         "rect": "$OptionsDropDownRect",
                                         "background/rect": "$OptionsDropDownBackgroundRect",
@@ -131,18 +131,20 @@
                                         ],
                                         "onUpdateMessage": "PanelManager:OpenPanel:aa-settings-host",
                                         "text/style": "$StyleSettingsCarousel",
-                                        "textColor": "$FontColorLightGold"
+                                        "textColor": "$FontColorLightGold",
+                                        "tooltipString": "Select a filter or turn filtering off.",
+                                        "tooltipStyle": { "showAfterDelay": true }
                                     }
                                 }
                             ]
                         },
                         {
                             "type": "TableRowWidget",
-                            "name": "Row pyre-lootfilter/pyre-lootfilter_minimap_icons",
+                            "name": "Row loot-filter/loot-filter_minimap_icons",
                             "children": [
                                 {
                                     "type": "TextBoxWidget",
-                                    "name": "pyre-lootfilter/pyre-lootfilter_minimap_icons:text",
+                                    "name": "loot-filter/loot-filter_minimap_icons:text",
                                     "fields": {
                                         "text": "Minimap Icons",
                                         "style": "$StyleSettingsText"
@@ -156,7 +158,7 @@
                                 },
                                 {
                                     "type": "ButtonWidget",
-                                    "name": "pyre-lootfilter/pyre-lootfilter_minimap_icons:off",
+                                    "name": "loot-filter/loot-filter_minimap_icons:off",
                                     "fields": {
                                         "rect": "$OptionsToggleRect",
                                         "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -167,12 +169,14 @@
                                         "sound": "cursor_menu_select_hd",
                                         "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
                                         "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
-                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/pyre-lootfilter/pyre-lootfilter_minimap_icons"
+                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/loot-filter/loot-filter_minimap_icons",
+                                        "tooltipString": "Mark matching drops on the minimap.",
+                                        "tooltipStyle": { "showAfterDelay": true }
                                     },
                                     "children": [
                                         {
                                             "type": "ImageWidget",
-                                            "name": "pyre-lootfilter/pyre-lootfilter_minimap_icons:on",
+                                            "name": "loot-filter/loot-filter_minimap_icons:on",
                                             "fields": {
                                                 "rect": {
                                                     "x": 0,
@@ -189,11 +193,117 @@
                         },
                         {
                             "type": "TableRowWidget",
-                            "name": "Row pyre-lootfilter/pyre-lootfilter_drop_sounds",
+                            "name": "Row loot-filter/loot-filter_light_beams",
                             "children": [
                                 {
                                     "type": "TextBoxWidget",
-                                    "name": "pyre-lootfilter/pyre-lootfilter_drop_sounds:text",
+                                    "name": "loot-filter/loot-filter_light_beams:text",
+                                    "fields": {
+                                        "text": "Light Beams",
+                                        "style": "$StyleSettingsText"
+                                    },
+                                    "children": [
+                                        {
+                                            "type": "Widget",
+                                            "name": "AutoPartyInvite"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "ButtonWidget",
+                                    "name": "loot-filter/loot-filter_light_beams:off",
+                                    "fields": {
+                                        "rect": "$OptionsToggleRect",
+                                        "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                                        "normalFrame": 0,
+                                        "pressedFrame": 1,
+                                        "hoveredFrame": 3,
+                                        "disabledFrame": 2,
+                                        "sound": "cursor_menu_select_hd",
+                                        "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
+                                        "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
+                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/loot-filter/loot-filter_light_beams",
+                                        "tooltipString": "Show vertical beams above marked drops, even when Light Glows is off.",
+                                        "tooltipStyle": { "showAfterDelay": true }
+                                    },
+                                    "children": [
+                                        {
+                                            "type": "ImageWidget",
+                                            "name": "loot-filter/loot-filter_light_beams:on",
+                                            "fields": {
+                                                "rect": {
+                                                    "x": 0,
+                                                    "y": 0
+                                                },
+                                                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                                                "frame": 4,
+                                                "visible": false
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "type": "TableRowWidget",
+                            "name": "Row loot-filter/loot-filter_light_glows",
+                            "children": [
+                                {
+                                    "type": "TextBoxWidget",
+                                    "name": "loot-filter/loot-filter_light_glows:text",
+                                    "fields": {
+                                        "text": "Light Glows",
+                                        "style": "$StyleSettingsText"
+                                    },
+                                    "children": [
+                                        {
+                                            "type": "Widget",
+                                            "name": "AutoPartyInvite"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "ButtonWidget",
+                                    "name": "loot-filter/loot-filter_light_glows:off",
+                                    "fields": {
+                                        "rect": "$OptionsToggleRect",
+                                        "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                                        "normalFrame": 0,
+                                        "pressedFrame": 1,
+                                        "hoveredFrame": 3,
+                                        "disabledFrame": 2,
+                                        "sound": "cursor_menu_select_hd",
+                                        "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
+                                        "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
+                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/loot-filter/loot-filter_light_glows",
+                                        "tooltipString": "Show circular glows around marked drops, even when Light Beams is off.",
+                                        "tooltipStyle": { "showAfterDelay": true }
+                                    },
+                                    "children": [
+                                        {
+                                            "type": "ImageWidget",
+                                            "name": "loot-filter/loot-filter_light_glows:on",
+                                            "fields": {
+                                                "rect": {
+                                                    "x": 0,
+                                                    "y": 0
+                                                },
+                                                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                                                "frame": 4,
+                                                "visible": false
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "type": "TableRowWidget",
+                            "name": "Row loot-filter/loot-filter_drop_sounds",
+                            "children": [
+                                {
+                                    "type": "TextBoxWidget",
+                                    "name": "loot-filter/loot-filter_drop_sounds:text",
                                     "fields": {
                                         "text": "Drop Sounds",
                                         "style": "$StyleSettingsText"
@@ -207,7 +317,7 @@
                                 },
                                 {
                                     "type": "ButtonWidget",
-                                    "name": "pyre-lootfilter/pyre-lootfilter_drop_sounds:off",
+                                    "name": "loot-filter/loot-filter_drop_sounds:off",
                                     "fields": {
                                         "rect": "$OptionsToggleRect",
                                         "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -218,12 +328,14 @@
                                         "sound": "cursor_menu_select_hd",
                                         "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
                                         "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
-                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/pyre-lootfilter/pyre-lootfilter_drop_sounds"
+                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/loot-filter/loot-filter_drop_sounds",
+                                        "tooltipString": "Play alerts for matching drops.",
+                                        "tooltipStyle": { "showAfterDelay": true }
                                     },
                                     "children": [
                                         {
                                             "type": "ImageWidget",
-                                            "name": "pyre-lootfilter/pyre-lootfilter_drop_sounds:on",
+                                            "name": "loot-filter/loot-filter_drop_sounds:on",
                                             "fields": {
                                                 "rect": {
                                                     "x": 0,
@@ -240,11 +352,11 @@
                         },
                         {
                             "type": "TableRowWidget",
-                            "name": "Row pyre-lootfilter/pyre-lootfilter_drop_sound_3d_attenuation",
+                            "name": "Row loot-filter/loot-filter_drop_sound_3d_attenuation",
                             "children": [
                                 {
                                     "type": "TextBoxWidget",
-                                    "name": "pyre-lootfilter/pyre-lootfilter_drop_sound_3d_attenuation:text",
+                                    "name": "loot-filter/loot-filter_drop_sound_3d_attenuation:text",
                                     "fields": {
                                         "text": "3D Drop Audio",
                                         "style": "$StyleSettingsText"
@@ -258,7 +370,7 @@
                                 },
                                 {
                                     "type": "ButtonWidget",
-                                    "name": "pyre-lootfilter/pyre-lootfilter_drop_sound_3d_attenuation:off",
+                                    "name": "loot-filter/loot-filter_drop_sound_3d_attenuation:off",
                                     "fields": {
                                         "rect": "$OptionsToggleRect",
                                         "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -269,12 +381,14 @@
                                         "sound": "cursor_menu_select_hd",
                                         "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
                                         "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
-                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/pyre-lootfilter/pyre-lootfilter_drop_sound_3d_attenuation"
+                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/loot-filter/loot-filter_drop_sound_3d_attenuation",
+                                        "tooltipString": "Make alerts directional and quieter at a distance.",
+                                        "tooltipStyle": { "showAfterDelay": true }
                                     },
                                     "children": [
                                         {
                                             "type": "ImageWidget",
-                                            "name": "pyre-lootfilter/pyre-lootfilter_drop_sound_3d_attenuation:on",
+                                            "name": "loot-filter/loot-filter_drop_sound_3d_attenuation:on",
                                             "fields": {
                                                 "rect": {
                                                     "x": 0,
@@ -291,11 +405,11 @@
                         },
                         {
                             "type": "TableRowWidget",
-                            "name": "Row pyre-lootfilter/pyre-lootfilter_auto_show_items_on_join",
+                            "name": "Row loot-filter/loot-filter_auto_show_items_on_join",
                             "children": [
                                 {
                                     "type": "TextBoxWidget",
-                                    "name": "pyre-lootfilter/pyre-lootfilter_auto_show_items_on_join:text",
+                                    "name": "loot-filter/loot-filter_auto_show_items_on_join:text",
                                     "fields": {
                                         "text": "Auto-Show Items",
                                         "style": "$StyleSettingsText"
@@ -309,7 +423,7 @@
                                 },
                                 {
                                     "type": "ButtonWidget",
-                                    "name": "pyre-lootfilter/pyre-lootfilter_auto_show_items_on_join:off",
+                                    "name": "loot-filter/loot-filter_auto_show_items_on_join:off",
                                     "fields": {
                                         "rect": "$OptionsToggleRect",
                                         "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -320,12 +434,14 @@
                                         "sound": "cursor_menu_select_hd",
                                         "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
                                         "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
-                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/pyre-lootfilter/pyre-lootfilter_auto_show_items_on_join"
+                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/loot-filter/loot-filter_auto_show_items_on_join",
+                                        "tooltipString": "Show ground labels on join in Toggle mode.",
+                                        "tooltipStyle": { "showAfterDelay": true }
                                     },
                                     "children": [
                                         {
                                             "type": "ImageWidget",
-                                            "name": "pyre-lootfilter/pyre-lootfilter_auto_show_items_on_join:on",
+                                            "name": "loot-filter/loot-filter_auto_show_items_on_join:on",
                                             "fields": {
                                                 "rect": {
                                                     "x": 0,
@@ -342,11 +458,11 @@
                         },
                         {
                             "type": "TableRowWidget",
-                            "name": "Row pyre-lootfilter/pyre-lootfilter_alt_pickup_override",
+                            "name": "Row loot-filter/loot-filter_alt_pickup_override",
                             "children": [
                                 {
                                     "type": "TextBoxWidget",
-                                    "name": "pyre-lootfilter/pyre-lootfilter_alt_pickup_override:text",
+                                    "name": "loot-filter/loot-filter_alt_pickup_override:text",
                                     "fields": {
                                         "text": "Ctrl Shows Hidden Items",
                                         "style": "$StyleSettingsText"
@@ -360,7 +476,7 @@
                                 },
                                 {
                                     "type": "ButtonWidget",
-                                    "name": "pyre-lootfilter/pyre-lootfilter_alt_pickup_override:off",
+                                    "name": "loot-filter/loot-filter_alt_pickup_override:off",
                                     "fields": {
                                         "rect": "$OptionsToggleRect",
                                         "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -371,12 +487,14 @@
                                         "sound": "cursor_menu_select_hd",
                                         "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
                                         "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
-                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/pyre-lootfilter/pyre-lootfilter_alt_pickup_override"
+                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/loot-filter/loot-filter_alt_pickup_override",
+                                        "tooltipString": "Hold Ctrl with labels on to reveal and pick up hidden items.",
+                                        "tooltipStyle": { "showAfterDelay": true }
                                     },
                                     "children": [
                                         {
                                             "type": "ImageWidget",
-                                            "name": "pyre-lootfilter/pyre-lootfilter_alt_pickup_override:on",
+                                            "name": "loot-filter/loot-filter_alt_pickup_override:on",
                                             "fields": {
                                                 "rect": {
                                                     "x": 0,
@@ -393,11 +511,11 @@
                         },
                         {
                             "type": "TableRowWidget",
-                            "name": "Row pyre-lootfilter/pyre-lootfilter_auto_reload",
+                            "name": "Row loot-filter/loot-filter_auto_reload",
                             "children": [
                                 {
                                     "type": "TextBoxWidget",
-                                    "name": "pyre-lootfilter/pyre-lootfilter_auto_reload:text",
+                                    "name": "loot-filter/loot-filter_auto_reload:text",
                                     "fields": {
                                         "text": "Auto-Reload Filter",
                                         "style": "$StyleSettingsText"
@@ -411,7 +529,7 @@
                                 },
                                 {
                                     "type": "ButtonWidget",
-                                    "name": "pyre-lootfilter/pyre-lootfilter_auto_reload:off",
+                                    "name": "loot-filter/loot-filter_auto_reload:off",
                                     "fields": {
                                         "rect": "$OptionsToggleRect",
                                         "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
@@ -422,12 +540,14 @@
                                         "sound": "cursor_menu_select_hd",
                                         "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
                                         "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
-                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/pyre-lootfilter/pyre-lootfilter_auto_reload"
+                                        "onClickMessage": "PanelManager:OpenPanel:aa-settings-host/loot-filter/loot-filter_auto_reload",
+                                        "tooltipString": "Reload the filter when its file changes.",
+                                        "tooltipStyle": { "showAfterDelay": true }
                                     },
                                     "children": [
                                         {
                                             "type": "ImageWidget",
-                                            "name": "pyre-lootfilter/pyre-lootfilter_auto_reload:on",
+                                            "name": "loot-filter/loot-filter_auto_reload:on",
                                             "fields": {
                                                 "rect": {
                                                     "x": 0,

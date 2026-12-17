@@ -18,6 +18,7 @@
 #include "log.h"
 #include "arena_spots.h"
 #include "map_open.h"
+#include "maps/invaders.h"
 #include "corruption_roll.h"
 #include "altar_panel.h"
 #include "ubers/altar_session.h"
@@ -41,6 +42,7 @@ constexpr int32_t Lucion = 1129;      // PD2 1112, in the port's monstats ids (P
 constexpr int32_t Controller = 1130;  // LucionControl (PD2 1113): PD2 removes the unit at game +0x2604
 // PD2's kill list 0x45a, 0x45b, 0x474, 0x475: LucionSpawn, LucionSpawnRanged, LucionSpawnTank, LucionSpawner
 constexpr int32_t Adds[] = {1131, 1132, 1157, 1158};
+constexpr int32_t Spawner = 1158;  // LucionSpawner, the Veiled Portal
 // PD2's levels 188 and 189; the levels are bound in placements/lucion.cpp
 const auto Arena() noexcept { return placements::LevelOf("lucion"); }
 const auto Temple() noexcept { return placements::LevelOf("temple"); }
@@ -144,6 +146,9 @@ auto KillAdds(Game* game) noexcept -> int32_t {
 	}
 	for (int i = 0; i < n; ++i) {
 		KillQuietly(game, found[i]);
+		if (At<int32_t>(found[i], UnitClassId) == Spawner) {
+			QueueRemoveDeadPortal(game, found[i]);
+		}
 	}
 	return n;
 }
@@ -164,6 +169,10 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 		return;
 	}
 	Unit* lucion = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 1, event->monster.id);
+	if (lucion != nullptr && At<int32_t>(lucion, UnitClassId) == Spawner) {
+		QueueRemoveDeadPortal(game, lucion);  // a destroyed Veiled Portal leaves the game, so HD stops drawing it (#3454)
+		return;
+	}
 	if (lucion == nullptr || At<int32_t>(lucion, UnitClassId) != Lucion) {
 		return;
 	}

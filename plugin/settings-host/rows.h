@@ -16,17 +16,17 @@ inline auto RowName(const std::string& plugin, const std::string& key) -> std::s
 	return plugin + "/" + key;
 }
 
-// The panel a row's widgets live in: Pyre's in the host's own panel, opened from Esc > Loot Filter
+// The panel a row's widgets live in: the filter's in the host's own panel, opened from Esc > Loot Filter
 // (aa-settings-host/lootfilterhd.json, #2243), the rest in Options > Gameplay.
 inline constexpr char OptionsPanel[] = "GameplayOptionsPanel";
 inline constexpr char LootFilterPanelId[] = "LootFilter";
 inline constexpr char LootFilterPanel[] = "aa-settings-host/LootFilter";
 inline auto PanelOf(const std::string& row) -> const char* {
-	return row.starts_with("pyre-lootfilter/") ? LootFilterPanel : OptionsPanel;
+	return row.starts_with("loot-filter/") ? LootFilterPanel : OptionsPanel;
 }
 
 // The Classic/Expansion pause layout carries RotW's Loot Filter button (#3100), but D2R opens its own filter screen for
-// RotW characters only: while Pyre's panel cannot open, the host hides the button there (and its divider in the
+// RotW characters only: while the filter's panel cannot open, the host hides the button there (and its divider in the
 // keyboard/mouse layout). RotW's PauseLayoutGarden keeps D2R's own button.
 inline constexpr char PausePanel[] = "PauseLayout";
 inline constexpr const char* PauseLootFilterWidgets[] = {"LootFilter", "LootChron Separator"};
@@ -39,7 +39,7 @@ inline auto ToggleWidget(const std::string& row, bool on) -> std::string {
 // A dropdown row is D2R's own DropdownListWidget named `widget`: the row name with ":" for "/", as D2R's child find
 // reads a "/" as a path step. A pick sends PanelManager:OpenPanel with no text. Its states are static layout text, so
 // the layout and this table list the same options in the same order: state i stands for the owner's label labels[i].
-// Pyre names a filter by its "name", and adds " (<file stem>)" when two share one (a player's own filter.json named
+// the filter names a filter by its "name", and adds " (<file stem>)" when two share one (a player's own filter.json named
 // "PD2R Starter" lists as "PD2R Starter (Legacy)"), so a state matches either form.
 // An option with no layout state (a player's own filter) gets an extra state the plugin adds at runtime (ExtraOptions).
 struct Dropdown {
@@ -60,7 +60,7 @@ inline constexpr const char* LootFilterStems[] = {"",
 inline constexpr const char* GroundReticleLabels[] = {"Ice Blue", "Gold", "Emerald", "White", "Crimson", "Violet"};
 inline constexpr const char* LockReticleLabels[] = {"Gold", "Crimson", "Emerald", "Ice Blue", "White", "Orange"};
 inline constexpr Dropdown Dropdowns[] = {
-	{"pyre-lootfilter/pyre-lootfilter_selected_filter", "pyre-lootfilter:pyre-lootfilter_selected_filter", LootFilterLabels,
+	{"loot-filter/loot-filter_selected_filter", "loot-filter:loot-filter_selected_filter", LootFilterLabels,
 	 LootFilterStems, static_cast<uint32_t>(std::size(LootFilterLabels))},
 	{"controller-qol-updates/aim_ground_reticle_color", "controller-qol-updates:aim_ground_reticle_color", GroundReticleLabels,
 	 nullptr, static_cast<uint32_t>(std::size(GroundReticleLabels))},

@@ -3236,12 +3236,12 @@
  },
  {
   "pk1": {
-   "asset": "pd2/terkey"
+   "asset": "key/mephisto_key"
   }
  },
  {
   "pk2": {
-   "asset": "pd2/hatkey"
+   "asset": "key/mephisto_key"
   }
  },
  {

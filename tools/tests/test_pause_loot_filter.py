@@ -1,9 +1,10 @@
 """Esc > Loot Filter in every character mode (#3100). D2R's Loot Filter button is only in the RotW pause layouts
 (pauselayoutgarden*); the mod's Classic/Expansion pause layouts are D2RLoader 1.4's own with that native row added, so
-settings-host's PausePanelMessage:OpenLootFilter route opens Pyre's panel there too. D2R opens its own screen for RotW
-characters only, so the host hides that button (settings_rows::PauseLootFilterWidgets) while Pyre's panel cannot open."""
+settings-host's PausePanelMessage:OpenLootFilter route opens the filter's panel there too. D2R opens its own screen for RotW
+characters only, so the host hides that button (settings_rows::PauseLootFilterWidgets) while the filter's panel cannot open."""
 import json
 import re
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -44,6 +45,25 @@ class PauseLootFilter(unittest.TestCase):
                     self.assertIn(row, buttons)
                 self.assertEqual(buttons["RecreateGame"].get("onClickMessage"), "PausePanelMessage:RecreateGame")
                 self.assertNotIn("Chronicle", buttons, "Chronicle is RotW's own row")
+
+    def test_beams_and_glows_have_separate_focusable_toggles(self):
+        defaults = tomllib.loads((ROOT / "companions/config/loot-filter.toml").read_text("utf-8"))["loot-filter"]
+        panel = load(LAYOUTS / "aa-settings-host/lootfilterhd.json")
+        table, = (w for w in widgets(panel) if w["name"] == "FilterTable")
+        self.assertTrue(table["fields"]["generateFocusLinks"])
+        rows = table["children"]
+        names = [row["name"] for row in rows]
+        start = names.index("Row loot-filter/loot-filter_light_beams")
+        for i, key in enumerate(("light_beams", "light_glows"), start):
+            self.assertIs(defaults[key], True)
+            name = "loot-filter/loot-filter_" + key
+            self.assertEqual(names.count("Row " + name), 1)
+            label, button = rows[i]["children"]
+            self.assertEqual(label["fields"]["text"], key.replace("_", " ").title())
+            self.assertEqual(button["type"], "ButtonWidget")
+            self.assertEqual(button["name"], name + ":off")
+            self.assertEqual(button["fields"]["onClickMessage"], "PanelManager:OpenPanel:aa-settings-host/" + name)
+            self.assertEqual(button["children"][0]["name"], name + ":on")
 
     def test_controller_focus_reaches_loot_filter(self):
         root = load(LAYOUTS / "controller/pauselayouthd.json")

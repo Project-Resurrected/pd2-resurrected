@@ -2,6 +2,38 @@
 
 Player-facing changes, newest first. Entries follow PD2 unless noted. Until multiplayer, a build may break characters (ADR 0003).
 
+### 0.9.0-alpha (2026-12-17)
+
+
+#### Fixes
+
+- Assassin sentries keep elemental damage bonuses but no longer inherit caster pierce. (#3364)
+- Remove ladder-season restrictions from set and unique items. (#3425)
+- Loot filters highlight useful skill rolls and runeword bases across all seven profiles.
+
+#### Installation
+
+- Show up to 64 ground labels by default with mouse and keyboard (#3446).
+- Loot filters can show colored light beams over matching drops.
+- Open Death Recap beside Continue to inspect damage and attackers before reviving.
+- Death Summary now shows debuffs and overkill and is available only while dead.
+- Destroyed Veiled Portals in Lucion's fight now vanish after their death effect.
+- Mendeln's Blood Golems now walk to him and heal him on arrival; kill them first to stop the heal.
+- Rathma and his bone clone stand upright, move more naturally and carry blue hand flames.
+- The Spire of Darkness darkens the map again in HD and clears when it ends or you leave.
+- The Keys of Terror and Hate show the game's stock key icon again.
+- Loot filters beam gold uniques, green sets, orange runes and map drops by value (#3464).
+- Loot filter light beams are wider and taller so drops stand out.
+- Ground item labels now show in front of loot filter light beams.
+- Esc > Loot Filter adds a Light Beams checkbox, and each control there has a hover tooltip.
+- Alpha League tells the launcher when you enter and leave a game, so saves can sync after Save and Exit.
+- Prepares the Alpha League as a separate PD2RLeague profile built from the same release (#3473).
+- Test slot installs record their rollback mod folder, and verified closeout deletes it.
+- Keep loot beams anchored to drops and control beams and glows separately (#3478).
+- Add PD2's rare alternate inventory skins to 23 uniques (#3479).
+- Keep death penalty lines clear of "Press ESC to continue." on the death screen.
+- Chase drops, high-value runes, and high-value Uber and boss drops now use white loot beams.
+
 ### 0.8.1-alpha (2026-12-14)
 
 - Inventory no longer shows Cosmetics cards over its grid after starting another game (#3439).
