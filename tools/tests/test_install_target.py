@@ -50,6 +50,7 @@ class DryRun(Slots):
 
     def run_install(self, game, run=None):
         env = dict(os.environ, MODKIT_TESTING_CONFIG=str(self.config), MODKIT_RUN=run or "")
+        env.pop("PSMODULEPATH", None)   # a pwsh 7 parent's module path hides Get-FileHash from Windows PowerShell (#3491)
         return subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(TOOLS / "install.ps1"),
                                "-Game", str(game), "-Toolkit", KIT, "-DryRun"], env=env, capture_output=True, text=True)
 
