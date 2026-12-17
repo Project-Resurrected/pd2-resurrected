@@ -395,7 +395,7 @@ item_crit_chance	392		1	7											31	25		7	0	7	0											1					84	4	1	StrCri
 previous_hitpoints	393			32													8																																		0
 item_crushingblow_efficiency	394		1	7											98	40		7	0	7	0											1					86	4	1	CrushEfficiency	CrushEfficiency										0
 extra_cold_arrows	395		1	5														6		5																	145	9	2	ColdArrowFires	ColdArrowFires	AdditionalArrows									0
-item_shiny_appearance	396			7														7	0	7	0																255	30													0
+item_shiny_appearance	396			7														7	0	7	0																255														0
 joustreduction_leorics	397		1	5														6		6																	150	3	0	joustreductionleorics	joustreductionleorics										0
 map_glob_dropsocketed	398		1	9											1065	72		7	20	7	20																206	19	0	MapGlobDropSockets	MapGlobDropSockets										0
 map_glob_dropbonus	399		1	9											1065	72		7	20	7	20																206	19	0	MapGlobDropBonus	MapGlobDropBonus										0
