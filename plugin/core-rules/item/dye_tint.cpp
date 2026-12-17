@@ -24,11 +24,11 @@ PaletteShiftFn g_paletteShift = nullptr;
 ItemDrawFn g_itemDrawOriginal = nullptr;
 SpriteDrawFn g_spriteDrawOriginal = nullptr;
 thread_local int32_t g_drawDye = -1;  // the dye of the item whose HD draw is running, -1 none
-// PD2's alternate skins (alt_skins.cpp): during an alt-skinned item's HD draw, DyedItemColor returns no palette shift, so the
-// draw writes no colour transform and the sprite keeps its own colours. These hooks own the HD draw sites, so alt_skins.cpp
-// installs none of its own here.
-thread_local bool g_drawPlain = false;
-auto AltSkinned(Unit* item) noexcept -> bool;  // alt_skins.cpp
+bool g_dyeHooked = false;              // the legacy colour hook and both HD draw hooks are in
+// PD2's alternate skins (alt_skins.cpp): during an alt-skinned item's HD draw, DyedItemColor returns no palette shift for
+// that item, so the draw writes no colour transform and the sprite keeps its own colours. These hooks own the HD draw
+// sites, so alt_skins.cpp installs none of its own here.
+thread_local Unit* g_drawPlain = nullptr;  // the alt-skinned item whose HD draw is running, null none
 
 // RGB multiplier per colors.txt row, in its order (the test checks the codes).
 constexpr float DyeRgb[21][3] = {
@@ -63,7 +63,7 @@ auto DyeOf(Unit* item) noexcept -> int32_t {
 auto DyedItemColor(Unit* player, Unit* item, uint8_t* index, int32_t inventory) noexcept -> const uint8_t* {
 	// An alternate skin is drawn in its own colours: with no shift, the HD draw (0xc7020, which asks this through 0x3760b0)
 	// skips the invtransform and writes no transform fields, as for an item that has none.
-	if (g_drawPlain) {
+	if (item != nullptr && item == g_drawPlain) {
 		*index = 0;
 		return nullptr;
 	}
@@ -83,10 +83,15 @@ auto DyedItemColor(Unit* player, Unit* item, uint8_t* index, int32_t inventory) 
 
 auto DyedItemDraw(Unit* item, void* sprite, uint64_t xy, float scale, void* alpha) noexcept -> void {
 	g_drawDye = DyeOf(item);
-	g_drawPlain = g_drawDye < 0 && AltSkinned(item);  // a dye wins: it already drops the transform
+	g_drawPlain = g_drawDye < 0 && AltSkinned(item) ? item : nullptr;  // a dye wins: it already drops the transform
 	g_itemDrawOriginal(item, sprite, xy, scale, alpha);
 	g_drawDye = -1;
-	g_drawPlain = false;
+	g_drawPlain = nullptr;
+}
+
+// For alt_skins.cpp: the colour lookup and both HD draw hooks are in, so an alternate can draw without the unique's tint.
+auto itemrules::DyeDrawHooked() noexcept -> bool {
+	return g_dyeHooked;
 }
 
 auto DyedSpriteDraw(void* sprite, int32_t* xy, float* record, float scale) noexcept -> void {
@@ -127,6 +132,7 @@ auto InstallDyeTint(const D2RL::PluginContext* context) noexcept -> const char* 
 	                sigscan::HookBySignature(context, "HdItemDraw",
 	                                         "4c 8b dc 55 57 41 57 49 8d ab 48 ff ff ff 48 81 ec a0 01 00 00 41 0f 29 73 b8", 0,
 	                                         DrawEntry, sizeof(DrawEntry), DyedItemDraw, &g_itemDrawOriginal);
+	g_dyeHooked = legacy && hd;
 	return legacy && hd ? ""
 	       : hd         ? " FAILED (legacy colour: signature or bytes differ)"
 	       : legacy     ? " FAILED (HD sprite: signature, bytes or relay)"

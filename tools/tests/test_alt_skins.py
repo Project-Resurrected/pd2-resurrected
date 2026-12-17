@@ -56,6 +56,19 @@ class AltSkins(unittest.TestCase):
         prop = next(r for r in table("properties.txt") if r["code"] == "shiny-appearance")
         self.assertEqual(prop["stat1"], "item_shiny_appearance")
 
+    def test_stat_prints_no_line_of_its_own(self):
+        # descfunc 30 with no strings printed an empty tooltip line; the rule's listener prints "Anniversary Edition"
+        row = next(r for r in table("itemstatcost.txt") if r["Stat"] == "item_shiny_appearance")
+        self.assertEqual((row["descfunc"], row["descpriority"]), ("", "255"))
+
+    def test_name_stub_calls_the_pointer_after_it(self):
+        # `call [rip+disp32]` at offset 14 must land on the gate pointer written right after the stub's code
+        body = re.search(r"AltNameStub\[\] = \{([^}]*)\}", RULE.read_text(encoding="utf-8")).group(1)
+        code = bytes(int(b, 16) for b in re.findall(r"0x([0-9a-f]{2})", body))
+        self.assertEqual(code[14:16], b"\xff\x15")
+        self.assertEqual(20 + int.from_bytes(code[16:20], "little"), len(code))
+        self.assertEqual(code[-1:], b"\xc3")
+
     def test_every_sprite_ships_both_files_and_nothing_else(self):
         expected = set()
         for r in skins():
