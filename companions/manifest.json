@@ -5,7 +5,7 @@
   ],
   "loot_filter_sha256": "b0208fe69084a9c4754620413737b2f0e85d76b65d0c72af05575b7c5aba838b",
   "death_recap_sha256": "6f6a5494933f679136dc542dc6627bba856644e87fb745d4c9fb67c752b72e93",
-  "death_recap_layout_sha256": "293be2db40f78cb4480e6ff3f3c8ff39e8cf307d010e78caa743b7f3b04190cb",
+  "death_recap_layout_sha256": "7886f0a30448eb92ae2a5d6b7416c2a40b83594074992c9ba12f88095b45df3f",
   "project_files": {
     "plugin/common/packed-mpq-v1.txt": "d2rloader/packed-mpq-v1.txt",
     "plugin/buffhud/licenses/Buff-HUD.txt": "licenses/pd2r-buffhud/Buff-HUD.txt",

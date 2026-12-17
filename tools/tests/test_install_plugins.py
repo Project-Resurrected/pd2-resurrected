@@ -125,7 +125,7 @@ class KnownPlugins(unittest.TestCase):
         for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
             self.assertEqual(data["project_files"]["plugin/death-recap/" + name], "licenses/death-recap/" + name)
         self.assertEqual(data["death_recap_layout_sha256"],
-                         "293be2db40f78cb4480e6ff3f3c8ff39e8cf307d010e78caa743b7f3b04190cb")
+                         "7886f0a30448eb92ae2a5d6b7416c2a40b83594074992c9ba12f88095b45df3f")
         release = tomllib.loads((repo / "release.toml").read_text("utf-8"))
         peers = [f"d2rloader/plugins/{name}.dll" for name in release["stage"]["plugins"]]
         peers.extend(dst for c in data["companions"] for dst in c["files"].values() if dst.lower().endswith(".dll"))
