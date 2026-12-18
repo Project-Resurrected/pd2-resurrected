@@ -349,7 +349,7 @@ passive_mastery_throw_dmg	346		1	11	8													8	0	9	0																							
 passive_mastery_throw_crit	347		1	9	8													8	0	8	0																														0
 passive_weaponblock	348		1	9	8													8	0	8	0																														0
 passive_summon_resist	349		1	9														8	0	8	0																														0
-modifierlist_skill	350			9																																															0
+modifierlist_skill	350			10																																															0
 modifierlist_level	351			8																																															0
 last_sent_hp_pct	352		1	8																																															0
 source_unit_type	353			5																																															0

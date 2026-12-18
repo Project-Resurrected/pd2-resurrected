@@ -135,6 +135,7 @@ is thousands of cells), so the cell count shows breadth, not work left.
 | Uber keys: item spell 19 and the arena level they open | `misc.ubtm.pSpell` `misc.dcma.pSpell` `misc.dcma.len` `misc.rtma.pSpell` `misc.luca.pSpell` |
 | Hellfire Torch and Spirit Ward roll the Warlock's class too | `uniqueitems.Hellfire Torch.max1` `uniqueitems.Spirit Ward.max7` |
 | Catalyst marker stat map_force_event: 6 param bits | `itemstatcost.map_force_event.Send Param Bits` `itemstatcost.map_force_event.Save Param Bits` |
+| Aurastate skill id stat modifierlist_skill: 10 send bits | `itemstatcost.modifierlist_skill.Send Bits` |
 | Tooltip order: Corrupted, Area Level, density, magic find and experience list first | `itemstatcost.corrupted.descpriority` `itemstatcost.item_magicbonus.descpriority` `itemstatcost.item_addexperience.descpriority` `itemstatcost.dclone_clout.descpriority` `itemstatcost.maxlevel_clout.descpriority` `itemstatcost.dev_clout.descpriority` `itemstatcost.rathma_clout.descpriority` |
 | Tooltip: the alternate-skin stat prints no line of its own | `itemstatcost.item_shiny_appearance.descfunc` |
 | Uber ingredient drops: dcso comes from treasure-class data | `treasureclassex.Mephisto (H).*6` `treasureclassex.Mephistoq (H).*4` `treasureclassex.Diablo (H).*6` `treasureclassex.Diabloq (H).*4` `treasureclassex.Baal (H).*6` `treasureclassex.Baalq (H).*4` |
