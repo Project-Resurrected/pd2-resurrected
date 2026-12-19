@@ -28,6 +28,7 @@ def material(group: str) -> set[int]:
 # The epic's proposed objectives (design fixtures, not launch content). Labels name the activity; a count is on
 # the row (value / target), never repeated in the name; level and tier numbers stay.
 UBERS = ["ubertristram", "dclone", "rathma", "lucion", "colossalancients"]
+SOLO_NAMES = {"dclone": "Diablo Clone", "colossalancients": "Colossal Ancients"}  # visible names, not keys
 R1 = {
     "schema": 1, "season": "alpha-s1", "revision": 1, "title": "Alpha Season 1",
     "objectives": [
@@ -39,7 +40,7 @@ R1 = {
         {"id": "map-bosses-100", "label": "Kill map bosses",
          "goal": {"kind": "total", "target": 100,
                   "facts": ["group:tier1", "group:tier2", "group:tier3", "group:dungeon", "group:unique", "group:outervoid"]}},
-        *[{"id": f"solo-{u}-10", "label": f"Clear {u} solo",
+        *[{"id": f"solo-{u}-10", "label": f"Clear {SOLO_NAMES.get(u, u)} solo",
            "goal": {"kind": "total", "facts": [f"clear:{u}"], "target": 10}} for u in UBERS],
         {"id": "solo-every-uber", "label": "Clear each Uber encounter solo", "goal": {"kind": "each", "facts": ["group:uber"]}},
     ],
