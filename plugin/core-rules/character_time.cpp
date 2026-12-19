@@ -499,6 +499,13 @@ auto ResolveLocalProgress(d2r::Game* game, uint32_t unitId, store::LanWrite& wri
 	return true;
 }
 
+auto LocalMode(d2r::Game* game, uint32_t* unitId) noexcept -> store::ProgressMode {
+	std::lock_guard lock(g_lock);
+	if (!g_enabled || !g_ready || !g_local.game || (game && g_local.game != game)) return store::ProgressMode::Unknown;
+	if (unitId) *unitId = g_local.unit;
+	return g_local.mode;
+}
+
 auto ReadAccountStats(store::ProgressMode mode, store::CharacterKey key) noexcept -> std::optional<store::AccountTotals> {
 	store::ProgressSession session {};
 	int64_t observed = 0;

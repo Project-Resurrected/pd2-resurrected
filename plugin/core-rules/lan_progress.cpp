@@ -8,6 +8,7 @@
 #include "../core-events/maps/native_map.h"
 #include "../core-events/maps/native_unique.h"
 #include "character_time.h"
+#include "alpha/challenge_facts.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -96,6 +97,38 @@ auto BossCounter(Game* game, uint32_t monster, int32_t level) noexcept -> LanCou
 	}
 }
 
+// Season Challenges (#3507): the host or single-player character's facts. A registry boss counts when it dies in the
+// character's level, dead or alive, whoever killed it; every copy and repeat counts. Hell Baal is the registry's
+// `kill:544@hell`. The existing counters above are untouched.
+void RecordChallenge(Game* game, const D2RL::Lifecycle::MonsterDeathEvent* event, LanCounter category) noexcept {
+	using namespace d2r::sig;
+	constexpr auto ok = sigscan::State::Ok;
+	if (UnitRoom.state != ok || RoomLevelId.state != ok || UnitHasState.state != ok || !persistence::ChallengeFactsOn()) return;
+	uint32_t unitId = 0;
+	const auto mode = playtime::LocalMode(game, &unitId);
+	auto* player = mode == persistence::ProgressMode::Unknown ? nullptr
+	    : d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 0, unitId);
+	if (!player) return;
+	const auto level = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(player, 12, 0);
+	if (level > 0) persistence::RecordChallengeFact(mode, alpha::LevelKey, static_cast<uint64_t>(level));
+	const auto* key = alpha::KillKey(event->monster.classId, event->levelId, At<uint8_t>(game, d2r::rva::GameDifficulty));
+	void* room = key ? d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(player) : nullptr;
+	if (!room || d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(room) != event->levelId) return;
+	// Zhar once per map run: MapCounter's SCZH credit already decided it for this death.
+	if (event->monster.classId == native_unique::Zhar && category != LanCounter::MapBosses) return;
+	constexpr int32_t MapEventState = 259;  // `mapevent`, wanderer.cpp BossState
+	auto* monster = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 1, event->monster.id);
+	if (monster && d2r::Engine<int (*)(Unit*, int) noexcept>(UnitHasState)(monster, MapEventState) != 0) return;
+	persistence::RecordChallengeFact(mode, key, 1);
+}
+
+// Level ups between kills (UI thread).
+void OnLevelChanged(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent* event, void*) noexcept {
+	if (event && event->currentValue > 0)
+		persistence::RecordChallengeFact(playtime::LocalMode(nullptr, nullptr), alpha::LevelKey,
+		                                 static_cast<uint64_t>(event->currentValue));
+}
+
 void OnMonsterDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterDeathEvent* event, void*) noexcept {
 	using namespace D2RL::Lifecycle;
 	if (!event || event->structSize < sizeof(*event) || event->gameId > 0xffff ||
@@ -103,6 +136,7 @@ void OnMonsterDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterDe
 	const auto host = d2r::FindHostGame();
 	if (!host.game || host.id != event->gameId) return;
 	const auto category = BossCounter(host.game, event->monster.classId, event->levelId);
+	RecordChallenge(host.game, event, category);
 	auto* player = PlayerOwner(host.game, event->killer);
 	std::array<LanWrite, 3> writes {};
 	if (!player || !Actor(host.game, At<uint32_t>(player, d2r::rva::UnitIdField), writes[0])) return;
@@ -155,11 +189,16 @@ auto RegisterMonsterKills(const D2RL::PluginContext* context) noexcept -> bool {
 	const D2RL::LifecycleService* lifecycle = nullptr;
 	const D2RL::Lifecycle::MonsterDeathListener listener {sizeof(listener), 0, OnMonsterDeath, nullptr};
 	D2RL::Lifecycle::ListenerHandle handle {};
-	return context->QueryService(&lifecycle) == D2RL::ServiceQueryResult::Success &&
+	const bool kills = context->QueryService(&lifecycle) == D2RL::ServiceQueryResult::Success &&
 	    D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize) &&
 	    lifecycle->registerMonsterDeathListener &&
 	    lifecycle->registerMonsterDeathListener(context, &listener, &handle) == D2RL::Lifecycle::Result::Success;
-
+	if (kills && lifecycle->registerGameplayEventListener) {
+		const D2RL::Lifecycle::GameplayEventListener level {.structSize = D2RL::Lifecycle::GameplayEventListenerSize,
+		    .kind = D2RL::Lifecycle::GameplayEventKind::PlayerLevelChanged, .callback = OnLevelChanged};
+		lifecycle->registerGameplayEventListener(context, &level, &handle);  // optional: kills also sample the level
+	}
+	return kills;
 }
 
 auto RecordProgress(d2r::Game* game, uint32_t playerId, persistence::LanCounter counter,

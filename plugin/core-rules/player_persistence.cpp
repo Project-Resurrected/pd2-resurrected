@@ -1,6 +1,7 @@
 #include "player_persistence.h"
 
 #include "alpha/alpha_session.h"
+#include "alpha/challenge_facts.h"
 #include "log.h"
 #include "lan_identity.h"
 #include "mod_resources.h"
@@ -20,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <mutex>
 #include <thread>
 
@@ -52,6 +54,10 @@ bool g_checkpoint = false;
 std::filesystem::path g_hintPath;
 char g_run[alpha::RunLength + 1] = {};
 alpha::Hint g_hint;
+// Season Challenges (#3507), Alpha opt-in as the hint: facts earned since the last write per mode (soft, hard) under
+// g_lock, and the writer thread's own totals, which only grow.
+alpha::Facts g_earned[2];
+alpha::FactsDoc g_held[2];
 
 auto SaveDirectory(const D2RL::PluginContext* context, bool* alphaProfile) -> std::filesystem::path {
 	std::string json;
@@ -92,13 +98,10 @@ auto Backup() noexcept -> bool {
 }
 
 // Atomic replace: a reader sees the old document or the new one, never a partial one.
-void PublishHint(uint64_t generation, bool inGame) noexcept {
-	static bool warned = false;
-	char text[160];
-	const size_t size = alpha::Format(text, sizeof(text), g_run, GetCurrentProcessId(), generation, inGame);
+auto WriteAtomic(const std::filesystem::path& path, const char* text, size_t size) noexcept -> bool {
 	bool ok = false;
 	try {
-		auto temp = g_hintPath;
+		auto temp = path;
 		temp += L".tmp";
 		const HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 		if (file != INVALID_HANDLE_VALUE) {
@@ -106,14 +109,77 @@ void PublishHint(uint64_t generation, bool inGame) noexcept {
 			ok = size != 0 && WriteFile(file, text, static_cast<DWORD>(size), &written, nullptr) && written == size &&
 			     FlushFileBuffers(file);
 			CloseHandle(file);
-			ok = ok && MoveFileExW(temp.c_str(), g_hintPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+			ok = ok && MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 			if (!ok) DeleteFileW(temp.c_str());
 		}
 	} catch (...) {
 		ok = false;
 	}
+	return ok;
+}
+
+void PublishHint(uint64_t generation, bool inGame) noexcept {
+	static bool warned = false;
+	char text[160];
+	const size_t size = alpha::Format(text, sizeof(text), g_run, GetCurrentProcessId(), generation, inGame);
+	const bool ok = WriteAtomic(g_hintPath, text, size);
 	if (!ok && !warned) {
 		plog::Warn("Alpha session hint: could not publish pd2r-session.json");
+		warned = true;
+	}
+}
+
+// The file's text, at most one byte over the facts cap so an oversized file is refused; empty when missing.
+auto ReadSmall(const std::filesystem::path& path) -> std::string {
+	std::ifstream in(path, std::ios::binary);
+	std::string text(alpha::FactsCap + 1, '\0');
+	in.read(text.data(), static_cast<std::streamsize>(text.size()));
+	text.resize(static_cast<size_t>(in.gcount()));
+	return text;
+}
+
+// Season Challenges (#3507): merge the earned facts into each mode's file while the confirmed track is open. The file
+// takes the larger of what this process holds and what the file says, so a restart, a crash or a deleted file never
+// lowers a count.
+void WriteChallengeFacts() noexcept {
+	static bool warned = false;
+	alpha::Facts earned[2];
+	{
+		std::lock_guard lock(g_lock);
+		std::swap(earned, g_earned);
+	}
+	bool ok = true;
+	try {
+		const auto season = alpha::OpenSeason(ReadSmall(g_saveDir / alpha::TrackFile));
+		for (int hardcore = 0; hardcore < 2 && !season.empty(); ++hardcore) {
+			auto& held = g_held[hardcore];
+			if (earned[hardcore].empty() && held.season != season) continue;
+			if (held.season != season) held = {season, hardcore ? "hardcore" : "softcore", {}};
+			const auto path = g_saveDir / alpha::FactsFile(hardcore);
+			alpha::FactsDoc file;
+			const auto text = ReadSmall(path);
+			if (!text.empty() && alpha::ReadFacts(text, file) && file.mode == held.mode) {
+				if (file.season == season) {
+					alpha::Grow(held.facts, file.facts);
+				} else {
+					auto old = path;
+					old.replace_extension(std::filesystem::path(file.season + ".txt"));
+					MoveFileExW(path.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+				}
+			} else if (!text.empty()) {
+				auto bad = path;
+				bad += L".bad";
+				MoveFileExW(path.c_str(), bad.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+			}
+			for (const auto& [key, value] : earned[hardcore]) alpha::Earn(held.facts, key, value);
+			const auto out = alpha::WriteFacts(held);
+			ok = WriteAtomic(path, out.data(), out.size()) && ok;
+		}
+	} catch (...) {
+		ok = false;
+	}
+	if (!ok && !warned) {
+		plog::Warn("Season Challenges: could not write the facts file");
 		warned = true;
 	}
 }
@@ -219,6 +285,7 @@ void RunWriter() noexcept {
 		} else {
 			changed = changed && !Backup();
 			// After the writes queued before it and the backup, so "left" follows this session's SQLite data.
+			if ((publish && !hintInGame) || (stopping && !g_hintPath.empty())) WriteChallengeFacts();  // before "left"
 			if (publish) PublishHint(hintGeneration, hintInGame);
 			if (stopping) {
 				break;
@@ -275,6 +342,21 @@ void QueueSessionHint(bool inGame) noexcept {
 		g_hint.Queue(inGame);
 	}
 	g_ready.notify_one();
+}
+
+auto ChallengeFactsOn() noexcept -> bool {
+	std::lock_guard lock(g_lock);
+	return !g_hintPath.empty() && !g_stopping && g_worker != nullptr;
+}
+
+void RecordChallengeFact(ProgressMode mode, const char* key, uint64_t value) noexcept {
+	if (mode == ProgressMode::Unknown || !key) return;
+	std::lock_guard lock(g_lock);
+	if (g_hintPath.empty() || g_stopping || g_worker == nullptr) return;
+	try {
+		alpha::Earn(g_earned[mode == ProgressMode::Hardcore], key, value);
+	} catch (...) {
+	}
 }
 
 void StopPlayerPersistence() noexcept {

@@ -63,6 +63,26 @@ class RegistryTest(unittest.TestCase):
     def test_committed_registry_is_current(self):
         self.assertEqual(sc.REGISTRY.read_bytes().decode("utf-8").replace("\r\n", "\n"), sc.keys_text(self.rows))  # CRLF checkouts
 
+    def test_plugin_emits_every_kill_key(self):
+        self.assertEqual(sc.EMITTED.read_bytes().decode("utf-8").replace("\r\n", "\n"), sc.emitted_text(self.rows))
+        self.assertEqual(sc.emitted(), {r["key"] for r in self.rows if r["key"].startswith("kill:")} | {"level"})
+
+    def test_committed_keys_name_real_rows_of_their_tier(self):
+        # Reads the committed registry, not build_keys(): a hand edit or a table change that moves a row fails here.
+        monstats = [r["Id"] for r in sc._rows(sc.EXCEL / "monstats.txt") if r["Id"] != "Expansion"]
+        types = {r["code"]: r["type"] for r in sc._rows(sc.EXCEL / "misc.txt") if re.fullmatch(r"m\d\d", r["code"])}
+        want = {"tier1": "t1m", "tier2": "t2m", "tier3": "t3m", "dungeon": "t4m", "unique": "t5m"}
+        for r in sc.load_registry():
+            if not r["key"].startswith("kill:"):
+                continue
+            with self.subTest(r["key"]):
+                self.assertEqual(r["key"].split("@")[0], f"kill:{r['row']}")
+                self.assertEqual(monstats[int(r["row"])], r["monster"])
+                if r["group"] in want:
+                    self.assertEqual(types[r["map"][:3]], want[r["group"]])
+                elif r["group"] == "outervoid":
+                    self.assertIn(types[r["map"][:3]], ("t5m",))
+
     def test_keys_are_unique_and_well_formed(self):
         keys = [r["key"] for r in self.rows]
         self.assertEqual(len(keys), len(set(keys)))

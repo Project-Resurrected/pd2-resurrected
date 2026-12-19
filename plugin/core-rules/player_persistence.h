@@ -47,6 +47,9 @@ auto StartPlayerPersistence(const D2RL::PluginContext* context, HomeWriteComplet
 void CheckpointPlayerPersistence() noexcept;
 // Alpha League only (#3472): no-op unless PD2R_ALPHA_RUN opted this PD2RLeague process in.
 void QueueSessionHint(bool inGame) noexcept;
+// Season Challenges (#3507), same opt-in: one fact earned by the local character; written before the next "left".
+auto ChallengeFactsOn() noexcept -> bool;
+void RecordChallengeFact(ProgressMode mode, const char* key, uint64_t value) noexcept;
 void StopPlayerPersistence() noexcept;
 auto ResolveHomeIdentity(const char* name, const std::array<uint8_t, 32>* digest, HomeIdentity& identity, int64_t* fileCreatedUnixSeconds = nullptr,
                          ProgressMode* mode = nullptr) noexcept -> bool;
