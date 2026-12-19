@@ -61,7 +61,7 @@ class RegistryTest(unittest.TestCase):
         return [r for r in self.rows if r["group"] == name]
 
     def test_committed_registry_is_current(self):
-        self.assertEqual(sc.REGISTRY.read_bytes().decode("utf-8"), sc.keys_text(self.rows))
+        self.assertEqual(sc.REGISTRY.read_bytes().decode("utf-8").replace("\r\n", "\n"), sc.keys_text(self.rows))  # CRLF checkouts
 
     def test_keys_are_unique_and_well_formed(self):
         keys = [r["key"] for r in self.rows]

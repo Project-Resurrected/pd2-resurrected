@@ -334,7 +334,7 @@ def main(argv: list[str]) -> int:
     if cmd == "keys":
         text = keys_text(build_keys())
         if "--check" in args:
-            same = REGISTRY.exists() and REGISTRY.read_bytes().decode("utf-8") == text
+            same = REGISTRY.exists() and REGISTRY.read_bytes().decode("utf-8").replace("\r\n", "\n") == text
             print("fact-keys.tsv is up to date" if same else "fact-keys.tsv is out of date: run keys")
             return 0 if same else 1
         REGISTRY.write_bytes(text.encode("utf-8"))
