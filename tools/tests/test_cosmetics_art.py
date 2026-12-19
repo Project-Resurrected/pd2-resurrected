@@ -78,6 +78,8 @@ class Art(unittest.TestCase):
         opacity = np.zeros((100, 100, 3))
         opacity[25:75, 25:75] = 255
         tile, = cosmetics_art.frame_effects([opacity], dark=True)
+        self.assertGreater(cosmetics_art.slate().std(axis=(0, 1)).min(), 3)
+        np.testing.assert_array_equal(cosmetics_art.slate(), cosmetics_art.slate())
         self.assertLess(tile[148, 105, :3].max(), 1)
         self.assertGreater(tile[148, 5, :3].min(), 10)
         self.assertGreater(cosmetics_art.locked(tile)[..., 0].max(), 100)

@@ -272,6 +272,8 @@ whose `Milestone` column holds the milestone id. Inventory > Cosmetics shows it 
   Invader effect. Saved choice 3 remains blue. Angelic keeps its own unlock and rendering variant 2.
 - Guests send the selected appearance to the host through the existing cosmetics display message. An Alpha host
   displays the guest's selection without granting it to anyone. All peers need the shared release with this variant.
+  Before promotion, bump the shared core-rules version with the release and verify that an older three-variant
+  peer cannot join. The host cannot inspect the peer's local variant count. Never distribute either half alone.
 
 ## Edit, validate, preview, pin
 

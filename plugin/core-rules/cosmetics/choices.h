@@ -5,6 +5,11 @@
 
 namespace pd2::playtime {
 
+// The guest owns its cosmetic unlocks. The host accepts only known display choices for its own mode.
+inline auto AcceptGuestPortal(int choice, bool alpha) noexcept -> bool {
+	return persistence::PortalChoice{.unlocked = true, .invader = alpha}.Allows(choice);
+}
+
 // Only a successful read can change a live selection. A missing row reads as the
 // default choice, whereas a failed query must leave the last known look alone.
 struct CosmeticChoices {

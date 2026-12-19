@@ -32,6 +32,12 @@ int main() {
 	if (!choices.refresh || choices.portal != 0 || choices.aura != 6) return 5;
 	choices.Update(std::nullopt, PortalChoice{PortalChoice::Invader, false, false, true}, FootstepsChoice{});
 	if (choices.Display(display, false) != sizeof(display) || std::string_view(display) != "aura-display 6 4 0") return 7;
+	using pd2::playtime::AcceptGuestPortal;
+	const int guest = display[15] - '0';
+	if (!AcceptGuestPortal(guest, true) || AcceptGuestPortal(guest, false) ||
+	    Variant(guest, VariantCount) != InvaderVariant || AcceptGuestPortal(5, true)) return 8;
+	for (int c = PortalChoice::Follow; c <= PortalChoice::Blue; ++c)
+		if (!AcceptGuestPortal(c, true) || !AcceptGuestPortal(c, false)) return 9;
 	choices = {};
 	choices.Update(std::nullopt, PortalChoice{Angelic, true, true}, FootstepsChoice{});
 	if (choices.portal != Angelic || choices.Display(display, false) != 0) return 6;

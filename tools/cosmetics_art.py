@@ -227,6 +227,17 @@ def stock_still(data: bytes) -> np.ndarray:
     return np.dstack([resize(f[..., :3] * f[..., 3:] / 255, PREVIEW), np.full(PREVIEW[::-1], 255.0)])
 
 
+def slate() -> np.ndarray:
+    """Stationary, low-contrast clouds and grain behind the black portal, shared by the entire loop."""
+    w, h = PREVIEW
+    rng = np.random.default_rng(3522)
+    light = np.zeros((h, w))
+    for scale, contrast in ((64, 14), (30, 9), (12, 5), (5, 3), (1, 2)):
+        noise = rng.normal(128, contrast, (h // scale, w // scale))
+        light += resize(noise, PREVIEW) - 128
+    return np.clip(light, -35, 35)[..., None] + np.array([78, 94, 105])
+
+
 def frame_effects(frames: list[np.ndarray], fill: float = 0.88, *, dark: bool = False) -> list[np.ndarray]:
     """The whole effect, faint glow included, centred in a Chronicle-shaped preview on a dark vignette: scaled to fit
     within fill of the slot each way over all frames alike, never cropped."""
@@ -237,12 +248,7 @@ def frame_effects(frames: list[np.ndarray], fill: float = 0.88, *, dark: bool = 
     pw, ph = PREVIEW
     k = fill * min(ph / (y1 - y0), pw / (x1 - x0))
     size = (max(1, round((x1 - x0) * k)), max(1, round((y1 - y0) * k)))
-    back = vignette()
-    if dark:
-        # Match the renderer background through the centre, shading only the outer border.
-        y, x = np.mgrid[-1:1:complex(ph), -1:1:complex(pw)]
-        shade = np.clip((np.hypot(x, y) - 0.46) / 0.82, 0, 1)
-        back = np.array([133, 137, 139]) * (1 - 0.8 * shade[..., None] ** 2)
+    back = slate() if dark else vignette()
     cy, cx = (ph - size[1]) // 2, (pw - size[0]) // 2
     out = []
     for f in frames:
@@ -250,7 +256,7 @@ def frame_effects(frames: list[np.ndarray], fill: float = 0.88, *, dark: bool = 
         tile = o[cy:cy + size[1], cx:cx + size[0]]
         effect = resize(f[y0:y1, x0:x1], size)
         if dark:
-            tile -= effect
+            tile *= 1 - effect / np.array([133, 137, 139])
         else:
             tile += effect
         out.append(np.dstack([np.clip(o, 0, 255), np.full((ph, pw), 255.0)]))

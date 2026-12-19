@@ -2,6 +2,7 @@
 #include "part_registry.h"
 #include "combat_stats.h"
 #include "cosmetic_aura.h"
+#include "cosmetics/choices.h"
 
 #include "character_time.h"
 #include "character_time_reply.h"
@@ -324,7 +325,7 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 				if (command.size == sizeof("aura-display 0 0 0")) {
 					const int portal = command.text[15] - '0';
 					if (command.text[14] != ' ' || command.text[16] != ' ' ||
-					    !store::PortalChoice{0, true, false, store::ChallengeFactsOn()}.Allows(portal) ||
+					    !characterTime::AcceptGuestPortal(portal, store::ChallengeFactsOn()) ||
 					    (command.text[17] != '0' && command.text[17] != '1')) continue;
 					if (lan::SetGuestPortal(command.ticket, portal, command.text[17] == '1'))
 						NotifyPortalUnlock(client);
