@@ -196,10 +196,19 @@ pause layout; `plugin/core-rules/alpha/season_challenges.cpp` shows it only unde
 entry and writes no file. The legacy (SD) pause layouts have no row.
 
 - The panel reads `pd2r-challenges-catalog.json` and the track on each join and each opening, never per frame. Its
-  season title, objectives, targets and milestones all come from the catalog: ten list rows page through any number.
-- Totals and each objective show the confirmed value, or this PC's higher value as **Pending** (blue) until a track
-  confirms it; **Done** (green) is confirmed. Each objective's toggle opens one detail line (confirmed and local values,
-  how the goal counts). Milestones follow the objectives.
+  season title, objectives, targets and milestones all come from the catalog.
+- On top, a compact summary: season, challenges complete (confirmed), milestones unlocked (pending ones counted apart)
+  with the next one, and the status line. Below it the **Challenges** section is one page in D2R's own scroll view
+  (wheel, arrows and bar, as the stock options; the bar shows only when the rows overflow). No pages.
+- One row per objective, divided by the pause menu's divider: Chronicle's chevron on the left, the label, `value /
+  target` on the right, then the stock check (confirmed done), **Pending** (blue: done on this PC, not yet confirmed;
+  never the check), or a grey X (not done). A value above the confirmed one is blue too.
+- The chevron opens the objective's how-to in plain words from the game's own monster and level names ("Kill Diablo
+  Clone alone in The Pandemonium Fortress, 10 times, both modes added"; `challenge_how.inc`, written by
+  `season_catalog.py keys`). A grouped objective (more than one fact) then lists each target with this PC's progress:
+  done or not yet for `each`, the count for `total`. After the cutoff targets show no local progress.
+- The layout pools 64 rows (`tools/season_challenges_layout.py` writes it); a catalog past 64 objectives shows its
+  first 64 and logs it.
 - Pending values are both modes' facts files as the game found them at start plus every fact earned since, merged as
   [above](#cross-mode-merge) (`ChallengeTotals` in `player_persistence.cpp`).
 - When a whole challenge completes, one small notice shows for a few seconds; a kill or a step inside a challenge shows
@@ -207,8 +216,9 @@ entry and writes no file. The legacy (SD) pause layouts have no row.
   status line says the track is read-only.
 - Without a catalog the panel opens with a note to start the game from the launcher; without a track every local value
   shows as pending.
-- Checks: `plugin/tests/challenge_panel_check.cpp` (readers, confirmed vs pending, completion, cutoff, any catalog size)
-  and `tools/tests/test_season_challenges_panel.py` (pause rows, controller focus, panel widgets).
+- Checks: `plugin/tests/challenge_panel_check.cpp` (readers, confirmed vs pending marks, how-to and targets, milestone
+  line, completion, cutoff, any catalog size, one open per click) and `tools/tests/test_season_challenges_panel.py`
+  (pause rows, controller focus, scroll view, panel widgets, layout matches its generator).
 
 ## Edit, validate, preview, pin
 

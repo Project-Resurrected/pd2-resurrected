@@ -56,23 +56,50 @@ class SeasonChallengesPanel(unittest.TestCase):
         self.assertEqual(panel["name"], const("Panel"))
         self.assertEqual(panel["name"], "core-rules/" + const("PanelId"))
         found = {w["name"]: w for w in widgets(panel)}
-        rows = int(const("constexpr size_t Rows"))
-        for n in range(rows):
-            for part in ("Line", "Done", "Pending", "Expand", "Expanded"):
-                self.assertIn(f"{part}{n}", found)
-            self.assertEqual(found[f"Expand{n}"]["fields"]["onClickMessage"], f"{OPEN}/Expand{n}")
-            self.assertIs(found[f"Expand{n}"]["fields"]["visible"], False)
-        self.assertNotIn(f"Line{rows}", found)
-        for name in ("SeasonText", "TotalText", "StatusText", "PageText", "NextPage"):
+        pool = int(const("constexpr size_t Pool"))
+        for name in ("SeasonText", "TotalText", "MilestoneText", "StatusText", "ChallengeContent", "ChallengeScroll"):
             self.assertIn(name, found)
             self.assertIn(f'"{name}', SOURCE)
-        self.assertEqual(found["NextPage"]["fields"]["onClickMessage"], f"{OPEN}/NextPage")
-        table = found["ChallengeTable"]["fields"]
-        self.assertTrue(table["generateFocusLinks"], "the D-pad moves between the rows")
+        for n in range(pool):
+            for part in ("Challenge", "Expand", "Expanded", "Name", "Count", "CountPending", "Check", "Pending", "Cross",
+                         "Detail"):
+                self.assertIn(f"{part}{n}", found)
+                self.assertIn(f'"{part}"', SOURCE)
+            self.assertEqual(found[f"Expand{n}"]["fields"]["onClickMessage"], f"{OPEN}/Expand{n}")
+            self.assertIs(found[f"Challenge{n}"]["fields"]["visible"], False, "the plugin shows the catalog's rows")
+        self.assertNotIn(f"Challenge{pool}", found)
         self.assertEqual(found["CloseButton"]["fields"]["onClickMessage"], f"PanelManager:TogglePanel:{const('Panel')}")
-        # confirmed and pending draw in different colours
-        self.assertNotEqual(found["Done0"]["fields"]["style"]["fontColor"], found["Pending0"]["fields"]["style"]["fontColor"])
+        # confirmed and pending draw differently: the check is an image, Pending and pending counts are blue text
+        self.assertEqual(found["Check0"]["fields"]["filename"], "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox")
+        self.assertEqual(found["Pending0"]["fields"]["style"]["fontColor"], "$FontColorLightBlue")
+        self.assertNotEqual(found["Count0"]["fields"]["style"]["fontColor"], found["CountPending0"]["fields"]["style"]["fontColor"])
 
+    def test_one_scrolling_page_no_pages(self):
+        panel = load(LAYOUTS / "core-rules/SeasonChallengeshd.json")
+        found = {w["name"]: w for w in widgets(panel)}
+        self.assertNotIn("NextPage", found)
+        self.assertNotIn("NextPage", SOURCE)
+        view, bar = found["ChallengeList"], found["ChallengeScroll"]
+        self.assertEqual(view["type"], "ScrollViewWidget")
+        self.assertEqual(view["fields"]["scrollControllerName"], "ChallengeScroll")
+        self.assertEqual((bar["type"], bar["fields"]["viewName"]), ("ScrollControllerWidget", "ChallengeList"))
+        self.assertEqual(view["fields"]["rect"]["height"], int(re.search(r"ListHeight = (\d+)", SOURCE).group(1)))
+        self.assertEqual([c["name"] for c in view["children"]], ["ChallengeContent"])
+
+    def test_controller_focus_walks_the_chevrons(self):
+        panel = load(LAYOUTS / "core-rules/SeasonChallengeshd.json")
+        self.assertEqual(panel["fields"]["defaultWidget"], "Expand0")
+        found = {w["name"]: w for w in widgets(panel)}
+        pool = int(const("constexpr size_t Pool"))
+        for n in range(pool):
+            nav = found[f"Expand{n}"]["fields"]["navigation"]
+            self.assertEqual(nav.get("up"), {"name": f"Expand{n - 1}"} if n else None)
+            self.assertEqual(nav.get("down"), {"name": f"Expand{n + 1}"} if n + 1 < pool else None)
+
+    def test_layout_matches_its_generator(self):
+        import season_challenges_layout as gen
+        self.assertEqual(gen.main(["--check"]), 0)
+        self.assertEqual(gen.POOL, int(const("constexpr size_t Pool")))
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,8 +3,9 @@
 // The pause menu row (pauselayoutgardenhd.json beside Chronicle, pauselayouthd.json below Loot Filter, both controller
 // copies) ships hidden and is shown only while the Alpha opt-in is on (persistence::ChallengeFactsOn), so Standard keeps
 // a stock menu even without this part. Its click opens a plugin panel (layouts/core-rules/SeasonChallengeshd.json):
-// season, totals, a status line and a paged list of objectives (each with an expand toggle for its detail line) and
-// milestones. Labels, counts and targets come from the pinned catalog the launcher installs beside the track; confirmed
+// season, totals, a compact milestone line and a status line, then the Challenges section: one native scroll view with
+// a row per objective (left chevron, label, X / Y, and a check, Pending or X) whose chevron opens its plain-language
+// how-to and, for a grouped objective, each target. Labels, counts and targets come from the pinned catalog the launcher installs beside the track; confirmed
 // values from pd2r-challenges-track.txt; pending values from this process's facts (ChallengeTotals).
 //
 // UI thread only. Files are read on a character's join and on each open, never per frame. A whole challenge completing
@@ -16,6 +17,7 @@
 #include "part_registry.h"
 #include "../player_persistence.h"
 
+#include <D2RLPlugin/localization.h>
 #include <D2RLPlugin/overlay.h>
 #include <D2RLPlugin/panels.h>
 #include <D2RLPlugin/shared_events.h>
@@ -40,13 +42,17 @@ constexpr char Panel[] = "core-rules/SeasonChallenges";
 constexpr char Prefix[] = "core-rules/SeasonChallenges/";
 constexpr const char* PauseLayouts[] = {"PauseLayoutGarden", "PauseLayout"};
 constexpr char PauseButton[] = "SeasonChallenges";
-constexpr size_t Rows = 10;  // the layout's Line0..Line9; the list pages through any number of entries
+// The layout's Challenge0..63 rows. shortcut: a catalog past 64 objectives shows its first 64 and logs it; raise the
+// pool (layout and this) if a season ever needs more.
+constexpr size_t Pool = 64;
+constexpr int32_t RowHeight = 100, LineHeight = 52, DetailTop = 92, ListHeight = 1110;  // the layout's ChallengeList height
 constexpr float NoticeSeconds = 6.0f;
 
 const D2RL::PluginContext* g_context = nullptr;
 const D2RL::WidgetService* g_widgets = nullptr;
 const D2RL::PanelService* g_panels = nullptr;
 const D2RL::OverlayService* g_overlay = nullptr;
+const D2RL::LocalizationService* g_strings = nullptr;  // optional: without it the how-to shows the string keys
 D2RL::Panels::RegistrationHandle g_handle = D2RL::Panels::InvalidHandle;
 
 std::optional<alpha::Catalog> g_catalog;
@@ -56,8 +62,8 @@ bool g_seeded = false;
 uint64_t g_version = 0;
 alpha::Facts g_merged;
 std::set<size_t> g_expanded;
-size_t g_page = 0;
 bool g_dirty = true;
+bool g_overflowLogged = false;
 bool g_bound = false;
 uint64_t g_frames = 0;
 std::string g_notice;
@@ -148,40 +154,83 @@ void Text(WidgetHandle panel, const std::string& name, const std::string& text) 
 	if (WidgetHandle w {}; Find(panel, name, w)) g_widgets->setText(g_context, w, text.c_str());
 }
 
+// A game string by its key, without colour codes (the ÿc lead and the newer one): monster and level names.
+auto Localize(std::string_view key) -> std::string {
+	char text[256] {};
+	uint32_t required = 0;
+	if (!g_strings || g_strings->getStringByKey(g_context, ("d2r:" + std::string(key)).c_str(), text, sizeof text, &required) !=
+	                      D2RL::Localization::Result::Success)
+		return std::string(key);
+	std::string out(text);
+	for (const std::string_view lead : {std::string_view("\xEE\x81\xBE" "c"), std::string_view("\xC3\xBF" "c")})
+		for (size_t at = out.find(lead); at != out.npos; at = out.find(lead, at)) out.erase(at, lead.size() + 1);
+	return out;
+}
+
+void Place(WidgetHandle panel, const std::string& name, int32_t y, int32_t height) noexcept {
+	WidgetHandle w {};
+	D2RL::Widgets::Rect r {};
+	if (!Find(panel, name, w) || g_widgets->getWidgetRect(g_context, w, &r) != Result::Success) return;
+	r.y = y;
+	r.height = height;
+	g_widgets->setWidgetRect(g_context, w, &r);
+}
+
 void Draw(WidgetHandle panel) noexcept {
 	try {
-		std::vector<alpha::Entry> entries;
+		std::vector<alpha::Row> rows;
 		if (!g_catalog) {
 			Text(panel, "SeasonText", "Season Challenges");
 			Text(panel, "TotalText", "");
+			Text(panel, "MilestoneText", "");
 			Text(panel, "StatusText", "No season catalog on this PC yet. Start the game from the launcher while online.");
 		} else {
 			const auto view = alpha::Evaluate(*g_catalog, g_track ? &*g_track : nullptr, g_merged, Now());
-			entries = alpha::Entries(*g_catalog, view, g_expanded);
+			rows = alpha::Rows(*g_catalog, view, g_merged, Localize);
 			const auto& title = g_catalog->title.empty() ? g_catalog->season : g_catalog->title;
 			Text(panel, "SeasonText", title + ": one track for Softcore and Hardcore");
 			char total[120];
 			std::snprintf(total, sizeof(total), "%zu of %zu challenges complete (%zu confirmed)", view.done,
 			              g_catalog->objectives.size(), view.confirmedDone);
 			Text(panel, "TotalText", total);
+			Text(panel, "MilestoneText", alpha::MilestoneText(*g_catalog, view));
 			Text(panel, "StatusText", alpha::StatusText(view));
 		}
-		const size_t pages = std::max<size_t>(1, (entries.size() + Rows - 1) / Rows);
-		g_page = std::min(g_page, pages - 1);
-		for (size_t row = 0; row < Rows; ++row) {
-			const size_t at = g_page * Rows + row;
-			const auto* e = at < entries.size() ? &entries[at] : nullptr;
-			const auto n = std::to_string(row);
-			Text(panel, "Line" + n, e ? e->text : "");
-			Text(panel, "Done" + n, e && !e->pending ? e->state : "");
-			Text(panel, "Pending" + n, e && e->pending ? e->state : "");
-			Show(panel, "Expand" + n, e && e->objective >= 0, true);
-			Show(panel, "Expanded" + n, e && e->expanded);
+		if (rows.size() > Pool && !std::exchange(g_overflowLogged, true))
+			plog::Warn("Season Challenges: %zu objectives, the panel shows the first %zu", rows.size(), Pool);
+		int32_t y = 0;
+		for (size_t i = 0; i < Pool; ++i) {
+			const auto n = std::to_string(i);
+			const auto* row = i < rows.size() ? &rows[i] : nullptr;
+			Show(panel, "Challenge" + n, row != nullptr);
+			Show(panel, "Expand" + n, row != nullptr, true);
+			if (!row) continue;
+			const bool open = g_expanded.contains(i);
+			std::string detail;
+			for (const auto& target : row->targets) detail += "\n   " + target;
+			const auto lines = open ? static_cast<int32_t>(1 + row->targets.size()) : 0;
+			const int32_t height = RowHeight + (open ? lines * LineHeight + 16 : 0);
+			Place(panel, "Challenge" + n, y, height);
+			Place(panel, "Detail" + n, DetailTop, open ? lines * LineHeight : 1);
+			y += height;
+			using Mark = alpha::Row::Mark;
+			Text(panel, "Name" + n, row->label);
+			Text(panel, "Count" + n, row->pendingCount ? "" : row->count);
+			Text(panel, "CountPending" + n, row->pendingCount ? row->count : "");
+			Show(panel, "Check" + n, row->mark == Mark::Confirmed);
+			Show(panel, "Pending" + n, row->mark == Mark::Pending);
+			Show(panel, "Cross" + n, row->mark == Mark::Open);
+			Show(panel, "Expanded" + n, open);
+			Text(panel, "Detail" + n, open ? row->how + detail : "");
+			Show(panel, "Detail" + n, open);
 		}
-		char page[40];
-		std::snprintf(page, sizeof(page), "Page %zu of %zu", g_page + 1, pages);
-		Text(panel, "PageText", pages > 1 ? page : "");
-		Show(panel, "NextPage", pages > 1, true);
+		WidgetHandle content {};
+		D2RL::Widgets::Rect r {};
+		if (Find(panel, "ChallengeContent", content) && g_widgets->getWidgetRect(g_context, content, &r) == Result::Success) {
+			r.height = y + 20;
+			g_widgets->setWidgetRect(g_context, content, &r);
+		}
+		Show(panel, "ChallengeScroll", y + 20 > ListHeight);  // as stock lists: the bar only when the rows overflow
 	} catch (...) {
 	}
 }
@@ -238,7 +287,6 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 		return alpha::OpenOnce(opening, [] {
 			Load();
 			Poll();
-			g_page = 0;
 			g_expanded.clear();
 			if (const auto r = g_panels->openPanel(g_context, g_handle); r != D2RL::Panels::Result::Success)
 				plog::Warn("Season Challenges: the panel did not open (%u)", static_cast<uint32_t>(r));
@@ -247,23 +295,9 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 	}
 	if (*what++ != '/') return UiMessageAction::Continue;
 	if (std::strncmp(what, "Expand", 6) == 0 && what[6] >= '0' && what[6] <= '9' && g_catalog) {
-		const size_t row = static_cast<size_t>(std::atoi(what + 6));
-		try {
-			const auto view = alpha::Evaluate(*g_catalog, g_track ? &*g_track : nullptr, g_merged, Now());
-			const auto entries = alpha::Entries(*g_catalog, view, g_expanded);
-			const size_t at = g_page * Rows + row;
-			if (row < Rows && at < entries.size() && entries[at].objective >= 0) {
-				const auto i = static_cast<size_t>(entries[at].objective);
-				if (!g_expanded.erase(i)) g_expanded.insert(i);
-			}
-		} catch (...) {
-		}
-	} else if (std::strcmp(what, "NextPage") == 0) {
-		++g_page;  // Draw wraps it: min() keeps it in range, so the last page goes back to the first
-		if (g_catalog) {
-			const auto view = alpha::Evaluate(*g_catalog, g_track ? &*g_track : nullptr, g_merged, Now());
-			if (g_page * Rows >= alpha::Entries(*g_catalog, view, g_expanded).size()) g_page = 0;
-		}
+		// the chevron of objective n (rows are objectives, in catalog order)
+		const auto i = static_cast<size_t>(std::atoi(what + 6));
+		if (i < Pool && i < g_catalog->objectives.size() && !g_expanded.erase(i)) g_expanded.insert(i);
 	}
 	g_dirty = true;
 	return UiMessageAction::Consume;
@@ -273,7 +307,7 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	g_context = context;
 	const D2RL::SharedEventService* events = nullptr;
 	const bool ok = context->QueryService(&g_widgets) == D2RL::ServiceQueryResult::Success &&
-	                D2RL::HasWidgetServiceField(g_widgets, D2RL::WidgetServiceRequiredSize) &&
+	                D2RL::HasWidgetServiceField(g_widgets, D2RL::WidgetServiceSetWidgetRectFieldEnd) &&
 	                context->QueryService(&g_panels) == D2RL::ServiceQueryResult::Success &&
 	                D2RL::HasPanelServiceField(g_panels, D2RL::PanelServiceOpenPanelFieldEnd) &&
 	                context->QueryService(&g_overlay) == D2RL::ServiceQueryResult::Success &&
@@ -284,6 +318,9 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 		std::snprintf(report, size, "FAILED (a widget, panel, overlay or event service is missing)");
 		return;
 	}
+	if (context->QueryService(&g_strings) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasLocalizationServiceField(g_strings, D2RL::LocalizationServiceRequiredSize))
+		g_strings = nullptr;
 	const D2RL::Panels::PanelRegistration panel {.structSize = D2RL::Panels::PanelRegistrationSize,
 	                                             .flags = D2RL::Panels::PanelFlags::CloseOnEscape,
 	                                             .localId = PanelId};

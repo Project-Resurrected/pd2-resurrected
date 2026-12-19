@@ -6,9 +6,12 @@
 
 #include "challenge_facts.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <functional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -362,44 +365,104 @@ inline auto NewlyDone(const Catalog& catalog, const View& view, std::set<std::st
 	return out;
 }
 
-// One line of the panel's list. `objective` >= 0 on an objective's own line (its expand toggle); detail and milestone
-// lines have none. `state` is drawn green (confirmed) or blue (pending).
-struct Entry {
-	std::string text, state;
-	int objective = -1;
-	bool pending = false;
-	bool expanded = false;
+// How each fact key is earned, in words the game localizes: monsters' and the first level's name string keys
+// (season_catalog.py keys). `level` has no row: its objective says the level to reach.
+struct How {
+	const char* key;
+	const char* monsters;  // monstats NameStr keys, '|' between
+	const char* level;     // levels.txt LevelName key
+	bool hell;
+};
+inline constexpr How HowTable[] = {
+#include "challenge_how.inc"
 };
 
-inline auto Entries(const Catalog& catalog, const View& view, const std::set<size_t>& expanded) -> std::vector<Entry> {
-	std::vector<Entry> out;
-	char buffer[160];
+// Looks a game string key up (the plugin: LocalizationService, colour codes removed; the check: a fake).
+using Lookup = std::function<std::string(std::string_view key)>;
+
+// One fact in plain words: "Kill Waheed The Traitor in The Fall of Caldeum on Hell"; a `clear:` key is one solo
+// encounter of all its monsters. An unknown key shows as itself.
+inline auto FactHow(std::string_view key, const Lookup& lookup) -> std::string {
+	for (const auto& h : HowTable) {
+		if (key != h.key) continue;
+		std::vector<std::string> names;
+		for (std::string_view rest = h.monsters; !rest.empty();) {
+			const auto bar = rest.find('|');
+			auto name = lookup(rest.substr(0, bar));
+			if (std::find(names.begin(), names.end(), name) == names.end()) names.push_back(std::move(name));
+			rest = bar == rest.npos ? std::string_view {} : rest.substr(bar + 1);
+		}
+		std::string text = "Kill ";
+		for (size_t i = 0; i < names.size(); ++i)
+			text += (i == 0 ? "" : i + 1 == names.size() ? " and " : ", ") + names[i];
+		text += key.starts_with("clear:") ? " alone in " : " in ";
+		text += lookup(h.level);
+		if (h.hell) text += " on Hell";
+		return text;
+	}
+	return std::string(key);
+}
+
+// One challenge row. Collapsed: the label, "value / target" and a mark: the confirmed check, Pending (done on this PC,
+// not yet confirmed: never the check), or the X. Expanded: `how`, the plain-language goal, then for a grouped
+// objective (more than one fact) one line per target with this PC's progress on it.
+struct Row {
+	enum class Mark { Confirmed, Pending, Open } mark = Mark::Open;
+	std::string label, count;
+	bool pendingCount = false;  // the shown value is above the confirmed one: drawn blue
+	std::string how;
+	std::vector<std::string> targets;
+};
+
+inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, const Lookup& lookup) -> std::vector<Row> {
+	std::vector<Row> out;
+	const bool closed = view.state == View::State::Closed;
 	for (size_t i = 0; i < catalog.objectives.size() && i < view.objectives.size(); ++i) {
 		const auto& o = catalog.objectives[i];
 		const auto& ov = view.objectives[i];
-		std::snprintf(buffer, sizeof(buffer), "  %llu / %llu", static_cast<unsigned long long>(ov.value),
-		              static_cast<unsigned long long>(o.target));
-		const bool open = expanded.contains(i);
-		out.push_back({o.label + buffer, ov.confirmedDone ? "Done" : ov.done ? "Done, pending" : ov.Pending() ? "Pending" : "",
-		               static_cast<int>(i), ov.Pending(), open});
-		if (!open) continue;
-		const char* how = o.kind == GoalKind::Reach ? "the highest level of either mode"
-		                : o.kind == GoalKind::Each  ? "each one once, in either mode"
-		                                            : "every one counts, both modes added";
-		std::snprintf(buffer, sizeof(buffer), "      Confirmed %llu / %llu, this PC %llu: %s",
-		              static_cast<unsigned long long>(ov.confirmed), static_cast<unsigned long long>(o.target),
-		              static_cast<unsigned long long>(ov.value), how);
-		out.push_back({buffer, "", -1, false, false});
-	}
-	for (size_t i = 0; i < catalog.milestones.size() && i < view.milestones.size(); ++i) {
-		const auto& m = catalog.milestones[i];
-		const auto& mv = view.milestones[i];
-		std::snprintf(buffer, sizeof(buffer), "Milestone: %s (%llu challenges)", m.label.c_str(),
-		              static_cast<unsigned long long>(m.objectives));
-		out.push_back({buffer, mv.confirmed ? "Unlocked" : mv.unlocked ? "Unlocked, pending" : "",
-		               -1, mv.unlocked && !mv.confirmed, false});
+		Row row;
+		row.label = o.label;
+		row.count = std::to_string(ov.value) + " / " + std::to_string(o.target);
+		row.mark = ov.confirmedDone ? Row::Mark::Confirmed : ov.done ? Row::Mark::Pending : Row::Mark::Open;
+		row.pendingCount = ov.Pending();
+		const auto times = o.target == 1 ? std::string {} : ", " + std::to_string(o.target) + " times";
+		if (o.kind == GoalKind::Reach) {
+			row.how = "Reach character level " + std::to_string(o.target) + " in either mode";
+		} else if (o.facts.size() == 1) {
+			row.how = FactHow(o.facts[0], lookup) + times + (o.target == 1 ? ", in either mode" : ", both modes added");
+		} else {
+			row.how = o.kind == GoalKind::Each
+			            ? (o.target == o.facts.size() ? std::string("Kill each of these once, in either mode:")
+			                                          : "Kill " + std::to_string(o.target) + " of these once each, in either mode:")
+			            : "Every kill below counts, both modes added" + times + ":";
+			for (const auto& f : o.facts) {
+				auto line = FactHow(f, lookup);
+				const auto it = merged.find(f);
+				const uint64_t n = it == merged.end() ? 0 : it->second;
+				// after the cutoff only confirmed values count, and the track confirms objectives, not targets
+				if (!closed) line += o.kind == GoalKind::Each ? (n ? ": done" : ": not yet") : ": " + std::to_string(n);
+				row.targets.push_back(std::move(line));
+			}
+		}
+		out.push_back(std::move(row));
 	}
 	return out;
+}
+
+// The compact milestone line beside the totals: how many are unlocked (confirmed, and pending on top) and the next one.
+inline auto MilestoneText(const Catalog& catalog, const View& view) -> std::string {
+	if (catalog.milestones.empty()) return {};
+	size_t confirmed = 0, unlocked = 0;
+	const Milestone* next = nullptr;
+	for (size_t i = 0; i < catalog.milestones.size() && i < view.milestones.size(); ++i) {
+		confirmed += view.milestones[i].confirmed;
+		unlocked += view.milestones[i].confirmed || view.milestones[i].unlocked;
+		if (!next && !view.milestones[i].confirmed && !view.milestones[i].unlocked) next = &catalog.milestones[i];
+	}
+	auto text = "Milestones: " + std::to_string(unlocked) + " of " + std::to_string(catalog.milestones.size()) + " unlocked";
+	if (unlocked > confirmed) text += " (" + std::to_string(unlocked - confirmed) + " pending)";
+	if (next) text += ". Next: " + next->label + " at " + std::to_string(next->objectives) + " challenges";
+	return text;
 }
 
 // The pause row's PanelManager:OpenPanel:core-rules/SeasonChallenges is also the message the loader's own openPanel

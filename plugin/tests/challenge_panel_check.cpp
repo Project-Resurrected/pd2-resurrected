@@ -44,6 +44,8 @@ auto Sized(size_t objectives, const std::vector<int>& milestones) -> std::string
 	}
 	return text + "]}";
 }
+// The game's string lookup, faked: the key in brackets, so a check sees which key each name came from.
+auto Echo(std::string_view key) -> std::string { return "[" + std::string(key) + "]"; }
 }  // namespace
 
 int main() {
@@ -66,9 +68,10 @@ int main() {
 		Facts facts;
 		for (size_t i = 0; i < n; i += 2) facts["kill:" + std::to_string(i)] = 2;
 		const auto v = Evaluate(sized, nullptr, facts, 0);
-		const auto entries = Entries(sized, v, {});
+		const auto rows = Rows(sized, v, facts, Echo);
 		check(("catalog of " + std::to_string(n) + " objectives").c_str(),
-		      ok && v.objectives.size() == n && v.done == (n + 1) / 2 && entries.size() == n + ms.size());
+		      ok && v.objectives.size() == n && v.done == (n + 1) / 2 && rows.size() == n &&
+		          MilestoneText(sized, v).starts_with(ms.empty() ? "" : "Milestones: "));
 	}
 
 	Catalog bad;
@@ -109,13 +112,17 @@ int main() {
 	check("a challenge done here but not confirmed is pending", v.objectives[1].done && !v.objectives[1].confirmedDone &&
 	                                                                v.objectives[1].Pending());
 	check("totals and a pending milestone", v.done == 2 && v.confirmedDone == 1 && v.milestones[0].unlocked && !v.milestones[0].confirmed);
-	const auto entries = Entries(c, v, {2});
-	check("states read Done, Done pending, Pending", entries[0].state == "Done" && !entries[0].pending &&
-	                                                     entries[1].state == "Done, pending" && entries[1].pending &&
-	                                                     entries[2].state == "Pending" && entries[2].expanded);
-	check("an expanded objective adds one detail line", entries.size() == 5 && entries[3].objective == -1 &&
-	                                                        entries[3].text.find("Confirmed 4 / 10") != std::string::npos &&
-	                                                        entries[4].text.starts_with("Milestone: Two objectives"));
+	const auto rows = Rows(c, v, local, Echo);
+	check("marks: confirmed check, pending (never the check), X", rows[0].mark == Row::Mark::Confirmed &&
+	                                                                  rows[1].mark == Row::Mark::Pending &&
+	                                                                  rows[2].mark == Row::Mark::Open);
+	check("X / Y, blue while above the confirmed value", rows[0].count == "80 / 80" && !rows[0].pendingCount &&
+	                                                         rows[2].count == "6 / 10" && rows[2].pendingCount);
+	check("a single-fact objective: one plain how-to, no target list",
+	      rows[1].how == "Kill [Baal Crab] in [The Worldstone Chamber] on Hell, in either mode" && rows[1].targets.empty() &&
+	          rows[2].how == "Kill [uberdiablonew] alone in [The Pandemonium Fortress], 10 times, both modes added" &&
+	          rows[0].how == "Reach character level 80 in either mode");
+	check("milestones: a compact summary line", MilestoneText(c, v) == "Milestones: 1 of 1 unlocked (1 pending)");
 	check("not close to the cutoff: no reminder", v.state == View::State::Open);
 
 	// Offline: no track, the panel still shows every local value as pending.
@@ -151,6 +158,28 @@ int main() {
 	Track noEnd = t;
 	noEnd.end = 0;
 	check("no `end` line: never a reminder", Evaluate(c, &noEnd, local, 999999).state == View::State::Open);
+
+	// Grouped objectives list each target with this PC's progress; a clear names its monsters once each.
+	Catalog g;
+	check("reads a grouped catalog", ReadCatalog(R"({"schema": 1, "season": "alpha-s1", "revision": 1, "milestones": [], "objectives": [
+	    {"id": "t1", "label": "Tier 1", "goal": {"kind": "each", "facts": ["kill:910", "kill:878"], "target": 2}},
+	    {"id": "ub", "label": "Ubers", "goal": {"kind": "total", "facts": ["clear:rathma", "clear:ubertristram"], "target": 3}}]})", g));
+	const Facts gf {{"kill:910", 1}, {"clear:rathma", 2}};
+	auto gr = Rows(g, Evaluate(g, nullptr, gf, 0), gf, Echo);
+	check("each: the goal, then every target done or not yet",
+	      gr[0].how == "Kill each of these once, in either mode:" && gr[0].targets.size() == 2 &&
+	          gr[0].targets[0] == "Kill [act2hireTraitorBoss] in [Fall of Caldeum] on Hell: done" &&
+	          gr[0].targets[1] == "Kill [IceBoss] in [Ice Map] on Hell: not yet");
+	check("total: every target with its count; a clear's monsters joined",
+	      gr[1].how == "Every kill below counts, both modes added, 3 times:" &&
+	          gr[1].targets[0] == "Kill [Rathma] and [Mendeln] alone in [RathmaMap2]: 2" &&
+	          gr[1].targets[1] == "Kill [UberMephisto], [UberDiablo] and [Baal Crab] alone in [Tristram]: 0");
+	const auto same = [](std::string_view k) { return std::string(k == "Mendeln" ? "Rathma" : k); };
+	check("one name shown once", FactHow("clear:rathma", same) == "Kill Rathma alone in RathmaMap2");
+	Track gone {.season = "alpha-s1", .revision = 1, .open = false};
+	gr = Rows(g, Evaluate(g, &gone, gf, 0), gf, Echo);
+	check("after the cutoff a target shows no local progress", gr[0].targets[0] == "Kill [act2hireTraitorBoss] in [Fall of Caldeum] on Hell");
+	check("an unknown key shows as itself", FactHow("kill:99999", Echo) == "kill:99999");
 
 	// #3520: openPanel sends the row's own message back through the listener; the nested one must pass, not reopen.
 	bool opening = false;
