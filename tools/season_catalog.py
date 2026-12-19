@@ -155,7 +155,16 @@ def validate(catalog: dict, registry: list[dict[str, str]] | None) -> tuple[list
         if not isinstance(o, dict):
             p.append(f"{where}: must be an object")
             continue
-        oid, label, goal = o.get("id"), o.get("label"), o.get("goal") or {}
+        oid, label, goal = o.get("id"), o.get("label"), o.get("goal")
+        if set(o) - {"id", "label", "goal"}:
+            p.append(f"{where}: unknown fields: {', '.join(sorted(set(o) - {'id', 'label', 'goal'}))}")
+        if not isinstance(goal, dict):
+            p.append(f"{where}: goal must be an object")
+            goal = {}
+        # a pinned (resolved) goal also carries its merges
+        extra = set(goal) - {"kind", "facts", "target"} - ({"merge"} if registry is None else set())
+        if extra:
+            p.append(f"{where}: unknown goal fields: {', '.join(sorted(extra))}")
         if not isinstance(oid, str) or not ID.fullmatch(oid):
             p.append(f"{where}: id must be a lower-case id")
         elif oid in seen:
@@ -199,6 +208,8 @@ def validate(catalog: dict, registry: list[dict[str, str]] | None) -> tuple[list
             p.append(f"{where}: must be an object")
             continue
         mid, at = m.get("id"), m.get("objectives")
+        if set(m) - {"id", "label", "objectives", "reward"}:
+            p.append(f"{where}: unknown fields: {', '.join(sorted(set(m) - {'id', 'label', 'objectives', 'reward'}))}")
         if not isinstance(mid, str) or not ID.fullmatch(mid) or mid in mseen or mid in seen:
             p.append(f"{where}: id must be a lower-case id used once in the catalog")
         mseen.add(mid)

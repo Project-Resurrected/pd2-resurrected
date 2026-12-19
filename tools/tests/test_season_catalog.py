@@ -202,6 +202,13 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("at most 12", bad(lambda c: c["milestones"][3].update(objectives=13)))
         self.assertIn("lower-case id", bad(lambda c: c["objectives"][0].update(id="Reach 80")))
         self.assertIn("revision must be", bad(lambda c: c.update(revision=0)))
+        self.assertIn("unknown goal fields: tagret", bad(lambda c: c["objectives"][5]["goal"].update(tagret=5)))
+        self.assertIn("unknown goal fields: merge", bad(lambda c: c["objectives"][5]["goal"].update(merge={})))
+        self.assertIn("unknown fields: note", bad(lambda c: c["objectives"][0].update(note="x")))
+        self.assertIn("unknown fields: rewrad", bad(lambda c: c["milestones"][0].update(rewrad="halo")))
+        self.assertIn("goal must be an object", bad(lambda c: c["objectives"][0].update(goal=[1])))
+        self.assertIn("goal must be an object", bad(lambda c: c["objectives"][0].pop("goal")))
+        self.assertIn("unknown catalog fields: extra", bad(lambda c: c.update(extra=1)))
         with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(ValueError, "duplicate id"):
             c = copy.deepcopy(R1)
             c["objectives"].append(copy.deepcopy(c["objectives"][0]))

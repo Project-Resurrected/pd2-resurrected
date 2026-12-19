@@ -38,7 +38,7 @@ level 85
 - Line 1 is the format and its version. A reader refuses any other version.
 - `season` is copied from the confirmed-track file. A file of another season is not merged; the game starts a new
   file when the season changes and keeps the old one as `<name>.<season>.txt`.
-- `mode` is `softcore` or `hardcore` and must match the file name.
+- `mode` is `softcore` or `hardcore`. The reader of the file (launcher or service) checks that it matches the file name; `read_facts()` only checks the value, and `merge_modes()` refuses two files of one mode.
 - Then one `<key> <count>` line per fact, sorted by key, each key once, counts as non-negative whole numbers. A key
   that is absent is 0.
 
@@ -91,7 +91,7 @@ player entering the arena at any point voids it, the same player may leave and r
 Gaps between today's counters and these rules ([research](../../research/season-challenges/engine-questions.md)),
 for the emitter issue: today `lan_progress.cpp` credits only the player who lands the killing blow, not every player in
 the level; its solo test (`UBRE` == 1) counts re-entries, so a rejoin of the same player voids a clear; each Tristram and
-Rathma mask allows one clear per game; and nothing credits Djinn, Na-Krul or the Colossal Ancients. The solo rule must
+Rathma mask allows one clear per game; Uber Tristram has no solo test at all (its entry count is forced to 0, `uber_entry.cpp`); and nothing credits Djinn, Na-Krul or the Colossal Ancients. The solo rule must
 key on the verified character identity, never the character name.
 
 A genuinely new event type (for example corruption) is one adapter in the game that emits a new key family and one

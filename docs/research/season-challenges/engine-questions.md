@@ -80,7 +80,7 @@ Minimal edit, following #3113 (the precedent):
   (`ResolveProgressActor` / `playtime::ResolveLocalProgress`, used by `lan_progress.cpp:34-36` `Actor`). Without one
   (an unauthenticated guest), treat the player as a separate entrant each join, so a rejoin can never make a fight
   count as solo. The name may serve only as a display label. Today the solo test is the `UBRE` entry count == 1
-  (`lan_progress.cpp:125-133`), which counts every entry, re-entries included (`plugin/core-events/uber_entry.cpp:494-499`),
+  (`lan_progress.cpp:126-133`), which counts every entry, re-entries included (`plugin/core-events/uber_entry.cpp:494-499`),
   so a rejoin already breaks "solo" there. **Static.**
 
 ## 4. Can Uber Tristram (136) and Colossal Summit (137) be opened more than once per game?
@@ -95,7 +95,7 @@ Minimal edit, following #3113 (the precedent):
   `'MAPS'` gate cover only PD2's uber keys (`uber_entry.cpp:31-35`, `:494`). The toolkit says the Pandemonium output
   "records which opened this game" for the three mini levels; it says nothing about a limit on the finale output
   (`knowledge/endgame-events.md:7`). **Not proved: runtime check.**
-- Clear detection today (`plugin/core-rules/lan_progress.cpp:64-96`, `OnMonsterDeath` `:98-136`):
+- Clear detection today (`plugin/core-rules/lan_progress.cpp:64-96`, `OnMonsterDeath` `:99-136`):
   - Diablo Clone: row 806 `uberdiablonew` dies (no level test; his fight is level 170). Credited only when `UBRE` == 1.
   - Lucion: row 1129 dies (level 227 fight). Credited only when `UBRE` == 1.
   - Rathma: rows 952 `rathmaBoneClone` and 953 `rathmaPoisonClone` both die (mask `'PRCS'`) while `UBRG` is 5-7
