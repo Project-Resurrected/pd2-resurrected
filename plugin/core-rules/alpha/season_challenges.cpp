@@ -4,7 +4,7 @@
 // copies) ships hidden and is shown only while the Alpha opt-in is on (persistence::ChallengeFactsOn), so Standard keeps
 // a stock menu even without this part. Its click opens a plugin panel (layouts/core-rules/SeasonChallengeshd.json):
 // Chronicle's completion bar with confirmed / total, a status line only for a warning or read-only state, then one
-// native scroll view with a dark card per objective (left chevron, label, X / Y, and a check, Pending or X) whose
+// native scroll view with a dark card per objective (left chevron, label, X / Y, and the check once confirmed) whose
 // chevron opens its plain-language how-to and, for a grouped objective, each target. Labels, counts and targets come
 // from the pinned catalog the launcher installs beside the track; confirmed
 // values from pd2r-challenges-track.txt; pending values from this process's facts (ChallengeTotals).
@@ -53,9 +53,13 @@ constexpr char PauseButton[] = "SeasonChallenges";
 constexpr size_t Pool = 64;
 // ROW_H, CARD_GAP, LINE_H, DETAIL_TOP, LIST_H and FILL_W of tools/season_challenges_layout.py (test_season_challenges_panel.py
 // checks)
-constexpr int32_t RowHeight = 110, CardGap = 10, LineHeight = 40, DetailTop = 92, ListHeight = 1348, FillWidth = 800;
+constexpr int32_t RowHeight = 110, CardGap = 10, LineHeight = 40, DetailTop = 92, ListHeight = 1348, FillWidth = 892;
 // Detail characters a line holds before it wraps: DETAIL_W (1056 units, 528 px at 1080p) at about 9.4 px a character
 constexpr size_t DetailChars = 56;
+// ICON_POOL of the layout: target status icons, one per target line shown. shortcut: past it a line shows no icon and
+// one log line says so; raise both if open rows ever need more.
+constexpr size_t IconPool = 96;
+constexpr int32_t IconDrop = 3;  // from a line's top to its icon's (a 33-unit icon on a 40-unit line)
 constexpr float NoticeSeconds = 6.0f;
 
 const D2RL::PluginContext* g_context = nullptr;
@@ -74,6 +78,7 @@ alpha::Facts g_merged;
 std::set<size_t> g_expanded;
 bool g_dirty = true;
 bool g_overflowLogged = false;
+bool g_iconsLogged = false;
 int g_focusTries = -1;  // frames left to move focus onto the first chevron after a (re)build; -1: done
 bool g_bound = false;
 uint64_t g_frames = 0;
@@ -180,7 +185,7 @@ void Place(WidgetHandle panel, const std::string& name, int32_t y, int32_t heigh
 	D2RL::Widgets::Rect r {};
 	if (!Find(panel, name, w) || g_widgets->getWidgetRect(g_context, w, &r) != Result::Success) return;
 	r.y = y;
-	r.height = height;
+	if (height >= 0) r.height = height;  // -1: keep it (an image's size is its sprite's)
 	g_widgets->setWidgetRect(g_context, w, &r);
 }
 
@@ -207,7 +212,9 @@ void Draw(WidgetHandle panel) noexcept {
 		}
 		if (rows.size() > Pool && !std::exchange(g_overflowLogged, true))
 			plog::Warn("Season Challenges: %zu objectives, the panel shows the first %zu", rows.size(), Pool);
+		using Mark = alpha::Row::Mark;
 		int32_t y = 0;
+		size_t icon = 0;
 		for (size_t i = 0; i < Pool; ++i) {
 			const auto n = std::to_string(i);
 			const auto* row = i < rows.size() ? &rows[i] : nullptr;
@@ -215,26 +222,44 @@ void Draw(WidgetHandle panel) noexcept {
 			Show(panel, "Expand" + n, row != nullptr, true);
 			if (!row) continue;
 			const bool open = g_expanded.contains(i);
-			const auto details = alpha::Wrap(row->details, DetailChars);
 			std::string detail;
-			for (const auto& line : details) detail += (detail.empty() ? "" : "\n") + line;
-			const auto lines = open ? static_cast<int32_t>(details.size()) : 0;
+			int32_t lines = 0;
+			for (size_t d = 0; d < row->details.size(); ++d) {
+				// a target's icon sits beside the first line it wraps to
+				if (open && row->marks[d]) {
+					if (icon < IconPool) {
+						const auto k = std::to_string(icon++);
+						const int32_t top = y + DetailTop + lines * LineHeight + IconDrop;
+						for (const auto& [name, mark] : {std::pair {"TargetOpen", Mark::Open}, std::pair {"TargetPending", Mark::Pending},
+						                                  std::pair {"TargetDone", Mark::Confirmed}}) {
+							Place(panel, name + k, top, -1);
+							Show(panel, name + k, *row->marks[d] == mark);
+						}
+					} else if (!std::exchange(g_iconsLogged, true)) {
+						plog::Warn("Season Challenges: more than %zu target lines open, the rest show no icon", IconPool);
+					}
+				}
+				for (const auto& line : alpha::Wrap({row->details[d]}, DetailChars)) {
+					detail += (detail.empty() ? "" : "\n") + line;
+					++lines;
+				}
+			}
+			if (!open) lines = 0;
 			const int32_t height = RowHeight + (open ? lines * LineHeight + 16 : 0);
 			Place(panel, "Challenge" + n, y, height);
 			Place(panel, "Card" + n, 0, height - CardGap);  // the card grows over the open how-to, a gap to the next
 			Place(panel, "Detail" + n, DetailTop, open ? lines * LineHeight : 1);
 			y += height;
-			using Mark = alpha::Row::Mark;
 			Text(panel, "Name" + n, row->label);
 			Text(panel, "Count" + n, row->pendingCount ? "" : row->count);
 			Text(panel, "CountPending" + n, row->pendingCount ? row->count : "");
-			Show(panel, "Check" + n, row->mark == Mark::Confirmed);
-			Show(panel, "Pending" + n, row->mark == Mark::Pending);
-			Show(panel, "Cross" + n, row->mark == Mark::Open);
+			Show(panel, "Check" + n, row->mark == Mark::Confirmed);  // else a blank slot: a pending row has its blue count
 			Show(panel, "Expanded" + n, open);
 			Text(panel, "Detail" + n, open ? detail : "");
 			Show(panel, "Detail" + n, open);
 		}
+		for (; icon < IconPool; ++icon)
+			for (const char* name : {"TargetOpen", "TargetPending", "TargetDone"}) Show(panel, name + std::to_string(icon), false);
 		WidgetHandle content {};
 		D2RL::Widgets::Rect r {};
 		if (Find(panel, "ChallengeContent", content) && g_widgets->getWidgetRect(g_context, content, &r) == Result::Success) {

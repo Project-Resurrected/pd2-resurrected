@@ -171,7 +171,7 @@ int main() {
 	                                                                v.objectives[1].Pending());
 	check("totals and a pending milestone", v.done == 2 && v.confirmedDone == 1 && v.milestones[0].unlocked && !v.milestones[0].confirmed);
 	const auto rows = Rows(c, v, local, Echo);
-	check("marks: confirmed check, pending (never the check), X", rows[0].mark == Row::Mark::Confirmed &&
+	check("marks: confirmed (the check), pending (never the check), open (a blank slot)", rows[0].mark == Row::Mark::Confirmed &&
 	                                                                  rows[1].mark == Row::Mark::Pending &&
 	                                                                  rows[2].mark == Row::Mark::Open);
 	check("X / Y, blue while above the confirmed value", rows[0].count == "80 / 80" && !rows[0].pendingCount &&
@@ -240,19 +240,28 @@ int main() {
 	    {"id": "ub", "label": "Ubers", "goal": {"kind": "total", "facts": ["clear:rathma", "clear:ubertristram"], "target": 3}}]})", g));
 	const Facts gf {{"kill:910", 1}, {"clear:rathma", 2}};
 	auto gr = Rows(g, Evaluate(g, nullptr, gf, 0), gf, Echo);
-	check("each: the goal (Hell said once), then every target done or not yet",
+	using M = std::optional<Row::Mark>;
+	check("each: the goal (Hell said once), then every target with an icon, no done or not yet words",
 	      gr[0].details == std::vector<std::string> {"Kill each of these once on Hell, in either mode:",
-	                                                 "   [act2hireTraitorBoss] in [Fall of Caldeum]: done",
-	                                                 "   [IceBoss] in [Ice Map]: not yet"});
-	check("total: every target with its count; a clear's monsters joined",
+	                                                 "   [act2hireTraitorBoss] in [Fall of Caldeum]",
+	                                                 "   [IceBoss] in [Ice Map]"} &&
+	          gr[0].marks == std::vector<M> {std::nullopt, Row::Mark::Pending, Row::Mark::Open});
+	check("a target done only on this PC is pending, never the check", gr[0].marks[1] != M(Row::Mark::Confirmed));
+	check("total: every target with its count and no icon; a clear's monsters joined",
 	      gr[1].details == std::vector<std::string> {"Kill any of these, 3 times, both modes added:",
 	                                                 "   [Rathma] and [Mendeln] alone in [RathmaMap2]: 2",
-	                                                 "   [UberMephisto], [UberDiablo] and [Baal Crab] alone in [Tristram]: 0"});
+	                                                 "   [UberMephisto], [UberDiablo] and [Baal Crab] alone in [Tristram]: 0"} &&
+	          gr[1].marks == std::vector<M>(3));
+	Track gt {.season = "alpha-s1", .revision = 1, .open = true, .objectives = {{"t1", 2, 2, true}}};
+	const auto gc = Rows(g, Evaluate(g, &gt, gf, 0), gf, Echo);
+	check("an objective confirmed done that needs every target: each target confirmed", gc[0].mark == Row::Mark::Confirmed &&
+	                                                                                    gc[0].marks == std::vector<M> {std::nullopt, Row::Mark::Confirmed, Row::Mark::Confirmed});
 	const auto same = [](std::string_view k) { return std::string(k == "Mendeln" ? "Rathma" : k); };
 	check("one name shown once", FactHow("clear:rathma", same) == "Kill Rathma alone in RathmaMap2");
 	Track gone {.season = "alpha-s1", .revision = 1, .open = false};
 	gr = Rows(g, Evaluate(g, &gone, gf, 0), gf, Echo);
-	check("after the cutoff a target shows no local progress", gr[0].details[1] == "   [act2hireTraitorBoss] in [Fall of Caldeum]");
+	check("after the cutoff a target shows no local progress", gr[0].details[1] == "   [act2hireTraitorBoss] in [Fall of Caldeum]" &&
+	                                                               gr[0].marks == std::vector<M>(3));
 	check("an unknown key shows as itself", FactHow("kill:99999", Echo) == "kill:99999");
 
 	// Pin to parse: an authored instruction survives the pin, stays apart from its title, and leads the details.
@@ -270,8 +279,8 @@ int main() {
 	          pr[0].details == std::vector<std::string> {"Kill Diablo Clone alone in the Pandemonium Fortress",
 	                                                     "10 times, both modes added"} &&
 	          pr[1].details == std::vector<std::string> {"Kill each Tier 1 map boss once on Hell",
-	                                                     "   [act2hireTraitorBoss] in [Fall of Caldeum]: done",
-	                                                     "   [IceBoss] in [Ice Map]: not yet"});
+	                                                     "   [act2hireTraitorBoss] in [Fall of Caldeum]",
+	                                                     "   [IceBoss] in [Ice Map]"});
 	check("an old catalog without one keeps the worded fallback",
 	      pr[2].details[0] == "Kill [Baal Crab] in [The Worldstone Chamber] on Hell");
 	check("pending is never presented as confirmed", pr[1].mark == Row::Mark::Open && pr[1].pendingCount &&

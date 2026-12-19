@@ -5,6 +5,7 @@ layout unit (1080p shows half of it); season_challenges.cpp keeps ROW_H, LINE_H,
     py -3 tools/season_challenges_layout.py [--check]
 """
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -25,11 +26,16 @@ PANEL_W, PANEL_H = round(1056 * FRAME_SCALE), round(1309 * FRAME_SCALE)
 PANEL_Y = FRAME_TOP + BODY_Y
 # Under the title: Chronicle's completion bar (ProgressBar_Small_2, its fill clipped to confirmed / total), the X / Y
 # count beside it, and a status line only when one applies. Then the one scrolling list.
-BAR_SCALE = 2.1
-BAR = {"x": 20, "y": 24, "scale": BAR_SCALE}
+# The count has a compact slot of its own (TOTAL_W, "100 / 100" fits) TOTAL_GAP after the bar's end cap (14 px at 1080p);
+# the bar is scaled to reach it.
+TOTAL_W, TOTAL_GAP = 200, 28
+BAR_X, BAR_Y = 20, 24
+BAR_SCALE = math.floor((PANEL_W - 20 - TOTAL_W - TOTAL_GAP - BAR_X) / 408 * 100) / 100  # down: the slot stays inside
+BAR = {"x": BAR_X, "y": BAR_Y, "scale": BAR_SCALE}
+BAR_END = BAR_X + round(408 * BAR_SCALE)
 FILL_X, FILL_Y = BAR["x"] + round(15 * BAR_SCALE), BAR["y"] + round(9 * BAR_SCALE)   # Chronicle's fill offset
 FILL_W, FILL_H = round(381 * BAR_SCALE), round(11 * BAR_SCALE)
-TOTAL_X, TOTAL_Y, TOTAL_H = 890, 24, round(29 * BAR_SCALE)
+TOTAL_X, TOTAL_Y, TOTAL_H = BAR_END + TOTAL_GAP, BAR_Y, round(29 * BAR_SCALE)
 STATUS_Y, STATUS_H = 98, 46
 LIST_X, LIST_Y, LIST_W = 15, 150, 1170
 LIST_H = PANEL_H - LIST_Y - 20
@@ -45,8 +51,13 @@ CHEVRON = {"x": 18, "y": 22, "scale": 0.6}
 NAME_X, COUNT_X, COUNT_W, MARK_X = 84, 790, 210, 1005
 DETAIL_X = NAME_X                      # the how-to lines under the label, inside the card
 DETAIL_W = LIST_W - DETAIL_X - 30
-CHECK = {"x": MARK_X + 50, "y": 23, "scale": 0.85}   # the options check box, frame 4 (checked)
-CROSS = {"x": MARK_X + 52, "y": 22, "scale": 0.68}   # the close button's red X, frame 0: its grey frame 2 vanishes here
+CHECK = {"x": MARK_X + 50, "y": 23, "scale": 0.85}   # the options check box, frame 4 (checked): confirmed done only
+# A grouped objective's target lines: a small status icon left of each, the same check box art (frame 2 empty and dark:
+# not done; frame 1 empty with a lit rim: done on this PC, not confirmed, never the check; frame 4: confirmed). One pool
+# in the scrolled content, placed by the plugin beside the open rows' target lines.
+ICON_POOL = 96
+ICON = {"x": 36, "scale": 0.5}
+ICON_FRAMES = (("TargetOpen", 2), ("TargetPending", 1), ("TargetDone", 4))
 
 def text(name, rect, color, h="center", v="center", size="$MediumFontSize", **more):
     f = {"rect": rect, "text": more.pop("text", ""), "style": {"fontColor": color, "pointSize": size,
@@ -86,8 +97,7 @@ def summary() -> list:
             "rect": {"x": FILL_X, "y": FILL_Y, "width": 0, "height": FILL_H}, "clipChildrenDraw": True},
          "children": [{"type": "ImageWidget", "name": "ProgressFillImage", "fields": {
              "rect": {"x": 0, "y": 0, "scale": BAR_SCALE}, "filename": "PANEL\\Chronicle\\ProgressBar_Small_2_FILL"}}]},
-        text("TotalText", {"x": TOTAL_X, "y": TOTAL_Y, "width": PANEL_W - TOTAL_X - 25, "height": TOTAL_H}, "$FontColorWhite",
-             h="right"),
+        text("TotalText", {"x": TOTAL_X, "y": TOTAL_Y, "width": TOTAL_W, "height": TOTAL_H}, "$FontColorWhite", h="left"),
         text("StatusText", {"x": 20, "y": STATUS_Y, "width": PANEL_W - 40, "height": STATUS_H}, "$FontColorLightGold",
              size="$SmallFontSize"),
     ]
@@ -128,17 +138,19 @@ def row(i: int) -> dict:
         {"type": "ImageWidget", "name": "Check" + n, "fields": {
             "rect": dict(CHECK), "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
             "frame": 4, "visible": False}},
-        {"type": "ImageWidget", "name": "Cross" + n, "fields": {
-            "rect": dict(CROSS), "filename": "PANEL\\closebtn_4x", "frame": 0,
-            "visible": False}},
-        text("Pending" + n, {"x": MARK_X, **mid, "width": LIST_W - MARK_X}, "$FontColorLightBlue", text="Pending",
-             visible=False),
         {"type": "TextBoxWidget", "name": "Detail" + n, "fields": {
             "rect": {"x": DETAIL_X, "y": DETAIL_TOP, "width": DETAIL_W, "height": 1}, "text": "", "visible": False,
             "style": {"fontColor": "$FontColorBeige", "pointSize": "$MediumFontSize",
                       "alignment": {"h": "left", "v": "top"},
                       "options": {"lineWrap": False, "newlineHandling": "standard"}}}},
     ]}
+
+
+def icons() -> list:
+    return [{"type": "ImageWidget", "name": f"{name}{k}", "fields": {
+                "rect": {**ICON, "y": 0}, "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox", "frame": frame,
+                "visible": False}}
+            for k in range(ICON_POOL) for name, frame in ICON_FRAMES]
 
 
 def listing() -> list:
@@ -154,7 +166,7 @@ def listing() -> list:
             "clipChildrenDraw": True},
          "children": [{"type": "Widget", "name": "ChallengeContent",
                        "fields": {"rect": {"x": 0, "y": 0, "width": LIST_W, "height": ROW_H}},
-                       "children": [row(i) for i in range(POOL)]}]},
+                       "children": [row(i) for i in range(POOL)] + icons()}]},
     ]
 
 
@@ -165,8 +177,8 @@ HEAD = """// Generated by tools/season_challenges_layout.py (#3495): edit it, no
 // as the stock options and core-rules/CosmeticsPanel) of 64 pooled rows the plugin shows, stacks and sizes. Each row is
 // a dark bevelled nine-tile card (the advanced stats cell, no gold) that grows over its open how-to: the chevron
 // (Expand<n>, Expanded<n> the open state), the label, value / target (CountPending<n> blue while above the confirmed
-// value), the confirmed check, Pending (blue, done here but not confirmed) or the red X; Detail<n> in the card under
-// them holds the how-to lines and each target of a grouped objective.
+// value; a pending row shows only that), the check for confirmed done or a blank slot; Detail<n> in the card under
+// them holds the how-to lines and each target of a grouped objective, with a TargetOpen/Pending/Done<k> icon beside it.
 """
 
 

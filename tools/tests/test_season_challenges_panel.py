@@ -65,17 +65,16 @@ class SeasonChallengesPanel(unittest.TestCase):
             self.assertIn(name, found)
             self.assertIn(f'"{name}', SOURCE)
         for n in range(pool):
-            for part in ("Challenge", "Expand", "Expanded", "Name", "Count", "CountPending", "Check", "Pending", "Cross",
-                         "Detail"):
+            for part in ("Challenge", "Expand", "Expanded", "Name", "Count", "CountPending", "Check", "Detail"):
                 self.assertIn(f"{part}{n}", found)
                 self.assertIn(f'"{part}"', SOURCE)
             self.assertEqual(found[f"Expand{n}"]["fields"]["onClickMessage"], f"{OPEN}/Expand{n}")
             self.assertIs(found[f"Challenge{n}"]["fields"]["visible"], False, "the plugin shows the catalog's rows")
         self.assertNotIn(f"Challenge{pool}", found)
         self.assertEqual(found["CloseButton"]["fields"]["onClickMessage"], f"PanelManager:TogglePanel:{const('Panel')}")
-        # confirmed and pending draw differently: the check is an image, Pending and pending counts are blue text
+        # confirmed and pending draw differently: the check is an image, a pending count is blue text
         self.assertEqual(found["Check0"]["fields"]["filename"], "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox")
-        self.assertEqual(found["Pending0"]["fields"]["style"]["fontColor"], "$FontColorLightBlue")
+        self.assertEqual(found["CountPending0"]["fields"]["style"]["fontColor"], "$FontColorLightBlue")
         self.assertNotEqual(found["Count0"]["fields"]["style"]["fontColor"], found["CountPending0"]["fields"]["style"]["fontColor"])
 
     def test_one_scrolling_page_no_pages(self):
@@ -196,6 +195,33 @@ class SeasonChallengesPanel(unittest.TestCase):
         self.assertIn('FindChild)(panel, "Expand0")', SOURCE)
         self.assertIn("pad::Cleanup();", SOURCE)
         self.assertIn("g_panels->closePanel(g_context, g_handle);", SOURCE)  # B, through the panel's own vtable copy
+
+    def test_owner_polish_icons_blank_slot_no_tooltip_and_a_close_count(self):
+        found = {w["name"]: w for w in widgets(load(LAYOUTS / "core-rules/SeasonChallengeshd.json"))}
+        pool = int(const("constexpr size_t Pool"))
+        # (1) no hover tooltip on any chevron
+        for n in range(pool):
+            self.assertNotIn("tooltipString", found[f"Expand{n}"]["fields"], n)
+        # (3) a row's status slot: the check for confirmed done, else blank; no X and no Pending word
+        for gone in ("Cross0", "Pending0"):
+            self.assertNotIn(gone, found)
+        self.assertNotRegex(SOURCE, r'"Cross"|"Pending"')
+        self.assertIn('Show(panel, "Check" + n, row->mark == Mark::Confirmed);', SOURCE)
+        # (2) target icons: the check box art, the check only for confirmed, a lit empty box for pending
+        icons = int(re.search(r"IconPool = (\d+);", SOURCE).group(1))
+        self.assertEqual(icons, gen.ICON_POOL)
+        frames = {name: frame for name, frame in gen.ICON_FRAMES}
+        self.assertEqual(frames, {"TargetOpen": 2, "TargetPending": 1, "TargetDone": 4})
+        for k in (0, icons - 1):
+            for name, frame in frames.items():
+                self.assertEqual(found[f"{name}{k}"]["fields"]["frame"], frame)
+        self.assertNotIn(f"TargetDone{icons}", found)
+        self.assertNotRegex(SOURCE + (ROOT / "plugin/core-rules/alpha/challenge_panel.h").read_text("utf-8"), r'": (done|not yet)"')
+        # (4) the count sits about 14 px after the bar's end cap, vertically centred on the bar
+        self.assertEqual(found["TotalText"]["fields"]["rect"]["x"] - gen.BAR_END, 28)
+        self.assertEqual(found["TotalText"]["fields"]["style"]["alignment"], {"h": "left", "v": "center"})
+        self.assertEqual(found["TotalText"]["fields"]["rect"]["height"], round(29 * gen.BAR_SCALE))
+        self.assertLessEqual(found["TotalText"]["fields"]["rect"]["x"] + gen.TOTAL_W, gen.PANEL_W - 20)
 
     def test_layout_matches_its_generator(self):
         self.assertEqual(gen.main(["--check"]), 0)

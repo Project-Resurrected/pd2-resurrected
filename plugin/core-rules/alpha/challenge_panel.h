@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <functional>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -419,14 +420,17 @@ inline auto HellOnly(std::string_view key) -> bool {
 	return false;
 }
 
-// One challenge row. Collapsed: the label, "value / target" and a mark: the confirmed check, Pending (done on this PC,
-// not yet confirmed: never the check), or the X. Expanded: `details`, short lines for a narrow panel: the plain-language
+// One challenge row. Collapsed: the label, "value / target" and a mark: the check when confirmed done, else none (a
+// pending row shows by its blue count, never the check). Expanded: `details`, short lines for a narrow panel: the plain-language
 // goal, then for a grouped objective (more than one fact) one indented line per target with this PC's progress on it.
 struct Row {
 	enum class Mark { Confirmed, Pending, Open } mark = Mark::Open;
 	std::string label, count;
 	bool pendingCount = false;  // the shown value is above the confirmed one: drawn blue
 	std::vector<std::string> details;
+	// beside each detail line, the target's own status icon (none for the how-to lines, total counts or after the
+	// cutoff): Confirmed only when the objective is confirmed done, Pending when only this PC has it, Open when not done
+	std::vector<std::optional<Mark>> marks;
 };
 
 inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, const Lookup& lookup) -> std::vector<Row> {
@@ -451,17 +455,29 @@ inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, 
 			row.details = {o.kind == GoalKind::Total ? "Kill any of these" + where + ", " + n + " times, both modes added:"
 			               : o.target == o.facts.size() ? "Kill each of these once" + where + ", in either mode:"
 			                                            : "Kill " + n + " of these once each" + where + ", in either mode:"};
+			row.marks.resize(1);
+			// the track confirms objectives, not targets: one is confirmed when its objective is confirmed done and it
+			// is done here, or when that objective needs every target
+			const bool all = ov.confirmedDone && o.target == o.facts.size();
 			for (const auto& f : o.facts) {
 				auto line = "   " + FactHow(f, lookup, true);
 				const auto it = merged.find(f);
 				const uint64_t value = it == merged.end() ? 0 : it->second;
-				// after the cutoff only confirmed values count, and the track confirms objectives, not targets
-				if (!closed) line += o.kind == GoalKind::Each ? (value ? ": done" : ": not yet") : ": " + std::to_string(value);
+				std::optional<Row::Mark> mark;
+				if (o.kind == GoalKind::Total) {
+					if (!closed) line += ": " + std::to_string(value);  // after the cutoff only confirmed values count
+				} else if (all || (value && ov.confirmedDone)) {
+					mark = Row::Mark::Confirmed;
+				} else if (!closed) {
+					mark = value ? Row::Mark::Pending : Row::Mark::Open;
+				}
 				row.details.push_back(std::move(line));
+				row.marks.push_back(mark);
 			}
 		}
 		// an authored instruction replaces the worded first line; how often and each target stay
 		if (!o.instruction.empty()) row.details[0] = o.instruction;
+		row.marks.resize(row.details.size());
 		out.push_back(std::move(row));
 	}
 	return out;

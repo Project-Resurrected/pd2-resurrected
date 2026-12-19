@@ -205,13 +205,15 @@ entry and writes no file. The legacy (SD) pause layouts have no row.
   the rows overflow). No pages.
 - One row per objective, each its own dark bevelled card (the advanced stats panel's nine-tile cell; no gold lines)
   with a small gap to the next; the card grows over its open how-to. Chronicle's chevron on the left, the label, `value /
-  target` on the right, then the stock check (confirmed done), **Pending** (blue: done on this PC, not yet confirmed;
-  never the check), or the close button's red X (not done). A value above the confirmed one is blue too.
+  target` on the right, then the stock check only when confirmed done; otherwise the slot is blank. A value above the
+  confirmed one (done or counted on this PC, not yet confirmed) is blue, never the check. The chevrons have no tooltip.
+- Under the bar the count sits in its own slot about 14 px after the bar's end cap; the bar is scaled to reach it.
 - The chevron opens the objective's how-to: its authored `instruction` when the catalog has one, else plain words
   from the game's own monster and level names ("Kill Diablo Clone alone in The Pandemonium Fortress", then "10 times,
   both modes added"; `challenge_how.inc`, written by
   `season_catalog.py keys`). A grouped objective (more than one fact) then lists each target with this PC's progress:
-  done or not yet for `each`, the count for `total`. After the cutoff targets show no local progress. Lines longer
+  a small check box icon beside each target of `each` (empty and dark: not done; empty with a lit rim: done on this
+  PC, not confirmed; the check: confirmed), the count for `total`. After the cutoff targets show no local progress. Lines longer
   than the card wrap at spaces (`Wrap`, 56 characters).
 - With the controller the panel takes pad focus on the first chevron, as the Sacrifice Altar does (openPanel skips the
   UI switcher; [altar-world-focus.md](../../research/controller/altar-world-focus.md)): D-pad moves between rows, A opens

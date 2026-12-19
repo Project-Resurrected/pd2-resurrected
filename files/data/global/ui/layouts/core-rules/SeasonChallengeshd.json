@@ -5,8 +5,8 @@
 // as the stock options and core-rules/CosmeticsPanel) of 64 pooled rows the plugin shows, stacks and sizes. Each row is
 // a dark bevelled nine-tile card (the advanced stats cell, no gold) that grows over its open how-to: the chevron
 // (Expand<n>, Expanded<n> the open state), the label, value / target (CountPending<n> blue while above the confirmed
-// value), the confirmed check, Pending (blue, done here but not confirmed) or the red X; Detail<n> in the card under
-// them holds the how-to lines and each target of a grouped objective.
+// value; a pending row shows only that), the check for confirmed done or a blank slot; Detail<n> in the card under
+// them holds the how-to lines and each target of a grouped objective, with a TargetOpen/Pending/Done<k> icon beside it.
 {
   "type": "Panel",
   "name": "core-rules/SeasonChallenges",
@@ -68,17 +68,17 @@
     {
       "type": "ImageWidget",
       "name": "ProgressBg",
-      "fields": {"rect": {"x": 20, "y": 24, "scale": 2.1}, "filename": "PANEL\\Chronicle\\ProgressBar_Small_2"}
+      "fields": {"rect": {"x": 20, "y": 24, "scale": 2.34}, "filename": "PANEL\\Chronicle\\ProgressBar_Small_2"}
     },
     {
       "type": "ScrollViewWidget",
       "name": "ProgressFill",
-      "fields": {"rect": {"x": 52, "y": 43, "width": 0, "height": 23}, "clipChildrenDraw": true},
+      "fields": {"rect": {"x": 55, "y": 45, "width": 0, "height": 26}, "clipChildrenDraw": true},
       "children": [
         {
           "type": "ImageWidget",
           "name": "ProgressFillImage",
-          "fields": {"rect": {"x": 0, "y": 0, "scale": 2.1}, "filename": "PANEL\\Chronicle\\ProgressBar_Small_2_FILL"}
+          "fields": {"rect": {"x": 0, "y": 0, "scale": 2.34}, "filename": "PANEL\\Chronicle\\ProgressBar_Small_2_FILL"}
         }
       ]
     },
@@ -86,9 +86,9 @@
       "type": "TextBoxWidget",
       "name": "TotalText",
       "fields": {
-        "rect": {"x": 890, "y": 24, "width": 310, "height": 61},
+        "rect": {"x": 1003, "y": 24, "width": 200, "height": 68},
         "text": "",
-        "style": {"fontColor": "$FontColorWhite", "pointSize": "$MediumFontSize", "alignment": {"h": "right", "v": "center"}}
+        "style": {"fontColor": "$FontColorWhite", "pointSize": "$MediumFontSize", "alignment": {"h": "left", "v": "center"}}
       }
     },
     {
@@ -231,30 +231,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross0",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending0",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail0",
                   "fields": {
@@ -361,30 +337,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross1",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending1",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -499,30 +451,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross2",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending2",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail2",
                   "fields": {
@@ -629,30 +557,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross3",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending3",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -767,30 +671,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross4",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending4",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail4",
                   "fields": {
@@ -897,30 +777,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross5",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending5",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -1035,30 +891,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross6",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending6",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail6",
                   "fields": {
@@ -1165,30 +997,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross7",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending7",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -1303,30 +1111,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross8",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending8",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail8",
                   "fields": {
@@ -1433,30 +1217,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross9",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending9",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -1571,30 +1331,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross10",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending10",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail10",
                   "fields": {
@@ -1701,30 +1437,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross11",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending11",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -1839,30 +1551,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross12",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending12",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail12",
                   "fields": {
@@ -1969,30 +1657,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross13",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending13",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -2107,30 +1771,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross14",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending14",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail14",
                   "fields": {
@@ -2237,30 +1877,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross15",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending15",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -2375,30 +1991,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross16",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending16",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail16",
                   "fields": {
@@ -2505,30 +2097,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross17",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending17",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -2643,30 +2211,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross18",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending18",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail18",
                   "fields": {
@@ -2773,30 +2317,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross19",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending19",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -2911,30 +2431,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross20",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending20",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail20",
                   "fields": {
@@ -3041,30 +2537,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross21",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending21",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -3179,30 +2651,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross22",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending22",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail22",
                   "fields": {
@@ -3309,30 +2757,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross23",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending23",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -3447,30 +2871,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross24",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending24",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail24",
                   "fields": {
@@ -3577,30 +2977,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross25",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending25",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -3715,30 +3091,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross26",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending26",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail26",
                   "fields": {
@@ -3845,30 +3197,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross27",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending27",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -3983,30 +3311,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross28",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending28",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail28",
                   "fields": {
@@ -4113,30 +3417,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross29",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending29",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -4251,30 +3531,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross30",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending30",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail30",
                   "fields": {
@@ -4381,30 +3637,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross31",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending31",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -4519,30 +3751,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross32",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending32",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail32",
                   "fields": {
@@ -4649,30 +3857,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross33",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending33",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -4787,30 +3971,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross34",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending34",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail34",
                   "fields": {
@@ -4917,30 +4077,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross35",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending35",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -5055,30 +4191,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross36",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending36",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail36",
                   "fields": {
@@ -5185,30 +4297,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross37",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending37",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -5323,30 +4411,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross38",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending38",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail38",
                   "fields": {
@@ -5453,30 +4517,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross39",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending39",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -5591,30 +4631,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross40",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending40",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail40",
                   "fields": {
@@ -5721,30 +4737,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross41",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending41",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -5859,30 +4851,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross42",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending42",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail42",
                   "fields": {
@@ -5989,30 +4957,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross43",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending43",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -6127,30 +5071,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross44",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending44",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail44",
                   "fields": {
@@ -6257,30 +5177,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross45",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending45",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -6395,30 +5291,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross46",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending46",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail46",
                   "fields": {
@@ -6525,30 +5397,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross47",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending47",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -6663,30 +5511,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross48",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending48",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail48",
                   "fields": {
@@ -6793,30 +5617,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross49",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending49",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -6931,30 +5731,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross50",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending50",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail50",
                   "fields": {
@@ -7061,30 +5837,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross51",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending51",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -7199,30 +5951,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross52",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending52",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail52",
                   "fields": {
@@ -7329,30 +6057,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross53",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending53",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -7467,30 +6171,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross54",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending54",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail54",
                   "fields": {
@@ -7597,30 +6277,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross55",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending55",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -7735,30 +6391,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross56",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending56",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail56",
                   "fields": {
@@ -7865,30 +6497,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross57",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending57",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -8003,30 +6611,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross58",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending58",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail58",
                   "fields": {
@@ -8133,30 +6717,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross59",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending59",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -8271,30 +6831,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross60",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending60",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail60",
                   "fields": {
@@ -8401,30 +6937,6 @@
                     "rect": {"x": 1055, "y": 23, "scale": 0.85},
                     "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
                     "frame": 4,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "ImageWidget",
-                  "name": "Cross61",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending61",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
                     "visible": false
                   }
                 },
@@ -8539,30 +7051,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross62",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending62",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail62",
                   "fields": {
@@ -8673,30 +7161,6 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Cross63",
-                  "fields": {
-                    "rect": {"x": 1057, "y": 22, "scale": 0.68},
-                    "filename": "PANEL\\closebtn_4x",
-                    "frame": 0,
-                    "visible": false
-                  }
-                },
-                {
-                  "type": "TextBoxWidget",
-                  "name": "Pending63",
-                  "fields": {
-                    "rect": {"x": 1005, "y": 0, "height": 100, "width": 165},
-                    "text": "Pending",
-                    "style": {
-                      "fontColor": "$FontColorLightBlue",
-                      "pointSize": "$MediumFontSize",
-                      "alignment": {"h": "center", "v": "center"}
-                    },
-                    "visible": false
-                  }
-                },
-                {
                   "type": "TextBoxWidget",
                   "name": "Detail63",
                   "fields": {
@@ -8712,6 +7176,2886 @@
                   }
                 }
               ]
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen0",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending0",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone0",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen1",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending1",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone1",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen2",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending2",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone2",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen3",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending3",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone3",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen4",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending4",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone4",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen5",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending5",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone5",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen6",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending6",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone6",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen7",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending7",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone7",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen8",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending8",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone8",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen9",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending9",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone9",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen10",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending10",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone10",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen11",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending11",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone11",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen12",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending12",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone12",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen13",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending13",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone13",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen14",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending14",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone14",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen15",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending15",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone15",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen16",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending16",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone16",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen17",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending17",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone17",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen18",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending18",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone18",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen19",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending19",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone19",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen20",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending20",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone20",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen21",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending21",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone21",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen22",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending22",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone22",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen23",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending23",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone23",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen24",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending24",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone24",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen25",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending25",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone25",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen26",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending26",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone26",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen27",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending27",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone27",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen28",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending28",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone28",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen29",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending29",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone29",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen30",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending30",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone30",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen31",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending31",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone31",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen32",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending32",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone32",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen33",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending33",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone33",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen34",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending34",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone34",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen35",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending35",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone35",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen36",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending36",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone36",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen37",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending37",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone37",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen38",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending38",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone38",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen39",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending39",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone39",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen40",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending40",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone40",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen41",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending41",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone41",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen42",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending42",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone42",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen43",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending43",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone43",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen44",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending44",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone44",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen45",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending45",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone45",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen46",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending46",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone46",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen47",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending47",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone47",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen48",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending48",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone48",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen49",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending49",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone49",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen50",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending50",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone50",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen51",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending51",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone51",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen52",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending52",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone52",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen53",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending53",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone53",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen54",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending54",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone54",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen55",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending55",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone55",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen56",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending56",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone56",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen57",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending57",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone57",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen58",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending58",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone58",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen59",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending59",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone59",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen60",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending60",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone60",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen61",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending61",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone61",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen62",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending62",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone62",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen63",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending63",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone63",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen64",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending64",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone64",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen65",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending65",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone65",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen66",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending66",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone66",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen67",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending67",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone67",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen68",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending68",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone68",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen69",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending69",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone69",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen70",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending70",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone70",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen71",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending71",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone71",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen72",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending72",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone72",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen73",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending73",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone73",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen74",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending74",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone74",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen75",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending75",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone75",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen76",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending76",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone76",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen77",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending77",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone77",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen78",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending78",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone78",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen79",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending79",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone79",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen80",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending80",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone80",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen81",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending81",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone81",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen82",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending82",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone82",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen83",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending83",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone83",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen84",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending84",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone84",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen85",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending85",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone85",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen86",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending86",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone86",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen87",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending87",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone87",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen88",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending88",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone88",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen89",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending89",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone89",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen90",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending90",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone90",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen91",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending91",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone91",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen92",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending92",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone92",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen93",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending93",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone93",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen94",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending94",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone94",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetOpen95",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 2,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetPending95",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 1,
+                "visible": false
+              }
+            },
+            {
+              "type": "ImageWidget",
+              "name": "TargetDone95",
+              "fields": {
+                "rect": {"x": 36, "scale": 0.5, "y": 0},
+                "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                "frame": 4,
+                "visible": false
+              }
             }
           ]
         }
