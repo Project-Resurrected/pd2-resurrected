@@ -46,9 +46,10 @@ constexpr char PauseButton[] = "SeasonChallenges";
 // The layout's Challenge0..63 rows. shortcut: a catalog past 64 objectives shows its first 64 and logs it; raise the
 // pool (layout and this) if a season ever needs more.
 constexpr size_t Pool = 64;
-// ROW_H, LINE_H, DETAIL_TOP, LIST_H and FILL_W of tools/season_challenges_layout.py (test_season_challenges_panel.py checks)
-constexpr int32_t RowHeight = 112, LineHeight = 52, DetailTop = 112, ListHeight = 1348, FillWidth = 800;
-// Detail characters a line holds before it wraps: DETAIL_W (1090 units, 545 px at 1080p) at about 9 px a character
+// ROW_H, CARD_GAP, LINE_H, DETAIL_TOP, LIST_H and FILL_W of tools/season_challenges_layout.py (test_season_challenges_panel.py
+// checks)
+constexpr int32_t RowHeight = 110, CardGap = 10, LineHeight = 52, DetailTop = 92, ListHeight = 1348, FillWidth = 800;
+// Detail characters a line holds before it wraps: DETAIL_W (1056 units, 528 px at 1080p) at about 9.4 px a character
 constexpr size_t DetailChars = 56;
 constexpr float NoticeSeconds = 6.0f;
 
@@ -218,6 +219,7 @@ void Draw(WidgetHandle panel) noexcept {
 			const auto lines = open ? static_cast<int32_t>(details.size()) : 0;
 			const int32_t height = RowHeight + (open ? lines * LineHeight + 16 : 0);
 			Place(panel, "Challenge" + n, y, height);
+			Place(panel, "Card" + n, 0, height - CardGap);  // the card grows over the open how-to, a gap to the next
 			Place(panel, "Detail" + n, DetailTop, open ? lines * LineHeight : 1);
 			y += height;
 			using Mark = alpha::Row::Mark;

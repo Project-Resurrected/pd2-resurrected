@@ -92,7 +92,8 @@ class SeasonChallengesPanel(unittest.TestCase):
 
     def test_plugin_sizes_match_the_layout_tokens(self):
         for cpp, token in (("RowHeight", gen.ROW_H), ("LineHeight", gen.LINE_H), ("DetailTop", gen.DETAIL_TOP),
-                           ("ListHeight", gen.LIST_H), ("FillWidth", gen.FILL_W)):
+                           ("ListHeight", gen.LIST_H), ("FillWidth", gen.FILL_W),
+                           ("CardGap", gen.CARD_GAP)):
             self.assertEqual(int(re.search(rf"{cpp} = (\d+)", SOURCE).group(1)), token, cpp)
         # the reference's tall card: about 674 x 874 px at 1080p (1080p shows half a layout unit), centred, on screen
         self.assertTrue(660 <= gen.FRAME_W / 2 <= 700 and 840 <= gen.FRAME_H / 2 <= 880, (gen.FRAME_W, gen.FRAME_H))
@@ -150,6 +151,21 @@ class SeasonChallengesPanel(unittest.TestCase):
             text = (LAYOUTS / rel).read_text("utf-8")
             self.assertIn('"textString": "Challenges"', text, rel)
             self.assertNotIn('"textString": "Season Challenges"', text, rel)
+
+    def test_each_row_is_its_own_dark_card_with_no_gold_line(self):
+        layout = (LAYOUTS / "core-rules/SeasonChallengeshd.json").read_text("utf-8")
+        for gold in ("Divider", "Slot_List_Long", "TooltipBorder"):  # the old divider and hinge card, the gold tooltip frame
+            self.assertNotIn(gold, layout)
+        found = {w["name"]: w for w in widgets(load(LAYOUTS / "core-rules/SeasonChallengeshd.json"))}
+        card = found["Card0"]
+        self.assertEqual(card["type"], "NineTileImageWidget")  # scalable art, never focusable or clickable
+        self.assertEqual(card["fields"]["filename"], "PANEL\\AdvancedCharacterSheet\\AdvancedCharacterSheet_Cell")
+        self.assertEqual(card["fields"]["rect"]["width"], gen.LIST_W)
+        self.assertNotIn("onClickMessage", card["fields"])
+        self.assertEqual(found["Challenge0"]["children"][0]["name"], "Card0", "drawn first, under the row's text")
+        # the plugin grows it over the open how-to and leaves the gap to the next card
+        self.assertIn('Place(panel, "Card" + n, 0, height - CardGap);', SOURCE)
+        self.assertLess(gen.DETAIL_TOP, gen.CARD_H)
 
     def test_layout_matches_its_generator(self):
         self.assertEqual(gen.main(["--check"]), 0)

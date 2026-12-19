@@ -203,7 +203,8 @@ entry and writes no file. The legacy (SD) pause layouts have no row.
   shows only when one applies: not confirmed yet (offline), the cutoff reminder, the read-only closed season, or no
   catalog. Then one list in D2R's own scroll view (wheel, arrows and bar, as the stock options; the bar shows only when
   the rows overflow). No pages.
-- One row per objective, on Chronicle's dark list card: its chevron on the left, the label, `value /
+- One row per objective, each its own dark bevelled card (the advanced stats panel's nine-tile cell; no gold lines)
+  with a small gap to the next; the card grows over its open how-to. Chronicle's chevron on the left, the label, `value /
   target` on the right, then the stock check (confirmed done), **Pending** (blue: done on this PC, not yet confirmed;
   never the check), or the close button's red X (not done). A value above the confirmed one is blue too.
 - The chevron opens the objective's how-to: its authored `instruction` when the catalog has one, else plain words
