@@ -41,13 +41,10 @@ constexpr const char* ValkyrieThinkDelay = "44 8b 8e 70 01 00 00 41 b8 02 00 00 
 
 constexpr const char* ReviveThinkDelay = "44 8b 8e 70 01 00 00 33 c0 89 44 24 30 41 83 c1 0f";
 // #1988: PD2's patch table also has 1.13c +0xa37b7 `19` -> `06`, the shared summon creator (+0xa3610) queuing a new
-// pet's AI event at frame + 6, not + 25. D2R's creator is 0x4350e0 (`add r9d,0x19` at 0x435444). Valkyrie's do calls
-// it, then drops that event and queues its own (+ 8 above), as in 1.13c; Revive does not call it.
-
-// #1988: PD2's patch table also has 1.13c +0xa37b7 `19` -> `06`, the shared summon creator (+0xa3610) queuing a new
-// pet's AI event at frame + 6, not + 25. D2R's creator is 0x4350e0 (`add r9d,0x19` at 0x435444). Valkyrie's do calls
-// it, then drops that event and queues its own (+ 8 above), as in 1.13c; Revive does not call it.
-constexpr const char* SummonThinkDelay = "44 8b 8d 70 01 00 00 41 b8 02 00 00 00 44 89 64 24 30 41 83 c1 19";
+// pet's AI event at frame + 6, not + 25. D2R's creator is 0x4350e0 (`add r9d,0x19` at 0x435444). It stays at stock
+// + 25 (#3500): at + 6 a fresh summon (Summon Grizzly, Spirit Wolf, Dire Wolf) moves before D2R's client has its
+// animation state ("Failed to find an animation state for unit 'druidbear'") and stays invisible until it leaves the
+// screen and comes back; at + 25 it shows at once.
 // PD2 0x102fb2b0 wraps Revive's last D2Common #10704 (collision refresh): with state 96 (revive) on, path +0x44 (unit
 // size) above 2 becomes 2, then the refresh. D2R's Revive ends with the same refresh, 0x3429b0 (reads path +0x58, writes
 // the collision class to +0x5c) and no cap; SrvDoRevive caps after it and refreshes again. No SDK service sets a size.
@@ -152,24 +149,22 @@ auto InstallSummonThink(const D2RL::PluginContext* context, char* report, size_t
 	size_t used = std::strlen(report);
 	const bool valkyrieThink = PatchThinkDelay(context, ValkyrieThinkDelay, 21, 0x14, 0x08, "valkyrie");
 	const bool reviveThink = PatchThinkDelay(context, ReviveThinkDelay, 16, 0x0f, 0x08, "revive");
-	const bool summonThink = PatchThinkDelay(context, SummonThinkDelay, 21, 0x19, 0x06, "summon");
-	plog::Info("summon: first think 6 %s", summonThink ? "on" : "FAILED");
 	if (sigscan::ScanUnique(context->exeBase, CollisionRefreshEntry, 0, &g_collisionRefresh) != 1) {
 		g_collisionRefresh = 0;
 	}
 	plog::Info("revive: size cap %s", g_collisionRefresh != 0 ? "on" : "FAILED (collision refresh signature)");
 	used = std::strlen(report);
 	if (used < reportSize) {
-		std::snprintf(report + used, reportSize - used, "; first think valkyrie%s revive%s summon%s, revive size cap%s",
-		              valkyrieThink ? "" : " FAILED", reviveThink ? "" : " FAILED", summonThink ? "" : " FAILED",
+		std::snprintf(report + used, reportSize - used, "; first think valkyrie%s revive%s, revive size cap%s",
+		              valkyrieThink ? "" : " FAILED", reviveThink ? "" : " FAILED",
 		              g_collisionRefresh != 0 ? "" : " FAILED");
 	}
 	int installed = 0;
-	for (const bool ok : {valkyrieThink, reviveThink, summonThink, g_collisionRefresh != 0}) {
+	for (const bool ok : {valkyrieThink, reviveThink, g_collisionRefresh != 0}) {
 		installed += ok ? 1 : 0;
 	}
 	return installed;
 }
 
-PD2R_RULE_N(InstallSummonThink, -70, 4)
+PD2R_RULE_N(InstallSummonThink, -70, 3)
 
