@@ -58,6 +58,11 @@ alpha::Hint g_hint;
 // g_lock, and the writer thread's own totals, which only grow.
 alpha::Facts g_earned[2];
 alpha::FactsDoc g_held[2];
+// The Season Challenges panel (#3495), under g_lock: each mode's file as this process found it, and every fact earned
+// since, so the panel's total never depends on when the writer last ran.
+alpha::FactsDoc g_base[2];
+alpha::Facts g_session[2];
+uint64_t g_factsVersion = 0;
 
 auto SaveDirectory(const D2RL::PluginContext* context, bool* alphaProfile) -> std::filesystem::path {
 	std::string json;
@@ -221,6 +226,14 @@ void StartHint(bool alphaProfile) noexcept {
 	std::memcpy(g_run, run, sizeof(g_run));
 	g_hintPath = g_saveDir / alpha::HintFile;
 	plog::Info("Alpha session hint on");
+	for (int hardcore = 0; hardcore < 2; ++hardcore) {
+		try {
+			alpha::FactsDoc doc;
+			const auto text = ReadSmall(g_saveDir / alpha::FactsFile(hardcore));
+			if (text && alpha::ReadFacts(*text, doc) && doc.mode == (hardcore ? "hardcore" : "softcore")) g_base[hardcore] = doc;
+		} catch (...) {
+		}
+	}
 }
 
 void RunWriter() noexcept {
@@ -383,8 +396,36 @@ void RecordChallengeFact(ProgressMode mode, const char* key, uint64_t value) noe
 	if (g_hintPath.empty() || g_stopping || g_worker == nullptr) return;
 	try {
 		alpha::Earn(g_earned[mode == ProgressMode::Hardcore], key, value);
+		alpha::Earn(g_session[mode == ProgressMode::Hardcore], key, value);
+		++g_factsVersion;
 	} catch (...) {
 	}
+}
+
+auto ChallengeFolder() noexcept -> std::filesystem::path {
+	std::lock_guard lock(g_lock);
+	try {
+		return g_hintPath.empty() ? std::filesystem::path {} : g_saveDir;
+	} catch (...) {
+		return {};
+	}
+}
+
+auto ChallengeTotals(std::string_view season, alpha::Facts& merged, uint64_t known) noexcept -> uint64_t {
+	std::lock_guard lock(g_lock);
+	if (g_hintPath.empty()) return 0;
+	if (known == g_factsVersion + 1) return known;  // nothing new: no copy
+	try {
+		alpha::Facts mode[2];
+		for (int hardcore = 0; hardcore < 2; ++hardcore) {
+			if (g_base[hardcore].season == season) mode[hardcore] = g_base[hardcore].facts;
+			for (const auto& [key, value] : g_session[hardcore]) alpha::Earn(mode[hardcore], key, value);
+		}
+		merged = alpha::MergeModes(mode[0], mode[1]);
+	} catch (...) {
+		return 0;
+	}
+	return g_factsVersion + 1;
 }
 
 void StopPlayerPersistence() noexcept {

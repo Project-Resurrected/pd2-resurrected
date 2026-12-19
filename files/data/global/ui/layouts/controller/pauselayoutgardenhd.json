@@ -1,0 +1,314 @@
+{
+	"basedOn": "PauseLayoutGardenHD.json",
+	"type": "PausePanel",
+	"name": "PauseLayoutGarden",
+	"fields": {
+		"anchor": {
+			"x": 0.5
+		},
+		"rect": "$PauseLayoutRect",
+		"fitToParent": false
+	},
+	"children": [
+		{
+			"type": "ImageWidget",
+			"name": "EscapeOptionsBG",
+			"fields": {
+				"rect": {
+					"x": 54,
+					"y": 42,
+					"scale": 0.94
+				},
+				"filename": "D2RLoader/Controller/PauseOptionsBG"
+			}
+		},
+		{
+			"type": "ButtonWidget",
+			"name": "MessageLog",
+			"fields": {
+				"navigation": {
+					"down": {
+						"name": "Settings"
+					}
+				},
+				"rect": {
+					"x": 584,
+					"y": 255,
+					"scale": 0.94
+				},
+				"anchor": {
+					"x": 0.5,
+					"y": 0.5
+				},
+				"filename": "Controller/Panel/EscapeMenu/EscapeOptions_Button",
+				"textString": "@d2r:minipanelmessage",
+				"onClickMessage": "PanelManager:OpenPanel:MessageLogPanel",
+				"focusIndicatorFilename": "Controller/HoverImages/EscapeOptionsButton_Hover",
+				"focusIndicatorOffset": {
+					"x": -3,
+					"y": 0
+				},
+				"pointSize": "$MediumLargeFontSize",
+				"textColor": "$LightButtonTextColor",
+				"text/style": "$StyleFEButtonText",
+				"hoveredFrame": 3,
+				"disabledFrame": 2,
+				"sound": "cursor_select",
+			}
+		},
+		{
+			"type": "ButtonWidget",
+			"name": "Settings",
+			"fields": {
+				"navigation": {
+					"up": {
+						"name": "MessageLog"
+					},
+					"down": {
+						"name": "Help"
+					}
+				},
+				"rect": {
+					"x": 584,
+					"y": 383,
+					"scale": 0.94
+				},
+				"anchor": {
+					"x": 0.5,
+					"y": 0.5
+				},
+				"filename": "Controller/Panel/EscapeMenu/EscapeOptions_Button",
+				"onClickMessage": "PanelManager:OpenPanel:SettingsPanel",
+				"focusIndicatorFilename": "Controller/HoverImages/EscapeOptionsButton_Hover",
+				"focusIndicatorOffset": {
+					"x": -3,
+					"y": 0
+				},
+				"pointSize": "$MediumLargeFontSize",
+				"textString": "@d2r:OptionsHD",
+				"textColor": "$LightButtonTextColor",
+				"text/style": "$StyleFEButtonText",
+				"hoveredFrame": 3,
+				"disabledFrame": 2,
+				"sound": "cursor_select",
+			}
+		},
+		{
+			"type": "ButtonWidget",
+			"name": "Help",
+			"fields": {
+				"navigation": {
+					"up": {
+						"name": "Settings"
+					},
+					"down": {
+						"name": "Exit"
+					}
+				},
+				"rect": {
+					"x": 584,
+					"y": 511,
+					"scale": 0.94
+				},
+				"anchor": {
+					"x": 0.5
+				},
+				"filename": "Controller/Panel/EscapeMenu/EscapeOptions_Button",
+				"textString": "@d2r:minipanelHelp",
+				"onClickMessage": "PausePanelMessage:OpenHelp",
+				"focusIndicatorFilename": "Controller/HoverImages/EscapeOptionsButton_Hover",
+				"focusIndicatorOffset": {
+					"x": -3,
+					"y": 0
+				},
+				"pointSize": "$MediumLargeFontSize",
+				"textColor": "$LightButtonTextColor",
+				"text/style": "$StyleFEButtonText",
+				"hoveredFrame": 3,
+				"disabledFrame": 2,
+				"sound": "cursor_select",
+			}
+		},
+		{
+			"type": "ButtonWidget",
+			"name": "Exit",
+			"fields": {
+				"navigation": {
+					"up": {
+						"name": "Help"
+					},
+					"down": {
+						"name": "RecreateGame"
+					}
+				},
+				"rect": {
+					"x": 584,
+					"y": 639,
+					"scale": 0.94
+				},
+				"anchor": {
+					"x": 0.5
+				},
+				"filename": "Controller/Panel/EscapeMenu/EscapeOptions_Button",
+				"focusIndicatorFilename": "Controller/HoverImages/EscapeOptionsButton_Hover",
+				"focusIndicatorOffset": {
+					"x": -3,
+					"y": 0
+				},
+				"textString": "@d2r:SaveAndExit",
+				"onClickMessage": "PausePanelMessage:ExitGame",
+				"pointSize": "$MediumLargeFontSize",
+				"textColor": "$LightButtonTextColor",
+				"text/style": "$StyleFEButtonText",
+				"hoveredFrame": 3,
+				"disabledFrame": 2,
+				"sound": "cursor_select",
+			}
+		},
+		{
+			"type": "ButtonWidget",
+			"name": "RecreateGame",
+			"fields": {
+				"navigation": {
+					"up": {
+						"name": "Exit"
+					},
+					"down": {
+						"name": "LootFilter"
+					}
+				},
+				"rect": {
+					"x": 584,
+					"y": 767,
+					"scale": 0.94
+				},
+				"anchor": {
+					"x": 0.5
+				},
+				"filename": "Controller/Panel/EscapeMenu/EscapeOptions_Button",
+				"focusIndicatorFilename": "Controller/HoverImages/EscapeOptionsButton_Hover",
+				"focusIndicatorOffset": {
+					"x": -3,
+					"y": 0
+				},
+				"textString": "@d2rloader:D2RLoaderRecreateGame",
+				"onClickMessage": "PausePanelMessage:RecreateGame",
+				"pointSize": "$MediumLargeFontSize",
+				"textColor": "$LightButtonTextColor",
+				"text/style": "$StyleFEButtonText",
+				"hoveredFrame": 3,
+				"disabledFrame": 2,
+				"sound": "cursor_select",
+			}
+		},
+		{
+			"type": "ButtonWidget",
+			"name": "LootFilter",
+			"fields": {
+				"navigation": {
+					"up": {
+						"name": "RecreateGame"
+					},
+					"down": {
+						"name": "Chronicle"
+					}
+				},
+				"rect": {
+					"x": 584,
+					"y": 895,
+					"scale": 0.94
+				},
+				"anchor": {
+					"x": 0.5,
+					"y": 0.5
+				},
+				"filename": "Controller/Panel/EscapeMenu/EscapeOptions_Button",
+				"textString": "@d2r:LootFilter",
+				"onClickMessage": "PausePanelMessage:OpenLootFilter",
+				"focusIndicatorFilename": "Controller/HoverImages/EscapeOptionsButton_Hover",
+				"focusIndicatorOffset": {
+					"x": -3,
+					"y": 0
+				},
+				"pointSize": "$MediumLargeFontSize",
+				"textColor": "$LightButtonTextColor",
+				"text/style": "$StyleFEButtonText",
+				"hoveredFrame": 3,
+				"disabledFrame": 2,
+				"sound": "cursor_select",
+			}
+		},
+		{
+			"type": "ButtonWidget",
+			"name": "Chronicle",
+			"fields": {
+				"navigation": {
+					"up": {
+						"name": "LootFilter"
+					},
+					"down": {
+						"name": "SeasonChallenges"
+					}
+				},
+				"rect": {
+					"x": 584,
+					"y": 1023,
+					"scale": 0.94
+				},
+				"anchor": {
+					"x": 0.5,
+					"y": 0.5
+				},
+				"filename": "Controller/Panel/EscapeMenu/EscapeOptions_Button",
+				"textString": "@d2r:Chronicle",
+				"onClickMessage": "PanelManager:OpenPanel:ChroniclePanel",
+				"focusIndicatorFilename": "Controller/HoverImages/EscapeOptionsButton_Hover",
+				"focusIndicatorOffset": {
+					"x": -3,
+					"y": 0
+				},
+				"pointSize": "$MediumLargeFontSize",
+				"textColor": "$LightButtonTextColor",
+				"text/style": "$StyleFEButtonText",
+				"hoveredFrame": 3,
+				"disabledFrame": 2,
+				"sound": "cursor_select",
+			}
+		},
+		{
+			"type": "ButtonWidget",
+			"name": "SeasonChallenges",
+			"fields": {
+				"navigation": {
+					"up": {
+						"name": "Chronicle"
+					}
+				},
+				"rect": {
+					"x": 584,
+					"y": 1151,
+					"scale": 0.94
+				},
+				"anchor": {
+					"x": 0.5,
+					"y": 0.5
+				},
+				"filename": "Controller/Panel/EscapeMenu/EscapeOptions_Button",
+				"textString": "Challenges",
+				"onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges",
+				"focusIndicatorFilename": "Controller/HoverImages/EscapeOptionsButton_Hover",
+				"focusIndicatorOffset": {
+					"x": -3,
+					"y": 0
+				},
+				"pointSize": "$MediumLargeFontSize",
+				"textColor": "$LightButtonTextColor",
+				"text/style": "$StyleFEButtonText",
+				"hoveredFrame": 3,
+				"disabledFrame": 2,
+				"sound": "cursor_select",
+				"visible": false,
+			}
+		},
+	]
+}

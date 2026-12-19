@@ -147,7 +147,7 @@ One JSON file per season revision, edited by hand:
   "objectives": [
     {"id": "reach-80", "label": "Reach level 80", "goal": {"kind": "reach", "facts": ["level"], "target": 80}},
     {"id": "tier1-bosses", "label": "Kill every Tier 1 map boss", "goal": {"kind": "each", "facts": ["group:tier1"]}},
-    {"id": "solo-dclone-10", "label": "Clear Diablo Clone solo 10 times",
+    {"id": "solo-dclone-10", "label": "Clear Diablo Clone solo",
      "goal": {"kind": "total", "facts": ["clear:dclone"], "target": 10}}
   ],
   "milestones": [{"id": "milestone-3", "label": "Three objectives", "objectives": 3, "reward": null}]
@@ -162,6 +162,7 @@ One JSON file per season revision, edited by hand:
 | `objectives` | the display order is the array order; any number of them |
 | objective `id` | lower-case id, unique in the catalog (milestones included), never reused for another meaning |
 | `label` | 1-80 characters, shown in game and in the launcher |
+| `instruction` | optional: the authored how-to the game panel shows when the objective is expanded; one line of 1-72 characters (the narrow panel's width). Without it the panel words the goal from its facts |
 | `goal.facts` | keys from the registry, or `group:<name>` for a whole group; a fact selected twice is refused |
 | `goal.kind` | `reach`: the one fact's highest value (only `level`); `total`: the sum of the counts; `each`: how many of the facts are at least 1 |
 | `goal.target` | whole number from 1; `each` defaults to all its facts and cannot exceed them; a `reach` on `level` is at most 99 |
@@ -185,8 +186,8 @@ Saves, stashes, standings and Fallen status stay per mode; only the challenge tr
 ## Confirmed-track file
 
 `pd2r-challenges-track.txt` in the same folder. The launcher writes it (atomic, as above) after the league service
-accepts a save after Save & Exit, and at launch. The game only reads it; without it the game writes no facts and shows no
-challenge entry.
+accepts a save after Save & Exit, and at launch. The game only reads it; without it the game writes no facts, and the
+[panel](#season-challenges-panel) shows this PC's progress as pending.
 
 ```text
 pd2r-challenge-track 1
@@ -194,6 +195,7 @@ season alpha-s1
 revision 2
 catalog-sha256 <hex of the pinned revision file>
 state open
+end 1798761600
 objective reach-80 85 90
 objective tier1-bosses 10 10 done
 milestone milestone-3 unlocked
@@ -201,10 +203,58 @@ milestone milestone-3 unlocked
 
 - `state` is `open` or `closed`. After the season's hard cutoff it is `closed`: the game keeps showing the track,
   read-only, and stops writing facts.
+- `end` (optional) is the hard cutoff in Unix seconds (UTC). The panel shows a Save & Exit reminder in the last 24 hours
+  and turns read-only once it passes, even before the launcher writes `closed`. Without it there is no reminder.
 - `objective <id> <value> <target> [done]` in catalog order; `milestone <id> unlocked|locked`. Labels come from the
   pinned catalog, which the launcher installs beside it as `pd2r-challenges-catalog.json` (the pinned bytes, checked
   against `catalog-sha256`).
 - The game shows confirmed values, and its own facts above them as pending, until the next file confirms them.
+  Confirmed values count only when the track's `season` and `revision` match the installed catalog.
+
+## Season Challenges panel
+
+Esc > **Challenges** (#3495), in the RotW pause menu below Chronicle and in the Classic/Expansion one below Loot
+Filter, with keyboard and mouse or the controller ([controller](../../controller.md)). The row ships hidden in every HD
+pause layout; `plugin/core-rules/alpha/season_challenges.cpp` shows it only under the Alpha opt-in above, so Standard has no
+entry and writes no file. The legacy (SD) pause layouts have no row.
+
+- The panel reads `pd2r-challenges-catalog.json` and the track on each join and each opening, never per frame. Its
+  objectives and targets come from the catalog.
+- The stock tall panel frame (`PANEL_BG`, about 674 x 874 px at 1080p, centred), titled **Challenges**. Under the title
+  Chronicle's completion bar, filled by confirmed challenges only, with `confirmed / total` beside it. A status line
+  shows only for the cutoff reminder, the read-only closed season, or no catalog (no offline banner: pending values
+  show blue on their rows). Then one list in D2R's own scroll view (wheel, arrows and bar, as the stock options; the bar shows only when
+  the rows overflow). No pages.
+- One row per objective, each its own dark bevelled card (the advanced stats panel's nine-tile cell; no gold lines)
+  with a small gap to the next; the card grows over its open how-to. The label names the activity without repeating
+  the count (`Kill map bosses`; level and tier numbers stay) and `value / target` at the card's right edge: green
+  (`$FontColorGreen`) once confirmed complete, otherwise white. No completion icon and no column for one. A value above the
+  confirmed one (done or counted on this PC, not yet confirmed) is blue, never the check. The chevrons have no tooltip.
+- The bar and its count share one midline, centred between the title band and the first card; the count sits in its
+  own slot about 14 px after the bar's end cap, and the bar is scaled to reach it.
+- Only an `each` goal with more than one target (the map tiers, each Uber encounter) has Chronicle's chevron on the
+  left and opens; every other row, totals included, stays a single line. Open, it lists its targets straight away (no
+  lead-in line), one per line: a map boss as its monster and level from the game's own names (`challenge_how.inc`,
+  written by `season_catalog.py keys`), an Uber encounter as its one name (`ENCOUNTERS`: Uber Tristram, Diablo Clone,
+  Rathma, Lucion, Colossal Ancients). Green (`$FontColorGreen`) once confirmed done, neutral otherwise; no icons and
+  no done or not yet words. An authored `instruction` stays in the catalog; a row that opens shows only its targets. Lines longer than the card wrap at spaces
+  (`Wrap`, 56 characters).
+- With the controller the panel takes pad focus on the first row that opens, as the Sacrifice Altar does (openPanel skips the
+  UI switcher; [altar-world-focus.md](../../research/controller/altar-world-focus.md)): D-pad moves between rows, A opens
+  one, B closes the panel. Any missing signature leaves it to mouse and keyboard.
+- The layout pools 64 rows
+  (`tools/season_challenges_layout.py` writes it from shared size tokens); a catalog past 64 objectives shows its
+  first 64 and logs it.
+- Pending values are both modes' facts files as the game found them at start plus every fact earned since, merged as
+  [above](#cross-mode-merge) (`ChallengeTotals` in `player_persistence.cpp`).
+- When a whole challenge completes, one small notice shows for a few seconds; a kill or a step inside a challenge shows
+  none. Close to `end`, one reminder shows on joining a game. After the cutoff only confirmed values count and the
+  status line says the track is read-only.
+- Without a catalog the panel opens with a note to start the game from the launcher; without a track every local value
+  shows as pending.
+- Checks: `plugin/tests/challenge_panel_check.cpp` (readers, confirmed vs pending marks, how-to and targets, wrapping,
+  status, completion, cutoff, any catalog size, one open per click) and `tools/tests/test_season_challenges_panel.py`
+  (pause rows, controller focus, scroll view, panel widgets, layout matches its generator).
 
 ## Milestone rewards
 
