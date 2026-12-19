@@ -2,7 +2,6 @@
 Alpha opt-in, so Standard keeps a stock menu; the panel layout has every widget season_challenges.cpp fills."""
 import re
 import unittest
-from pathlib import Path
 
 from test_pause_loot_filter import LAYOUTS, ROOT, load, widgets
 
