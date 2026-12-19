@@ -8,7 +8,8 @@
 // covers the rooms met so far; nothing is forced to populate (PD2 forces nothing either). PD2's rule: the count is
 // final once rooms made x 100 / rooms >= 90 (mc::Explored); until then the line reads "50+" (PD2: "100+"), after it
 // the number, "50+" over 50 (mc::Text). The rooms are the region's own, as PD2 reads them: +0x04 made, +0x0c counted
-// (mc::ReadRooms; not the drlg room list, whose outdoor rooms never all make monsters, #1729). A town (mc::IsTown, PD2's
+// (mc::ReadRooms; not the drlg room list, whose outdoor rooms never all make monsters, #1729); a native map level counts
+// its rooms a player can make instead (mc::Covered, #3504). A town (mc::IsTown, PD2's
 // own five ids) or a level whose ledger counted no monster shows no line.
 //
 // Native, once: no SDK service gives a plugin the game region array (LifecycleService has the death event but no
@@ -37,6 +38,7 @@
 
 #include "log.h"
 #include "monster_count.h"  // common/: the ledger read and its text
+#include "native_map_rooms.h"  // common/: generated, the rooms a native map can make
 #include "pd2_engine.h"
 #include "sig.h"
 #include "sig_hook.h"
@@ -131,7 +133,7 @@ uint64_t Count(const D2RL::PluginContext* context, int32_t level) noexcept {
 	__try {
 		if (!sync::Eligible(level) || !mc::Read(regions, level, LevelCount(context), RegionSpawned, RegionKilled, &ledger) ||
 		    !mc::Shown(ledger)) return 0;
-		rooms = mc::ReadRooms(regions[level], RegionRoomsMade, RegionRooms);
+		rooms = mc::Covered(mc::ReadRooms(regions[level], RegionRoomsMade, RegionRooms), pd2::nativemaprooms::Coverable(level));
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		return 0;
 	}

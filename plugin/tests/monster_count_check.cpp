@@ -1,6 +1,7 @@
 // Host self-check of common/monster_count.h (#1534).
 //   cmake -S plugin -B plugin/build -A x64 && cmake --build plugin/build --config Release --target monster_count_check
 #include "monster_count.h"
+#include "native_map_rooms.h"
 #include "monsters_remaining/sync.h"
 
 #include <cstdio>
@@ -70,6 +71,17 @@ int main() {
 	std::memcpy(counts + 0x0c, &total, 4);
 	std::memcpy(counts + 0x04, &junk, 4);
 	check("region rooms: a negative made count is no rooms", ReadRooms(counts, 0x04, 0x0c).total == 0);
+
+	// Phlegethon (#3504): D2R counts 1,024 rooms, 775 coverable. 9 made on entry; 697 is under 90%, 698 is over it
+	const int32_t phleg = pd2::nativemaprooms::Coverable(177);
+	check("native map: Phlegethon has a coverable total under D2R's 1,024", phleg > 0 && phleg < 1024);
+	check("native map: 9 of 1,024 on entry reads 50+", !Explored(Covered({1024, 9}, phleg)));
+	check("native map: 90% of the coverable rooms is explored", Explored(Covered({1024, (phleg * 9 + 9) / 10}, phleg)) &&
+	      !Explored(Covered({1024, phleg * 9 / 10 - 1}, phleg)));
+	Text(0, Explored(Covered({1024, phleg}, phleg)), text, sizeof text);
+	check("native map: cleared and explored reads 0", std::strcmp(text, "Monsters Remaining: 0") == 0);
+	check("Den of Evil (8) keeps D2R's 26", Covered({26, 6}, pd2::nativemaprooms::Coverable(8)).total == 26);
+	check("a coverable total over D2R's is ignored", Covered({20, 5}, 30).total == 20 && Covered({20, 5}, 0).total == 20);
 
 	namespace wire = monsters_remaining::sync;
 	wire::Host host;

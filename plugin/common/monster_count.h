@@ -73,6 +73,12 @@ inline auto ReadRooms(const uint8_t* region, size_t madeAt, size_t totalAt) noex
 	return r.total > 0 && r.total <= MaxRooms && r.made >= 0 && r.made <= MaxRooms ? r : Rooms {};
 }
 
+// A native map level counts every room of its DS1 (#3504: Phlegethon 1,024), most of them void no player comes near;
+// its coverable rooms (native_map_rooms.h, 0 for none) stand in for the total.
+constexpr auto Covered(Rooms r, int32_t coverable) noexcept -> Rooms {
+	return coverable > 0 && coverable < r.total ? Rooms {coverable, r.made} : r;
+}
+
 // PD2's rule (ProjectDiablo.dll 0x103453f0): the count is final once rooms made x 100 / rooms >= 90 (integer division)
 constexpr int32_t ExploredPercent = 90;
 constexpr auto Explored(Rooms r) noexcept -> bool {
