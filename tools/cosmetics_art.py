@@ -319,6 +319,8 @@ def main() -> None:
             continue
         if not row["Effect"]:
             art[name] = (strip([nothing()]), PREVIEW[0], 1)
+            if row["Requirement"]:  # a Season Challenges placeholder reward: shown locked
+                art[name + "_locked"] = (strip([locked(nothing())]), PREVIEW[0], 1)
             continue
         colour = strip(frame_effects(loop(render(row, a.game, toolkit))))  # all frames side by side
         art[name] = (colour, PREVIEW[0], FRAMES)

@@ -368,6 +368,15 @@ auto ChallengeFactsOn() noexcept -> bool {
 	return !g_hintPath.empty() && !g_stopping && g_worker != nullptr;
 }
 
+auto ReadConfirmedTrack() noexcept -> std::optional<std::string> {
+	if (!ChallengeFactsOn()) return std::nullopt;
+	try {
+		return ReadSmall(g_saveDir / alpha::TrackFile);
+	} catch (...) {
+		return std::nullopt;
+	}
+}
+
 void RecordChallengeFact(ProgressMode mode, const char* key, uint64_t value) noexcept {
 	if (mode == ProgressMode::Unknown || !key) return;
 	std::lock_guard lock(g_lock);

@@ -184,6 +184,22 @@ milestone milestone-3 unlocked
   against `catalog-sha256`).
 - The game shows confirmed values, and its own facts above them as pending, until the next file confirms them.
 
+## Milestone rewards
+
+Each milestone's reward is a row of the Cosmetics options table
+(`files/data/global/excel/d2rloader/core-rules/cosmetics.txt`, [#3510](https://github.com/synpoox/pd2-resurrected/issues/3510))
+whose `Milestone` column holds the milestone id. Inventory > Cosmetics shows it beside the other options:
+
+- Only the confirmed-track file unlocks it: `milestone <id> unlocked`, in an open or a closed season. The game's own
+  facts are pending and never unlock a reward. Once unlocked it serves every Alpha character of the account, softcore and
+  hardcore; the choice is saved per character like the other cosmetics, and the host shows it to everyone.
+- Reward rows are Alpha only: without the Alpha opt-in (the session hint's) they are dropped when the table loads, so
+  Standard never shows, grants or equips one.
+- The row's `Category` and `Choice` say what it grants: a boss backlight (`aura` 4, 6 or 8) or the Angelic portal
+  (`portal` 2). Any other choice is a placeholder that stays locked whatever the track says. The shipped rows are
+  placeholders for `milestone-3`, `-6`, `-9` and `-12` (choice 65535); the owner's picks replace them, and a milestone
+  of another id or count is one more row. A reward with new art needs that art and its effect first.
+
 ## Edit, validate, preview, pin
 
 ```text

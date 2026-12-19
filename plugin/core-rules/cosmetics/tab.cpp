@@ -135,7 +135,7 @@ char g_padFocusNext[32] = "";
 uint32_t g_padFocusTries = 0;
 
 // The table holds the shipped options; without one (or with a bad one) the header alone loads and the tab stays off.
-constexpr char EmptyTable[] = "Category\tChoice\tName\tNote\tRequirement\tPreview\n";
+constexpr char EmptyTable[] = "Category\tChoice\tName\tNote\tRequirement\tPreview\tMilestone\n";
 constexpr const char* TablePath = "data/global/excel/d2rloader/core-rules/cosmetics.txt";
 #define COSMETIC_TEXT(n, f) \
 	D2RL::CustomTables::ColumnDefinition {.structSize = D2RL::CustomTables::ColumnDefinitionSize, .name = n, \
@@ -148,7 +148,7 @@ const D2RL::CustomTables::ColumnDefinition Columns[] = {
 	                                      .type = D2RL::CustomTables::ColumnType::Dword,
 	                                      .offset = static_cast<uint32_t>(offsetof(Row, choice))},
 	COSMETIC_TEXT("Name", name), COSMETIC_TEXT("Note", note), COSMETIC_TEXT("Requirement", requirement),
-	COSMETIC_TEXT("Preview", preview),
+	COSMETIC_TEXT("Preview", preview), COSMETIC_TEXT("Milestone", milestone),
 };
 #undef COSMETIC_TEXT
 
@@ -167,6 +167,7 @@ void __cdecl OnTablesLoaded(const D2RL::PluginContext* context, const D2RL::Life
 		plog::Warn("cosmetics tab: the options table did not load (state %u, %u rows)", static_cast<uint32_t>(info.state),
 		           info.rowCount);
 	}
+	count = Keep(std::span<Row>(rows, count), persistence::ChallengeFactsOn());
 	std::lock_guard lock(g_lock);
 	std::copy_n(rows, count, g_rows);
 	g_rowCount = count;
@@ -758,8 +759,24 @@ parts::PartReg g_part(165, "cosmetictab", Install);  // after "chat": it runs /p
 
 }  // namespace
 
+void RefreshGrants() noexcept {
+	const auto track = persistence::ReadConfirmedTrack();
+	if (!track) {
+		// off Alpha nothing is granted; a track that cannot be read now keeps the last grants
+		if (!persistence::ChallengeFactsOn()) persistence::ChallengeGrants = 0;
+		return;
+	}
+	try {
+		const auto unlocked = alpha::UnlockedMilestones(*track);
+		std::lock_guard lock(g_lock);
+		persistence::ChallengeGrants = Grants(std::span<const Row>(g_rows, g_rowCount.load()), unlocked);
+	} catch (...) {
+	}
+}
+
 void PollTab() noexcept {
 	if (!g_want.exchange(false)) return;
+	RefreshGrants();
 	Snapshot next;
 	const auto identity = playtime::CosmeticIdentity();
 	if (identity.key[0]) {

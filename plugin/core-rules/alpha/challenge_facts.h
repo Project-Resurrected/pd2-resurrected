@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -130,6 +131,25 @@ inline auto OpenSeason(std::string_view track) -> std::string {
 		else if (Field(line, "state", value)) state = value;
 	}
 	return state == "open" && ValidSeason(season) ? std::string(season) : std::string {};
+}
+
+// The milestones the confirmed-track file lists as `unlocked`, open or closed (a closed season keeps its rewards); empty
+// when missing or malformed. Only the launcher writes this file, from what the league service accepted, so the game's
+// own pending facts never unlock a reward (#3510).
+using Milestones = std::set<std::string, std::less<>>;
+inline auto UnlockedMilestones(std::string_view track) -> Milestones {
+	using namespace detail;
+	std::string_view line, season;
+	Milestones unlocked;
+	if (track.size() > FactsCap || !NextLine(track, line) || line != TrackHeader) return {};
+	while (NextLine(track, line)) {
+		if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+		std::string_view value;
+		if (Field(line, "season", value)) season = value;
+		else if (Field(line, "milestone", value) && value.ends_with(" unlocked"))
+			unlocked.emplace(value.substr(0, value.size() - (sizeof(" unlocked") - 1)));
+	}
+	return ValidSeason(season) ? unlocked : Milestones {};
 }
 
 // Counts only grow: each key takes the larger of the two.
