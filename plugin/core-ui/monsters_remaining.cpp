@@ -74,6 +74,7 @@ std::atomic<int32_t> g_level {-1};
 std::atomic<uint32_t> g_spawns {0}, g_builds {0}, g_appended {0};
 std::atomic<uint64_t> g_text {0};  // published: see Pack
 std::atomic<uint64_t> g_area {0};  // published: valid | level << 32 | area level
+std::atomic<uint64_t> g_rooms {0};  // the local level's rooms as last read: made << 32 | total (counters only)
 bool g_areaOn = false;  // its signatures resolved (set once in Install)
 std::atomic<uint64_t> g_lastQueued {0};  // the builder (UI thread) and spawns (game thread)
 
@@ -128,6 +129,7 @@ auto AreaLevel(int32_t level, int32_t levels) noexcept -> int32_t {
 // Local refreshes and guest replies both read the same ledger on the host game thread.
 uint64_t Count(const D2RL::PluginContext* context, int32_t level) noexcept {
 	const auto* regions = g_regions.load(std::memory_order_relaxed);
+	if (level == g_level.load()) g_rooms.store(0);
 	mc::Ledger ledger;
 	mc::Rooms rooms;
 	__try {
@@ -137,6 +139,7 @@ uint64_t Count(const D2RL::PluginContext* context, int32_t level) noexcept {
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		return 0;
 	}
+	if (level == g_level.load()) g_rooms.store(static_cast<uint64_t>(rooms.made) << 32 | static_cast<uint32_t>(rooms.total));
 	return sync::Pack(level, mc::Remaining(ledger), mc::Explored(rooms));
 }
 
@@ -432,9 +435,10 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 void Counters(char* out, size_t size) noexcept {
 	const uint64_t word = g_text.load();
 	const uint64_t area = g_area.load();
-	std::snprintf(out, size, "monsters remaining: level %d, area level %u, %u ledger spawns seen, %u zone info builds, %u rows added, showing %s%u%s",
-	              g_level.load(), (area >> 63) != 0 ? static_cast<uint32_t>(area) : 0u, g_spawns.load(), g_builds.load(), g_appended.load(), (word >> 63) != 0 ? "" : "nothing (",
-	              static_cast<uint32_t>(word), (word >> 63) != 0 ? "" : ")");
+	const uint64_t rooms = g_rooms.load();
+	std::snprintf(out, size, "monsters remaining: level %d, area level %u, rooms %u of %u, %u ledger spawns seen, %u zone info builds, %u rows added, showing %s%u%s",
+	              g_level.load(), (area >> 63) != 0 ? static_cast<uint32_t>(area) : 0u, static_cast<uint32_t>(rooms >> 32), static_cast<uint32_t>(rooms),
+	              g_spawns.load(), g_builds.load(), g_appended.load(), (word >> 63) != 0 ? "" : "nothing (", static_cast<uint32_t>(word), (word >> 63) != 0 ? "" : ")");
 }
 
 }  // namespace monsters_remaining
