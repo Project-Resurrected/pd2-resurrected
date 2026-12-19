@@ -1,9 +1,13 @@
 """Esc > Season Challenges (#3495). The pause row ships hidden in every HD pause layout and the plugin shows it only on the
 Alpha opt-in, so Standard keeps a stock menu; the panel layout has every widget season_challenges.cpp fills."""
 import re
+import sys
 import unittest
 
 from test_pause_loot_filter import LAYOUTS, ROOT, load, widgets
+
+sys.path.insert(0, str(ROOT / "tools"))
+import season_challenges_layout as gen  # noqa: E402
 
 OPEN = "PanelManager:OpenPanel:core-rules/SeasonChallenges"
 SOURCE = (ROOT / "plugin/core-rules/alpha/season_challenges.cpp").read_text("utf-8")
@@ -86,6 +90,13 @@ class SeasonChallengesPanel(unittest.TestCase):
         self.assertEqual(view["fields"]["rect"]["height"], int(re.search(r"ListHeight = (\d+)", SOURCE).group(1)))
         self.assertEqual([c["name"] for c in view["children"]], ["ChallengeContent"])
 
+    def test_plugin_sizes_match_the_layout_tokens(self):
+        for cpp, token in (("RowHeight", gen.ROW_H), ("LineHeight", gen.LINE_H), ("DetailTop", gen.DETAIL_TOP),
+                           ("ListHeight", gen.LIST_H)):
+            self.assertEqual(int(re.search(rf"{cpp} = (\d+)", SOURCE).group(1)), token, cpp)
+        # about 45% of a 16:9 screen (1080p shows half a layout unit)
+        self.assertAlmostEqual(gen.FRAME_W / 2 / 1920, 0.45, delta=0.01)
+
     def test_controller_focus_walks_the_chevrons(self):
         panel = load(LAYOUTS / "core-rules/SeasonChallengeshd.json")
         self.assertEqual(panel["fields"]["defaultWidget"], "Expand0")
@@ -97,7 +108,6 @@ class SeasonChallengesPanel(unittest.TestCase):
             self.assertEqual(nav.get("down"), {"name": f"Expand{n + 1}"} if n + 1 < pool else None)
 
     def test_layout_matches_its_generator(self):
-        import season_challenges_layout as gen
         self.assertEqual(gen.main(["--check"]), 0)
         self.assertEqual(gen.POOL, int(const("constexpr size_t Pool")))
 

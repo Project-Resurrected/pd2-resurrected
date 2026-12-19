@@ -381,8 +381,9 @@ inline constexpr How HowTable[] = {
 using Lookup = std::function<std::string(std::string_view key)>;
 
 // One fact in plain words: "Kill Waheed The Traitor in The Fall of Caldeum on Hell"; a `clear:` key is one solo
-// encounter of all its monsters. An unknown key shows as itself.
-inline auto FactHow(std::string_view key, const Lookup& lookup) -> std::string {
+// encounter of all its monsters. As a target of a grouped objective (`target`) it drops "Kill " and " on Hell", which
+// the group's first line says once. An unknown key shows as itself.
+inline auto FactHow(std::string_view key, const Lookup& lookup, bool target = false) -> std::string {
 	for (const auto& h : HowTable) {
 		if (key != h.key) continue;
 		std::vector<std::string> names;
@@ -392,26 +393,31 @@ inline auto FactHow(std::string_view key, const Lookup& lookup) -> std::string {
 			if (std::find(names.begin(), names.end(), name) == names.end()) names.push_back(std::move(name));
 			rest = bar == rest.npos ? std::string_view {} : rest.substr(bar + 1);
 		}
-		std::string text = "Kill ";
+		std::string text = target ? "" : "Kill ";
 		for (size_t i = 0; i < names.size(); ++i)
 			text += (i == 0 ? "" : i + 1 == names.size() ? " and " : ", ") + names[i];
 		text += key.starts_with("clear:") ? " alone in " : " in ";
 		text += lookup(h.level);
-		if (h.hell) text += " on Hell";
+		if (h.hell && !target) text += " on Hell";
 		return text;
 	}
 	return std::string(key);
 }
 
+inline auto HellOnly(std::string_view key) -> bool {
+	for (const auto& h : HowTable)
+		if (key == h.key) return h.hell;
+	return false;
+}
+
 // One challenge row. Collapsed: the label, "value / target" and a mark: the confirmed check, Pending (done on this PC,
-// not yet confirmed: never the check), or the X. Expanded: `how`, the plain-language goal, then for a grouped
-// objective (more than one fact) one line per target with this PC's progress on it.
+// not yet confirmed: never the check), or the X. Expanded: `details`, short lines for a narrow panel: the plain-language
+// goal, then for a grouped objective (more than one fact) one indented line per target with this PC's progress on it.
 struct Row {
 	enum class Mark { Confirmed, Pending, Open } mark = Mark::Open;
 	std::string label, count;
 	bool pendingCount = false;  // the shown value is above the confirmed one: drawn blue
-	std::string how;
-	std::vector<std::string> targets;
+	std::vector<std::string> details;
 };
 
 inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, const Lookup& lookup) -> std::vector<Row> {
@@ -425,23 +431,24 @@ inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, 
 		row.count = std::to_string(ov.value) + " / " + std::to_string(o.target);
 		row.mark = ov.confirmedDone ? Row::Mark::Confirmed : ov.done ? Row::Mark::Pending : Row::Mark::Open;
 		row.pendingCount = ov.Pending();
-		const auto times = o.target == 1 ? std::string {} : ", " + std::to_string(o.target) + " times";
+		const auto n = std::to_string(o.target);
 		if (o.kind == GoalKind::Reach) {
-			row.how = "Reach character level " + std::to_string(o.target) + " in either mode";
+			row.details = {"Reach character level " + n + " in either mode"};
 		} else if (o.facts.size() == 1) {
-			row.how = FactHow(o.facts[0], lookup) + times + (o.target == 1 ? ", in either mode" : ", both modes added");
+			row.details = {FactHow(o.facts[0], lookup), o.target == 1 ? "Once, in either mode" : n + " times, both modes added"};
 		} else {
-			row.how = o.kind == GoalKind::Each
-			            ? (o.target == o.facts.size() ? std::string("Kill each of these once, in either mode:")
-			                                          : "Kill " + std::to_string(o.target) + " of these once each, in either mode:")
-			            : "Every kill below counts, both modes added" + times + ":";
+			const bool hell = std::ranges::all_of(o.facts, [](const std::string& f) { return HellOnly(f); });
+			const std::string where = hell ? " on Hell" : "";
+			row.details = {o.kind == GoalKind::Total ? "Kill any of these" + where + ", " + n + " times, both modes added:"
+			               : o.target == o.facts.size() ? "Kill each of these once" + where + ", in either mode:"
+			                                            : "Kill " + n + " of these once each" + where + ", in either mode:"};
 			for (const auto& f : o.facts) {
-				auto line = FactHow(f, lookup);
+				auto line = "   " + FactHow(f, lookup, true);
 				const auto it = merged.find(f);
-				const uint64_t n = it == merged.end() ? 0 : it->second;
+				const uint64_t value = it == merged.end() ? 0 : it->second;
 				// after the cutoff only confirmed values count, and the track confirms objectives, not targets
-				if (!closed) line += o.kind == GoalKind::Each ? (n ? ": done" : ": not yet") : ": " + std::to_string(n);
-				row.targets.push_back(std::move(line));
+				if (!closed) line += o.kind == GoalKind::Each ? (value ? ": done" : ": not yet") : ": " + std::to_string(value);
+				row.details.push_back(std::move(line));
 			}
 		}
 		out.push_back(std::move(row));

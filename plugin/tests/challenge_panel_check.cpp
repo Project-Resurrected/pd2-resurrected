@@ -118,10 +118,11 @@ int main() {
 	                                                                  rows[2].mark == Row::Mark::Open);
 	check("X / Y, blue while above the confirmed value", rows[0].count == "80 / 80" && !rows[0].pendingCount &&
 	                                                         rows[2].count == "6 / 10" && rows[2].pendingCount);
-	check("a single-fact objective: one plain how-to, no target list",
-	      rows[1].how == "Kill [Baal Crab] in [The Worldstone Chamber] on Hell, in either mode" && rows[1].targets.empty() &&
-	          rows[2].how == "Kill [uberdiablonew] alone in [The Pandemonium Fortress], 10 times, both modes added" &&
-	          rows[0].how == "Reach character level 80 in either mode");
+	check("a single-fact objective: a plain how-to and how often, no target list",
+	      rows[1].details == std::vector<std::string> {"Kill [Baal Crab] in [The Worldstone Chamber] on Hell", "Once, in either mode"} &&
+	          rows[2].details == std::vector<std::string> {"Kill [uberdiablonew] alone in [The Pandemonium Fortress]",
+	                                                       "10 times, both modes added"} &&
+	          rows[0].details == std::vector<std::string> {"Reach character level 80 in either mode"});
 	check("milestones: a compact summary line", MilestoneText(c, v) == "Milestones: 1 of 1 unlocked (1 pending)");
 	check("not close to the cutoff: no reminder", v.state == View::State::Open);
 
@@ -166,19 +167,19 @@ int main() {
 	    {"id": "ub", "label": "Ubers", "goal": {"kind": "total", "facts": ["clear:rathma", "clear:ubertristram"], "target": 3}}]})", g));
 	const Facts gf {{"kill:910", 1}, {"clear:rathma", 2}};
 	auto gr = Rows(g, Evaluate(g, nullptr, gf, 0), gf, Echo);
-	check("each: the goal, then every target done or not yet",
-	      gr[0].how == "Kill each of these once, in either mode:" && gr[0].targets.size() == 2 &&
-	          gr[0].targets[0] == "Kill [act2hireTraitorBoss] in [Fall of Caldeum] on Hell: done" &&
-	          gr[0].targets[1] == "Kill [IceBoss] in [Ice Map] on Hell: not yet");
+	check("each: the goal (Hell said once), then every target done or not yet",
+	      gr[0].details == std::vector<std::string> {"Kill each of these once on Hell, in either mode:",
+	                                                 "   [act2hireTraitorBoss] in [Fall of Caldeum]: done",
+	                                                 "   [IceBoss] in [Ice Map]: not yet"});
 	check("total: every target with its count; a clear's monsters joined",
-	      gr[1].how == "Every kill below counts, both modes added, 3 times:" &&
-	          gr[1].targets[0] == "Kill [Rathma] and [Mendeln] alone in [RathmaMap2]: 2" &&
-	          gr[1].targets[1] == "Kill [UberMephisto], [UberDiablo] and [Baal Crab] alone in [Tristram]: 0");
+	      gr[1].details == std::vector<std::string> {"Kill any of these, 3 times, both modes added:",
+	                                                 "   [Rathma] and [Mendeln] alone in [RathmaMap2]: 2",
+	                                                 "   [UberMephisto], [UberDiablo] and [Baal Crab] alone in [Tristram]: 0"});
 	const auto same = [](std::string_view k) { return std::string(k == "Mendeln" ? "Rathma" : k); };
 	check("one name shown once", FactHow("clear:rathma", same) == "Kill Rathma alone in RathmaMap2");
 	Track gone {.season = "alpha-s1", .revision = 1, .open = false};
 	gr = Rows(g, Evaluate(g, &gone, gf, 0), gf, Echo);
-	check("after the cutoff a target shows no local progress", gr[0].targets[0] == "Kill [act2hireTraitorBoss] in [Fall of Caldeum] on Hell");
+	check("after the cutoff a target shows no local progress", gr[0].details[1] == "   [act2hireTraitorBoss] in [Fall of Caldeum]");
 	check("an unknown key shows as itself", FactHow("kill:99999", Echo) == "kill:99999");
 
 	// #3520: openPanel sends the row's own message back through the listener; the nested one must pass, not reopen.

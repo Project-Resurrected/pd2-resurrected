@@ -45,7 +45,8 @@ constexpr char PauseButton[] = "SeasonChallenges";
 // The layout's Challenge0..63 rows. shortcut: a catalog past 64 objectives shows its first 64 and logs it; raise the
 // pool (layout and this) if a season ever needs more.
 constexpr size_t Pool = 64;
-constexpr int32_t RowHeight = 100, LineHeight = 52, DetailTop = 92, ListHeight = 1110;  // the layout's ChallengeList height
+// ROW_H, LINE_H, DETAIL_TOP and LIST_H of tools/season_challenges_layout.py (test_season_challenges_panel.py checks)
+constexpr int32_t RowHeight = 100, LineHeight = 52, DetailTop = 92, ListHeight = 982;
 constexpr float NoticeSeconds = 6.0f;
 
 const D2RL::PluginContext* g_context = nullptr;
@@ -207,8 +208,8 @@ void Draw(WidgetHandle panel) noexcept {
 			if (!row) continue;
 			const bool open = g_expanded.contains(i);
 			std::string detail;
-			for (const auto& target : row->targets) detail += "\n   " + target;
-			const auto lines = open ? static_cast<int32_t>(1 + row->targets.size()) : 0;
+			for (const auto& line : row->details) detail += (detail.empty() ? "" : "\n") + line;
+			const auto lines = open ? static_cast<int32_t>(row->details.size()) : 0;
 			const int32_t height = RowHeight + (open ? lines * LineHeight + 16 : 0);
 			Place(panel, "Challenge" + n, y, height);
 			Place(panel, "Detail" + n, DetailTop, open ? lines * LineHeight : 1);
@@ -221,7 +222,7 @@ void Draw(WidgetHandle panel) noexcept {
 			Show(panel, "Pending" + n, row->mark == Mark::Pending);
 			Show(panel, "Cross" + n, row->mark == Mark::Open);
 			Show(panel, "Expanded" + n, open);
-			Text(panel, "Detail" + n, open ? row->how + detail : "");
+			Text(panel, "Detail" + n, open ? detail : "");
 			Show(panel, "Detail" + n, open);
 		}
 		WidgetHandle content {};

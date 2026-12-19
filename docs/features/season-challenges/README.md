@@ -207,7 +207,8 @@ entry and writes no file. The legacy (SD) pause layouts have no row.
   Clone alone in The Pandemonium Fortress, 10 times, both modes added"; `challenge_how.inc`, written by
   `season_catalog.py keys`). A grouped objective (more than one fact) then lists each target with this PC's progress:
   done or not yet for `each`, the count for `total`. After the cutoff targets show no local progress.
-- The layout pools 64 rows (`tools/season_challenges_layout.py` writes it); a catalog past 64 objectives shows its
+- The panel is the stock options frame scaled to about 45% of a 16:9 screen. The layout pools 64 rows
+  (`tools/season_challenges_layout.py` writes it from shared size tokens); a catalog past 64 objectives shows its
   first 64 and logs it.
 - Pending values are both modes' facts files as the game found them at start plus every fact earned since, merged as
   [above](#cross-mode-merge) (`ChallengeTotals` in `player_persistence.cpp`).
