@@ -1,0 +1,1147 @@
+// Esc > Season Challenges (#3495), Alpha League only: plugin/core-rules/alpha/season_challenges.cpp registers it, fills
+// every text and shows each row's expand toggle. Ten list rows page through any number of objectives and milestones.
+// Done<n> is confirmed (green), Pending<n> waits for Save & Exit (blue). Frame as aa-settings-host/lootfilterhd.json.
+{
+  "type": "Panel",
+  "name": "core-rules/SeasonChallenges",
+  "fields": {
+    "priority": 9004,
+    "rect": "$LootFilterOptionsPanelRect",
+    "anchor": {
+      "x": 0.5
+    }
+  },
+  "children": [
+    {
+      "type": "ClickCatcherWidget",
+      "name": "catcher",
+      "fields": {
+        "fitToParent": true
+      }
+    },
+    {
+      "type": "RectangleWidget",
+      "name": "Background",
+      "fields": {
+        "fitToScreen": true,
+        "color": [
+          0.0,
+          0.0,
+          0.0,
+          0.7
+        ]
+      },
+      "children": [
+        {
+          "type": "ClickCatcherWidget",
+          "name": "catcher",
+          "fields": {
+            "fitToParent": true
+          }
+        },
+        {
+          "type": "Widget",
+          "name": "Anchor",
+          "fields": {
+            "anchor": {
+              "x": 0.5,
+              "y": 0.5
+            },
+            "rect": "$SettingsPanelAnchorRect"
+          },
+          "children": [
+            {
+              "type": "ImageWidget",
+              "name": "Background",
+              "fields": {
+                "filename": "\\PANEL\\Options\\FrontEndOptionsBG"
+              }
+            },
+            {
+              "type": "TextBoxWidget",
+              "name": "Title",
+              "fields": {
+                "rect": {
+                  "x": 0,
+                  "y": 45,
+                  "width": 1950,
+                  "height": 103
+                },
+                "text": "Season Challenges",
+                "style": "$StyleTitleBlock"
+              }
+            },
+            {
+              "type": "ButtonWidget",
+              "name": "CloseButton",
+              "fields": {
+                "rect": {
+                  "x": 1868,
+                  "y": 8
+                },
+                "filename": "PANEL\\closebtn_4x",
+                "hoveredFrame": 3,
+                "onClickMessage": "PanelManager:TogglePanel:core-rules/SeasonChallenges",
+                "tooltipString": "@strClose",
+                "sound": "cursor_close_window_hd",
+                "acceptsEscKeyEverywhere": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ImageWidget",
+      "name": "ChallengesBackground",
+      "fields": {
+        "rect": {
+          "x": -30,
+          "y": -10
+        },
+        "filename": "Controller/Panel/Options/Panel_Options_BG"
+      },
+      "children": [
+        {
+          "type": "ControllerCursorBoundsWidget",
+          "name": "ControllerCursorBounds",
+          "fields": {
+            "fitToParent": true
+          }
+        }
+      ]
+    },
+    {
+      "type": "TextBoxWidget",
+      "name": "SeasonText",
+      "fields": {
+        "rect": {
+          "x": 0,
+          "y": 10,
+          "width": 1730,
+          "height": 60
+        },
+        "text": "",
+        "style": {
+          "fontColor": "$FontColorGold",
+          "pointSize": "$MediumFontSize",
+          "alignment": {
+            "h": "center",
+            "v": "center"
+          }
+        }
+      }
+    },
+    {
+      "type": "TextBoxWidget",
+      "name": "TotalText",
+      "fields": {
+        "rect": {
+          "x": 0,
+          "y": 75,
+          "width": 1730,
+          "height": 50
+        },
+        "text": "",
+        "style": {
+          "fontColor": "$FontColorWhite",
+          "pointSize": "$MediumFontSize",
+          "alignment": {
+            "h": "center",
+            "v": "center"
+          }
+        }
+      }
+    },
+    {
+      "type": "TextBoxWidget",
+      "name": "StatusText",
+      "fields": {
+        "rect": {
+          "x": 0,
+          "y": 130,
+          "width": 1730,
+          "height": 50
+        },
+        "text": "",
+        "style": {
+          "fontColor": "$FontColorLightGold",
+          "pointSize": "$MediumFontSize",
+          "alignment": {
+            "h": "center",
+            "v": "center"
+          }
+        }
+      }
+    },
+    {
+      "type": "Widget",
+      "name": "ChallengeRows",
+      "fields": {
+        "rect": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      "children": [
+        {
+          "type": "TableWidget",
+          "name": "ChallengeTable",
+          "fields": {
+            "columns": [
+              {
+                "width": 1000,
+                "alignment": {
+                  "h": "fit",
+                  "v": "fit"
+                }
+              },
+              {
+                "width": 300,
+                "alignment": {
+                  "h": "fit",
+                  "v": "fit"
+                }
+              },
+              {
+                "width": 430,
+                "alignment": {
+                  "h": "center",
+                  "v": "center"
+                }
+              }
+            ],
+            "rowHeight": 100,
+            "generateFocusLinks": true
+          },
+          "children": [
+            {
+              "type": "TableRowWidget",
+              "name": "Row 0",
+              "children": [
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Line0",
+                  "fields": {
+                    "text": "",
+                    "style": "$StyleSettingsText"
+                  }
+                },
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Done0",
+                  "fields": {
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {
+                        "h": "center",
+                        "v": "center"
+                      }
+                    }
+                  },
+                  "children": [
+                    {
+                      "type": "TextBoxWidget",
+                      "name": "Pending0",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0,
+                          "width": 300,
+                          "height": 100
+                        },
+                        "text": "",
+                        "style": {
+                          "fontColor": "$FontColorLightBlue",
+                          "pointSize": "$MediumFontSize",
+                          "alignment": {
+                            "h": "center",
+                            "v": "center"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "ButtonWidget",
+                  "name": "Expand0",
+                  "fields": {
+                    "rect": "$OptionsToggleRect",
+                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                    "normalFrame": 0,
+                    "pressedFrame": 1,
+                    "hoveredFrame": 3,
+                    "disabledFrame": 2,
+                    "sound": "cursor_menu_select_hd",
+                    "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
+                    "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
+                    "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand0",
+                    "tooltipString": "Show or hide this challenge's details.",
+                    "tooltipStyle": {
+                      "showAfterDelay": true
+                    },
+                    "visible": false
+                  },
+                  "children": [
+                    {
+                      "type": "ImageWidget",
+                      "name": "Expanded0",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0
+                        },
+                        "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                        "frame": 4,
+                        "visible": false
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TableRowWidget",
+              "name": "Row 1",
+              "children": [
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Line1",
+                  "fields": {
+                    "text": "",
+                    "style": "$StyleSettingsText"
+                  }
+                },
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Done1",
+                  "fields": {
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {
+                        "h": "center",
+                        "v": "center"
+                      }
+                    }
+                  },
+                  "children": [
+                    {
+                      "type": "TextBoxWidget",
+                      "name": "Pending1",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0,
+                          "width": 300,
+                          "height": 100
+                        },
+                        "text": "",
+                        "style": {
+                          "fontColor": "$FontColorLightBlue",
+                          "pointSize": "$MediumFontSize",
+                          "alignment": {
+                            "h": "center",
+                            "v": "center"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "ButtonWidget",
+                  "name": "Expand1",
+                  "fields": {
+                    "rect": "$OptionsToggleRect",
+                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                    "normalFrame": 0,
+                    "pressedFrame": 1,
+                    "hoveredFrame": 3,
+                    "disabledFrame": 2,
+                    "sound": "cursor_menu_select_hd",
+                    "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
+                    "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
+                    "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand1",
+                    "tooltipString": "Show or hide this challenge's details.",
+                    "tooltipStyle": {
+                      "showAfterDelay": true
+                    },
+                    "visible": false
+                  },
+                  "children": [
+                    {
+                      "type": "ImageWidget",
+                      "name": "Expanded1",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0
+                        },
+                        "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                        "frame": 4,
+                        "visible": false
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TableRowWidget",
+              "name": "Row 2",
+              "children": [
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Line2",
+                  "fields": {
+                    "text": "",
+                    "style": "$StyleSettingsText"
+                  }
+                },
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Done2",
+                  "fields": {
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {
+                        "h": "center",
+                        "v": "center"
+                      }
+                    }
+                  },
+                  "children": [
+                    {
+                      "type": "TextBoxWidget",
+                      "name": "Pending2",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0,
+                          "width": 300,
+                          "height": 100
+                        },
+                        "text": "",
+                        "style": {
+                          "fontColor": "$FontColorLightBlue",
+                          "pointSize": "$MediumFontSize",
+                          "alignment": {
+                            "h": "center",
+                            "v": "center"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "ButtonWidget",
+                  "name": "Expand2",
+                  "fields": {
+                    "rect": "$OptionsToggleRect",
+                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                    "normalFrame": 0,
+                    "pressedFrame": 1,
+                    "hoveredFrame": 3,
+                    "disabledFrame": 2,
+                    "sound": "cursor_menu_select_hd",
+                    "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
+                    "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
+                    "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand2",
+                    "tooltipString": "Show or hide this challenge's details.",
+                    "tooltipStyle": {
+                      "showAfterDelay": true
+                    },
+                    "visible": false
+                  },
+                  "children": [
+                    {
+                      "type": "ImageWidget",
+                      "name": "Expanded2",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0
+                        },
+                        "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                        "frame": 4,
+                        "visible": false
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TableRowWidget",
+              "name": "Row 3",
+              "children": [
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Line3",
+                  "fields": {
+                    "text": "",
+                    "style": "$StyleSettingsText"
+                  }
+                },
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Done3",
+                  "fields": {
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {
+                        "h": "center",
+                        "v": "center"
+                      }
+                    }
+                  },
+                  "children": [
+                    {
+                      "type": "TextBoxWidget",
+                      "name": "Pending3",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0,
+                          "width": 300,
+                          "height": 100
+                        },
+                        "text": "",
+                        "style": {
+                          "fontColor": "$FontColorLightBlue",
+                          "pointSize": "$MediumFontSize",
+                          "alignment": {
+                            "h": "center",
+                            "v": "center"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "ButtonWidget",
+                  "name": "Expand3",
+                  "fields": {
+                    "rect": "$OptionsToggleRect",
+                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                    "normalFrame": 0,
+                    "pressedFrame": 1,
+                    "hoveredFrame": 3,
+                    "disabledFrame": 2,
+                    "sound": "cursor_menu_select_hd",
+                    "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
+                    "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
+                    "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand3",
+                    "tooltipString": "Show or hide this challenge's details.",
+                    "tooltipStyle": {
+                      "showAfterDelay": true
+                    },
+                    "visible": false
+                  },
+                  "children": [
+                    {
+                      "type": "ImageWidget",
+                      "name": "Expanded3",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0
+                        },
+                        "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                        "frame": 4,
+                        "visible": false
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TableRowWidget",
+              "name": "Row 4",
+              "children": [
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Line4",
+                  "fields": {
+                    "text": "",
+                    "style": "$StyleSettingsText"
+                  }
+                },
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Done4",
+                  "fields": {
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {
+                        "h": "center",
+                        "v": "center"
+                      }
+                    }
+                  },
+                  "children": [
+                    {
+                      "type": "TextBoxWidget",
+                      "name": "Pending4",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0,
+                          "width": 300,
+                          "height": 100
+                        },
+                        "text": "",
+                        "style": {
+                          "fontColor": "$FontColorLightBlue",
+                          "pointSize": "$MediumFontSize",
+                          "alignment": {
+                            "h": "center",
+                            "v": "center"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "ButtonWidget",
+                  "name": "Expand4",
+                  "fields": {
+                    "rect": "$OptionsToggleRect",
+                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                    "normalFrame": 0,
+                    "pressedFrame": 1,
+                    "hoveredFrame": 3,
+                    "disabledFrame": 2,
+                    "sound": "cursor_menu_select_hd",
+                    "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
+                    "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
+                    "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand4",
+                    "tooltipString": "Show or hide this challenge's details.",
+                    "tooltipStyle": {
+                      "showAfterDelay": true
+                    },
+                    "visible": false
+                  },
+                  "children": [
+                    {
+                      "type": "ImageWidget",
+                      "name": "Expanded4",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0
+                        },
+                        "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                        "frame": 4,
+                        "visible": false
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TableRowWidget",
+              "name": "Row 5",
+              "children": [
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Line5",
+                  "fields": {
+                    "text": "",
+                    "style": "$StyleSettingsText"
+                  }
+                },
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Done5",
+                  "fields": {
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {
+                        "h": "center",
+                        "v": "center"
+                      }
+                    }
+                  },
+                  "children": [
+                    {
+                      "type": "TextBoxWidget",
+                      "name": "Pending5",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0,
+                          "width": 300,
+                          "height": 100
+                        },
+                        "text": "",
+                        "style": {
+                          "fontColor": "$FontColorLightBlue",
+                          "pointSize": "$MediumFontSize",
+                          "alignment": {
+                            "h": "center",
+                            "v": "center"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "ButtonWidget",
+                  "name": "Expand5",
+                  "fields": {
+                    "rect": "$OptionsToggleRect",
+                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                    "normalFrame": 0,
+                    "pressedFrame": 1,
+                    "hoveredFrame": 3,
+                    "disabledFrame": 2,
+                    "sound": "cursor_menu_select_hd",
+                    "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
+                    "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
+                    "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand5",
+                    "tooltipString": "Show or hide this challenge's details.",
+                    "tooltipStyle": {
+                      "showAfterDelay": true
+                    },
+                    "visible": false
+                  },
+                  "children": [
+                    {
+                      "type": "ImageWidget",
+                      "name": "Expanded5",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0
+                        },
+                        "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                        "frame": 4,
+                        "visible": false
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TableRowWidget",
+              "name": "Row 6",
+              "children": [
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Line6",
+                  "fields": {
+                    "text": "",
+                    "style": "$StyleSettingsText"
+                  }
+                },
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Done6",
+                  "fields": {
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {
+                        "h": "center",
+                        "v": "center"
+                      }
+                    }
+                  },
+                  "children": [
+                    {
+                      "type": "TextBoxWidget",
+                      "name": "Pending6",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0,
+                          "width": 300,
+                          "height": 100
+                        },
+                        "text": "",
+                        "style": {
+                          "fontColor": "$FontColorLightBlue",
+                          "pointSize": "$MediumFontSize",
+                          "alignment": {
+                            "h": "center",
+                            "v": "center"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "ButtonWidget",
+                  "name": "Expand6",
+                  "fields": {
+                    "rect": "$OptionsToggleRect",
+                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                    "normalFrame": 0,
+                    "pressedFrame": 1,
+                    "hoveredFrame": 3,
+                    "disabledFrame": 2,
+                    "sound": "cursor_menu_select_hd",
+                    "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
+                    "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
+                    "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand6",
+                    "tooltipString": "Show or hide this challenge's details.",
+                    "tooltipStyle": {
+                      "showAfterDelay": true
+                    },
+                    "visible": false
+                  },
+                  "children": [
+                    {
+                      "type": "ImageWidget",
+                      "name": "Expanded6",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0
+                        },
+                        "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                        "frame": 4,
+                        "visible": false
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TableRowWidget",
+              "name": "Row 7",
+              "children": [
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Line7",
+                  "fields": {
+                    "text": "",
+                    "style": "$StyleSettingsText"
+                  }
+                },
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Done7",
+                  "fields": {
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {
+                        "h": "center",
+                        "v": "center"
+                      }
+                    }
+                  },
+                  "children": [
+                    {
+                      "type": "TextBoxWidget",
+                      "name": "Pending7",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0,
+                          "width": 300,
+                          "height": 100
+                        },
+                        "text": "",
+                        "style": {
+                          "fontColor": "$FontColorLightBlue",
+                          "pointSize": "$MediumFontSize",
+                          "alignment": {
+                            "h": "center",
+                            "v": "center"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "ButtonWidget",
+                  "name": "Expand7",
+                  "fields": {
+                    "rect": "$OptionsToggleRect",
+                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                    "normalFrame": 0,
+                    "pressedFrame": 1,
+                    "hoveredFrame": 3,
+                    "disabledFrame": 2,
+                    "sound": "cursor_menu_select_hd",
+                    "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
+                    "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
+                    "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand7",
+                    "tooltipString": "Show or hide this challenge's details.",
+                    "tooltipStyle": {
+                      "showAfterDelay": true
+                    },
+                    "visible": false
+                  },
+                  "children": [
+                    {
+                      "type": "ImageWidget",
+                      "name": "Expanded7",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0
+                        },
+                        "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                        "frame": 4,
+                        "visible": false
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TableRowWidget",
+              "name": "Row 8",
+              "children": [
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Line8",
+                  "fields": {
+                    "text": "",
+                    "style": "$StyleSettingsText"
+                  }
+                },
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Done8",
+                  "fields": {
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {
+                        "h": "center",
+                        "v": "center"
+                      }
+                    }
+                  },
+                  "children": [
+                    {
+                      "type": "TextBoxWidget",
+                      "name": "Pending8",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0,
+                          "width": 300,
+                          "height": 100
+                        },
+                        "text": "",
+                        "style": {
+                          "fontColor": "$FontColorLightBlue",
+                          "pointSize": "$MediumFontSize",
+                          "alignment": {
+                            "h": "center",
+                            "v": "center"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "ButtonWidget",
+                  "name": "Expand8",
+                  "fields": {
+                    "rect": "$OptionsToggleRect",
+                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                    "normalFrame": 0,
+                    "pressedFrame": 1,
+                    "hoveredFrame": 3,
+                    "disabledFrame": 2,
+                    "sound": "cursor_menu_select_hd",
+                    "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
+                    "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
+                    "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand8",
+                    "tooltipString": "Show or hide this challenge's details.",
+                    "tooltipStyle": {
+                      "showAfterDelay": true
+                    },
+                    "visible": false
+                  },
+                  "children": [
+                    {
+                      "type": "ImageWidget",
+                      "name": "Expanded8",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0
+                        },
+                        "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                        "frame": 4,
+                        "visible": false
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TableRowWidget",
+              "name": "Row 9",
+              "children": [
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Line9",
+                  "fields": {
+                    "text": "",
+                    "style": "$StyleSettingsText"
+                  }
+                },
+                {
+                  "type": "TextBoxWidget",
+                  "name": "Done9",
+                  "fields": {
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {
+                        "h": "center",
+                        "v": "center"
+                      }
+                    }
+                  },
+                  "children": [
+                    {
+                      "type": "TextBoxWidget",
+                      "name": "Pending9",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0,
+                          "width": 300,
+                          "height": 100
+                        },
+                        "text": "",
+                        "style": {
+                          "fontColor": "$FontColorLightBlue",
+                          "pointSize": "$MediumFontSize",
+                          "alignment": {
+                            "h": "center",
+                            "v": "center"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "ButtonWidget",
+                  "name": "Expand9",
+                  "fields": {
+                    "rect": "$OptionsToggleRect",
+                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                    "normalFrame": 0,
+                    "pressedFrame": 1,
+                    "hoveredFrame": 3,
+                    "disabledFrame": 2,
+                    "sound": "cursor_menu_select_hd",
+                    "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
+                    "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
+                    "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand9",
+                    "tooltipString": "Show or hide this challenge's details.",
+                    "tooltipStyle": {
+                      "showAfterDelay": true
+                    },
+                    "visible": false
+                  },
+                  "children": [
+                    {
+                      "type": "ImageWidget",
+                      "name": "Expanded9",
+                      "fields": {
+                        "rect": {
+                          "x": 0,
+                          "y": 0
+                        },
+                        "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
+                        "frame": 4,
+                        "visible": false
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TableRowWidget",
+              "name": "Row Pager",
+              "children": [
+                {
+                  "type": "TextBoxWidget",
+                  "name": "PageText",
+                  "fields": {
+                    "text": "",
+                    "style": "$StyleSettingsText"
+                  }
+                },
+                {
+                  "type": "TextBoxWidget",
+                  "name": "PagerGap",
+                  "fields": {
+                    "text": "",
+                    "style": "$StyleSettingsText"
+                  }
+                },
+                {
+                  "type": "ButtonWidget",
+                  "name": "NextPage",
+                  "fields": {
+                    "rect": {
+                      "width": 408
+                    },
+                    "filename": "FrontEnd/HD/Final/FrontEnd_ButtonMed",
+                    "hoveredFrame": 3,
+                    "focusIndicatorFilename": "Controller/HoverImages/FrontEndButtonMed",
+                    "focusIndicatorOffset": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "textString": "Next Page",
+                    "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/NextPage",
+                    "textColor": "$LightButtonTextColor",
+                    "text/style": "$StyleFEButtonText",
+                    "sound": "cursor_menu_select_hd",
+                    "visible": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

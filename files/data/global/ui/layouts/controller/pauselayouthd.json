@@ -208,6 +208,9 @@
 				"navigation": {
 					"up": {
 						"name": "RecreateGame"
+					},
+					"down": {
+						"name": "SeasonChallenges"
 					}
 				},
 				"rect": {
@@ -233,6 +236,41 @@
 				"hoveredFrame": 3,
 				"disabledFrame": 2,
 				"sound": "cursor_select",
+			}
+		},
+		{
+			"type": "ButtonWidget",
+			"name": "SeasonChallenges",
+			"fields": {
+				"navigation": {
+					"up": {
+						"name": "LootFilter"
+					}
+				},
+				"rect": {
+					"x": 584,
+					"y": 1087,
+					"scale": 0.94
+				},
+				"anchor": {
+					"x": 0.5,
+					"y": 0.5
+				},
+				"filename": "Controller/Panel/EscapeMenu/EscapeOptions_Button",
+				"textString": "Season Challenges",
+				"onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges",
+				"focusIndicatorFilename": "Controller/HoverImages/EscapeOptionsButton_Hover",
+				"focusIndicatorOffset": {
+					"x": -3,
+					"y": 0
+				},
+				"pointSize": "$MediumLargeFontSize",
+				"textColor": "$LightButtonTextColor",
+				"text/style": "$StyleFEButtonText",
+				"hoveredFrame": 3,
+				"disabledFrame": 2,
+				"sound": "cursor_select",
+				"visible": false,
 			}
 		},
 	]

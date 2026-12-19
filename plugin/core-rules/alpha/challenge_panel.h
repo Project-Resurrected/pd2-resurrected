@@ -1,0 +1,419 @@
+#pragma once
+
+// Alpha League Season Challenges panel (#3495; spec docs/features/season-challenges/README.md). Pure helpers only: the
+// pinned catalog reader, the confirmed-track reader, the confirmed-vs-pending view, whole-challenge completion and the
+// panel's list entries. Every size comes from the catalog; nothing here knows how many objectives or milestones a season has.
+
+#include "challenge_facts.h"
+
+#include <cstdio>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace pd2::alpha {
+
+constexpr char CatalogFile[] = "pd2r-challenges-catalog.json";
+constexpr size_t CatalogCap = 256 * 1024;
+constexpr int64_t RemindSeconds = 24 * 60 * 60;  // the Save & Exit reminder shows this close to the track's `end`
+
+struct Objective {
+	std::string id, label;
+	GoalKind kind = GoalKind::Total;
+	std::vector<std::string> facts;
+	uint64_t target = 0;
+};
+struct Milestone {
+	std::string id, label;
+	uint64_t objectives = 0;
+};
+struct Catalog {
+	std::string season, title;
+	uint64_t revision = 0;
+	std::vector<Objective> objectives;
+	std::vector<Milestone> milestones;
+};
+
+namespace json {
+// Just enough JSON for the pinned catalog (season_catalog.py canonical()): objects, arrays, strings, whole numbers.
+struct Value {
+	enum Type { Null, Bool, Number, String, Array, Object } type = Null;
+	bool whole = false;  // a Number that is a non-negative integer, in `n`
+	uint64_t n = 0;
+	std::string s;
+	std::vector<Value> items;
+	std::vector<std::pair<std::string, Value>> fields;
+	auto Get(std::string_view key) const -> const Value* {
+		for (const auto& [k, v] : fields)
+			if (k == key) return &v;
+		return nullptr;
+	}
+};
+
+class Parser {
+public:
+	explicit Parser(std::string_view text) : t_(text) {}
+	auto Parse(Value& out) -> bool { return Read(out, 0) && (Space(), i_ == t_.size()); }
+
+private:
+	std::string_view t_;
+	size_t i_ = 0;
+	void Space() {
+		while (i_ < t_.size() && (t_[i_] == ' ' || t_[i_] == '\n' || t_[i_] == '\r' || t_[i_] == '\t')) ++i_;
+	}
+	auto Eat(char c) -> bool {
+		Space();
+		if (i_ < t_.size() && t_[i_] == c) return ++i_, true;
+		return false;
+	}
+	auto Word(std::string_view w) -> bool {
+		if (t_.substr(i_, w.size()) != w) return false;
+		i_ += w.size();
+		return true;
+	}
+	auto Hex4(uint32_t& out) -> bool {
+		if (i_ + 4 > t_.size()) return false;
+		out = 0;
+		for (int k = 0; k < 4; ++k) {
+			const char c = t_[i_++];
+			const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+			if (d < 0) return false;
+			out = out << 4 | static_cast<uint32_t>(d);
+		}
+		return true;
+	}
+	static void Utf8(std::string& s, uint32_t cp) {
+		if (cp < 0x80) s += static_cast<char>(cp);
+		else if (cp < 0x800) s += {static_cast<char>(0xc0 | cp >> 6), static_cast<char>(0x80 | (cp & 0x3f))};
+		else if (cp < 0x10000)
+			s += {static_cast<char>(0xe0 | cp >> 12), static_cast<char>(0x80 | (cp >> 6 & 0x3f)), static_cast<char>(0x80 | (cp & 0x3f))};
+		else
+			s += {static_cast<char>(0xf0 | cp >> 18), static_cast<char>(0x80 | (cp >> 12 & 0x3f)),
+			      static_cast<char>(0x80 | (cp >> 6 & 0x3f)), static_cast<char>(0x80 | (cp & 0x3f))};
+	}
+	auto Str(std::string& s) -> bool {
+		if (!Eat('"')) return false;
+		while (i_ < t_.size()) {
+			const char c = t_[i_++];
+			if (c == '"') return true;
+			if (static_cast<unsigned char>(c) < 0x20) return false;
+			if (c != '\\') {
+				s += c;
+				continue;
+			}
+			if (i_ >= t_.size()) return false;
+			switch (const char e = t_[i_++]) {
+			case '"': case '\\': case '/': s += e; break;
+			case 'b': s += '\b'; break;
+			case 'f': s += '\f'; break;
+			case 'n': s += '\n'; break;
+			case 'r': s += '\r'; break;
+			case 't': s += '\t'; break;
+			case 'u': {
+				uint32_t cp = 0, low = 0;
+				if (!Hex4(cp)) return false;
+				if (cp >= 0xd800 && cp < 0xdc00) {
+					if (!Word("\\u") || !Hex4(low) || low < 0xdc00 || low >= 0xe000) return false;
+					cp = 0x10000 + ((cp - 0xd800) << 10) + (low - 0xdc00);
+				} else if (cp >= 0xdc00 && cp < 0xe000) {
+					return false;
+				}
+				Utf8(s, cp);
+				break;
+			}
+			default: return false;
+			}
+		}
+		return false;
+	}
+	auto Read(Value& v, int depth) -> bool {
+		if (depth > 16) return false;
+		Space();
+		if (i_ >= t_.size()) return false;
+		const char c = t_[i_];
+		if (c == '{') {
+			++i_;
+			v.type = Value::Object;
+			if (Eat('}')) return true;
+			do {
+				std::string key;
+				Value item;
+				if (!Str(key) || !Eat(':') || !Read(item, depth + 1)) return false;
+				v.fields.emplace_back(std::move(key), std::move(item));
+			} while (Eat(','));
+			return Eat('}');
+		}
+		if (c == '[') {
+			++i_;
+			v.type = Value::Array;
+			if (Eat(']')) return true;
+			do {
+				v.items.emplace_back();
+				if (!Read(v.items.back(), depth + 1)) return false;
+			} while (Eat(','));
+			return Eat(']');
+		}
+		if (c == '"') return v.type = Value::String, Str(v.s);
+		if (Word("true")) return v.type = Value::Bool, v.n = 1, true;
+		if (Word("false")) return v.type = Value::Bool, true;
+		if (Word("null")) return true;
+		const size_t start = i_;
+		if (t_[i_] == '-') ++i_;
+		const size_t digits = i_;
+		while (i_ < t_.size() && t_[i_] >= '0' && t_[i_] <= '9') ++i_;
+		if (i_ == digits) return false;
+		v.type = Value::Number;
+		v.whole = t_[start] != '-' && i_ - digits <= 18;
+		if (i_ < t_.size() && (t_[i_] == '.' || t_[i_] == 'e' || t_[i_] == 'E')) {
+			v.whole = false;
+			while (i_ < t_.size() && std::string_view("0123456789.eE+-").find(t_[i_]) != std::string_view::npos) ++i_;
+		}
+		if (v.whole)
+			for (size_t k = digits; k < i_; ++k) v.n = v.n * 10 + static_cast<uint64_t>(t_[k] - '0');
+		return true;
+	}
+};
+}  // namespace json
+
+// The launcher's pinned catalog (season_catalog.py pin: every `group:` already resolved). False on anything the panel
+// cannot show safely; unknown fields (`merge`, `reward`) are ignored.
+inline auto ReadCatalog(std::string_view text, Catalog& out) -> bool {
+	using json::Value;
+	Value root;
+	if (text.size() > CatalogCap || !json::Parser(text).Parse(root) || root.type != Value::Object) return false;
+	const auto whole = [](const Value* v, uint64_t min) { return v && v->type == Value::Number && v->whole && v->n >= min; };
+	const auto* schema = root.Get("schema");
+	const auto* season = root.Get("season");
+	const auto* revision = root.Get("revision");
+	const auto* title = root.Get("title");
+	const auto* objectives = root.Get("objectives");
+	const auto* milestones = root.Get("milestones");
+	if (!whole(schema, 1) || schema->n != 1 || !season || season->type != Value::String || !ValidSeason(season->s) ||
+	    !whole(revision, 1) || (title && title->type != Value::String && title->type != Value::Null) || !objectives ||
+	    objectives->type != Value::Array || objectives->items.empty() ||
+	    (milestones && milestones->type != Value::Array && milestones->type != Value::Null))
+		return false;
+	Catalog c {season->s, title && title->type == Value::String ? title->s : std::string {}, revision->n, {}, {}};
+	std::set<std::string, std::less<>> ids;
+	const auto label = [](const Value* v, size_t max) { return v && v->type == Value::String && !v->s.empty() && v->s.size() <= max; };
+	for (const auto& o : objectives->items) {
+		const auto* id = o.Get("id");
+		const auto* name = o.Get("label");
+		const auto* goal = o.Get("goal");
+		const auto* kind = goal ? goal->Get("kind") : nullptr;
+		const auto* facts = goal ? goal->Get("facts") : nullptr;
+		const auto* target = goal ? goal->Get("target") : nullptr;
+		if (!id || id->type != Value::String || !ValidSeason(id->s) || !ids.insert(id->s).second || !label(name, 80 * 4) ||
+		    !kind || kind->type != Value::String || !facts || facts->type != Value::Array || facts->items.empty() ||
+		    !whole(target, 1))
+			return false;
+		Objective obj {id->s, name->s, GoalKind::Total, {}, target->n};
+		if (kind->s == "reach") obj.kind = GoalKind::Reach;
+		else if (kind->s == "each") obj.kind = GoalKind::Each;
+		else if (kind->s != "total") return false;
+		std::set<std::string, std::less<>> seen;
+		for (const auto& f : facts->items) {
+			if (f.type != Value::String || !ValidKey(f.s) || !seen.insert(f.s).second) return false;
+			obj.facts.push_back(f.s);
+		}
+		if ((obj.kind == GoalKind::Reach && obj.facts.size() != 1) || (obj.kind == GoalKind::Each && obj.target > obj.facts.size()))
+			return false;
+		c.objectives.push_back(std::move(obj));
+	}
+	uint64_t last = 0;
+	for (const auto& m : milestones && milestones->type == Value::Array ? milestones->items : std::vector<Value> {}) {
+		const auto* id = m.Get("id");
+		const auto* name = m.Get("label");
+		const auto* at = m.Get("objectives");
+		if (!id || id->type != Value::String || !ValidSeason(id->s) || !ids.insert(id->s).second || !label(name, 80 * 4) ||
+		    !whole(at, last + 1) || at->n > c.objectives.size())
+			return false;
+		last = at->n;
+		c.milestones.push_back({id->s, name->s, at->n});
+	}
+	out = std::move(c);
+	return true;
+}
+
+struct TrackObjective {
+	std::string id;
+	uint64_t value = 0, target = 0;
+	bool done = false;
+};
+// pd2r-challenges-track.txt, written by the launcher after the league service accepts a save.
+struct Track {
+	std::string season;
+	uint64_t revision = 0;
+	bool open = false;
+	int64_t end = 0;  // the season's hard cutoff, Unix seconds; 0 when the file names none
+	std::vector<TrackObjective> objectives;
+	std::set<std::string, std::less<>> unlocked;
+};
+
+// False when the header, season or state is missing or malformed; unknown lines are ignored, as OpenSeason does.
+inline auto ReadTrack(std::string_view text, Track& out) -> bool {
+	using namespace detail;
+	const auto number = [](std::string_view s, uint64_t& n) {
+		if (s.empty() || s.size() > 18 || !std::ranges::all_of(s, [](char c) { return c >= '0' && c <= '9'; })) return false;
+		n = 0;
+		for (const char c : s) n = n * 10 + static_cast<uint64_t>(c - '0');
+		return true;
+	};
+	std::string_view line;
+	if (text.size() > FactsCap || !NextLine(text, line) || (line.ends_with('\r') ? line.substr(0, line.size() - 1) : line) != TrackHeader)
+		return false;
+	Track t;
+	bool state = false;
+	while (NextLine(text, line)) {
+		if (line.ends_with('\r')) line.remove_suffix(1);
+		std::string_view v;
+		uint64_t n = 0;
+		if (Field(line, "season", v)) {
+			t.season = v;
+		} else if (Field(line, "revision", v)) {
+			if (!number(v, t.revision)) return false;
+		} else if (Field(line, "state", v)) {
+			if (v != "open" && v != "closed") return false;
+			t.open = v == "open";
+			state = true;
+		} else if (Field(line, "end", v)) {
+			if (!number(v, n)) return false;
+			t.end = static_cast<int64_t>(n);
+		} else if (Field(line, "objective", v)) {
+			// <id> <value> <target> [done]
+			TrackObjective o;
+			const auto a = v.find(' '), b = a == v.npos ? v.npos : v.find(' ', a + 1), d = b == v.npos ? v.npos : v.find(' ', b + 1);
+			if (b == v.npos || !number(v.substr(a + 1, b - a - 1), o.value) ||
+			    !number(v.substr(b + 1, d == v.npos ? v.npos : d - b - 1), o.target) || (d != v.npos && v.substr(d + 1) != "done"))
+				return false;
+			o.id = v.substr(0, a);
+			o.done = d != v.npos;
+			t.objectives.push_back(std::move(o));
+		} else if (Field(line, "milestone", v)) {
+			const auto a = v.find(' ');
+			if (a == v.npos || (v.substr(a + 1) != "unlocked" && v.substr(a + 1) != "locked")) return false;
+			if (v.substr(a + 1) == "unlocked") t.unlocked.emplace(v.substr(0, a));
+		}
+	}
+	if (!state || !ValidSeason(t.season)) return false;
+	out = std::move(t);
+	return true;
+}
+
+struct ObjectiveView {
+	uint64_t confirmed = 0;  // the league service's value (0 without a matching track)
+	uint64_t value = 0;      // what the panel shows: the larger of confirmed and local, at most the target
+	bool confirmedDone = false;
+	bool done = false;
+	auto Pending() const -> bool { return value > confirmed || (done && !confirmedDone); }
+};
+struct MilestoneView {
+	bool confirmed = false;
+	bool unlocked = false;
+};
+struct View {
+	enum class State { Open, Reminder, Closed } state = State::Open;
+	bool confirmed = false;  // a track of this catalog's season and revision
+	int64_t left = 0;        // seconds to the cutoff while State::Reminder
+	size_t done = 0, confirmedDone = 0;
+	std::vector<ObjectiveView> objectives;
+	std::vector<MilestoneView> milestones;
+};
+
+// The panel's numbers. `merged` holds both modes' facts (MergeModes); `track` may be null (offline, not yet confirmed).
+// After the cutoff (state closed, or `end` passed) the track is read-only: only confirmed values count.
+inline auto Evaluate(const Catalog& catalog, const Track* track, const Facts& merged, int64_t now) -> View {
+	View v;
+	const bool season = track && track->season == catalog.season;
+	v.confirmed = season && track->revision == catalog.revision;
+	const bool closed = season && (!track->open || (track->end > 0 && now >= track->end));
+	v.state = closed ? View::State::Closed
+	        : season && track->end > 0 && track->end - now <= RemindSeconds ? View::State::Reminder : View::State::Open;
+	if (v.state == View::State::Reminder) v.left = track->end - now;
+	for (const auto& o : catalog.objectives) {
+		ObjectiveView ov;
+		if (v.confirmed) {
+			for (const auto& row : track->objectives) {
+				if (row.id != o.id) continue;
+				ov.confirmed = std::min(row.value, o.target);
+				ov.confirmedDone = row.done || row.value >= o.target;
+			}
+		}
+		std::vector<std::string_view> keys(o.facts.begin(), o.facts.end());
+		const uint64_t local = closed ? 0 : std::min(GoalValue(o.kind, keys, merged), o.target);
+		ov.value = std::max(local, ov.confirmed);
+		ov.done = ov.confirmedDone || ov.value >= o.target;
+		v.done += ov.done;
+		v.confirmedDone += ov.confirmedDone;
+		v.objectives.push_back(ov);
+	}
+	for (const auto& m : catalog.milestones)
+		v.milestones.push_back({v.confirmed && track->unlocked.contains(m.id), v.done >= m.objectives});
+	return v;
+}
+
+// Whole challenges done in `view` that `seen` does not hold yet; adds them. Only a whole challenge counts: a kill or a
+// step inside one changes a value, never `done`, so it never shows a notice.
+inline auto NewlyDone(const Catalog& catalog, const View& view, std::set<std::string, std::less<>>& seen) -> std::vector<size_t> {
+	std::vector<size_t> out;
+	for (size_t i = 0; i < catalog.objectives.size() && i < view.objectives.size(); ++i)
+		if (view.objectives[i].done && seen.insert(catalog.objectives[i].id).second) out.push_back(i);
+	return out;
+}
+
+// One line of the panel's list. `objective` >= 0 on an objective's own line (its expand toggle); detail and milestone
+// lines have none. `state` is drawn green (confirmed) or blue (pending).
+struct Entry {
+	std::string text, state;
+	int objective = -1;
+	bool pending = false;
+	bool expanded = false;
+};
+
+inline auto Entries(const Catalog& catalog, const View& view, const std::set<size_t>& expanded) -> std::vector<Entry> {
+	std::vector<Entry> out;
+	char buffer[160];
+	for (size_t i = 0; i < catalog.objectives.size() && i < view.objectives.size(); ++i) {
+		const auto& o = catalog.objectives[i];
+		const auto& ov = view.objectives[i];
+		std::snprintf(buffer, sizeof(buffer), "  %llu / %llu", static_cast<unsigned long long>(ov.value),
+		              static_cast<unsigned long long>(o.target));
+		const bool open = expanded.contains(i);
+		out.push_back({o.label + buffer, ov.confirmedDone ? "Done" : ov.done ? "Done, pending" : ov.Pending() ? "Pending" : "",
+		               static_cast<int>(i), ov.Pending(), open});
+		if (!open) continue;
+		const char* how = o.kind == GoalKind::Reach ? "the highest level of either mode"
+		                : o.kind == GoalKind::Each  ? "each one once, in either mode"
+		                                            : "every one counts, both modes added";
+		std::snprintf(buffer, sizeof(buffer), "      Confirmed %llu / %llu, this PC %llu: %s",
+		              static_cast<unsigned long long>(ov.confirmed), static_cast<unsigned long long>(o.target),
+		              static_cast<unsigned long long>(ov.value), how);
+		out.push_back({buffer, "", -1, false, false});
+	}
+	for (size_t i = 0; i < catalog.milestones.size() && i < view.milestones.size(); ++i) {
+		const auto& m = catalog.milestones[i];
+		const auto& mv = view.milestones[i];
+		std::snprintf(buffer, sizeof(buffer), "Milestone: %s (%llu challenges)", m.label.c_str(),
+		              static_cast<unsigned long long>(m.objectives));
+		out.push_back({buffer, mv.confirmed ? "Unlocked" : mv.unlocked ? "Unlocked, pending" : "",
+		               -1, mv.unlocked && !mv.confirmed, false});
+	}
+	return out;
+}
+
+// The status line under the totals.
+inline auto StatusText(const View& view) -> std::string {
+	if (view.state == View::State::Closed) return "The season is over. This track is read-only.";
+	if (view.state == View::State::Reminder) {
+		char text[120];
+		const auto hours = std::max<int64_t>(1, (view.left + 3599) / 3600);
+		std::snprintf(text, sizeof(text), "The season ends in %lld hour%s. Save & Exit to confirm your progress.",
+		              static_cast<long long>(hours), hours == 1 ? "" : "s");
+		return text;
+	}
+	if (!view.confirmed) return "Not confirmed yet (offline?): progress on this PC shows as pending.";
+	return "Pending progress is confirmed by the league after Save & Exit.";
+}
+
+}  // namespace pd2::alpha

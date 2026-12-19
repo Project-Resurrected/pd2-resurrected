@@ -163,8 +163,8 @@ Saves, stashes, standings and Fallen status stay per mode; only the challenge tr
 ## Confirmed-track file
 
 `pd2r-challenges-track.txt` in the same folder. The launcher writes it (atomic, as above) after the league service
-accepts a save after Save & Exit, and at launch. The game only reads it; without it the game writes no facts and shows no
-challenge entry.
+accepts a save after Save & Exit, and at launch. The game only reads it; without it the game writes no facts, and the
+[panel](#season-challenges-panel) shows this PC's progress as pending.
 
 ```text
 pd2r-challenge-track 1
@@ -172,6 +172,7 @@ season alpha-s1
 revision 2
 catalog-sha256 <hex of the pinned revision file>
 state open
+end 1798761600
 objective reach-80 85 90
 objective tier1-bosses 10 10 done
 milestone milestone-3 unlocked
@@ -179,10 +180,35 @@ milestone milestone-3 unlocked
 
 - `state` is `open` or `closed`. After the season's hard cutoff it is `closed`: the game keeps showing the track,
   read-only, and stops writing facts.
+- `end` (optional) is the hard cutoff in Unix seconds (UTC). The panel shows a Save & Exit reminder in the last 24 hours
+  and turns read-only once it passes, even before the launcher writes `closed`. Without it there is no reminder.
 - `objective <id> <value> <target> [done]` in catalog order; `milestone <id> unlocked|locked`. Labels come from the
   pinned catalog, which the launcher installs beside it as `pd2r-challenges-catalog.json` (the pinned bytes, checked
   against `catalog-sha256`).
 - The game shows confirmed values, and its own facts above them as pending, until the next file confirms them.
+  Confirmed values count only when the track's `season` and `revision` match the installed catalog.
+
+## Season Challenges panel
+
+Esc > **Season Challenges** (#3495), in the RotW pause menu below Chronicle and in the Classic/Expansion one below Loot
+Filter, with keyboard and mouse or the controller ([controller](../../controller.md)). The row ships hidden in every HD
+pause layout; `plugin/core-rules/alpha/season_challenges.cpp` shows it only under the Alpha opt-in above, so Standard has no
+entry and writes no file. The legacy (SD) pause layouts have no row.
+
+- The panel reads `pd2r-challenges-catalog.json` and the track on each join and each opening, never per frame. Its
+  season title, objectives, targets and milestones all come from the catalog: ten list rows page through any number.
+- Totals and each objective show the confirmed value, or this PC's higher value as **Pending** (blue) until a track
+  confirms it; **Done** (green) is confirmed. Each objective's toggle opens one detail line (confirmed and local values,
+  how the goal counts). Milestones follow the objectives.
+- Pending values are both modes' facts files as the game found them at start plus every fact earned since, merged as
+  [above](#cross-mode-merge) (`ChallengeTotals` in `player_persistence.cpp`).
+- When a whole challenge completes, one small notice shows for a few seconds; a kill or a step inside a challenge shows
+  none. Close to `end`, one reminder shows on joining a game. After the cutoff only confirmed values count and the
+  status line says the track is read-only.
+- Without a catalog the panel opens with a note to start the game from the launcher; without a track every local value
+  shows as pending.
+- Checks: `plugin/tests/challenge_panel_check.cpp` (readers, confirmed vs pending, completion, cutoff, any catalog size)
+  and `tools/tests/test_season_challenges_panel.py` (pause rows, controller focus, panel widgets).
 
 ## Edit, validate, preview, pin
 

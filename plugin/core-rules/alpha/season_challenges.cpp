@@ -1,0 +1,308 @@
+// Esc > Season Challenges (#3495): the Alpha League's challenge track in game. Pure logic in alpha/challenge_panel.h.
+//
+// The pause menu row (pauselayoutgardenhd.json beside Chronicle, pauselayouthd.json below Loot Filter, both controller
+// copies) ships hidden and is shown only while the Alpha opt-in is on (persistence::ChallengeFactsOn), so Standard keeps
+// a stock menu even without this part. Its click opens a plugin panel (layouts/core-rules/SeasonChallengeshd.json):
+// season, totals, a status line and a paged list of objectives (each with an expand toggle for its detail line) and
+// milestones. Labels, counts and targets come from the pinned catalog the launcher installs beside the track; confirmed
+// values from pd2r-challenges-track.txt; pending values from this process's facts (ChallengeTotals).
+//
+// UI thread only. Files are read on a character's join and on each open, never per frame. A whole challenge completing
+// shows one small overlay notice; a kill or a step inside a challenge shows nothing.
+#include "challenge_panel.h"
+
+#include "../character_time.h"
+#include "log.h"
+#include "part_registry.h"
+#include "../player_persistence.h"
+
+#include <D2RLPlugin/overlay.h>
+#include <D2RLPlugin/panels.h>
+#include <D2RLPlugin/shared_events.h>
+#include <D2RLPlugin/widgets.h>
+
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <optional>
+
+namespace pd2::challenges {
+
+namespace {
+
+using D2RL::Widgets::Result;
+using D2RL::Widgets::WidgetHandle;
+
+constexpr char PanelId[] = "SeasonChallenges";
+constexpr char Panel[] = "core-rules/SeasonChallenges";
+constexpr char Prefix[] = "core-rules/SeasonChallenges/";
+constexpr const char* PauseLayouts[] = {"PauseLayoutGarden", "PauseLayout"};
+constexpr char PauseButton[] = "SeasonChallenges";
+constexpr size_t Rows = 10;  // the layout's Line0..Line9; the list pages through any number of entries
+constexpr float NoticeSeconds = 6.0f;
+
+const D2RL::PluginContext* g_context = nullptr;
+const D2RL::WidgetService* g_widgets = nullptr;
+const D2RL::PanelService* g_panels = nullptr;
+const D2RL::OverlayService* g_overlay = nullptr;
+D2RL::Panels::RegistrationHandle g_handle = D2RL::Panels::InvalidHandle;
+
+std::optional<alpha::Catalog> g_catalog;
+std::optional<alpha::Track> g_track;
+std::set<std::string, std::less<>> g_seen;  // whole challenges already done (no notice for them)
+bool g_seeded = false;
+uint64_t g_version = 0;
+alpha::Facts g_merged;
+std::set<size_t> g_expanded;
+size_t g_page = 0;
+bool g_dirty = true;
+bool g_bound = false;
+uint64_t g_frames = 0;
+std::string g_notice;
+float g_noticeLeft = 0.0f;
+
+auto ReadFile(const std::filesystem::path& path, size_t cap) -> std::optional<std::string> {
+	std::ifstream file(path, std::ios::binary);
+	if (!file) return std::nullopt;
+	std::string text;
+	text.resize(cap + 1);
+	file.read(text.data(), static_cast<std::streamsize>(text.size()));
+	text.resize(static_cast<size_t>(file.gcount()));
+	return text;
+}
+
+auto Now() noexcept -> int64_t { return static_cast<int64_t>(std::time(nullptr)); }
+
+void Notice(std::string text) {
+	g_notice = std::move(text);
+	g_noticeLeft = NoticeSeconds;
+}
+
+// The catalog and the track, again: on a join and on each open. A new catalog revision starts a new completion baseline.
+void Load() noexcept {
+	try {
+		const auto folder = persistence::ChallengeFolder();
+		if (folder.empty()) return;
+		alpha::Catalog catalog;
+		const auto text = ReadFile(folder / alpha::CatalogFile, alpha::CatalogCap);
+		const bool haveCatalog = text && alpha::ReadCatalog(*text, catalog);
+		if (text && !haveCatalog) plog::Warn("Season Challenges: %s is unreadable; the panel shows no objectives", alpha::CatalogFile);
+		if (!haveCatalog || !g_catalog || g_catalog->season != catalog.season || g_catalog->revision != catalog.revision) {
+			g_seen.clear();
+			g_seeded = false;
+			g_expanded.clear();
+		}
+		g_catalog = haveCatalog ? std::optional(std::move(catalog)) : std::nullopt;
+		alpha::Track track;
+		const auto trackText = ReadFile(folder / alpha::TrackFile, alpha::FactsCap);
+		g_track = trackText && alpha::ReadTrack(*trackText, track) ? std::optional(std::move(track)) : std::nullopt;
+		g_version = 0;  // evaluate again
+		g_dirty = true;
+	} catch (...) {
+		g_catalog.reset();
+		g_track.reset();
+	}
+}
+
+// New facts: evaluate the track and show one notice per whole challenge that this completes.
+void Poll() noexcept {
+	if (!g_catalog) return;
+	try {
+		alpha::Facts merged;
+		const uint64_t version = persistence::ChallengeTotals(g_catalog->season, merged, g_version);
+		if (version == 0 || version == g_version) return;
+		g_version = version;
+		g_merged = std::move(merged);
+		const auto view = alpha::Evaluate(*g_catalog, g_track ? &*g_track : nullptr, g_merged, Now());
+		const auto done = alpha::NewlyDone(*g_catalog, view, g_seen);
+		if (std::exchange(g_seeded, true) && !done.empty()) {
+			Notice(done.size() == 1 ? "Season challenge complete: " + g_catalog->objectives[done[0]].label
+			                        : std::to_string(done.size()) + " season challenges complete");
+		}
+		g_dirty = true;
+	} catch (...) {
+	}
+}
+
+// Once per join, close to the cutoff.
+void Remind() noexcept {
+	if (!g_catalog || !g_track) return;
+	const auto view = alpha::Evaluate(*g_catalog, &*g_track, {}, Now());
+	if (view.state == alpha::View::State::Reminder) Notice(alpha::StatusText(view));
+}
+
+auto Find(WidgetHandle panel, const std::string& name, WidgetHandle& out) noexcept -> bool {
+	return g_widgets->findWidget(g_context, panel, name.c_str(), &out) == Result::Success;
+}
+
+void Show(WidgetHandle panel, const std::string& name, bool on, bool enabled = false) noexcept {
+	WidgetHandle w {};
+	if (!Find(panel, name, w)) return;
+	g_widgets->setWidgetVisible(g_context, w, on);
+	g_widgets->setWidgetEnabled(g_context, w, on && enabled);
+}
+
+void Text(WidgetHandle panel, const std::string& name, const std::string& text) noexcept {
+	if (WidgetHandle w {}; Find(panel, name, w)) g_widgets->setText(g_context, w, text.c_str());
+}
+
+void Draw(WidgetHandle panel) noexcept {
+	try {
+		std::vector<alpha::Entry> entries;
+		if (!g_catalog) {
+			Text(panel, "SeasonText", "Season Challenges");
+			Text(panel, "TotalText", "");
+			Text(panel, "StatusText", "No season catalog on this PC yet. Start the game from the launcher while online.");
+		} else {
+			const auto view = alpha::Evaluate(*g_catalog, g_track ? &*g_track : nullptr, g_merged, Now());
+			entries = alpha::Entries(*g_catalog, view, g_expanded);
+			const auto& title = g_catalog->title.empty() ? g_catalog->season : g_catalog->title;
+			Text(panel, "SeasonText", title + ": one track for Softcore and Hardcore");
+			char total[120];
+			std::snprintf(total, sizeof(total), "%zu of %zu challenges complete (%zu confirmed)", view.done,
+			              g_catalog->objectives.size(), view.confirmedDone);
+			Text(panel, "TotalText", total);
+			Text(panel, "StatusText", alpha::StatusText(view));
+		}
+		const size_t pages = std::max<size_t>(1, (entries.size() + Rows - 1) / Rows);
+		g_page = std::min(g_page, pages - 1);
+		for (size_t row = 0; row < Rows; ++row) {
+			const size_t at = g_page * Rows + row;
+			const auto* e = at < entries.size() ? &entries[at] : nullptr;
+			const auto n = std::to_string(row);
+			Text(panel, "Line" + n, e ? e->text : "");
+			Text(panel, "Done" + n, e && !e->pending ? e->state : "");
+			Text(panel, "Pending" + n, e && e->pending ? e->state : "");
+			Show(panel, "Expand" + n, e && e->objective >= 0, true);
+			Show(panel, "Expanded" + n, e && e->expanded);
+		}
+		char page[40];
+		std::snprintf(page, sizeof(page), "Page %zu of %zu", g_page + 1, pages);
+		Text(panel, "PageText", pages > 1 ? page : "");
+		Show(panel, "NextPage", pages > 1, true);
+	} catch (...) {
+	}
+}
+
+auto PanelOpen(WidgetHandle& panel) noexcept -> bool {
+	D2RL::Widgets::State state {};
+	return g_widgets->findPanel(g_context, Panel, &panel) == Result::Success &&
+	       g_widgets->getWidgetState(g_context, panel, &state) == Result::Success && state.visible;
+}
+
+void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame* frame, void*) noexcept {
+	const bool on = persistence::ChallengeFactsOn();
+	// Every frame, as settings-host does for Loot Filter: D2R shows a panel's widgets again on each open.
+	for (const char* layout : PauseLayouts) {
+		if (WidgetHandle pause {}; g_widgets->findPanel(g_context, layout, &pause) == Result::Success)
+			Show(pause, PauseButton, on, true);
+	}
+	if (!on) return;
+	const bool bound = playtime::LocalMode(nullptr, nullptr) != persistence::ProgressMode::Unknown;
+	if (bound && !g_bound) {
+		Load();
+		Poll();
+		Remind();
+	}
+	g_bound = bound;
+	if (++g_frames % 30 == 0) Poll();
+	if (WidgetHandle panel {}; g_dirty && PanelOpen(panel)) {
+		g_dirty = false;
+		Draw(panel);
+	}
+	if (g_noticeLeft > 0.0f && bound) {
+		g_noticeLeft -= frame->deltaTimeSeconds;
+		const D2RL::Overlay::TextRequest text {.structSize = D2RL::Overlay::TextRequestSize,
+		                                       .canvas = frame->canvas,
+		                                       .position = {frame->screenWidth * 0.02f, frame->screenHeight * 0.09f},
+		                                       .color = {0.85f, 0.75f, 0.45f, 1.0f},
+		                                       .text = g_notice.c_str(),
+		                                       .textLength = static_cast<uint32_t>(g_notice.size())};
+		g_overlay->drawText(g_context, &text);
+	}
+}
+
+auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessageEvent* event, void*) noexcept
+    -> D2RL::SharedEvents::UiMessageAction {
+	using D2RL::SharedEvents::UiMessageAction;
+	if (event == nullptr || event->target == nullptr || event->command == nullptr || event->text == nullptr ||
+	    std::strcmp(event->target, "PanelManager") != 0 || std::strcmp(event->command, "OpenPanel") != 0 ||
+	    std::strncmp(event->text, Panel, sizeof(Panel) - 1) != 0)
+		return UiMessageAction::Continue;
+	const char* what = event->text + sizeof(Panel) - 1;
+	if (!persistence::ChallengeFactsOn()) return UiMessageAction::Consume;  // Standard: the row is hidden anyway
+	if (*what == '\0') {  // the pause menu row
+		Load();
+		Poll();
+		g_page = 0;
+		g_expanded.clear();
+		if (const auto r = g_panels->openPanel(g_context, g_handle); r != D2RL::Panels::Result::Success)
+			plog::Warn("Season Challenges: the panel did not open (%u)", static_cast<uint32_t>(r));
+		g_dirty = true;
+		return UiMessageAction::Consume;
+	}
+	if (*what++ != '/') return UiMessageAction::Continue;
+	if (std::strncmp(what, "Expand", 6) == 0 && what[6] >= '0' && what[6] <= '9' && g_catalog) {
+		const size_t row = static_cast<size_t>(std::atoi(what + 6));
+		try {
+			const auto view = alpha::Evaluate(*g_catalog, g_track ? &*g_track : nullptr, g_merged, Now());
+			const auto entries = alpha::Entries(*g_catalog, view, g_expanded);
+			const size_t at = g_page * Rows + row;
+			if (row < Rows && at < entries.size() && entries[at].objective >= 0) {
+				const auto i = static_cast<size_t>(entries[at].objective);
+				if (!g_expanded.erase(i)) g_expanded.insert(i);
+			}
+		} catch (...) {
+		}
+	} else if (std::strcmp(what, "NextPage") == 0) {
+		++g_page;  // Draw wraps it: min() keeps it in range, so the last page goes back to the first
+		if (g_catalog) {
+			const auto view = alpha::Evaluate(*g_catalog, g_track ? &*g_track : nullptr, g_merged, Now());
+			if (g_page * Rows >= alpha::Entries(*g_catalog, view, g_expanded).size()) g_page = 0;
+		}
+	}
+	g_dirty = true;
+	return UiMessageAction::Consume;
+}
+
+void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
+	g_context = context;
+	const D2RL::SharedEventService* events = nullptr;
+	const bool ok = context->QueryService(&g_widgets) == D2RL::ServiceQueryResult::Success &&
+	                D2RL::HasWidgetServiceField(g_widgets, D2RL::WidgetServiceRequiredSize) &&
+	                context->QueryService(&g_panels) == D2RL::ServiceQueryResult::Success &&
+	                D2RL::HasPanelServiceField(g_panels, D2RL::PanelServiceOpenPanelFieldEnd) &&
+	                context->QueryService(&g_overlay) == D2RL::ServiceQueryResult::Success &&
+	                D2RL::HasOverlayServiceField(g_overlay, D2RL::OverlayServiceRequiredSize) &&
+	                context->QueryService(&events) == D2RL::ServiceQueryResult::Success &&
+	                D2RL::HasSharedEventServiceField(events, D2RL::SharedEventServiceRequiredSize);
+	if (!ok) {
+		std::snprintf(report, size, "FAILED (a widget, panel, overlay or event service is missing)");
+		return;
+	}
+	const D2RL::Panels::PanelRegistration panel {.structSize = D2RL::Panels::PanelRegistrationSize,
+	                                             .flags = D2RL::Panels::PanelFlags::CloseOnEscape,
+	                                             .localId = PanelId};
+	const D2RL::SharedEvents::UiMessageListener listener {.structSize = D2RL::SharedEvents::UiMessageListenerSize,
+	                                                      .callback = OnUiMessage};
+	const D2RL::Overlay::CallbackRegistration frame {.structSize = D2RL::Overlay::CallbackRegistrationSize,
+	                                                 .phase = D2RL::Overlay::Phase::AfterGameUi,
+	                                                 .callback = OnFrame};
+	D2RL::SharedEvents::ListenerHandle listenerHandle = D2RL::SharedEvents::InvalidHandle;
+	D2RL::Overlay::CallbackHandle frameHandle = D2RL::Overlay::InvalidCallbackHandle;
+	if (g_panels->registerPanel(context, &panel, &g_handle) != D2RL::Panels::Result::Success ||
+	    events->registerUiMessageListener(context, &listener, &listenerHandle) != D2RL::SharedEvents::Result::Success ||
+	    g_overlay->registerFrameCallback(context, &frame, &frameHandle) != D2RL::Overlay::Result::Success) {
+		std::snprintf(report, size, "FAILED (the panel or a listener was refused)");
+		return;
+	}
+	std::snprintf(report, size, "ok (shown on the Alpha profile only)");
+}
+
+parts::PartReg g_part(166, "challenges", false, Install);  // after "chat", which starts player persistence
+
+}  // namespace
+
+}  // namespace pd2::challenges

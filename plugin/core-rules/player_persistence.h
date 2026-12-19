@@ -1,6 +1,10 @@
 #pragma once
 
 #include "player_store.h"
+#include "alpha/challenge_facts.h"
+
+#include <filesystem>
+#include <string_view>
 
 
 #include <cstdint>
@@ -50,6 +54,11 @@ void QueueSessionHint(bool inGame) noexcept;
 // Season Challenges (#3507), same opt-in: one fact earned by the local character; written before the next "left".
 auto ChallengeFactsOn() noexcept -> bool;
 void RecordChallengeFact(ProgressMode mode, const char* key, uint64_t value) noexcept;
+// Season Challenges panel (#3495), same opt-in: the Alpha save folder (empty when off), and both modes' facts of `season`
+// merged (the files as found at start plus every fact earned since). Returns a version that grows with each fact; 0 when
+// off. `merged` is left alone when the version is still `known`.
+auto ChallengeFolder() noexcept -> std::filesystem::path;
+auto ChallengeTotals(std::string_view season, alpha::Facts& merged, uint64_t known = 0) noexcept -> uint64_t;
 void StopPlayerPersistence() noexcept;
 auto ResolveHomeIdentity(const char* name, const std::array<uint8_t, 32>* digest, HomeIdentity& identity, int64_t* fileCreatedUnixSeconds = nullptr,
                          ProgressMode* mode = nullptr) noexcept -> bool;
