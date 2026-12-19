@@ -1,7 +1,6 @@
 // Host self-check of common/monster_count.h (#1534).
 //   cmake -S plugin -B plugin/build -A x64 && cmake --build plugin/build --config Release --target monster_count_check
 #include "monster_count.h"
-#include "native_map_rooms.h"
 #include "monsters_remaining/sync.h"
 
 #include <cstdio>
@@ -72,18 +71,38 @@ int main() {
 	std::memcpy(counts + 0x04, &junk, 4);
 	check("region rooms: a negative made count is no rooms", ReadRooms(counts, 0x04, 0x0c).total == 0);
 
-	// Phlegethon (#3504): D2R counts 1,024 rooms, 261 coverable. 9 made on entry; 90% of the coverable total flips it
-	const int32_t phleg = pd2::nativemaprooms::Coverable(177);
-	check("native map: Phlegethon has a coverable total under D2R's 1,024", phleg > 0 && phleg < 1024);
-	check("native map: 9 of 1,024 on entry reads 50+", !Explored(Covered({1024, 9}, phleg)));
-	check("native map: Phlegethon's coverable total is the generated 261", phleg == 261);
-	check("native map: 234 of 261 made (89%) reads 50+", !Explored(Covered({1024, 234}, phleg)));
-	check("native map: 235 of 261 made (90%) is explored", Explored(Covered({1024, 235}, phleg)));
-	check("native map: 922 of 1,024 would have been needed before", !Explored({1024, 921}) && Explored({1024, 922}));
-	Text(0, Explored(Covered({1024, phleg}, phleg)), text, sizeof text);
+	// Phlegethon (#3504): D2R counts 1,024 rooms; each DS1 file has its own walkable rooms, and only those count
+	namespace nm = pd2::nativemaprooms;
+	const nm::Variant* lava[] = {nm::Find(177, 0), nm::Find(177, 1), nm::Find(177, 2)};
+	check("native map: Phlegethon has 3 files, each a 32 x 32 grid with fewer walkable rooms",
+	      lava[0] && lava[1] && lava[2] && !nm::Find(177, 3) && lava[0]->columns == 32 && lava[0]->rows == 32 &&
+	      lava[0]->walkable < 1024 && lava[2]->walkable < lava[0]->walkable);
+	check("Den of Evil (8) is no native map", nm::Any(8) == nullptr);
+	static LevelRoom grid[1024];
+	const auto tally = [&](const nm::Variant& v, int32_t walkableMade, int32_t voidMade) {
+		int32_t n = 0;
+		for (int32_t r = 0; r < 32; ++r) {
+			for (int32_t c = 0; c < 32; ++c) {
+				const bool w = nm::Walkable(v, c, r);
+				const bool m = w ? walkableMade-- > 0 : voidMade-- > 0;
+				grid[n++] = {1000 + c * 8, 2000 + r * 8, m};
+			}
+		}
+		return WalkableRooms(v, 1000, 2000, grid, n);
+	};
+	for (const nm::Variant* v : lava) {
+		const int32_t need = (v->walkable * 9 + 9) / 10;  // 90%, rounded up
+		char name[96];
+		std::snprintf(name, sizeof name, "native map: file %d, %d walkable rooms: %d made is 50+, %d is explored", v->file,
+		              v->walkable, need - 1, need);
+		check(name, !Explored(tally(*v, need - 1, 1024)) && Explored(tally(*v, need, 0)) && tally(*v, need, 0).total == v->walkable);
+		check("native map: made lava or void rooms never count", tally(*v, 0, 1024).made == 0);
+	}
+	Text(0, Explored(tally(*lava[0], lava[0]->walkable, 0)), text, sizeof text);
 	check("native map: cleared and explored reads 0", std::strcmp(text, "Monsters Remaining: 0") == 0);
-	check("Den of Evil (8) keeps D2R's 26", Covered({26, 6}, pd2::nativemaprooms::Coverable(8)).total == 26);
-	check("a coverable total over D2R's is ignored", Covered({20, 5}, 30).total == 20 && Covered({20, 5}, 0).total == 20);
+	const LevelRoom outside[] = {{0, 0, true}, {1000 + 40 * 8, 2000, true}};
+	check("native map: rooms outside the grid or before the origin never count",
+	      WalkableRooms(*lava[0], 1000, 2000, outside, 2).made == 0);
 
 	namespace wire = monsters_remaining::sync;
 	wire::Host host;

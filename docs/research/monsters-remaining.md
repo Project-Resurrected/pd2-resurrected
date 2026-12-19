@@ -52,16 +52,21 @@ read `25+` forever (#1729).
 ## Native maps (#3504)
 
 A preset level is cut into rooms of 8 x 8 cells, and the region counts all of them (+0x0c: the level's rooms without
-flag 0x800000, D2Common 1.13c 0x6fd7e1a0; that flag marks town and near-town rooms). A room is made (+0x04) only when
-a player comes within one room of it (9 on entry). Phlegethon's 250 x 250 DS1 is 1,024 rooms, read in game 9 of 1,024
-on entry; only 261 lie within one room of its walkable area, so 90% of 1,024 (922) is never reached. PD2 has the same
-grid and hard-codes a total per map (270 here). Its lava floors are walkable by their DT1 flags; the DS1 cell bit
-0x20000 blocks them (in game the player stops at the platform edge).
+flag 0x800000, D2Common 1.13c 0x6fd7e1a0; that flag marks town and near-town rooms). A room is made (+0x04) when a
+player comes near it (9 on entry). Phlegethon's 250 x 250 DS1 files are 1,024 rooms each (9 of 1,024 in game on entry),
+but most of the grid is lava or void, so 90% of 1,024 is never reached. PD2 has the same grid and hard-codes a total per
+map (270 here). Lava floors are walkable by their DT1 flags; the DS1 cell bit 0x20000 blocks them (in game the player
+stops at the platform edge).
 
-`tools/native_map_rooms.py` counts, per pd2r25d preset level, the rooms within one room of a walkable area of a room's
-size or more (DT1 sub-tile bit 0 clear on floor and walls, no DS1 bit 0x20000, 4-connected; the least over the level's DS1 files) and
-writes `plugin/common/native_map_rooms.h`. core-ui uses that total when it is smaller than the region's. Other levels,
-the Den of Evil included, keep D2R's count.
+`tools/native_map_rooms.py` writes `plugin/common/native_map_rooms.h`: for each DS1 file of each pd2r25d preset level, a
+bitset of the rooms that hold a walkable area (DT1 sub-tile bit 0 clear, no DS1 bit 0x20000, 4-connected, at least a
+room's size). Phlegethon: lava1 196, lava3 158, lava5 136 rooms.
+
+core-ui reads which file the game picked (DrlgLevel +0x18 -> preset +0x08, set by the preset builder 0x3dd6a0) and
+walks the level's rooms (DrlgLevel +0x10, next +0x48, rect +0x60 in tiles). A room counts as made when its built room
+(+0x58) has +0x54 bit 0 or, once freed, DrlgRoom +0xa0 bit 0 (0x361260 copies it). Both sides count only that file's
+walkable rooms, so made never exceeds the total. In game: lava5 6 -> 136 of 136, lava1 9 -> 196 of 196. Other levels,
+the Den of Evil included, keep D2R's count (Den 4 of 26).
 
 ## Towns
 

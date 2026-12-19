@@ -30,26 +30,27 @@ def ds1(width: int, height: int, floor: dict, no_walk=()) -> bytes:
 
 
 class NativeMapRooms(unittest.TestCase):
-    def test_rooms_near_the_walkable_area_count_void_ones_do_not(self):
+    def test_only_rooms_holding_a_walkable_area_count(self):
         blocks = dt1()
         self.assertEqual(blocks[WALL], (1 << 25) - 1)
-        # 4 x 1 rooms; the first room all walkable floor: it and the room next to it are coverable
+        # 4 x 1 rooms; the first all walkable floor
         walk = {(x, y): OPEN[1:] for x in range(8) for y in range(8)}
-        self.assertEqual(N.ds1_rooms(ds1(32, 8, walk), blocks), (4, 2))
-        # the same floor fully blocked: nothing coverable; a stray walkable cell beside a room-sized area is dropped
-        self.assertEqual(N.ds1_rooms(ds1(32, 8, {k: WALL[1:] for k in walk}), blocks), (4, 0))
-        self.assertEqual(N.ds1_rooms(ds1(32, 8, {**walk, (31, 0): OPEN[1:]}), blocks), (4, 2))
+        self.assertEqual(N.ds1_rooms(ds1(32, 8, walk), blocks), (4, 1, {(0, 0)}))
+        # fully blocked floor: none; a stray walkable cell beside a room-sized area is dropped
+        self.assertEqual(N.ds1_rooms(ds1(32, 8, {k: WALL[1:] for k in walk}), blocks), (4, 1, set()))
+        self.assertEqual(N.ds1_rooms(ds1(32, 8, {**walk, (31, 0): OPEN[1:]}), blocks), (4, 1, {(0, 0)}))
         # a walkable tile on a cell with the DS1 no-walk bit (Phlegethon's lava) is not walkable
         lava = {(x, y): OPEN[1:] for x in range(8, 32) for y in range(8)}
-        self.assertEqual(N.ds1_rooms(ds1(32, 8, {**walk, **lava}, no_walk=set(lava)), blocks), (4, 2))
+        self.assertEqual(N.ds1_rooms(ds1(32, 8, {**walk, **lava}, no_walk=set(lava)), blocks), (4, 1, {(0, 0)}))
 
     def test_a_small_map_keeps_its_largest_area(self):
-        self.assertEqual(N.ds1_rooms(ds1(32, 8, {(0, 0): OPEN[1:]}), dt1()), (4, 2))
+        self.assertEqual(N.ds1_rooms(ds1(32, 8, {(0, 0): OPEN[1:]}), dt1()), (4, 1, {(0, 0)}))
 
-    def test_header_lists_each_level(self):
-        text = N.header({177: (1024, 775)}).decode()
-        self.assertIn("\t{177, 1024, 775},", text)
-        self.assertIn("constexpr auto Coverable(int32_t level)", text)
+    def test_header_has_a_bit_set_per_file(self):
+        text = N.header({177: (4, [(32, 32, {(0, 0), (1, 1)}), (32, 32, set())])}).decode()
+        self.assertIn("constexpr uint64_t Rooms177_0[] = {0x200000001, " + ", ".join(["0x0"] * 15) + "};", text)
+        self.assertIn("\t{177, 4, 0, 32, 32, 2, Rooms177_0},", text)
+        self.assertIn("\t{177, 4, 1, 32, 32, 0, Rooms177_1},", text)
 
 
 if __name__ == "__main__":

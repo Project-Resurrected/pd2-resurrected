@@ -7,6 +7,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "native_map_rooms.h"
+
 namespace pd2::monstercount {
 
 struct Ledger {
@@ -73,10 +75,23 @@ inline auto ReadRooms(const uint8_t* region, size_t madeAt, size_t totalAt) noex
 	return r.total > 0 && r.total <= MaxRooms && r.made >= 0 && r.made <= MaxRooms ? r : Rooms {};
 }
 
-// A native map level counts every room of its DS1 (#3504: Phlegethon 1,024), most of them void no player comes near;
-// its coverable rooms (native_map_rooms.h, 0 for none) stand in for the total.
-constexpr auto Covered(Rooms r, int32_t coverable) noexcept -> Rooms {
-	return coverable > 0 && coverable < r.total ? Rooms {coverable, r.made} : r;
+// A native map (#3504): the region counts every 8 x 8-cell room of the DS1 (Phlegethon: 1,024), mostly lava or void no
+// player reaches, so 90% of them is never made. Both sides count instead the rooms of the loaded DS1 file that hold a
+// walkable area (native_map_rooms.h) and the ones of them made. `rooms` are the level's drlg rooms: tile position
+// (x, y) and whether the room made its monsters; the origin is the level's tile position.
+struct LevelRoom {
+	int32_t x, y;
+	bool made;
+};
+inline auto WalkableRooms(const nativemaprooms::Variant& v, int32_t originX, int32_t originY, const LevelRoom* rooms,
+                          int32_t count) noexcept -> Rooms {
+	int32_t made = 0;
+	for (int32_t i = 0; i < count; ++i) {
+		const LevelRoom& r = rooms[i];
+		const int32_t dx = r.x - originX, dy = r.y - originY;
+		made += r.made && dx >= 0 && dy >= 0 && nativemaprooms::Walkable(v, dx / 8, dy / 8) ? 1 : 0;
+	}
+	return v.walkable > 0 ? Rooms {v.walkable, made} : Rooms {};
 }
 
 // PD2's rule (ProjectDiablo.dll 0x103453f0): the count is final once rooms made x 100 / rooms >= 90 (integer division)

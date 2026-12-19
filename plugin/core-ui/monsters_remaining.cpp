@@ -8,8 +8,9 @@
 // covers the rooms met so far; nothing is forced to populate (PD2 forces nothing either). PD2's rule: the count is
 // final once rooms made x 100 / rooms >= 90 (mc::Explored); until then the line reads "50+" (PD2: "100+"), after it
 // the number, "50+" over 50 (mc::Text). The rooms are the region's own, as PD2 reads them: +0x04 made, +0x0c counted
-// (mc::ReadRooms; not the drlg room list, whose outdoor rooms never all make monsters, #1729); a native map level counts
-// its rooms a player can make instead (mc::Covered, #3504). A town (mc::IsTown, PD2's
+// (mc::ReadRooms; not the drlg room list, whose outdoor rooms never all make monsters, #1729). A native map level counts
+// instead its drlg rooms that hold a walkable area in the DS1 file it loaded, and those of them made (NativeRooms,
+// mc::WalkableRooms, #3504): its region counts every room of the DS1 grid, mostly lava or void. A town (mc::IsTown, PD2's
 // own five ids) or a level whose ledger counted no monster shows no line.
 //
 // Native, once: no SDK service gives a plugin the game region array (LifecycleService has the death event but no
@@ -38,7 +39,6 @@
 
 #include "log.h"
 #include "monster_count.h"  // common/: the ledger read and its text
-#include "native_map_rooms.h"  // common/: generated, the rooms a native map can make
 #include "pd2_engine.h"
 #include "sig.h"
 #include "sig_hook.h"
@@ -76,6 +76,7 @@ std::atomic<uint64_t> g_text {0};  // published: see Pack
 std::atomic<uint64_t> g_area {0};  // published: valid | level << 32 | area level
 std::atomic<uint64_t> g_rooms {0};  // the local level's rooms as last read: made << 32 | total (counters only)
 bool g_areaOn = false;  // its signatures resolved (set once in Install)
+bool g_nativeOn = false;  // LevelGet resolved (set once in Install)
 std::atomic<uint64_t> g_lastQueued {0};  // the builder (UI thread) and spawns (game thread)
 
 // (regions, room, unit, skip): ++spawned unless skip. The first 15 bytes: push rbx / sub rsp,0x20 / mov rax,r8 /
@@ -126,6 +127,40 @@ auto AreaLevel(int32_t level, int32_t levels) noexcept -> int32_t {
 	}
 }
 
+// A native map's drlg rooms (#3504), D2R 93847 (the same in 95032 / loader 1.4.0, which keeps these functions):
+// DrlgLevel +0x18 -> {map, uint32 picked File index} (preset level build 0x3dd6a0 rolls it from lvlprest Files);
+// DrlgRoom +0x60 tile rect (LevelRoomExAt 0x3275b0), +0x58 its built room (RoomExRoom 0x3289a0), +0xa0 bit 0 "made its
+// monsters", kept when the room is freed (0x361260 copies the room's +0x54 bit 0, which RoomPopulate's callers set,
+// 0x4042a0 / 0x2f04e0).
+constexpr int LevelPreset = 0x18, PresetFile = 0x08, DrlgRoomRect = 0x60, DrlgRoomBuilt = 0x58, DrlgRoomMade = 0xa0,
+              RoomFlags = 0x54;
+constexpr int32_t MaxLevelRooms = 4096;
+
+// False when the level is no native map, is not built yet or its pick is not in the table: the region's own count holds
+auto NativeRooms(int32_t level, mc::Rooms* out) noexcept -> bool {
+	const auto* any = pd2::nativemaprooms::Any(level);
+	void* game = any != nullptr && g_nativeOn ? inventory_lock::HostGame() : nullptr;
+	if (game == nullptr || d2r::At<uint64_t>(game, d2r::rva::GameActCount) <= static_cast<uint64_t>(any->act)) return false;
+	void* act = d2r::At<void**>(game, d2r::rva::GameActs)[any->act];
+	auto* drlg = act == nullptr ? nullptr
+	                            : d2r::Engine<uint8_t* (*)(uint8_t, void*, int32_t) noexcept>(d2r::sig::LevelGet)(
+	                                  d2r::At<uint8_t>(game, d2r::rva::GameDataFlag), d2r::At<void*>(act, d2r::rva::ActDrlg), level);
+	const uint8_t* preset = drlg != nullptr ? d2r::At<const uint8_t*>(drlg, LevelPreset) : nullptr;
+	const auto* v = preset != nullptr ? pd2::nativemaprooms::Find(level, d2r::At<int32_t>(preset, PresetFile)) : nullptr;
+	if (v == nullptr) return false;
+	static mc::LevelRoom rooms[MaxLevelRooms];  // game thread only
+	int32_t n = 0;
+	for (const uint8_t* r = d2r::At<const uint8_t*>(drlg, d2r::rva::LevelFirstRoomEx); r != nullptr && n < MaxLevelRooms;
+	     r = d2r::At<const uint8_t*>(r, d2r::rva::DrlgRoomNext)) {
+		const uint8_t* built = d2r::At<const uint8_t*>(r, DrlgRoomBuilt);
+		rooms[n++] = {d2r::At<int32_t>(r, DrlgRoomRect), d2r::At<int32_t>(r, DrlgRoomRect + 4),
+		              (d2r::At<uint32_t>(r, DrlgRoomMade) & 1) != 0 || (built != nullptr && (d2r::At<uint32_t>(built, RoomFlags) & 1) != 0)};
+	}
+	if (n == 0) return false;
+	*out = mc::WalkableRooms(*v, d2r::At<int32_t>(drlg, d2r::rva::LevelTileX), d2r::At<int32_t>(drlg, d2r::rva::LevelTileY), rooms, n);
+	return out->total > 0;
+}
+
 // Local refreshes and guest replies both read the same ledger on the host game thread.
 uint64_t Count(const D2RL::PluginContext* context, int32_t level) noexcept {
 	const auto* regions = g_regions.load(std::memory_order_relaxed);
@@ -135,7 +170,7 @@ uint64_t Count(const D2RL::PluginContext* context, int32_t level) noexcept {
 	__try {
 		if (!sync::Eligible(level) || !mc::Read(regions, level, LevelCount(context), RegionSpawned, RegionKilled, &ledger) ||
 		    !mc::Shown(ledger)) return 0;
-		rooms = mc::Covered(mc::ReadRooms(regions[level], RegionRoomsMade, RegionRooms), pd2::nativemaprooms::Coverable(level));
+		if (!NativeRooms(level, &rooms)) rooms = mc::ReadRooms(regions[level], RegionRoomsMade, RegionRooms);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		return 0;
 	}
@@ -411,6 +446,7 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 		std::snprintf(report, size, "FAILED (the monster ledger spawn call: signature or bytes differ)");
 		return;
 	}
+	g_nativeOn = d2r::sig::LevelGet.state == sigscan::State::Ok;
 	g_areaOn = d2r::sig::AreaMonsterLevelFn.state == sigscan::State::Ok && d2r::sig::GameKey.state == sigscan::State::Ok &&
 	           d2r::sig::GameById.state == sigscan::State::Ok;
 	using Kind = D2RL::Lifecycle::GameplayEventKind;

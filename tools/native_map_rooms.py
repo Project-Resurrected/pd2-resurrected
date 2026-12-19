@@ -1,14 +1,14 @@
-"""Rooms a player can make in each native map level, for the Monsters Remaining coverage check (#3504).
+"""Rooms a player can walk in each native map level, for the Monsters Remaining coverage check (#3504).
 
 D2R splits a preset level's DS1 into rooms of 8 x 8 cells and its monster region counts every one (region +0x0c, D2Common
-1.13c 0x6fd7e1a0: the level's rooms without flag 0x800000). A room is made (+0x04) only when a player comes near it: the
-room the player stands in and the 8 around it (9 made on entry). A map whose walkable part fills a fraction of its DS1
-never reaches 90% of that total: Phlegethon's 250 x 250 DS1 is 1,024 rooms, of which 261 lie within one room of its
-walkable area (#3504: 50+ after a full clear).
+1.13c 0x6fd7e1a0: the level's rooms without flag 0x800000) and every room made so far (+0x04: the room a player stands in
+and the 8 around it, 9 on entry). Most of a native map's DS1 is lava or void: Phlegethon's 250 x 250 DS1 is 1,024 rooms,
+so 90% of them (922) is never made (#3504: 50+ after a full clear).
 
-This writes, per level of a pd2r25d preset, the rooms within one room of a walkable cell (a drawn floor with a sub-tile
-that no floor or wall tile of that cell blocks: DT1 sub-tile flag bit 0, or a floor whose DS1 cell has NO_WALK), the least over the level's DS1 files.
-Levels whose every room is coverable are left out. core-ui reads the table (plugin/common/native_map_rooms.h).
+This writes, per DS1 file of each pd2r25d preset level (D2R picks one per game), the rooms that hold a walkable area: a
+drawn floor with a sub-tile that no floor or wall tile of its cell blocks (DT1 sub-tile flag bit 0, or a floor whose DS1
+cell has NO_WALK), in 4-connected areas of a room's size or more. core-ui counts, for the file the level loaded, those
+rooms and the ones of them made (plugin/common/native_map_rooms.h).
 
     py -3 tools/native_map_rooms.py --d2r D2R_EXTRACT [--check]
 
@@ -42,7 +42,7 @@ def dt1_blocks(data: bytes, out: dict) -> None:
 
 
 def ds1_rooms(data: bytes, blocks: dict) -> tuple:
-    """(rooms, coverable rooms) of a .ds1: every 8 x 8 room, and those within one room of a walkable cell."""
+    """(room columns, room rows, {(column, row)} of the rooms holding a walkable area) of a .ds1."""
     o = 0
 
     def i32():
@@ -105,70 +105,89 @@ def ds1_rooms(data: bytes, blocks: dict) -> tuple:
         areas.append(area)
     least = min(MIN_AREA, max(map(len, areas), default=0))
     walk = {(at % sw // (5 * ROOM), at // sw // (5 * ROOM)) for area in areas if len(area) >= least for at in area}
-    cover = {(x + dx, y + dy) for x, y in walk for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
-    return rw * rh, sum(1 for x, y in cover if 0 <= x < rw and 0 <= y < rh)
+    return rw, rh, walk
 
 
 def table(d2r: Path) -> dict:
-    """{level id: (rooms, coverable rooms)} of every pd2r25d preset level whose coverable rooms are fewer than its rooms."""
+    """{level id: (act, [(room columns, room rows, walkable rooms) per File, in File order])} of every pd2r25d preset level."""
     ex, tiles = DATA / "global" / "excel", DATA / "global" / "tiles"
     _, _, levels = read_rows(ex / "levels.txt")
     _, _, types = read_rows(ex / "lvltypes.txt")
     _, _, prest = read_rows(ex / "lvlprest.txt")
-    level_type = {r["Id"]: r["LevelType"] for r in levels}
+    levels = {r["Id"]: r for r in levels}
     types = {r["Id"]: r for r in types}
     stock = {p.relative_to(d2r / "data" / "global" / "tiles").as_posix().lower(): p
              for p in (d2r / "data" / "global" / "tiles").rglob("*.dt1")}
     mod = {p.relative_to(tiles).as_posix().lower(): p for p in tiles.rglob("*.dt1")}
     out = {}
     for pr in prest:
-        ds1s = [f for f in (pr.get(f"File{k}", "") for k in range(1, 7))
-                if f.lower().startswith("pd2r25d/") and (tiles / f).is_file()]
-        if not pr["LevelId"].isdigit() or not ds1s:
-            continue
-        row, mask, blocks = types[level_type[pr["LevelId"]]], int(pr["Dt1Mask"]), {}
+        files = [pr.get(f"File{k}", "0") for k in range(1, int(pr.get("Files") or 0) + 1)]
+        if not pr["LevelId"].isdigit() or int(pr["LevelId"]) in out or not files or not all(
+                f.lower().startswith("pd2r25d/") and (tiles / f).is_file() for f in files):
+            continue   # the first row of a level is the one D2R loads; only all-native rows
+        level = levels[pr["LevelId"]]
+        row, mask, blocks = types[level["LevelType"]], int(pr["Dt1Mask"]), {}
         for i in range(1, 33):
             f = row[f"File {i}"].replace("\\", "/").lower()
             p = mask >> (i - 1) & 1 and f not in ("0", "") and (stock.get(f) or mod.get(f))   # D2R reads CASC first
             if p:
                 dt1_blocks(p.read_bytes(), blocks)
-        for f in ds1s:
-            rooms, cover = ds1_rooms((tiles / f).read_bytes(), blocks)
-            level = int(pr["LevelId"])
-            if level not in out or cover < out[level][1]:
-                out[level] = (rooms, cover)
-    return {k: v for k, v in sorted(out.items()) if v[1] < v[0]}
+        out[int(pr["LevelId"])] = (int(level["Act"]), [ds1_rooms((tiles / f).read_bytes(), blocks) for f in files])
+    return dict(sorted(out.items()))
 
 
 def header(rows: dict) -> bytes:
+    bits, variants = [], []
+    for level, (act, files) in rows.items():
+        for k, (w, h, walk) in enumerate(files):
+            words = [0] * -(-w * h // 64)
+            for x, y in walk:
+                words[(y * w + x) // 64] |= 1 << ((y * w + x) % 64)
+            bits.append(f"constexpr uint64_t Rooms{level}_{k}[] = {{" + ", ".join(f"0x{v:x}" for v in words) + "};")
+            variants.append(f"\t{{{level}, {act}, {k}, {w}, {h}, {len(walk)}, Rooms{level}_{k}}},")
     lines = [
-        "// core-ui: generated by tools/native_map_rooms.py (#3504), do not edit. Per native map level, the rooms a player can make",
-        "// (within one room of a walkable cell, the least over the level's DS1 files) where that is fewer than the rooms",
-        "// D2R counts in its monster region (+0x0c).",
+        "// core-ui: generated by tools/native_map_rooms.py (#3504), do not edit. Per DS1 file of each native map level,",
+        "// its rooms (columns x rows of 8 x 8 cells) and the bit set of those that hold a walkable area.",
         "#pragma once",
         "",
         "#include <cstdint>",
         "",
         "namespace pd2::nativemaprooms {",
         "",
-        "struct Entry {",
-        "\tint32_t level;",
-        "\tint32_t rooms;  // D2R's count",
-        "\tint32_t coverable;",
+        "struct Variant {",
+        "\tint32_t level, act, file;  // file: lvlprest File<file + 1>, D2R's pick",
+        "\tint32_t columns, rows;",
+        "\tint32_t walkable;  // set bits",
+        "\tconst uint64_t* bits;  // room (column, row) at bit row * columns + column",
         "};",
         "",
-        "constexpr Entry Table[] = {",
-        *(f"\t{{{level}, {rooms}, {cover}}}," for level, (rooms, cover) in rows.items()),
+        *bits,
+        "",
+        "constexpr Variant Table[] = {",
+        *variants,
         "};",
         "",
-        "// The level's coverable rooms, 0 when D2R's own count holds",
-        "constexpr auto Coverable(int32_t level) noexcept -> int32_t {",
-        "\tfor (const Entry& e : Table) {",
-        "\t\tif (e.level == level) {",
-        "\t\t\treturn e.coverable;",
+        "// The level's variant for D2R's picked file, null for a level not in the table",
+        "constexpr auto Find(int32_t level, int32_t file) noexcept -> const Variant* {",
+        "\tfor (const Variant& v : Table) {",
+        "\t\tif (v.level == level && v.file == file) {",
+        "\t\t\treturn &v;",
         "\t\t}",
         "\t}",
-        "\treturn 0;",
+        "\treturn nullptr;",
+        "}",
+        "",
+        "// Any variant of the level, for its act; null for a level not in the table",
+        "constexpr auto Any(int32_t level) noexcept -> const Variant* {",
+        "\treturn Find(level, 0);",
+        "}",
+        "",
+        "constexpr auto Walkable(const Variant& v, int32_t column, int32_t row) noexcept -> bool {",
+        "\tif (column < 0 || row < 0 || column >= v.columns || row >= v.rows) {",
+        "\t\treturn false;",
+        "\t}",
+        "\tconst int32_t at = row * v.columns + column;",
+        "\treturn (v.bits[at / 64] >> (at % 64) & 1) != 0;",
         "}",
         "",
         "}  // namespace pd2::nativemaprooms",
@@ -183,8 +202,8 @@ def main(argv=None) -> int:
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
     rows = table(a.d2r)
-    for level, (rooms, cover) in rows.items():
-        print(f"level {level}: {cover} of {rooms} rooms coverable")
+    for level, (act, files) in rows.items():
+        print(f"level {level}: walkable rooms " + ", ".join(f"{len(walk)} of {w * h}" for w, h, walk in files))
     data = header(rows)
     stale = not OUT.is_file() or OUT.read_bytes() != data
     if a.check:
