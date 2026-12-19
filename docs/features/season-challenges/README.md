@@ -191,25 +191,28 @@ milestone milestone-3 unlocked
 
 ## Season Challenges panel
 
-Esc > **Season Challenges** (#3495), in the RotW pause menu below Chronicle and in the Classic/Expansion one below Loot
+Esc > **Challenges** (#3495), in the RotW pause menu below Chronicle and in the Classic/Expansion one below Loot
 Filter, with keyboard and mouse or the controller ([controller](../../controller.md)). The row ships hidden in every HD
 pause layout; `plugin/core-rules/alpha/season_challenges.cpp` shows it only under the Alpha opt-in above, so Standard has no
 entry and writes no file. The legacy (SD) pause layouts have no row.
 
 - The panel reads `pd2r-challenges-catalog.json` and the track on each join and each opening, never per frame. Its
-  season title, objectives, targets and milestones all come from the catalog.
-- On top, a compact summary: season, challenges complete (confirmed), milestones unlocked (confirmed only, as rewards; pending ones counted apart)
-  with the next one, and the status line. Below it the **Challenges** section is one page in D2R's own scroll view
-  (wheel, arrows and bar, as the stock options; the bar shows only when the rows overflow). No pages.
-- One row per objective, divided by the pause menu's divider: Chronicle's chevron on the left, the label, `value /
+  objectives and targets come from the catalog.
+- The stock tall panel frame (`PANEL_BG`, about 674 x 874 px at 1080p, centred), titled **Challenges**. Under the title
+  Chronicle's completion bar, filled by confirmed challenges only, with `confirmed / total` beside it. A status line
+  shows only when one applies: not confirmed yet (offline), the cutoff reminder, the read-only closed season, or no
+  catalog. Then one list in D2R's own scroll view (wheel, arrows and bar, as the stock options; the bar shows only when
+  the rows overflow). No pages.
+- One row per objective, on Chronicle's dark list card: its chevron on the left, the label, `value /
   target` on the right, then the stock check (confirmed done), **Pending** (blue: done on this PC, not yet confirmed;
   never the check), or the close button's red X (not done). A value above the confirmed one is blue too.
 - The chevron opens the objective's how-to: its authored `instruction` when the catalog has one, else plain words
   from the game's own monster and level names ("Kill Diablo Clone alone in The Pandemonium Fortress", then "10 times,
   both modes added"; `challenge_how.inc`, written by
   `season_catalog.py keys`). A grouped objective (more than one fact) then lists each target with this PC's progress:
-  done or not yet for `each`, the count for `total`. After the cutoff targets show no local progress.
-- The panel is the stock options frame scaled to about 45% of a 16:9 screen. The layout pools 64 rows
+  done or not yet for `each`, the count for `total`. After the cutoff targets show no local progress. Lines longer
+  than the card wrap at spaces (`Wrap`, 56 characters).
+- The layout pools 64 rows
   (`tools/season_challenges_layout.py` writes it from shared size tokens); a catalog past 64 objectives shows its
   first 64 and logs it.
 - Pending values are both modes' facts files as the game found them at start plus every fact earned since, merged as
@@ -219,8 +222,8 @@ entry and writes no file. The legacy (SD) pause layouts have no row.
   status line says the track is read-only.
 - Without a catalog the panel opens with a note to start the game from the launcher; without a track every local value
   shows as pending.
-- Checks: `plugin/tests/challenge_panel_check.cpp` (readers, confirmed vs pending marks, how-to and targets, milestone
-  line, completion, cutoff, any catalog size, one open per click) and `tools/tests/test_season_challenges_panel.py`
+- Checks: `plugin/tests/challenge_panel_check.cpp` (readers, confirmed vs pending marks, how-to and targets, wrapping,
+  status, completion, cutoff, any catalog size, one open per click) and `tools/tests/test_season_challenges_panel.py`
   (pause rows, controller focus, scroll view, panel widgets, layout matches its generator).
 
 ## Milestone rewards

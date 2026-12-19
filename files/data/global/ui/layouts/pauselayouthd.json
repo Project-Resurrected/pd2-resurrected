@@ -305,7 +305,7 @@
 							"fields": {
 								"filename": "PauseMenu\\PauseButton",
 								"hoveredFrame": 3,
-								"textString": "Season Challenges",
+								"textString": "Challenges",
 								"onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges",
 								"textColor": "$LightButtonTextColor",
 								"text/style": "$StyleFEButtonText",

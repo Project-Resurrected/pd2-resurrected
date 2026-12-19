@@ -13,28 +13,38 @@ F = ROOT / "files/data/global/ui/layouts/core-rules/SeasonChallengeshd.json"
 OPEN = "PanelManager:OpenPanel:core-rules/SeasonChallenges"
 POOL = 64  # Pool in season_challenges.cpp
 
-# The stock options frame (FrontEndOptionsBG, 1950 x 1635) scaled to about 45% of a 16:9 screen, centred.
-FRAME_SCALE = 0.89
-FRAME_W, FRAME_H = round(1950 * FRAME_SCALE), round(1635 * FRAME_SCALE)
-FRAME_TOP = 127                      # from the top of the 2160-unit screen, as the stock settings anchor
-TITLE_H = 135                        # the frame's title band
-PANEL_W, PANEL_Y = 1520, FRAME_TOP + TITLE_H + 3
-PANEL_H = FRAME_TOP + FRAME_H - 70 - PANEL_Y
-# Inside the panel: the summary lines, the section title, then the list.
-SUMMARY = (("SeasonText", 5, 55, "$FontColorGold"), ("TotalText", 55, 45, "$FontColorWhite"),
-           ("MilestoneText", 98, 45, "$FontColorWhite"), ("StatusText", 141, 45, "$FontColorLightGold"))
-SECTION_Y, SECTION_H = 188, 62
-LIST_X, LIST_Y, LIST_W = 15, 255, 1445
-LIST_H = PANEL_H - LIST_Y - 10
-SCROLL_X = PANEL_W - 40
-# One row: divider on top, chevron, label, value / target, mark; the detail lines under it when open.
-ROW_H, LINE_H, DETAIL_TOP = 100, 52, 92
-CHEVRON = {"x": 8, "y": 22, "scale": 0.6}
-NAME_X, COUNT_X, COUNT_W, MARK_X = 78, 1020, 270, 1300
-DETAIL_W = LIST_W - NAME_X - 20
-CHECK = {"x": MARK_X + 40, "y": 22, "scale": 0.85}   # the options check box, frame 4 (checked)
-CROSS = {"x": MARK_X + 42, "y": 21, "scale": 0.68}   # the close button's red X, frame 0: its grey frame 2 vanishes here
-
+# The stock tall panel frame (PANEL_BG, 1162 x 1507, the party and quest panels' plain one), centred: about 674 x 874
+# pixels at 1080p, the reference's tall card (width:height 0.77). Its title band and inner body as measured on the art.
+FRAME_SCALE = 1.16
+FRAME_W, FRAME_H = round(1162 * FRAME_SCALE), round(1507 * FRAME_SCALE)
+FRAME_TOP = (2160 - FRAME_H) // 2
+TITLE = {"x": round(96 * FRAME_SCALE), "y": round(64 * FRAME_SCALE), "width": round(972 * FRAME_SCALE),
+         "height": round(71 * FRAME_SCALE)}                          # the party panel's title rect
+BODY_X, BODY_Y = round(51 * FRAME_SCALE), round(141 * FRAME_SCALE)
+PANEL_W, PANEL_H = round(1056 * FRAME_SCALE), round(1309 * FRAME_SCALE)
+PANEL_Y = FRAME_TOP + BODY_Y
+# Under the title: Chronicle's completion bar (ProgressBar_Small_2, its fill clipped to confirmed / total), the X / Y
+# count beside it, and a status line only when one applies. Then the one scrolling list.
+BAR_SCALE = 2.1
+BAR = {"x": 20, "y": 24, "scale": BAR_SCALE}
+FILL_X, FILL_Y = BAR["x"] + round(15 * BAR_SCALE), BAR["y"] + round(9 * BAR_SCALE)   # Chronicle's fill offset
+FILL_W, FILL_H = round(381 * BAR_SCALE), round(11 * BAR_SCALE)
+TOTAL_X, TOTAL_Y, TOTAL_H = 890, 24, round(29 * BAR_SCALE)
+STATUS_Y, STATUS_H = 98, 46
+LIST_X, LIST_Y, LIST_W = 15, 150, 1170
+LIST_H = PANEL_H - LIST_Y - 20
+SCROLL_X = PANEL_W - 36
+# One row: Chronicle's dark list card (Slot_List_Long, frame 0), its chevron past the card's hinge, the label, value /
+# target, the mark; the how-to lines under the card when open.
+CARD_SCALE = round(LIST_W / 1064, 3)
+CARD_H = round(94 * CARD_SCALE)
+ROW_H, LINE_H, DETAIL_TOP = CARD_H + 9, 52, CARD_H + 9
+CHEVRON = {"x": 34, "y": 23, "scale": 0.6}
+NAME_X, COUNT_X, COUNT_W, MARK_X = 100, 790, 210, 1005
+DETAIL_X = 60
+DETAIL_W = LIST_W - DETAIL_X - 20
+CHECK = {"x": MARK_X + 50, "y": 23, "scale": 0.85}   # the options check box, frame 4 (checked)
+CROSS = {"x": MARK_X + 52, "y": 22, "scale": 0.68}   # the close button's red X, frame 0: its grey frame 2 vanishes here
 
 def text(name, rect, color, h="center", v="center", size="$MediumFontSize", **more):
     f = {"rect": rect, "text": more.pop("text", ""), "style": {"fontColor": color, "pointSize": size,
@@ -54,30 +64,36 @@ def frame() -> list:
                  "rect": {"x": -FRAME_W // 2, "y": FRAME_TOP - 1080, "width": FRAME_W, "height": FRAME_H}},
               "children": [
                   {"type": "ImageWidget", "name": "Background",
-                   "fields": {"rect": {"x": 0, "y": 0, "scale": FRAME_SCALE}, "filename": "\\PANEL\\Options\\FrontEndOptionsBG"}},
+                   "fields": {"rect": {"x": 0, "y": 0, "scale": FRAME_SCALE}, "filename": "PANEL\\PANEL_BG"}},
                   {"type": "TextBoxWidget", "name": "Title", "fields": {
-                      "rect": {"x": 0, "y": 40, "width": FRAME_W, "height": 92}, "text": "Season Challenges",
-                      "style": "$StyleTitleBlock"}},
+                      "rect": dict(TITLE), "text": "Challenges", "style": "$StyleTitleBlock"}},
                   {"type": "ButtonWidget", "name": "CloseButton", "fields": {
-                      "rect": {"x": FRAME_W - 88, "y": 8}, "filename": "PANEL\\closebtn_4x", "hoveredFrame": 3,
+                      "rect": {"x": FRAME_W - 87, "y": 9}, "filename": "PANEL\\closebtn_4x", "hoveredFrame": 3,
                       "onClickMessage": "PanelManager:TogglePanel:core-rules/SeasonChallenges", "tooltipString": "@strClose",
-                      "sound": "cursor_close_window_hd", "acceptsEscKeyEverywhere": True}}]}]},
-        {"type": "ImageWidget", "name": "ChallengesBackground", "fields": {
-            "rect": {"x": -round(30 * FRAME_SCALE), "y": -10, "scale": FRAME_SCALE},
-            "filename": "Controller/Panel/Options/Panel_Options_BG"},
-         "children": [{"type": "ControllerCursorBoundsWidget", "name": "ControllerCursorBounds",
-                       "fields": {"fitToParent": True}}]},
+                      "sound": "cursor_close_window_hd", "acceptsEscKeyEverywhere": True}},
+                  {"type": "ControllerCursorBoundsWidget", "name": "ControllerCursorBounds",
+                   "fields": {"fitToParent": True}}]}]},
     ]
 
 
 def summary() -> list:
-    lines = [text(name, {"x": 0, "y": y, "width": PANEL_W, "height": h}, color) for name, y, h, color in SUMMARY]
+    # the fill sits in a clipping view the plugin narrows to confirmed / total (no widget call sets a bar's value)
+    bar = [
+        {"type": "ImageWidget", "name": "ProgressBg", "fields": {"rect": dict(BAR), "filename": "PANEL\\Chronicle\\ProgressBar_Small_2"}},
+        {"type": "ScrollViewWidget", "name": "ProgressFill", "fields": {
+            "rect": {"x": FILL_X, "y": FILL_Y, "width": 0, "height": FILL_H}, "clipChildrenDraw": True},
+         "children": [{"type": "ImageWidget", "name": "ProgressFillImage", "fields": {
+             "rect": {"x": 0, "y": 0, "scale": BAR_SCALE}, "filename": "PANEL\\Chronicle\\ProgressBar_Small_2_FILL"}}]},
+        text("TotalText", {"x": TOTAL_X, "y": TOTAL_Y, "width": PANEL_W - TOTAL_X - 25, "height": TOTAL_H}, "$FontColorWhite",
+             h="right"),
+        text("StatusText", {"x": 20, "y": STATUS_Y, "width": PANEL_W - 40, "height": STATUS_H}, "$FontColorLightGold",
+             size="$SmallFontSize"),
+    ]
     # Undrawn: visible as the layout builds it, hidden by the plugin's draw; seeing it shown means D2R built the panel's
     # widgets again (mouse/controller switch) or showed them all again (an open), so the plugin draws them again
     undrawn = {"type": "TextBoxWidget", "name": "Undrawn", "fields": {"rect": {"x": 0, "y": 0, "width": 1, "height": 1},
                                                                       "text": "", "visible": True}}
-    return lines + [undrawn, text("ChallengesTitle", {"x": LIST_X + 10, "y": SECTION_Y, "width": LIST_W, "height": SECTION_H},
-                         "$FontColorGoldYellow", h="left", size="$MediumLargeFontSize", text="Challenges")]
+    return bar + [undrawn]
 
 
 def row(i: int) -> dict:
@@ -87,12 +103,12 @@ def row(i: int) -> dict:
         nav["up"] = {"name": f"Expand{i - 1}"}
     if i + 1 < POOL:
         nav["down"] = {"name": f"Expand{i + 1}"}
-    mid = {"y": 10, "height": ROW_H - 20}
+    mid = {"y": 0, "height": CARD_H}
     return {"type": "Widget", "name": "Challenge" + n,
             "fields": {"rect": {"x": 0, "y": i * ROW_H, "width": LIST_W, "height": ROW_H}, "visible": False},
             "children": [
-        {"type": "ImageWidget", "name": "Divider" + n,
-         "fields": {"rect": {"x": 0, "y": 0, "scale": round(LIST_W / 1663, 3)}, "filename": "PauseMenu\\Divider"}},
+        {"type": "ImageWidget", "name": "Card" + n, "fields": {
+            "rect": {"x": 0, "y": 0, "scale": CARD_SCALE}, "filename": "PANEL\\Chronicle\\Slot_List_Long", "frame": 0}},
         {"type": "ButtonWidget", "name": "Expand" + n, "fields": {
             "rect": dict(CHEVRON), "filename": "PANEL\\Chronicle\\Btn_collapse",
             "normalFrame": 0, "hoveredFrame": 1, "pressedFrame": 2, "disabledFrame": 3,
@@ -115,7 +131,7 @@ def row(i: int) -> dict:
         text("Pending" + n, {"x": MARK_X, **mid, "width": LIST_W - MARK_X}, "$FontColorLightBlue", text="Pending",
              visible=False),
         {"type": "TextBoxWidget", "name": "Detail" + n, "fields": {
-            "rect": {"x": NAME_X, "y": DETAIL_TOP, "width": DETAIL_W, "height": 1}, "text": "", "visible": False,
+            "rect": {"x": DETAIL_X, "y": DETAIL_TOP, "width": DETAIL_W, "height": 1}, "text": "", "visible": False,
             "style": {"fontColor": "$FontColorBeige", "pointSize": "$MediumFontSize",
                       "alignment": {"h": "left", "v": "top"},
                       "options": {"lineWrap": False, "newlineHandling": "standard"}}}},
@@ -139,19 +155,20 @@ def listing() -> list:
 
 
 HEAD = """// Generated by tools/season_challenges_layout.py (#3495): edit it, not this file.
-// Esc > Season Challenges, Alpha League only: plugin/core-rules/alpha/season_challenges.cpp registers it and fills it.
-// The stock options frame scaled to about 45% of the screen; a compact summary (season, totals, milestones, status), then
-// the Challenges section: one native scroll view (ScrollViewWidget + ScrollControllerWidget, as the stock options and
-// core-rules/CosmeticsPanel) of 64 pooled rows the plugin shows, stacks and sizes. Each row: Chronicle's chevron
-// (Expand<n>, Expanded<n> the open state), the label, value / target (CountPending<n> blue while above the confirmed
-// value), and the confirmed check, Pending (blue, done here but not confirmed) or the grey X; Detail<n> holds the how-to
-// lines and each target of a grouped objective.
+// Esc > Challenges, Alpha League only: plugin/core-rules/alpha/season_challenges.cpp registers it and fills it.
+// The stock tall panel frame (PANEL_BG) centred, titled Challenges; Chronicle's completion bar (confirmed / total) with
+// X / Y, a status line only when one applies, then one native scroll view (ScrollViewWidget + ScrollControllerWidget,
+// as the stock options and core-rules/CosmeticsPanel) of 64 pooled rows the plugin shows, stacks and sizes. Each row is
+// Chronicle's dark list card: the chevron (Expand<n>, Expanded<n> the open state), the label, value / target
+// (CountPending<n> blue while above the confirmed value), and the confirmed check, Pending (blue, done here but not
+// confirmed) or the red X; Detail<n> under the card holds the how-to lines and each target of a grouped objective.
 """
 
 
 def build() -> str:
     body = {"type": "Panel", "name": "core-rules/SeasonChallenges",
-            "fields": {"priority": 9004, "rect": {"x": -PANEL_W // 2, "y": PANEL_Y, "width": PANEL_W, "height": PANEL_H},
+            "fields": {"priority": 9004,
+                       "rect": {"x": -FRAME_W // 2 + BODY_X, "y": PANEL_Y, "width": PANEL_W, "height": PANEL_H},
                        "anchor": {"x": 0.5}, "defaultWidget": "Expand0"},
             "children": frame() + summary() + listing()}
     return HEAD + pretty(body) + "\n"

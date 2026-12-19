@@ -1,11 +1,12 @@
-// Esc > Season Challenges (#3495): the Alpha League's challenge track in game. Pure logic in alpha/challenge_panel.h.
+// Esc > Challenges (#3495): the Alpha League's challenge track in game. Pure logic in alpha/challenge_panel.h.
 //
 // The pause menu row (pauselayoutgardenhd.json beside Chronicle, pauselayouthd.json below Loot Filter, both controller
 // copies) ships hidden and is shown only while the Alpha opt-in is on (persistence::ChallengeFactsOn), so Standard keeps
 // a stock menu even without this part. Its click opens a plugin panel (layouts/core-rules/SeasonChallengeshd.json):
-// season, totals, a compact milestone line and a status line, then the Challenges section: one native scroll view with
-// a row per objective (left chevron, label, X / Y, and a check, Pending or X) whose chevron opens its plain-language
-// how-to and, for a grouped objective, each target. Labels, counts and targets come from the pinned catalog the launcher installs beside the track; confirmed
+// Chronicle's completion bar with confirmed / total, a status line only for a warning or read-only state, then one
+// native scroll view with a dark card per objective (left chevron, label, X / Y, and a check, Pending or X) whose
+// chevron opens its plain-language how-to and, for a grouped objective, each target. Labels, counts and targets come
+// from the pinned catalog the launcher installs beside the track; confirmed
 // values from pd2r-challenges-track.txt; pending values from this process's facts (ChallengeTotals).
 //
 // UI thread only. Files are read on a character's join and on each open, never per frame. A whole challenge completing
@@ -45,8 +46,10 @@ constexpr char PauseButton[] = "SeasonChallenges";
 // The layout's Challenge0..63 rows. shortcut: a catalog past 64 objectives shows its first 64 and logs it; raise the
 // pool (layout and this) if a season ever needs more.
 constexpr size_t Pool = 64;
-// ROW_H, LINE_H, DETAIL_TOP and LIST_H of tools/season_challenges_layout.py (test_season_challenges_panel.py checks)
-constexpr int32_t RowHeight = 100, LineHeight = 52, DetailTop = 92, ListHeight = 982;
+// ROW_H, LINE_H, DETAIL_TOP, LIST_H and FILL_W of tools/season_challenges_layout.py (test_season_challenges_panel.py checks)
+constexpr int32_t RowHeight = 112, LineHeight = 52, DetailTop = 112, ListHeight = 1348, FillWidth = 800;
+// Detail characters a line holds before it wraps: DETAIL_W (1090 units, 545 px at 1080p) at about 9 px a character
+constexpr size_t DetailChars = 56;
 constexpr float NoticeSeconds = 6.0f;
 
 const D2RL::PluginContext* g_context = nullptr;
@@ -181,22 +184,23 @@ void Place(WidgetHandle panel, const std::string& name, int32_t y, int32_t heigh
 void Draw(WidgetHandle panel) noexcept {
 	try {
 		std::vector<alpha::Row> rows;
-		if (!g_catalog) {
-			Text(panel, "SeasonText", "Season Challenges");
-			Text(panel, "TotalText", "");
-			Text(panel, "MilestoneText", "");
-			Text(panel, "StatusText", "No season catalog on this PC yet. Start the game from the launcher while online.");
-		} else {
+		size_t confirmed = 0, total = 0;
+		std::string status = "No season catalog on this PC yet. Start the game from the launcher while online.";
+		if (g_catalog) {
 			const auto view = alpha::Evaluate(*g_catalog, g_track ? &*g_track : nullptr, g_merged, Now());
 			rows = alpha::Rows(*g_catalog, view, g_merged, Localize);
-			const auto& title = g_catalog->title.empty() ? g_catalog->season : g_catalog->title;
-			Text(panel, "SeasonText", title + ": one track for Softcore and Hardcore");
-			char total[120];
-			std::snprintf(total, sizeof(total), "%zu of %zu challenges complete (%zu confirmed)", view.done,
-			              g_catalog->objectives.size(), view.confirmedDone);
-			Text(panel, "TotalText", total);
-			Text(panel, "MilestoneText", alpha::MilestoneText(*g_catalog, view));
-			Text(panel, "StatusText", alpha::StatusText(view));
+			confirmed = view.confirmedDone;  // the bar and X / Y: confirmed only, pending shows on its rows
+			total = g_catalog->objectives.size();
+			status = alpha::StatusText(view);
+		}
+		Text(panel, "TotalText", total ? std::to_string(confirmed) + " / " + std::to_string(total) : "");
+		Text(panel, "StatusText", status);
+		if (WidgetHandle fill {}; Find(panel, "ProgressFill", fill)) {
+			D2RL::Widgets::Rect r {};
+			if (g_widgets->getWidgetRect(g_context, fill, &r) == Result::Success) {
+				r.width = total ? static_cast<int32_t>(FillWidth * std::min(confirmed, total) / total) : 0;
+				g_widgets->setWidgetRect(g_context, fill, &r);
+			}
 		}
 		if (rows.size() > Pool && !std::exchange(g_overflowLogged, true))
 			plog::Warn("Season Challenges: %zu objectives, the panel shows the first %zu", rows.size(), Pool);
@@ -208,9 +212,10 @@ void Draw(WidgetHandle panel) noexcept {
 			Show(panel, "Expand" + n, row != nullptr, true);
 			if (!row) continue;
 			const bool open = g_expanded.contains(i);
+			const auto details = alpha::Wrap(row->details, DetailChars);
 			std::string detail;
-			for (const auto& line : row->details) detail += (detail.empty() ? "" : "\n") + line;
-			const auto lines = open ? static_cast<int32_t>(row->details.size()) : 0;
+			for (const auto& line : details) detail += (detail.empty() ? "" : "\n") + line;
+			const auto lines = open ? static_cast<int32_t>(details.size()) : 0;
 			const int32_t height = RowHeight + (open ? lines * LineHeight + 16 : 0);
 			Place(panel, "Challenge" + n, y, height);
 			Place(panel, "Detail" + n, DetailTop, open ? lines * LineHeight : 1);

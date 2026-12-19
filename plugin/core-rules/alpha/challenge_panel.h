@@ -468,20 +468,30 @@ inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, 
 }
 
 // The compact milestone line beside the totals: how many are unlocked (confirmed only), pending apart, and the next one.
-inline auto MilestoneText(const Catalog& catalog, const View& view) -> std::string {
-	if (catalog.milestones.empty()) return {};
-	size_t confirmed = 0, unlocked = 0;
-	const Milestone* next = nullptr;
-	for (size_t i = 0; i < catalog.milestones.size() && i < view.milestones.size(); ++i) {
-		confirmed += view.milestones[i].confirmed;
-		unlocked += view.milestones[i].confirmed || view.milestones[i].unlocked;
-		if (!next && !view.milestones[i].confirmed && !view.milestones[i].unlocked) next = &catalog.milestones[i];
+// Detail lines longer than `chars` broken at spaces, each piece keeping the line's indent: the panel's text boxes do not
+// wrap, and the plugin sizes a row by its line count. shortcut: counts UTF-8 lead bytes, not glyph widths; Exocet at
+// the panel's size runs about 9 px a character, so the plugin's limit leaves a margin.
+inline auto Wrap(const std::vector<std::string>& lines, size_t chars) -> std::vector<std::string> {
+	const auto width = [](std::string_view s) {
+		return static_cast<size_t>(std::count_if(s.begin(), s.end(), [](char c) { return (c & 0xC0) != 0x80; }));
+	};
+	std::vector<std::string> out;
+	for (const auto& line : lines) {
+		const auto indent = std::min(line.find_first_not_of(' '), line.size());
+		std::string rest = line;
+		while (width(rest) > chars) {
+			size_t cut = std::string::npos;  // the last space that keeps the piece within `chars`
+			for (auto at = rest.find(' ', indent); at != std::string::npos && width(std::string_view(rest).substr(0, at)) <= chars;
+			     at = rest.find(' ', at + 1))
+				cut = at;
+			if (cut == std::string::npos) cut = rest.find(' ', indent);  // a word past the limit: whole on its own line
+			if (cut == std::string::npos) break;
+			out.push_back(rest.substr(0, cut));
+			rest = std::string(indent, ' ') + rest.substr(cut + 1);
+		}
+		out.push_back(std::move(rest));
 	}
-	// only the confirmed track unlocks a reward (#3510): pending ones are counted apart, never as unlocked
-	auto text = "Milestones: " + std::to_string(confirmed) + " of " + std::to_string(catalog.milestones.size()) + " unlocked";
-	if (unlocked > confirmed) text += ", " + std::to_string(unlocked - confirmed) + " pending confirmation";
-	if (next) text += ". Next: " + next->label + " at " + std::to_string(next->objectives) + " challenges";
-	return text;
+	return out;
 }
 
 // The pause row's PanelManager:OpenPanel:core-rules/SeasonChallenges is also the message the loader's own openPanel
@@ -496,7 +506,7 @@ auto OpenOnce(bool& opening, Open&& open) -> bool {
 	return true;
 }
 
-// The status line under the totals.
+// The status line under the bar: only a warning or a read-only state, empty in the routine confirmed season.
 inline auto StatusText(const View& view) -> std::string {
 	if (view.state == View::State::Closed) return "The season is over. This track is read-only.";
 	if (view.state == View::State::Reminder) {
@@ -506,8 +516,8 @@ inline auto StatusText(const View& view) -> std::string {
 		              static_cast<long long>(hours), hours == 1 ? "" : "s");
 		return text;
 	}
-	if (!view.confirmed) return "Not confirmed yet (offline?): progress on this PC shows as pending.";
-	return "Pending progress is confirmed by the league after Save & Exit.";
+	if (!view.confirmed) return "Not confirmed yet: progress on this PC shows as pending.";
+	return {};
 }
 
 }  // namespace pd2::alpha

@@ -129,8 +129,7 @@ int main() {
 		const auto v = Evaluate(sized, nullptr, facts, 0);
 		const auto rows = Rows(sized, v, facts, Echo);
 		check(("catalog of " + std::to_string(n) + " objectives").c_str(),
-		      ok && v.objectives.size() == n && v.done == (n + 1) / 2 && rows.size() == n &&
-		          MilestoneText(sized, v).starts_with(ms.empty() ? "" : "Milestones: "));
+		      ok && v.objectives.size() == n && v.done == (n + 1) / 2 && rows.size() == n);
 	}
 
 	Catalog bad;
@@ -182,7 +181,16 @@ int main() {
 	          rows[2].details == std::vector<std::string> {"Kill [uberdiablonew] alone in [The Pandemonium Fortress]",
 	                                                       "10 times, both modes added"} &&
 	          rows[0].details == std::vector<std::string> {"Reach character level 80 in either mode"});
-	check("milestones: a compact summary line", MilestoneText(c, v) == "Milestones: 0 of 1 unlocked, 1 pending confirmation");
+	check("a confirmed open season: no status line", StatusText(v).empty());
+	check("details wrap at spaces, keeping a target's indent",
+	      Wrap({"Kill each of these once on Hell", "   Lord De Seis in Chaos Sanctuary: not yet", "short"}, 20) ==
+	          std::vector<std::string> {"Kill each of these", "once on Hell", "   Lord De Seis in", "   Chaos Sanctuary:",
+	                                    "   not yet", "short"});
+	check("a word longer than the limit stays whole", Wrap({"Uberdiablonewlongname x"}, 10) ==
+	                                                      std::vector<std::string> {"Uberdiablonewlongname", "x"});
+	const std::string pending72(72, 'a');
+	check("an authored instruction at its 72-character bound wraps to two lines at 56",
+	      Wrap({std::string(40, 'b') + " " + std::string(31, 'c')}, 56).size() == 2 && Wrap({pending72}, 56).size() == 1);
 	check("not close to the cutoff: no reminder", v.state == View::State::Open);
 
 	// Offline: no track, the panel still shows every local value as pending.

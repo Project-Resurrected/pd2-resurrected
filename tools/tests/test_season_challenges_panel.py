@@ -61,7 +61,7 @@ class SeasonChallengesPanel(unittest.TestCase):
         self.assertEqual(panel["name"], "core-rules/" + const("PanelId"))
         found = {w["name"]: w for w in widgets(panel)}
         pool = int(const("constexpr size_t Pool"))
-        for name in ("SeasonText", "TotalText", "MilestoneText", "StatusText", "ChallengeContent", "ChallengeScroll"):
+        for name in ("TotalText", "StatusText", "ProgressFill", "ChallengeContent", "ChallengeScroll"):
             self.assertIn(name, found)
             self.assertIn(f'"{name}', SOURCE)
         for n in range(pool):
@@ -92,10 +92,15 @@ class SeasonChallengesPanel(unittest.TestCase):
 
     def test_plugin_sizes_match_the_layout_tokens(self):
         for cpp, token in (("RowHeight", gen.ROW_H), ("LineHeight", gen.LINE_H), ("DetailTop", gen.DETAIL_TOP),
-                           ("ListHeight", gen.LIST_H)):
+                           ("ListHeight", gen.LIST_H), ("FillWidth", gen.FILL_W)):
             self.assertEqual(int(re.search(rf"{cpp} = (\d+)", SOURCE).group(1)), token, cpp)
-        # about 45% of a 16:9 screen (1080p shows half a layout unit)
-        self.assertAlmostEqual(gen.FRAME_W / 2 / 1920, 0.45, delta=0.01)
+        # the reference's tall card: about 674 x 874 px at 1080p (1080p shows half a layout unit), centred, on screen
+        self.assertTrue(660 <= gen.FRAME_W / 2 <= 700 and 840 <= gen.FRAME_H / 2 <= 880, (gen.FRAME_W, gen.FRAME_H))
+        self.assertAlmostEqual(gen.FRAME_W / gen.FRAME_H, 0.78, delta=0.015)
+        self.assertEqual(gen.FRAME_TOP * 2 + gen.FRAME_H, 2160)
+        # detail lines wrap so a line fits DETAIL_W at about 9.4 px a character (Exocet at the medium size)
+        chars = int(re.search(r"DetailChars = (\d+)", SOURCE).group(1))
+        self.assertLessEqual(chars * 9.4, gen.DETAIL_W / 2)
 
     def test_controller_focus_walks_the_chevrons(self):
         panel = load(LAYOUTS / "core-rules/SeasonChallengeshd.json")
@@ -130,6 +135,21 @@ class SeasonChallengesPanel(unittest.TestCase):
         self.assertRegex(SOURCE, r"if \(Rebuilt\(panel\)\) \{\s*g_dirty = true;\s*g_focusTries = \d+;")
         self.assertIn('Find(panel, "Expand0", w)', SOURCE)
         self.assertIn("g_widgets->focusWidget(g_context, w)", SOURCE)
+
+    def test_header_is_the_title_one_confirmed_bar_and_a_status_only_when_needed(self):
+        found = {w["name"]: w for w in widgets(load(LAYOUTS / "core-rules/SeasonChallengeshd.json"))}
+        self.assertEqual(found["Title"]["fields"]["text"], "Challenges")
+        self.assertEqual(found["Anchor"]["children"][0]["fields"]["filename"], "PANEL\\PANEL_BG")  # the stock tall frame
+        for gone in ("SeasonText", "MilestoneText", "ChallengesTitle"):
+            self.assertNotIn(gone, found)
+            self.assertNotIn(f'"{gone}"', SOURCE)
+        self.assertIs(found["ProgressFill"]["fields"]["clipChildrenDraw"], True)
+        self.assertIn("confirmed = view.confirmedDone;", SOURCE, "the bar never counts pending progress")
+        for rel in ("pauselayouthd.json", "pauselayoutgardenhd.json", "controller/pauselayouthd.json",
+                    "controller/pauselayoutgardenhd.json"):
+            text = (LAYOUTS / rel).read_text("utf-8")
+            self.assertIn('"textString": "Challenges"', text, rel)
+            self.assertNotIn('"textString": "Season Challenges"', text, rel)
 
     def test_layout_matches_its_generator(self):
         self.assertEqual(gen.main(["--check"]), 0)

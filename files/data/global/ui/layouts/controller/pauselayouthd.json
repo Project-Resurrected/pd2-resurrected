@@ -257,7 +257,7 @@
 					"y": 0.5
 				},
 				"filename": "Controller/Panel/EscapeMenu/EscapeOptions_Button",
-				"textString": "Season Challenges",
+				"textString": "Challenges",
 				"onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges",
 				"focusIndicatorFilename": "Controller/HoverImages/EscapeOptionsButton_Hover",
 				"focusIndicatorOffset": {
