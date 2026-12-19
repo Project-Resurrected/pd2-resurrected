@@ -54,11 +54,12 @@ read `25+` forever (#1729).
 A preset level is cut into rooms of 8 x 8 cells, and the region counts all of them (+0x0c: the level's rooms without
 flag 0x800000, D2Common 1.13c 0x6fd7e1a0; that flag marks town and near-town rooms). A room is made (+0x04) only when
 a player comes within one room of it (9 on entry). Phlegethon's 250 x 250 DS1 is 1,024 rooms, read in game 9 of 1,024
-on entry; only 775 lie within one room of its walkable area, so 90% of 1,024 (922) is never reached. PD2 has the same
-grid and hard-codes a total per map (270 here).
+on entry; only 261 lie within one room of its walkable area, so 90% of 1,024 (922) is never reached. PD2 has the same
+grid and hard-codes a total per map (270 here). Its lava floors are walkable by their DT1 flags; the DS1 cell bit
+0x20000 blocks them (in game the player stops at the platform edge).
 
 `tools/native_map_rooms.py` counts, per pd2r25d preset level, the rooms within one room of a walkable area of a room's
-size or more (DT1 sub-tile bit 0 clear on floor and walls, 4-connected; the least over the level's DS1 files) and
+size or more (DT1 sub-tile bit 0 clear on floor and walls, no DS1 bit 0x20000, 4-connected; the least over the level's DS1 files) and
 writes `plugin/common/native_map_rooms.h`. core-ui uses that total when it is smaller than the region's. Other levels,
 the Den of Evil included, keep D2R's count.
 

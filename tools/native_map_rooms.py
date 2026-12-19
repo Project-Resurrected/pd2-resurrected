@@ -3,11 +3,11 @@
 D2R splits a preset level's DS1 into rooms of 8 x 8 cells and its monster region counts every one (region +0x0c, D2Common
 1.13c 0x6fd7e1a0: the level's rooms without flag 0x800000). A room is made (+0x04) only when a player comes near it: the
 room the player stands in and the 8 around it (9 made on entry). A map whose walkable part fills a fraction of its DS1
-never reaches 90% of that total: Phlegethon's 250 x 250 DS1 is 1,024 rooms, of which 775 lie within one room of a
-walkable cell (#3504: 50+ after a full clear).
+never reaches 90% of that total: Phlegethon's 250 x 250 DS1 is 1,024 rooms, of which 261 lie within one room of its
+walkable area (#3504: 50+ after a full clear).
 
 This writes, per level of a pd2r25d preset, the rooms within one room of a walkable cell (a drawn floor with a sub-tile
-that no floor or wall tile of that cell blocks, DT1 sub-tile flag bit 0), the least over the level's DS1 files.
+that no floor or wall tile of that cell blocks: DT1 sub-tile flag bit 0, or a floor whose DS1 cell has NO_WALK), the least over the level's DS1 files.
 Levels whose every room is coverable are left out. core-ui reads the table (plugin/common/native_map_rooms.h).
 
     py -3 tools/native_map_rooms.py --d2r D2R_EXTRACT [--check]
@@ -25,6 +25,7 @@ from pd2_blank_tiles import DATA, HIDDEN, ROOT, TILE, read_rows
 
 OUT = ROOT / "plugin" / "common" / "native_map_rooms.h"
 ROOM = 8   # cells per room side in a preset level
+NO_WALK = 0x20000   # a DS1 floor cell bit (prop3 0x02) that blocks walking: Phlegethon's lava, walkable by its DT1 flags
 MIN_AREA = ROOM * ROOM * 25   # sub-tiles of one room
 CRLF = chr(13) + chr(10)
 
@@ -76,7 +77,7 @@ def ds1_rooms(data: bytes, blocks: dict) -> tuple:
             if c and not c & HIDDEN and not hidden_floor(c):
                 key = (0, (c >> 20) & 0x3F, (c >> 8) & 0x3F)
                 floor[i] = floor[i] or key in blocks
-                blocked[i] |= blocks.get(key, 0)
+                blocked[i] |= blocks.get(key, 0) | ((1 << 25) - 1 if c & NO_WALK else 0)
     rw, rh = -(-width // ROOM), -(-height // ROOM)
     sw = width * 5   # sub-tiles: 5 x 5 per cell, flag byte (4 - sy) * 5 + sx
     free = bytearray(sw * height * 5)

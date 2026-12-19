@@ -72,7 +72,7 @@ int main() {
 	std::memcpy(counts + 0x04, &junk, 4);
 	check("region rooms: a negative made count is no rooms", ReadRooms(counts, 0x04, 0x0c).total == 0);
 
-	// Phlegethon (#3504): D2R counts 1,024 rooms, 775 coverable. 9 made on entry; 697 is under 90%, 698 is over it
+	// Phlegethon (#3504): D2R counts 1,024 rooms, 261 coverable. 9 made on entry; 90% of the coverable total flips it
 	const int32_t phleg = pd2::nativemaprooms::Coverable(177);
 	check("native map: Phlegethon has a coverable total under D2R's 1,024", phleg > 0 && phleg < 1024);
 	check("native map: 9 of 1,024 on entry reads 50+", !Explored(Covered({1024, 9}, phleg)));

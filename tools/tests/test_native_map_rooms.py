@@ -19,12 +19,12 @@ def dt1() -> dict:
     return blocks
 
 
-def ds1(width: int, height: int, floor: dict) -> bytes:
+def ds1(width: int, height: int, floor: dict, no_walk=()) -> bytes:
     """A version 18 DS1 of one wall and one floor layer; floor {(x, y): (style, sequence)}, no files or objects."""
     n = width * height
     cells = [0] * n
     for (x, y), (style, seq) in floor.items():
-        cells[y * width + x] = style << 20 | seq << 8 | 1
+        cells[y * width + x] = style << 20 | seq << 8 | 1 | (N.NO_WALK if (x, y) in no_walk else 0)
     return (struct.pack("<5i", 18, width - 1, height - 1, 0, 0) + struct.pack("<i", 0) + struct.pack("<2i", 1, 1)
             + bytes(8 * n) + struct.pack(f"<{n}I", *cells) + bytes(4 * n) + struct.pack("<i", 0))
 
@@ -39,6 +39,9 @@ class NativeMapRooms(unittest.TestCase):
         # the same floor fully blocked: nothing coverable; a stray walkable cell beside a room-sized area is dropped
         self.assertEqual(N.ds1_rooms(ds1(32, 8, {k: WALL[1:] for k in walk}), blocks), (4, 0))
         self.assertEqual(N.ds1_rooms(ds1(32, 8, {**walk, (31, 0): OPEN[1:]}), blocks), (4, 2))
+        # a walkable tile on a cell with the DS1 no-walk bit (Phlegethon's lava) is not walkable
+        lava = {(x, y): OPEN[1:] for x in range(8, 32) for y in range(8)}
+        self.assertEqual(N.ds1_rooms(ds1(32, 8, {**walk, **lava}, no_walk=set(lava)), blocks), (4, 2))
 
     def test_a_small_map_keeps_its_largest_area(self):
         self.assertEqual(N.ds1_rooms(ds1(32, 8, {(0, 0): OPEN[1:]}), dt1()), (4, 2))
