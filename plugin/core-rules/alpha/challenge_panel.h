@@ -382,6 +382,7 @@ struct How {
 	const char* monsters;  // monstats NameStr keys, '|' between
 	const char* level;     // levels.txt LevelName key
 	bool hell;
+	const char* encounter;  // a clear's one-line name as a grouped target (season_catalog.py ENCOUNTERS); "" for the rest
 };
 inline constexpr How HowTable[] = {
 #include "challenge_how.inc"
@@ -396,6 +397,7 @@ using Lookup = std::function<std::string(std::string_view key)>;
 inline auto FactHow(std::string_view key, const Lookup& lookup, bool target = false) -> std::string {
 	for (const auto& h : HowTable) {
 		if (key != h.key) continue;
+		if (target && *h.encounter) return h.encounter;  // an Uber target: the encounter, not its bosses or place
 		std::vector<std::string> names;
 		for (std::string_view rest = h.monsters; !rest.empty();) {
 			const auto bar = rest.find('|');
@@ -453,11 +455,10 @@ inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, 
 		} else {
 			const bool hell = std::ranges::all_of(o.facts, [](const std::string& f) { return HellOnly(f); });
 			const std::string where = hell ? " on Hell" : "";
-			row.details = {o.kind == GoalKind::Total ? "Kill any of these" + where + ", " + n + " times, both modes added:"
-			               : o.target == o.facts.size() ? "Kill each of these once" + where + ", in either mode:"
-			                                            : "Kill " + n + " of these once each" + where + ", in either mode:"};
+			// an each goal opens straight onto its targets (#3520: no lead-in); a total keeps its worded goal
 			row.expandable = o.kind == GoalKind::Each;
-			row.confirmed.resize(1);
+			if (!row.expandable) row.details = {"Kill any of these" + where + ", " + n + " times, both modes added:"};
+			row.confirmed.resize(row.details.size());
 			// the track confirms objectives, not targets: one is confirmed when its objective is confirmed done and it
 			// is done here, or when that objective needs every target
 			const bool all = ov.confirmedDone && o.target == o.facts.size();
@@ -472,8 +473,9 @@ inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, 
 				row.details.push_back(std::move(line));
 			}
 		}
-		// an authored instruction replaces the worded first line; how often and each target stay
-		if (!o.instruction.empty()) row.details[0] = o.instruction;
+		// an authored instruction replaces the worded first line; how often and each target stay. A row that opens
+		// shows only its targets, so it keeps them.
+		if (!o.instruction.empty() && !row.expandable) row.details[0] = o.instruction;
 		row.confirmed.resize(row.details.size());
 		out.push_back(std::move(row));
 	}

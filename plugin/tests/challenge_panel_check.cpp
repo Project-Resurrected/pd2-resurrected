@@ -241,29 +241,30 @@ int main() {
 	const Facts gf {{"kill:910", 1}, {"clear:rathma", 2}};
 	auto gr = Rows(g, Evaluate(g, nullptr, gf, 0), gf, Echo);
 	using B = std::vector<bool>;
-	check("each: the goal (Hell said once), then every target with an icon, no done or not yet words",
-	      gr[0].details == std::vector<std::string> {"Kill each of these once on Hell, in either mode:",
-	                                                 "   [act2hireTraitorBoss] in [Fall of Caldeum]",
-	                                                 "   [IceBoss] in [Ice Map]"} &&
-	          gr[0].confirmed == B {false, false, false});
+	check("each: straight onto its targets, no lead-in, no done or not yet words",
+	      gr[0].details == std::vector<std::string> {"   [act2hireTraitorBoss] in [Fall of Caldeum]", "   [IceBoss] in [Ice Map]"} &&
+	          gr[0].confirmed == B {false, false});
 	check("only an each goal with several targets opens", gr[0].expandable && !gr[1].expandable && !rows[0].expandable &&
 	                                                         !rows[1].expandable && !rows[2].expandable);
 	check("a target done only on this PC is never shown confirmed (green)", !gr[0].confirmed[1]);
 	check("total: every target with its count and no icon; a clear's monsters joined",
 	      gr[1].details == std::vector<std::string> {"Kill any of these, 3 times, both modes added:",
-	                                                 "   [Rathma] and [Mendeln] alone in [RathmaMap2]: 2",
-	                                                 "   [UberMephisto], [UberDiablo] and [Baal Crab] alone in [Tristram]: 0"} &&
+	                                                 "   Rathma: 2", "   Uber Tristram: 0"} &&
 	          gr[1].confirmed == B(3));
 	Track gt {.season = "alpha-s1", .revision = 1, .open = true, .objectives = {{"t1", 2, 2, true}}};
 	const auto gc = Rows(g, Evaluate(g, &gt, gf, 0), gf, Echo);
 	check("an objective confirmed done that needs every target: each target confirmed", gc[0].mark == Row::Mark::Confirmed &&
-	                                                                                    gc[0].confirmed == B {false, true, true});
+	                                                                                    gc[0].confirmed == B {true, true});
+	check("an Uber target is its encounter's one name, never its bosses or place",
+	      FactHow("clear:ubertristram", Echo, true) == "Uber Tristram" && FactHow("clear:dclone", Echo, true) == "Diablo Clone" &&
+	          FactHow("clear:colossalancients", Echo, true) == "Colossal Ancients" &&
+	          FactHow("clear:dclone", Echo) == "Kill [uberdiablonew] alone in [The Pandemonium Fortress]");
 	const auto same = [](std::string_view k) { return std::string(k == "Mendeln" ? "Rathma" : k); };
 	check("one name shown once", FactHow("clear:rathma", same) == "Kill Rathma alone in RathmaMap2");
 	Track gone {.season = "alpha-s1", .revision = 1, .open = false};
 	gr = Rows(g, Evaluate(g, &gone, gf, 0), gf, Echo);
-	check("after the cutoff a target shows no local progress", gr[0].details[1] == "   [act2hireTraitorBoss] in [Fall of Caldeum]" &&
-	                                                               gr[0].confirmed == B(3));
+	check("after the cutoff a target shows no local progress", gr[0].details[0] == "   [act2hireTraitorBoss] in [Fall of Caldeum]" &&
+	                                                               gr[0].confirmed == B(2));
 	check("an unknown key shows as itself", FactHow("kill:99999", Echo) == "kill:99999");
 
 	// Pin to parse: an authored instruction survives the pin, stays apart from its title, and leads the details.
@@ -276,12 +277,11 @@ int main() {
 	          pi.objectives[2].instruction.empty());
 	const Facts pf {{"kill:910", 1}};
 	const auto pr = Rows(pi, Evaluate(pi, nullptr, pf, 0), pf, Echo);
-	check("the instruction leads; how often and each target stay",
+	check("the instruction leads a single row; a row that opens shows only its targets",
 	      pr[0].label == "Clear dclone solo 10 times" &&
 	          pr[0].details == std::vector<std::string> {"Kill Diablo Clone alone in the Pandemonium Fortress",
 	                                                     "10 times, both modes added"} &&
-	          pr[1].details == std::vector<std::string> {"Kill each Tier 1 map boss once on Hell",
-	                                                     "   [act2hireTraitorBoss] in [Fall of Caldeum]",
+	          pr[1].details == std::vector<std::string> {"   [act2hireTraitorBoss] in [Fall of Caldeum]",
 	                                                     "   [IceBoss] in [Ice Map]"});
 	check("an old catalog without one keeps the worded fallback",
 	      pr[2].details[0] == "Kill [Baal Crab] in [The Worldstone Chamber] on Hell");

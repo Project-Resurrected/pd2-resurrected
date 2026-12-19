@@ -4,7 +4,7 @@
 // copies) ships hidden and is shown only while the Alpha opt-in is on (persistence::ChallengeFactsOn), so Standard keeps
 // a stock menu even without this part. Its click opens a plugin panel (layouts/core-rules/SeasonChallengeshd.json):
 // Chronicle's completion bar with confirmed / total, a status line only for a warning or read-only state, then one
-// native scroll view with a dark card per objective (left chevron, label, X / Y, and the check once confirmed) whose
+// native scroll view with a dark card per objective (left chevron on the rows that open, label, X / Y in green once confirmed) whose
 // chevron opens its plain-language how-to and, for a grouped objective, each target. Labels, counts and targets come
 // from the pinned catalog the launcher installs beside the track; confirmed
 // values from pd2r-challenges-track.txt; pending values from this process's facts (ChallengeTotals).
@@ -241,9 +241,11 @@ void Draw(WidgetHandle panel) noexcept {
 			Place(panel, "Detail" + n, DetailTop, open ? lines * LineHeight : 1);
 			y += height;
 			Text(panel, "Name" + n, row->label);
-			Text(panel, "Count" + n, row->pendingCount ? "" : row->count);
-			Text(panel, "CountPending" + n, row->pendingCount ? row->count : "");
-			Show(panel, "Check" + n, row->mark == Mark::Confirmed);  // else a blank slot: a pending row has its blue count
+			// one colour: green once confirmed complete, blue above the confirmed value, else white; no completion icon
+			const bool complete = row->mark == Mark::Confirmed;
+			Text(panel, "Count" + n, complete || row->pendingCount ? "" : row->count);
+			Text(panel, "CountPending" + n, !complete && row->pendingCount ? row->count : "");
+			Text(panel, "CountDone" + n, complete ? row->count : "");
 			Show(panel, "Expanded" + n, open);
 			Place(panel, "DetailDone" + n, DetailTop, open ? lines * LineHeight : 1);
 			Text(panel, "Detail" + n, open ? detail : "");

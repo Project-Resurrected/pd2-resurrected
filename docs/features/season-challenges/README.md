@@ -205,15 +205,17 @@ entry and writes no file. The legacy (SD) pause layouts have no row.
   the rows overflow). No pages.
 - One row per objective, each its own dark bevelled card (the advanced stats panel's nine-tile cell; no gold lines)
   with a small gap to the next; the card grows over its open how-to. The label names the activity without repeating
-  the count (`Kill map bosses`; level and tier numbers stay), `value / target` on the right, then the stock check only
-  when confirmed done; otherwise no mark. A value above the
+  the count (`Kill map bosses`; level and tier numbers stay) and `value / target` at the card's right edge: green
+  (`$FontColorGreen`) once confirmed complete, otherwise white. No completion icon and no column for one. A value above the
   confirmed one (done or counted on this PC, not yet confirmed) is blue, never the check. The chevrons have no tooltip.
-- Under the bar the count sits in its own slot about 14 px after the bar's end cap; the bar is scaled to reach it.
+- The bar and its count share one midline, centred between the title band and the first card; the count sits in its
+  own slot about 14 px after the bar's end cap, and the bar is scaled to reach it.
 - Only an `each` goal with more than one target (the map tiers, each Uber encounter) has Chronicle's chevron on the
-  left and opens; every other row, totals included, stays a single line. Open, it shows the how-to (its authored
-  `instruction` when the catalog has one, else plain words from the game's own monster and level names,
-  `challenge_how.inc`, written by `season_catalog.py keys`), then each target's name: green (`$FontColorGreen`) once
-  confirmed done, neutral otherwise; no icons and no done or not yet words. Lines longer than the card wrap at spaces
+  left and opens; every other row, totals included, stays a single line. Open, it lists its targets straight away (no
+  lead-in line), one per line: a map boss as its monster and level from the game's own names (`challenge_how.inc`,
+  written by `season_catalog.py keys`), an Uber encounter as its one name (`ENCOUNTERS`: Uber Tristram, Diablo Clone,
+  Rathma, Lucion, Colossal Ancients). Green (`$FontColorGreen`) once confirmed done, neutral otherwise; no icons and
+  no done or not yet words. An authored `instruction` stays in the catalog; a row that opens shows only its targets. Lines longer than the card wrap at spaces
   (`Wrap`, 56 characters).
 - With the controller the panel takes pad focus on the first row that opens, as the Sacrifice Altar does (openPanel skips the
   UI switcher; [altar-world-focus.md](../../research/controller/altar-world-focus.md)): D-pad moves between rows, A opens

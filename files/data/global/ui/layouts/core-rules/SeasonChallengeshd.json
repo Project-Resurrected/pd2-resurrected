@@ -5,7 +5,7 @@
 // as the stock options and core-rules/CosmeticsPanel) of 64 pooled rows the plugin shows, stacks and sizes. Each row is
 // a dark bevelled nine-tile card (the advanced stats cell, no gold) that grows over its open how-to: the chevron
 // (Expand<n>, Expanded<n> the open state), the label, value / target (CountPending<n> blue while above the confirmed
-// value; a pending row shows only that), the check for confirmed done or no mark. Only an each goal with several
+// value; CountDone<n> green once confirmed complete), and no completion mark. Only an each goal with several
 // targets has its chevron shown and opens: Detail<n> in the card under them holds its how-to and target names,
 // DetailDone<n> the targets confirmed done, in green, on the same lines.
 {
@@ -69,12 +69,12 @@
     {
       "type": "ImageWidget",
       "name": "ProgressBg",
-      "fields": {"rect": {"x": 20, "y": 24, "scale": 2.34}, "filename": "PANEL\\Chronicle\\ProgressBar_Small_2"}
+      "fields": {"rect": {"x": 20, "y": 41, "scale": 2.34}, "filename": "PANEL\\Chronicle\\ProgressBar_Small_2"}
     },
     {
       "type": "ScrollViewWidget",
       "name": "ProgressFill",
-      "fields": {"rect": {"x": 55, "y": 45, "width": 0, "height": 26}, "clipChildrenDraw": true},
+      "fields": {"rect": {"x": 55, "y": 62, "width": 0, "height": 26}, "clipChildrenDraw": true},
       "children": [
         {
           "type": "ImageWidget",
@@ -87,7 +87,7 @@
       "type": "TextBoxWidget",
       "name": "TotalText",
       "fields": {
-        "rect": {"x": 1003, "y": 24, "width": 200, "height": 68},
+        "rect": {"x": 1003, "y": 41, "width": 200, "height": 68},
         "text": "",
         "style": {"fontColor": "$FontColorWhite", "pointSize": "$MediumFontSize", "alignment": {"h": "left", "v": "center"}}
       }
@@ -96,7 +96,7 @@
       "type": "TextBoxWidget",
       "name": "StatusText",
       "fields": {
-        "rect": {"x": 20, "y": 98, "width": 1185, "height": 46},
+        "rect": {"x": 20, "y": 111, "width": 1185, "height": 39},
         "text": "",
         "style": {
           "fontColor": "$FontColorLightGold",
@@ -185,7 +185,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name0",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -199,7 +199,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count0",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -212,7 +212,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending0",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -222,13 +222,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check0",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone0",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -310,7 +313,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name1",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -324,7 +327,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count1",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -337,7 +340,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending1",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -347,13 +350,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check1",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone1",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -435,7 +441,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name2",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -449,7 +455,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count2",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -462,7 +468,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending2",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -472,13 +478,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check2",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone2",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -560,7 +569,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name3",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -574,7 +583,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count3",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -587,7 +596,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending3",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -597,13 +606,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check3",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone3",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -685,7 +697,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name4",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -699,7 +711,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count4",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -712,7 +724,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending4",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -722,13 +734,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check4",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone4",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -810,7 +825,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name5",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -824,7 +839,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count5",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -837,7 +852,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending5",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -847,13 +862,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check5",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone5",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -935,7 +953,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name6",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -949,7 +967,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count6",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -962,7 +980,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending6",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -972,13 +990,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check6",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone6",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -1060,7 +1081,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name7",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -1074,7 +1095,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count7",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -1087,7 +1108,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending7",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -1097,13 +1118,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check7",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone7",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -1185,7 +1209,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name8",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -1199,7 +1223,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count8",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -1212,7 +1236,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending8",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -1222,13 +1246,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check8",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone8",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -1310,7 +1337,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name9",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -1324,7 +1351,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count9",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -1337,7 +1364,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending9",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -1347,13 +1374,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check9",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone9",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -1435,7 +1465,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name10",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -1449,7 +1479,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count10",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -1462,7 +1492,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending10",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -1472,13 +1502,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check10",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone10",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -1560,7 +1593,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name11",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -1574,7 +1607,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count11",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -1587,7 +1620,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending11",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -1597,13 +1630,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check11",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone11",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -1685,7 +1721,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name12",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -1699,7 +1735,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count12",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -1712,7 +1748,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending12",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -1722,13 +1758,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check12",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone12",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -1810,7 +1849,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name13",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -1824,7 +1863,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count13",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -1837,7 +1876,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending13",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -1847,13 +1886,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check13",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone13",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -1935,7 +1977,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name14",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -1949,7 +1991,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count14",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -1962,7 +2004,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending14",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -1972,13 +2014,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check14",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone14",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -2060,7 +2105,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name15",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -2074,7 +2119,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count15",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -2087,7 +2132,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending15",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -2097,13 +2142,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check15",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone15",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -2185,7 +2233,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name16",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -2199,7 +2247,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count16",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -2212,7 +2260,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending16",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -2222,13 +2270,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check16",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone16",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -2310,7 +2361,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name17",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -2324,7 +2375,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count17",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -2337,7 +2388,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending17",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -2347,13 +2398,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check17",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone17",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -2435,7 +2489,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name18",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -2449,7 +2503,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count18",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -2462,7 +2516,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending18",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -2472,13 +2526,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check18",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone18",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -2560,7 +2617,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name19",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -2574,7 +2631,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count19",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -2587,7 +2644,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending19",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -2597,13 +2654,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check19",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone19",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -2685,7 +2745,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name20",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -2699,7 +2759,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count20",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -2712,7 +2772,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending20",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -2722,13 +2782,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check20",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone20",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -2810,7 +2873,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name21",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -2824,7 +2887,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count21",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -2837,7 +2900,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending21",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -2847,13 +2910,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check21",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone21",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -2935,7 +3001,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name22",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -2949,7 +3015,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count22",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -2962,7 +3028,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending22",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -2972,13 +3038,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check22",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone22",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -3060,7 +3129,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name23",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -3074,7 +3143,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count23",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -3087,7 +3156,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending23",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -3097,13 +3166,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check23",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone23",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -3185,7 +3257,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name24",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -3199,7 +3271,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count24",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -3212,7 +3284,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending24",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -3222,13 +3294,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check24",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone24",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -3310,7 +3385,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name25",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -3324,7 +3399,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count25",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -3337,7 +3412,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending25",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -3347,13 +3422,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check25",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone25",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -3435,7 +3513,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name26",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -3449,7 +3527,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count26",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -3462,7 +3540,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending26",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -3472,13 +3550,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check26",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone26",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -3560,7 +3641,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name27",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -3574,7 +3655,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count27",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -3587,7 +3668,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending27",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -3597,13 +3678,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check27",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone27",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -3685,7 +3769,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name28",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -3699,7 +3783,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count28",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -3712,7 +3796,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending28",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -3722,13 +3806,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check28",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone28",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -3810,7 +3897,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name29",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -3824,7 +3911,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count29",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -3837,7 +3924,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending29",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -3847,13 +3934,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check29",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone29",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -3935,7 +4025,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name30",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -3949,7 +4039,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count30",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -3962,7 +4052,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending30",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -3972,13 +4062,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check30",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone30",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -4060,7 +4153,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name31",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -4074,7 +4167,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count31",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -4087,7 +4180,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending31",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -4097,13 +4190,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check31",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone31",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -4185,7 +4281,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name32",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -4199,7 +4295,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count32",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -4212,7 +4308,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending32",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -4222,13 +4318,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check32",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone32",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -4310,7 +4409,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name33",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -4324,7 +4423,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count33",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -4337,7 +4436,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending33",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -4347,13 +4446,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check33",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone33",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -4435,7 +4537,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name34",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -4449,7 +4551,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count34",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -4462,7 +4564,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending34",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -4472,13 +4574,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check34",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone34",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -4560,7 +4665,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name35",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -4574,7 +4679,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count35",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -4587,7 +4692,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending35",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -4597,13 +4702,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check35",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone35",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -4685,7 +4793,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name36",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -4699,7 +4807,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count36",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -4712,7 +4820,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending36",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -4722,13 +4830,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check36",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone36",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -4810,7 +4921,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name37",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -4824,7 +4935,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count37",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -4837,7 +4948,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending37",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -4847,13 +4958,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check37",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone37",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -4935,7 +5049,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name38",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -4949,7 +5063,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count38",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -4962,7 +5076,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending38",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -4972,13 +5086,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check38",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone38",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -5060,7 +5177,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name39",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -5074,7 +5191,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count39",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -5087,7 +5204,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending39",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -5097,13 +5214,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check39",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone39",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -5185,7 +5305,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name40",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -5199,7 +5319,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count40",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -5212,7 +5332,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending40",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -5222,13 +5342,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check40",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone40",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -5310,7 +5433,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name41",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -5324,7 +5447,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count41",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -5337,7 +5460,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending41",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -5347,13 +5470,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check41",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone41",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -5435,7 +5561,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name42",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -5449,7 +5575,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count42",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -5462,7 +5588,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending42",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -5472,13 +5598,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check42",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone42",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -5560,7 +5689,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name43",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -5574,7 +5703,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count43",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -5587,7 +5716,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending43",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -5597,13 +5726,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check43",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone43",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -5685,7 +5817,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name44",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -5699,7 +5831,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count44",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -5712,7 +5844,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending44",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -5722,13 +5854,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check44",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone44",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -5810,7 +5945,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name45",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -5824,7 +5959,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count45",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -5837,7 +5972,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending45",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -5847,13 +5982,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check45",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone45",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -5935,7 +6073,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name46",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -5949,7 +6087,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count46",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -5962,7 +6100,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending46",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -5972,13 +6110,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check46",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone46",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -6060,7 +6201,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name47",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -6074,7 +6215,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count47",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -6087,7 +6228,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending47",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -6097,13 +6238,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check47",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone47",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -6185,7 +6329,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name48",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -6199,7 +6343,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count48",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -6212,7 +6356,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending48",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -6222,13 +6366,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check48",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone48",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -6310,7 +6457,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name49",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -6324,7 +6471,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count49",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -6337,7 +6484,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending49",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -6347,13 +6494,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check49",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone49",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -6435,7 +6585,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name50",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -6449,7 +6599,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count50",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -6462,7 +6612,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending50",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -6472,13 +6622,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check50",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone50",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -6560,7 +6713,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name51",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -6574,7 +6727,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count51",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -6587,7 +6740,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending51",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -6597,13 +6750,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check51",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone51",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -6685,7 +6841,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name52",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -6699,7 +6855,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count52",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -6712,7 +6868,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending52",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -6722,13 +6878,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check52",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone52",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -6810,7 +6969,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name53",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -6824,7 +6983,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count53",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -6837,7 +6996,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending53",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -6847,13 +7006,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check53",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone53",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -6935,7 +7097,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name54",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -6949,7 +7111,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count54",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -6962,7 +7124,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending54",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -6972,13 +7134,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check54",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone54",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -7060,7 +7225,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name55",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -7074,7 +7239,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count55",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -7087,7 +7252,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending55",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -7097,13 +7262,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check55",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone55",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -7185,7 +7353,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name56",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -7199,7 +7367,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count56",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -7212,7 +7380,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending56",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -7222,13 +7390,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check56",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone56",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -7310,7 +7481,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name57",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -7324,7 +7495,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count57",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -7337,7 +7508,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending57",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -7347,13 +7518,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check57",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone57",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -7435,7 +7609,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name58",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -7449,7 +7623,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count58",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -7462,7 +7636,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending58",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -7472,13 +7646,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check58",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone58",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -7560,7 +7737,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name59",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -7574,7 +7751,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count59",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -7587,7 +7764,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending59",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -7597,13 +7774,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check59",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone59",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -7685,7 +7865,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name60",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -7699,7 +7879,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count60",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -7712,7 +7892,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending60",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -7722,13 +7902,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check60",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone60",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -7810,7 +7993,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name61",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -7824,7 +8007,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count61",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -7837,7 +8020,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending61",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -7847,13 +8030,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check61",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone61",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -7935,7 +8121,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name62",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -7949,7 +8135,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count62",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -7962,7 +8148,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending62",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -7972,13 +8158,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check62",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone62",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {
@@ -8060,7 +8249,7 @@
                   "type": "TextBoxWidget",
                   "name": "Name63",
                   "fields": {
-                    "rect": {"x": 84, "y": 0, "height": 100, "width": 696},
+                    "rect": {"x": 84, "y": 0, "height": 100, "width": 836},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorGoldYellow",
@@ -8074,7 +8263,7 @@
                   "type": "TextBoxWidget",
                   "name": "Count63",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorWhite",
@@ -8087,7 +8276,7 @@
                   "type": "TextBoxWidget",
                   "name": "CountPending63",
                   "fields": {
-                    "rect": {"x": 790, "y": 0, "height": 100, "width": 210},
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
                     "text": "",
                     "style": {
                       "fontColor": "$FontColorLightBlue",
@@ -8097,13 +8286,16 @@
                   }
                 },
                 {
-                  "type": "ImageWidget",
-                  "name": "Check63",
+                  "type": "TextBoxWidget",
+                  "name": "CountDone63",
                   "fields": {
-                    "rect": {"x": 1055, "y": 23, "scale": 0.85},
-                    "filename": "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox",
-                    "frame": 4,
-                    "visible": false
+                    "rect": {"x": 930, "y": 0, "height": 100, "width": 210},
+                    "text": "",
+                    "style": {
+                      "fontColor": "$FontColorGreen",
+                      "pointSize": "$MediumFontSize",
+                      "alignment": {"h": "right", "v": "center"}
+                    }
                   }
                 },
                 {

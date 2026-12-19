@@ -65,15 +65,15 @@ class SeasonChallengesPanel(unittest.TestCase):
             self.assertIn(name, found)
             self.assertIn(f'"{name}', SOURCE)
         for n in range(pool):
-            for part in ("Challenge", "Expand", "Expanded", "Name", "Count", "CountPending", "Check", "Detail"):
+            for part in ("Challenge", "Expand", "Expanded", "Name", "Count", "CountPending", "CountDone", "Detail"):
                 self.assertIn(f"{part}{n}", found)
                 self.assertIn(f'"{part}"', SOURCE)
             self.assertEqual(found[f"Expand{n}"]["fields"]["onClickMessage"], f"{OPEN}/Expand{n}")
             self.assertIs(found[f"Challenge{n}"]["fields"]["visible"], False, "the plugin shows the catalog's rows")
         self.assertNotIn(f"Challenge{pool}", found)
         self.assertEqual(found["CloseButton"]["fields"]["onClickMessage"], f"PanelManager:TogglePanel:{const('Panel')}")
-        # confirmed and pending draw differently: the check is an image, a pending count is blue text
-        self.assertEqual(found["Check0"]["fields"]["filename"], "Lobby\\CreateGame\\CreateGame_AdvancedCheckbox")
+        # confirmed and pending draw differently: a confirmed count is green, a pending one blue, the rest white
+        self.assertEqual(found["CountDone0"]["fields"]["style"]["fontColor"], "$FontColorGreen")
         self.assertEqual(found["CountPending0"]["fields"]["style"]["fontColor"], "$FontColorLightBlue")
         self.assertNotEqual(found["Count0"]["fields"]["style"]["fontColor"], found["CountPending0"]["fields"]["style"]["fontColor"])
 
@@ -201,11 +201,17 @@ class SeasonChallengesPanel(unittest.TestCase):
         # (1) no hover tooltip on any chevron
         for n in range(pool):
             self.assertNotIn("tooltipString", found[f"Expand{n}"]["fields"], n)
-        # (3) a row's status slot: the check for confirmed done, else blank; no X and no Pending word
-        for gone in ("Cross0", "Pending0"):
+        # (3) no completion icon on a row and no column for one: the count, green once confirmed complete, sits at the
+        # card's right edge with padding, clear of the scroll bar
+        for gone in ("Cross0", "Pending0", "Check0"):
             self.assertNotIn(gone, found)
-        self.assertNotRegex(SOURCE, r'"Cross"|"Pending"')
-        self.assertIn('Show(panel, "Check" + n, row->mark == Mark::Confirmed);', SOURCE)
+        self.assertNotRegex(SOURCE, r'"Cross"|"Pending"|"Check"')
+        self.assertIn('Text(panel, "CountDone" + n, complete ? row->count : "");', SOURCE)
+        self.assertIn("const bool complete = row->mark == Mark::Confirmed;", SOURCE)
+        count = found["Count0"]["fields"]["rect"]
+        self.assertEqual(count["x"] + count["width"], gen.LIST_W - gen.COUNT_PAD)
+        self.assertLess(gen.LIST_X + count["x"] + count["width"], gen.SCROLL_X)
+        self.assertEqual(found["Name0"]["fields"]["rect"]["width"], count["x"] - gen.NAME_X - 10)
         # (2) no target icons: a target confirmed done is green text on its own line, the rest neutral
         self.assertNotIn("TargetDone0", found)
         self.assertEqual(found["DetailDone0"]["fields"]["style"]["fontColor"], "$FontColorGreen")
@@ -220,6 +226,11 @@ class SeasonChallengesPanel(unittest.TestCase):
         self.assertEqual(found["TotalText"]["fields"]["style"]["alignment"], {"h": "left", "v": "center"})
         self.assertEqual(found["TotalText"]["fields"]["rect"]["height"], round(29 * gen.BAR_SCALE))
         self.assertLessEqual(found["TotalText"]["fields"]["rect"]["x"] + gen.TOTAL_W, gen.PANEL_W - 20)
+        # bar and count share one midline, centred between the title band (the panel's top, y 0) and the first card
+        bar, total = found["ProgressBg"]["fields"]["rect"], found["TotalText"]["fields"]["rect"]
+        self.assertEqual(total["y"], bar["y"])
+        self.assertLessEqual(abs((bar["y"] + total["height"] / 2) - gen.LIST_Y / 2), 1)
+        self.assertGreaterEqual(found["StatusText"]["fields"]["rect"]["y"], bar["y"] + total["height"])
 
     def test_layout_matches_its_generator(self):
         self.assertEqual(gen.main(["--check"]), 0)
