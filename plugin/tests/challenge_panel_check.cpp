@@ -152,5 +152,17 @@ int main() {
 	noEnd.end = 0;
 	check("no `end` line: never a reminder", Evaluate(c, &noEnd, local, 999999).state == View::State::Open);
 
+	// #3520: openPanel sends the row's own message back through the listener; the nested one must pass, not reopen.
+	bool opening = false;
+	int opens = 0;
+	bool nested = true;
+	const auto row = [&](const auto& self) -> bool {
+		return OpenOnce(opening, [&] {
+			if (++opens < 100) nested = self(self);  // the loader's re-sent OpenPanel
+		});
+	};
+	check("the row opens once; openPanel's own message passes through", row(row) && opens == 1 && !nested && !opening);
+	check("a later click opens again", row(row) && opens == 2);
+
 	return fail == 0 ? 0 : 1;
 }

@@ -402,6 +402,18 @@ inline auto Entries(const Catalog& catalog, const View& view, const std::set<siz
 	return out;
 }
 
+// The pause row's PanelManager:OpenPanel:core-rules/SeasonChallenges is also the message the loader's own openPanel
+// sends, back through the same listener: run `open` only for the outer one and false for the nested one, so D2R opens
+// the layout instead of the listener opening it again until the stack overflows (#3520).
+template <class Open>
+auto OpenOnce(bool& opening, Open&& open) -> bool {
+	if (opening) return false;
+	opening = true;
+	open();
+	opening = false;
+	return true;
+}
+
 // The status line under the totals.
 inline auto StatusText(const View& view) -> std::string {
 	if (view.state == View::State::Closed) return "The season is over. This track is read-only.";

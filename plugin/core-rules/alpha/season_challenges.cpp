@@ -233,15 +233,17 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 		return UiMessageAction::Continue;
 	const char* what = event->text + sizeof(Panel) - 1;
 	if (!persistence::ChallengeFactsOn()) return UiMessageAction::Consume;  // Standard: the row is hidden anyway
-	if (*what == '\0') {  // the pause menu row
-		Load();
-		Poll();
-		g_page = 0;
-		g_expanded.clear();
-		if (const auto r = g_panels->openPanel(g_context, g_handle); r != D2RL::Panels::Result::Success)
-			plog::Warn("Season Challenges: the panel did not open (%u)", static_cast<uint32_t>(r));
-		g_dirty = true;
-		return UiMessageAction::Consume;
+	if (*what == '\0') {  // the pause menu row, or openPanel's own message (OpenOnce: false, D2R opens the layout)
+		static bool opening = false;
+		return alpha::OpenOnce(opening, [] {
+			Load();
+			Poll();
+			g_page = 0;
+			g_expanded.clear();
+			if (const auto r = g_panels->openPanel(g_context, g_handle); r != D2RL::Panels::Result::Success)
+				plog::Warn("Season Challenges: the panel did not open (%u)", static_cast<uint32_t>(r));
+			g_dirty = true;
+		}) ? UiMessageAction::Consume : UiMessageAction::Continue;
 	}
 	if (*what++ != '/') return UiMessageAction::Continue;
 	if (std::strncmp(what, "Expand", 6) == 0 && what[6] >= '0' && what[6] <= '9' && g_catalog) {
