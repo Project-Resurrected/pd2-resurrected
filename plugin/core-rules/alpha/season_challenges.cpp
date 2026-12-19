@@ -48,7 +48,7 @@ constexpr char PauseButton[] = "SeasonChallenges";
 constexpr size_t Pool = 64;
 // ROW_H, CARD_GAP, LINE_H, DETAIL_TOP, LIST_H and FILL_W of tools/season_challenges_layout.py (test_season_challenges_panel.py
 // checks)
-constexpr int32_t RowHeight = 110, CardGap = 10, LineHeight = 52, DetailTop = 92, ListHeight = 1348, FillWidth = 800;
+constexpr int32_t RowHeight = 110, CardGap = 10, LineHeight = 40, DetailTop = 92, ListHeight = 1348, FillWidth = 800;
 // Detail characters a line holds before it wraps: DETAIL_W (1056 units, 528 px at 1080p) at about 9.4 px a character
 constexpr size_t DetailChars = 56;
 constexpr float NoticeSeconds = 6.0f;
@@ -160,17 +160,14 @@ void Text(WidgetHandle panel, const std::string& name, const std::string& text) 
 	if (WidgetHandle w {}; Find(panel, name, w)) g_widgets->setText(g_context, w, text.c_str());
 }
 
-// A game string by its key, without colour codes (the ÿc lead and the newer one): monster and level names.
+// A game string by its key, as plain text (PlainText): monster and level names.
 auto Localize(std::string_view key) -> std::string {
 	char text[256] {};
 	uint32_t required = 0;
 	if (!g_strings || g_strings->getStringByKey(g_context, ("d2r:" + std::string(key)).c_str(), text, sizeof text, &required) !=
 	                      D2RL::Localization::Result::Success)
 		return std::string(key);
-	std::string out(text);
-	for (const std::string_view lead : {std::string_view("\xEE\x81\xBE" "c"), std::string_view("\xC3\xBF" "c")})
-		for (size_t at = out.find(lead); at != out.npos; at = out.find(lead, at)) out.erase(at, lead.size() + 1);
-	return out;
+	return alpha::PlainText(text);
 }
 
 void Place(WidgetHandle panel, const std::string& name, int32_t y, int32_t height) noexcept {
@@ -258,9 +255,16 @@ auto Rebuilt(WidgetHandle panel) noexcept -> bool {
 void FocusFirst(WidgetHandle panel) noexcept {
 	WidgetHandle w {};
 	D2RL::Widgets::State state {};
-	if (!Find(panel, "Expand0", w) || --g_focusTries < 0) return;
-	if (g_widgets->getWidgetState(g_context, w, &state) == Result::Success && state.focused) g_focusTries = -1;
-	else g_widgets->focusWidget(g_context, w);
+	if (!Find(panel, "Expand0", w) || g_focusTries < 0) return;
+	if (g_widgets->getWidgetState(g_context, w, &state) == Result::Success && state.focused) {
+		g_focusTries = -1;
+		return;
+	}
+	const auto r = g_widgets->focusWidget(g_context, w);
+	// once per open or rebuild: whether the controller can reach the panel at all (#3520 qa: A fell through to the game)
+	if (--g_focusTries < 0)
+		plog::Warn("Season Challenges: the first chevron did not take focus (focusWidget %u, visible %d, enabled %d)",
+		           static_cast<uint32_t>(r), state.visible, state.enabled);
 }
 
 auto PanelOpen(WidgetHandle& panel) noexcept -> bool {

@@ -468,6 +468,32 @@ inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, 
 }
 
 // The compact milestone line beside the totals: how many are unlocked (confirmed only), pending apart, and the next one.
+// A game string as plain text: the panel styles its own colour. D2R hands strings over with its colour code as U+E07E
+// and the code character (the string files' ÿc and the code turn into that), and the panel's font has no glyph for
+// any private-use character: one of them makes the whole box fall back to another font and print "*4" (#3520).
+// Drops U+E07E or ÿc with the code character after it, and any other private-use character.
+inline auto PlainText(std::string_view text) -> std::string {
+	std::string out;
+	for (size_t i = 0; i < text.size();) {
+		const auto c = static_cast<unsigned char>(text[i]);
+		const size_t n = c < 0x80 ? 1 : c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+		const auto ch = text.substr(i, n);
+		const bool code = ch == "\xEE\x81\xBE" || (ch == "\xC3\xBF" && text.substr(i + n, 1) == "c");
+		const bool privateUse = n == 3 && (c == 0xEE || (c == 0xEF && static_cast<unsigned char>(text[i + 1]) < 0xA4));
+		if (!code && !privateUse) {
+			out.append(ch);
+			i += n;
+			continue;
+		}
+		i += n + (ch == "\xC3\xBF");  // the lead, and ÿc's c
+		if (code && i < text.size()) {  // the code character
+			const auto d = static_cast<unsigned char>(text[i]);
+			i += d < 0x80 ? 1 : d >= 0xF0 ? 4 : d >= 0xE0 ? 3 : d >= 0xC0 ? 2 : 1;
+		}
+	}
+	return out;
+}
+
 // Detail lines longer than `chars` broken at spaces, each piece keeping the line's indent: the panel's text boxes do not
 // wrap, and the plugin sizes a row by its line count. shortcut: counts UTF-8 lead bytes, not glyph widths; Exocet at
 // the panel's size runs about 9 px a character, so the plugin's limit leaves a margin.

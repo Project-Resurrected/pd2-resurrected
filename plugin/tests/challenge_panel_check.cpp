@@ -182,6 +182,12 @@ int main() {
 	                                                       "10 times, both modes added"} &&
 	          rows[0].details == std::vector<std::string> {"Reach character level 80 in either mode"});
 	check("a confirmed open season: no status line", StatusText(v).empty());
+	check("the game's colour code (U+E07E and the code) never reaches the text (#3520 qa: \"*4Waheed\")",
+	      PlainText("\xEE\x81\xBE" "4Waheed The Traitor") == "Waheed The Traitor" &&
+	          PlainText("\xC3\xBF" "c4Waheed\xEE\x81\xBE" ";") == "Waheed" &&
+	          PlainText("a\xEE\x80\x80" "b\xEF\xA3\xBF" "c") == "abc");
+	check("plain text keeps letters, accents and symbols", PlainText("\xC3\x86rendil \xC3\xA9 (x) 1/2") == "\xC3\x86rendil \xC3\xA9 (x) 1/2" &&
+	                                                         PlainText("\xC3\xBF" "x") == "\xC3\xBF" "x" && PlainText("") .empty());
 	check("details wrap at spaces, keeping a target's indent",
 	      Wrap({"Kill each of these once on Hell", "   Lord De Seis in Chaos Sanctuary: not yet", "short"}, 20) ==
 	          std::vector<std::string> {"Kill each of these", "once on Hell", "   Lord De Seis in", "   Chaos Sanctuary:",

@@ -167,6 +167,21 @@ class SeasonChallengesPanel(unittest.TestCase):
         self.assertIn('Place(panel, "Card" + n, 0, height - CardGap);', SOURCE)
         self.assertLess(gen.DETAIL_TOP, gen.CARD_H)
 
+    def test_open_rows_hold_every_detail_line_inside_a_clipped_list(self):
+        # #3520 qa 42/44: a fallback font's taller lines ran the last line into the next card. The plugin sizes an open
+        # row from LINE_H (Exocet's measured pitch) and strips the colour codes that forced the fallback font.
+        found = {w["name"]: w for w in widgets(load(LAYOUTS / "core-rules/SeasonChallengeshd.json"))}
+        self.assertIs(found["ChallengeList"]["fields"]["clipChildrenDraw"], True)
+        self.assertEqual(gen.LINE_H, 40)
+        self.assertIn("return alpha::PlainText(text);", SOURCE)
+        grow = re.search(r"const int32_t height = RowHeight \+ \(open \? lines \* LineHeight \+ (\d+) : 0\);", SOURCE)
+        self.assertTrue(grow)
+        for lines in (1, 2, 12, 40):
+            card = gen.ROW_H + lines * gen.LINE_H + int(grow.group(1)) - gen.CARD_GAP
+            self.assertLessEqual(gen.DETAIL_TOP + lines * gen.LINE_H, card - 8, lines)
+        # no chevron tooltip: D2R drew it over the list (qa 42/44)
+        self.assertNotIn("tooltipString", found["Expand0"]["fields"])
+
     def test_layout_matches_its_generator(self):
         self.assertEqual(gen.main(["--check"]), 0)
         self.assertEqual(gen.POOL, int(const("constexpr size_t Pool")))

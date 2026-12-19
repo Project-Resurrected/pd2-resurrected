@@ -126,7 +126,11 @@
     {
       "type": "ScrollViewWidget",
       "name": "ChallengeList",
-      "fields": {"rect": {"x": 15, "y": 150, "width": 1170, "height": 1348}, "scrollControllerName": "ChallengeScroll"},
+      "fields": {
+        "rect": {"x": 15, "y": 150, "width": 1170, "height": 1348},
+        "scrollControllerName": "ChallengeScroll",
+        "clipChildrenDraw": true
+      },
       "children": [
         {
           "type": "Widget",
@@ -162,7 +166,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand0",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"down": {"name": "Expand1"}},
                     "visible": false
                   }
@@ -297,7 +300,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand1",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand0"}, "down": {"name": "Expand2"}},
                     "visible": false
                   }
@@ -432,7 +434,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand2",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand1"}, "down": {"name": "Expand3"}},
                     "visible": false
                   }
@@ -567,7 +568,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand3",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand2"}, "down": {"name": "Expand4"}},
                     "visible": false
                   }
@@ -702,7 +702,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand4",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand3"}, "down": {"name": "Expand5"}},
                     "visible": false
                   }
@@ -837,7 +836,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand5",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand4"}, "down": {"name": "Expand6"}},
                     "visible": false
                   }
@@ -972,7 +970,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand6",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand5"}, "down": {"name": "Expand7"}},
                     "visible": false
                   }
@@ -1107,7 +1104,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand7",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand6"}, "down": {"name": "Expand8"}},
                     "visible": false
                   }
@@ -1242,7 +1238,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand8",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand7"}, "down": {"name": "Expand9"}},
                     "visible": false
                   }
@@ -1377,7 +1372,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand9",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand8"}, "down": {"name": "Expand10"}},
                     "visible": false
                   }
@@ -1512,7 +1506,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand10",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand9"}, "down": {"name": "Expand11"}},
                     "visible": false
                   }
@@ -1647,7 +1640,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand11",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand10"}, "down": {"name": "Expand12"}},
                     "visible": false
                   }
@@ -1782,7 +1774,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand12",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand11"}, "down": {"name": "Expand13"}},
                     "visible": false
                   }
@@ -1917,7 +1908,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand13",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand12"}, "down": {"name": "Expand14"}},
                     "visible": false
                   }
@@ -2052,7 +2042,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand14",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand13"}, "down": {"name": "Expand15"}},
                     "visible": false
                   }
@@ -2187,7 +2176,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand15",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand14"}, "down": {"name": "Expand16"}},
                     "visible": false
                   }
@@ -2322,7 +2310,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand16",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand15"}, "down": {"name": "Expand17"}},
                     "visible": false
                   }
@@ -2457,7 +2444,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand17",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand16"}, "down": {"name": "Expand18"}},
                     "visible": false
                   }
@@ -2592,7 +2578,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand18",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand17"}, "down": {"name": "Expand19"}},
                     "visible": false
                   }
@@ -2727,7 +2712,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand19",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand18"}, "down": {"name": "Expand20"}},
                     "visible": false
                   }
@@ -2862,7 +2846,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand20",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand19"}, "down": {"name": "Expand21"}},
                     "visible": false
                   }
@@ -2997,7 +2980,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand21",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand20"}, "down": {"name": "Expand22"}},
                     "visible": false
                   }
@@ -3132,7 +3114,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand22",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand21"}, "down": {"name": "Expand23"}},
                     "visible": false
                   }
@@ -3267,7 +3248,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand23",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand22"}, "down": {"name": "Expand24"}},
                     "visible": false
                   }
@@ -3402,7 +3382,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand24",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand23"}, "down": {"name": "Expand25"}},
                     "visible": false
                   }
@@ -3537,7 +3516,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand25",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand24"}, "down": {"name": "Expand26"}},
                     "visible": false
                   }
@@ -3672,7 +3650,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand26",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand25"}, "down": {"name": "Expand27"}},
                     "visible": false
                   }
@@ -3807,7 +3784,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand27",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand26"}, "down": {"name": "Expand28"}},
                     "visible": false
                   }
@@ -3942,7 +3918,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand28",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand27"}, "down": {"name": "Expand29"}},
                     "visible": false
                   }
@@ -4077,7 +4052,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand29",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand28"}, "down": {"name": "Expand30"}},
                     "visible": false
                   }
@@ -4212,7 +4186,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand30",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand29"}, "down": {"name": "Expand31"}},
                     "visible": false
                   }
@@ -4347,7 +4320,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand31",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand30"}, "down": {"name": "Expand32"}},
                     "visible": false
                   }
@@ -4482,7 +4454,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand32",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand31"}, "down": {"name": "Expand33"}},
                     "visible": false
                   }
@@ -4617,7 +4588,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand33",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand32"}, "down": {"name": "Expand34"}},
                     "visible": false
                   }
@@ -4752,7 +4722,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand34",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand33"}, "down": {"name": "Expand35"}},
                     "visible": false
                   }
@@ -4887,7 +4856,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand35",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand34"}, "down": {"name": "Expand36"}},
                     "visible": false
                   }
@@ -5022,7 +4990,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand36",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand35"}, "down": {"name": "Expand37"}},
                     "visible": false
                   }
@@ -5157,7 +5124,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand37",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand36"}, "down": {"name": "Expand38"}},
                     "visible": false
                   }
@@ -5292,7 +5258,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand38",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand37"}, "down": {"name": "Expand39"}},
                     "visible": false
                   }
@@ -5427,7 +5392,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand39",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand38"}, "down": {"name": "Expand40"}},
                     "visible": false
                   }
@@ -5562,7 +5526,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand40",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand39"}, "down": {"name": "Expand41"}},
                     "visible": false
                   }
@@ -5697,7 +5660,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand41",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand40"}, "down": {"name": "Expand42"}},
                     "visible": false
                   }
@@ -5832,7 +5794,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand42",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand41"}, "down": {"name": "Expand43"}},
                     "visible": false
                   }
@@ -5967,7 +5928,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand43",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand42"}, "down": {"name": "Expand44"}},
                     "visible": false
                   }
@@ -6102,7 +6062,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand44",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand43"}, "down": {"name": "Expand45"}},
                     "visible": false
                   }
@@ -6237,7 +6196,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand45",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand44"}, "down": {"name": "Expand46"}},
                     "visible": false
                   }
@@ -6372,7 +6330,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand46",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand45"}, "down": {"name": "Expand47"}},
                     "visible": false
                   }
@@ -6507,7 +6464,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand47",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand46"}, "down": {"name": "Expand48"}},
                     "visible": false
                   }
@@ -6642,7 +6598,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand48",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand47"}, "down": {"name": "Expand49"}},
                     "visible": false
                   }
@@ -6777,7 +6732,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand49",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand48"}, "down": {"name": "Expand50"}},
                     "visible": false
                   }
@@ -6912,7 +6866,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand50",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand49"}, "down": {"name": "Expand51"}},
                     "visible": false
                   }
@@ -7047,7 +7000,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand51",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand50"}, "down": {"name": "Expand52"}},
                     "visible": false
                   }
@@ -7182,7 +7134,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand52",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand51"}, "down": {"name": "Expand53"}},
                     "visible": false
                   }
@@ -7317,7 +7268,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand53",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand52"}, "down": {"name": "Expand54"}},
                     "visible": false
                   }
@@ -7452,7 +7402,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand54",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand53"}, "down": {"name": "Expand55"}},
                     "visible": false
                   }
@@ -7587,7 +7536,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand55",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand54"}, "down": {"name": "Expand56"}},
                     "visible": false
                   }
@@ -7722,7 +7670,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand56",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand55"}, "down": {"name": "Expand57"}},
                     "visible": false
                   }
@@ -7857,7 +7804,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand57",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand56"}, "down": {"name": "Expand58"}},
                     "visible": false
                   }
@@ -7992,7 +7938,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand58",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand57"}, "down": {"name": "Expand59"}},
                     "visible": false
                   }
@@ -8127,7 +8072,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand59",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand58"}, "down": {"name": "Expand60"}},
                     "visible": false
                   }
@@ -8262,7 +8206,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand60",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand59"}, "down": {"name": "Expand61"}},
                     "visible": false
                   }
@@ -8397,7 +8340,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand61",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand60"}, "down": {"name": "Expand62"}},
                     "visible": false
                   }
@@ -8532,7 +8474,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand62",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand61"}, "down": {"name": "Expand63"}},
                     "visible": false
                   }
@@ -8667,7 +8608,6 @@
                     "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
                     "onClickMessage": "PanelManager:OpenPanel:core-rules/SeasonChallenges/Expand63",
                     "sound": "cursor_menu_select_hd",
-                    "tooltipString": "Show or hide how to complete this challenge.",
                     "navigation": {"up": {"name": "Expand62"}},
                     "visible": false
                   }

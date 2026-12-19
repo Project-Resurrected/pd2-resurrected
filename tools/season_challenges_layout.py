@@ -38,7 +38,9 @@ SCROLL_X = PANEL_W - 36
 # plugin as that panel sizes it), with the chevron, the label, value / target and the mark on its top line; when open the
 # card grows over the how-to lines under them. CARD_GAP of the list shows between two cards.
 CARD_H, CARD_GAP = 100, 10
-ROW_H, LINE_H, DETAIL_TOP = CARD_H + CARD_GAP, 52, CARD_H - 8
+# LINE_H: Exocet's line pitch at $MediumFontSize, 20 px at 1080p as measured in game (#3520 qa 41); the plugin sizes an
+# open card by it, so a taller pitch would run the last line into the next card
+ROW_H, LINE_H, DETAIL_TOP = CARD_H + CARD_GAP, 40, CARD_H - 8
 CHEVRON = {"x": 18, "y": 22, "scale": 0.6}
 NAME_X, COUNT_X, COUNT_W, MARK_X = 84, 790, 210, 1005
 DETAIL_X = NAME_X                      # the how-to lines under the label, inside the card
@@ -116,8 +118,7 @@ def row(i: int) -> dict:
             "normalFrame": 0, "hoveredFrame": 1, "pressedFrame": 2, "disabledFrame": 3,
             "focusIndicatorPadding": "$OptionsToggleFocusIndicatorPadding",
             "focusIndicatorFilename": "$OptionsToggleFocusIndicatorFilename",
-            "onClickMessage": f"{OPEN}/Expand{i}", "sound": "cursor_menu_select_hd",
-            "tooltipString": "Show or hide how to complete this challenge.", "navigation": nav, "visible": False}},
+            "onClickMessage": f"{OPEN}/Expand{i}", "sound": "cursor_menu_select_hd", "navigation": nav, "visible": False}},
         {"type": "ImageWidget", "name": "Expanded" + n, "fields": {
             "rect": dict(CHEVRON), "filename": "PANEL\\Chronicle\\Btn_collapse", "frame": 4, "visible": False}},
         text("Name" + n, {"x": NAME_X, **mid, "width": COUNT_X - NAME_X - 10}, "$FontColorGoldYellow", h="left",
@@ -149,7 +150,8 @@ def listing() -> list:
             "barFilepath": "PauseMenu\\VerticalIndicator", "viewName": "ChallengeList",
             "wheelScrollSound": "cursor_scroll_hd", "buttonScrollSound": "cursor_scroll_hd", "visible": False}},
         {"type": "ScrollViewWidget", "name": "ChallengeList", "fields": {
-            "rect": {"x": LIST_X, "y": LIST_Y, "width": LIST_W, "height": LIST_H}, "scrollControllerName": "ChallengeScroll"},
+            "rect": {"x": LIST_X, "y": LIST_Y, "width": LIST_W, "height": LIST_H}, "scrollControllerName": "ChallengeScroll",
+            "clipChildrenDraw": True},
          "children": [{"type": "Widget", "name": "ChallengeContent",
                        "fields": {"rect": {"x": 0, "y": 0, "width": LIST_W, "height": ROW_H}},
                        "children": [row(i) for i in range(POOL)]}]},
