@@ -161,10 +161,12 @@ def backdrop(panel: np.ndarray, stone: np.ndarray) -> np.ndarray:
 
 
 def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE) -> list[np.ndarray]:
-    """FRAMES + BLEND frames of the row's effect alone on black at the game camera, 1/FPS apart, from AssetKit's effect
+    """FRAMES + BLEND frames of the row's effect at the game camera, 1/FPS apart, from AssetKit's effect
     renderer (cached by its inputs). No ground, so nothing cuts the effect's lower half, and a field wide enough
     that the effect stays inside it."""
-    args = [row["Effect"], "--ground", "none", "--bg", "#000000", "--t", "2.0", "--frames", str(FRAMES + BLEND),
+    # Black Invader only darkens its backdrop. Use a neutral midtone so tone mapping keeps its smoky rim and translucent centre.
+    dark = row["Preview"] == "portal_invader"
+    args = [row["Effect"], "--ground", "none", "--bg", "#85898b" if dark else "#000000", "--t", "2.0", "--frames", str(FRAMES + BLEND),
             "--dt", f"{1 / FPS:.6f}", "--size", "x".join(map(str, RENDER)), "--scale", "1.5",
             "--root", f"mod={DATA}", "--root", f"casc={game}"]
     if row.get("Unit"):
@@ -181,7 +183,8 @@ def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE) 
     frames = []
     for png in sorted(out.glob("*_t*.png")):
         rgba = np.asarray(Image.open(png).convert("RGBA"), float)
-        frames.append(rgba[..., :3] * rgba[..., 3:] / 255)  # over black
+        rgb = rgba[..., :3] * rgba[..., 3:] / 255
+        frames.append(np.maximum(rgb[0, 0] - rgb, 0) if dark else rgb)
     if len(frames) != FRAMES + BLEND:
         raise ValueError(f"{row['Preview']}: {len(frames)} frames rendered, expected {FRAMES + BLEND}")
     for f in frames:
@@ -224,7 +227,7 @@ def stock_still(data: bytes) -> np.ndarray:
     return np.dstack([resize(f[..., :3] * f[..., 3:] / 255, PREVIEW), np.full(PREVIEW[::-1], 255.0)])
 
 
-def frame_effects(frames: list[np.ndarray], fill: float = 0.88) -> list[np.ndarray]:
+def frame_effects(frames: list[np.ndarray], fill: float = 0.88, *, dark: bool = False) -> list[np.ndarray]:
     """The whole effect, faint glow included, centred in a Chronicle-shaped preview on a dark vignette: scaled to fit
     within fill of the slot each way over all frames alike, never cropped."""
     ys, xs = np.nonzero(np.max([f.max(2) for f in frames], axis=0) > 1)
@@ -235,11 +238,21 @@ def frame_effects(frames: list[np.ndarray], fill: float = 0.88) -> list[np.ndarr
     k = fill * min(ph / (y1 - y0), pw / (x1 - x0))
     size = (max(1, round((x1 - x0) * k)), max(1, round((y1 - y0) * k)))
     back = vignette()
+    if dark:
+        # Match the renderer background through the centre, shading only the outer border.
+        y, x = np.mgrid[-1:1:complex(ph), -1:1:complex(pw)]
+        shade = np.clip((np.hypot(x, y) - 0.46) / 0.82, 0, 1)
+        back = np.array([133, 137, 139]) * (1 - 0.8 * shade[..., None] ** 2)
     cy, cx = (ph - size[1]) // 2, (pw - size[0]) // 2
     out = []
     for f in frames:
         o = back.copy()
-        o[cy:cy + size[1], cx:cx + size[0]] += resize(f[y0:y1, x0:x1], size)  # additive, as the effect draws in game
+        tile = o[cy:cy + size[1], cx:cx + size[0]]
+        effect = resize(f[y0:y1, x0:x1], size)
+        if dark:
+            tile -= effect
+        else:
+            tile += effect
         out.append(np.dstack([np.clip(o, 0, 255), np.full((ph, pw), 255.0)]))
     return out
 
@@ -322,7 +335,7 @@ def main() -> None:
             if row["Requirement"]:  # a Season Challenges placeholder reward: shown locked
                 art[name + "_locked"] = (strip([locked(nothing())]), PREVIEW[0], 1)
             continue
-        colour = strip(frame_effects(loop(render(row, a.game, toolkit))))  # all frames side by side
+        colour = strip(frame_effects(loop(render(row, a.game, toolkit)), dark=row["Preview"] == "portal_invader"))
         art[name] = (colour, PREVIEW[0], FRAMES)
         if not row["Requirement"]:
             continue  # always available, never shown locked

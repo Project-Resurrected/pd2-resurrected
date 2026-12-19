@@ -55,7 +55,7 @@ inline auto Keep(std::span<Row> rows, bool alpha) noexcept -> size_t {
 }
 
 // The store choices the confirmed milestones grant (persistence::ChallengeGrants): a reward row whose milestone the
-// track lists as unlocked grants its choice when it is one the store can grant (a boss backlight, the Angelic portal).
+// track lists as unlocked grants its choice when it is one the store can grant (a boss backlight or a portal).
 // Any other choice is a placeholder and stays locked whatever the track says, so the owner's rewards drop in as rows.
 inline auto Grants(std::span<const Row> rows, const alpha::Milestones& unlocked) noexcept -> uint32_t {
 	uint32_t grants = 0;
@@ -63,6 +63,7 @@ inline auto Grants(std::span<const Row> rows, const alpha::Milestones& unlocked)
 		if (!*r.milestone || !unlocked.contains(std::string_view(r.milestone))) continue;
 		if (InCategory(r, 1) && r.choice < 32) grants |= (1u << r.choice) & persistence::AuraGrants;
 		else if (InCategory(r, 0) && r.choice == persistence::PortalChoice::Angelic) grants |= persistence::PortalGrant;
+		else if (InCategory(r, 0) && r.choice == persistence::PortalChoice::Invader) grants |= persistence::InvaderGrant;
 	}
 	return grants;
 }

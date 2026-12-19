@@ -100,6 +100,12 @@ auto ChallengeRewards() -> int {
 	if (standard.size() != 5 || Count(standard, 1) != 2 || std::string_view(Option(standard, 1, 1)->name) != "Rathma" ||
 	    std::string_view(standard.back().category) != "footsteps") return 201;
 	auto alpha = rows;
+	const Row capstone[] = {R("portal", 4, "Black Invader Portal", "Complete all six", "portal_invader", "", "milestone-6")};
+	if (Grants(capstone, {}) || Grants(capstone, {"milestone-3"}) || Grants(capstone, {"milestone-6"}) != InvaderGrant) return 208;
+	Snapshot candidate {true, {}, PortalChoice {}, {}};
+	if (Cell(capstone, candidate, 0, 0).unlocked) return 209;
+	candidate.portal.invader = true;
+	if (!Cell(capstone, candidate, 0, 0).unlocked || candidate.portal.Allows(PortalChoice::Angelic)) return 210;
 	if (Keep(alpha, true) != rows.size()) return 202;
 	// Nothing confirmed, nothing granted: a Standard store never sees a grant.
 	if (Grants(alpha, {}) != 0 || Grants(standard, {"milestone-3", "milestone-9", "first-clear"}) != 0) return 203;

@@ -8,9 +8,6 @@ aura	0	Level 99		Requires character level 99	aura_default	data/hd/vfx/particles/
 aura	4	Diablo Clone		Requires a solo Tier 2 Diablo Clone kill	aura_dclone	data/hd/vfx/particles/overlays/paladin/dclone_aura/dclone_aura.particles			
 aura	6	Rathma		Requires a solo Tier 2 Rathma kill	aura_rathma	data/hd/vfx/particles/overlays/paladin/rathma_aura/rathma_aura.particles			
 aura	8	Lucion		Requires a solo Tier 2 Lucion kill	aura_lucion	data/hd/vfx/particles/overlays/paladin/lucion_aura/lucion_aura.particles			
-aura	65535	Season Reward 3	Alpha League Season Challenges	Milestone 3: reward not chosen yet	milestone				milestone-3
-aura	65535	Season Reward 6	Alpha League Season Challenges	Milestone 6: reward not chosen yet	milestone				milestone-6
-aura	65535	Season Reward 9	Alpha League Season Challenges	Milestone 9: reward not chosen yet	milestone				milestone-9
-aura	65535	Season Reward 12	Alpha League Season Challenges	Milestone 12: reward not chosen yet	milestone				milestone-12
 footsteps	1	None	No footsteps		none				
 footsteps	2	Chronicle Footsteps		Chronicle: identify all Set items	chronicle_footsteps_	data:data/hd/global/ui/panel/chronicle/rewardanims/chroniclereward_footsteps_.sprite			
+portal	4	Black Invader Portal	Alpha League Season Challenges	Complete all six Season Challenges	portal_invader	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_invader_portal_black.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1	milestone-6

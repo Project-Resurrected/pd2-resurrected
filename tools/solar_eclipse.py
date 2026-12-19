@@ -406,6 +406,9 @@ def bind(stock, effect):
     variants.append(dict(variants[0], name="entity_root_VfxVariant_vfx_2", filename=path))
     dependencies = definition["dependencies"]
     dependencies["particles"].append({"path": path})
+    invader = "data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_invader_portal_black.particles"
+    variants.append(dict(variants[0], name="entity_root_VfxVariant_vfx_3", filename=invader))
+    dependencies["particles"].append({"path": invader})
     textures = {p["string"] for r in graph.load(effect).renderers for p in r.props.values()
                 if p["type"] == "texture" and p["string"]}
     existing = {d["path"] for d in dependencies["textures"]}

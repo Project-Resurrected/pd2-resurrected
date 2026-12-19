@@ -40,8 +40,8 @@ inline auto ModeFromSave(std::span<const uint8_t> save) noexcept -> ProgressMode
 
 // Season Challenges rewards (#3510): the choices the Alpha account's confirmed milestones grant, set by the Cosmetics
 // tab from its table and the confirmed-track file, 0 on Standard. Bit n grants aura choice n (4, 6, 8); PortalGrant
-// the Angelic portal. A stored choice that loses its grant reads as the default and its row stays.
-constexpr uint32_t AuraGrants = (1u << 4) | (1u << 6) | (1u << 8), PortalGrant = 1u << 16;
+// the Angelic portal and InvaderGrant the Alpha capstone. A stored choice that loses its grant reads as the default and its row stays.
+constexpr uint32_t AuraGrants = (1u << 4) | (1u << 6) | (1u << 8), PortalGrant = 1u << 16, InvaderGrant = 1u << 17;
 inline std::atomic<uint32_t> ChallengeGrants {0};
 
 // The cosmetic stores keep each character's choice only. A Chronicle option is a preference: D2R's own server check
@@ -58,13 +58,15 @@ struct AuraChoice {
 };
 
 struct PortalChoice {
-	static constexpr int Follow = 0, Chronicle = 1, Angelic = 2, Blue = 3;
+	static constexpr int Follow = 0, Chronicle = 1, Angelic = 2, Blue = 3, Invader = 4;
 	static constexpr int64_t Threshold = 1'000'000;
 	int selected = Follow;  // Follow: never chosen, or /portal default; the Chronicle sync resolves it to Chronicle or Blue
 	bool unlocked = false;
 	bool notified = false;
+	bool invader = false;
 	auto Allows(int choice) const noexcept -> bool {
-		return choice == Follow || choice == Chronicle || choice == Blue || (choice == Angelic && unlocked);
+		return choice == Follow || choice == Chronicle || choice == Blue || (choice == Angelic && unlocked) ||
+		       (choice == Invader && invader);
 	}
 };
 

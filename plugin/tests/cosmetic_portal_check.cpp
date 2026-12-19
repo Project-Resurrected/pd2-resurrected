@@ -10,6 +10,10 @@ static_assert(Next(0, 0) == 0 && Next(1, 0) == 1);  // native gold stays D2R's
 static_assert(Next(0, Angelic) == Angelic && Next(1, Angelic) == Angelic);
 static_assert(Next(Angelic, 0) == 0);  // the client's Chronicle sync asks for gold again if it is the choice
 
+static_assert(Variant(3, 4) == 0 && Variant(4, 3) == 0 && Variant(4, 4) == InvaderVariant);
+static_assert(Next(Angelic, InvaderVariant) == InvaderVariant && Next(InvaderVariant, Angelic) == Angelic);
+static_assert(Next(InvaderVariant, 0) == 0);
+
 int main() {
 	using namespace pd2::persistence;
 	pd2::playtime::CosmeticChoices choices;
@@ -26,6 +30,8 @@ int main() {
 	if (!choices.refresh || choices.portal != Angelic || !choices.unlocked || choices.aura != 6) return 4;
 	choices.Update(std::nullopt, PortalChoice{0, true, true}, std::nullopt);
 	if (!choices.refresh || choices.portal != 0 || choices.aura != 6) return 5;
+	choices.Update(std::nullopt, PortalChoice{PortalChoice::Invader, false, false, true}, FootstepsChoice{});
+	if (choices.Display(display, false) != sizeof(display) || std::string_view(display) != "aura-display 6 4 0") return 7;
 	choices = {};
 	choices.Update(std::nullopt, PortalChoice{Angelic, true, true}, FootstepsChoice{});
 	if (choices.portal != Angelic || choices.Display(display, false) != 0) return 6;

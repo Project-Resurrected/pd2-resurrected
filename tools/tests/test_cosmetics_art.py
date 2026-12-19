@@ -29,7 +29,7 @@ class OptionsTable(unittest.TestCase):
         self.assertEqual(list(rows[0]), COLUMNS)
         store = (ROOT / "plugin/common/player_store.h").read_text(encoding="utf-8")
         aura = dict(re.findall(r"(MaxLevel|None|Chronicle) = (\d+)", store.split("struct AuraChoice")[1].split("};")[0]))
-        portal = dict(re.findall(r"(Follow|Chronicle|Angelic|Blue) = (\d+)", store.split("struct PortalChoice")[1].split("};")[0]))
+        portal = dict(re.findall(r"(Follow|Chronicle|Angelic|Blue|Invader) = (\d+)", store.split("struct PortalChoice")[1].split("};")[0]))
         bosses = re.findall(r"\{(\d+), \d+, \"(\w+)\"\}", (ROOT / "plugin/common/cosmetic_aura.h").read_text())
         # None first and never locked; then D2R's own reward, the level 99 aura and the three boss rewards. No filler.
         self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "aura" and not r["Milestone"]],
@@ -37,14 +37,10 @@ class OptionsTable(unittest.TestCase):
                          [(c, False) for c, _ in bosses])
         self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "portal" and not r["Milestone"]],
                          [(portal["Blue"], True), (portal["Chronicle"], False), (portal["Angelic"], False)])
-        # Season Challenges rewards (#3510): one row per provisional milestone, after the options it may reuse. Until
-        # the owner picks a reward its choice is one no store grants, so it stays locked whatever the track says.
-        rewards = [r for r in rows if r["Milestone"]]
-        self.assertEqual([r["Milestone"] for r in rewards], ["milestone-3", "milestone-6", "milestone-9", "milestone-12"])
-        for r in rewards:
-            self.assertTrue(re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", r["Milestone"]), r)  # season_catalog.py ID
-            self.assertEqual((r["Choice"], r["Effect"], r["Preview"]), ("65535", "", "milestone"), r)
-            self.assertTrue(r["Requirement"], r)
+        reward, = [r for r in rows if r["Milestone"]]
+        self.assertEqual((reward["Milestone"], reward["Category"], reward["Choice"], reward["Preview"]),
+                         ("milestone-6", "portal", portal["Invader"], "portal_invader"))
+        self.assertTrue(reward["Effect"].endswith("/vfx_invader_portal_black.particles"))
         for r in rows:
             effect = r["Effect"]
             self.assertTrue(effect.startswith("data/hd/vfx/particles/") or effect.startswith("data:data/hd/global/ui/panel/chronicle/rewardanims/")
@@ -77,6 +73,14 @@ class Art(unittest.TestCase):
         self.assertEqual(frame.shape, (400, 500, 4))
         inside = cosmetics_art.opening(frame)
         self.assertTrue(inside[200, 250] and inside[11, 11] and not inside[5, 5] and not inside[395, 495])
+
+    def test_black_portal_darkens_a_lit_tile(self):
+        opacity = np.zeros((100, 100, 3))
+        opacity[25:75, 25:75] = 255
+        tile, = cosmetics_art.frame_effects([opacity], dark=True)
+        self.assertLess(tile[148, 105, :3].max(), 1)
+        self.assertGreater(tile[148, 5, :3].min(), 10)
+        self.assertGreater(cosmetics_art.locked(tile)[..., 0].max(), 100)
 
     def test_whole_effect_fits_the_slot_and_locked_is_grey(self):
         effect = np.zeros((800, 700, 3))

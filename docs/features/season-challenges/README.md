@@ -267,10 +267,11 @@ whose `Milestone` column holds the milestone id. Inventory > Cosmetics shows it 
   hardcore; the choice is saved per character like the other cosmetics, and the host shows it to everyone.
 - Reward rows are Alpha only: without the Alpha opt-in (the session hint's) they are dropped when the table loads, so
   Standard never shows, grants or equips one.
-- The row's `Category` and `Choice` say what it grants: a boss backlight (`aura` 4, 6 or 8) or the Angelic portal
-  (`portal` 2). Any other choice is a placeholder that stays locked whatever the track says. The shipped rows are
-  placeholders for `milestone-3`, `-6`, `-9` and `-12` (choice 65535); the owner's picks replace them, and a milestone
-  of another id or count is one more row. A reward with new art needs that art and its effect first.
+- The Alpha candidate has one reward, Black Invader Portal (`black-invader-portal`). Only `milestone-6` at six
+  completed objectives grants it. Its stored portal choice is 4. It uses rendering variant 3, reusing the black
+  Invader effect. Saved choice 3 remains blue. Angelic keeps its own unlock and rendering variant 2.
+- Guests send the selected appearance to the host through the existing cosmetics display message. An Alpha host
+  displays the guest's selection without granting it to anyone. All peers need the shared release with this variant.
 
 ## Edit, validate, preview, pin
 

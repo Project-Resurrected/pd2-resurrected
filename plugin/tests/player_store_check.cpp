@@ -279,7 +279,7 @@ int main() {
 	      reopened->ReadLanTotal(local, clock) == 20 && reopened->ReadTimes(local)->createdUnixSeconds == 1000);
 	reopened.reset();
 	check("future version is preserved", execute("PRAGMA user_version=999") && !OpenPlayerStore(path) &&
-	      !BackupPlayerStore(path) && execute("PRAGMA user_version=9"));
+	      !BackupPlayerStore(path) && execute("PRAGMA user_version=10"));
 	const auto unrelated = root / "unrelated.sqlite3";
 	{
 		std::ofstream file(unrelated, std::ios::binary);
@@ -334,8 +334,27 @@ int main() {
 	              "INSERT INTO lan_progress VALUES('local','deleted',zeroblob(16),1,999972,NULL);"));
 	upgraded.reset();
 	upgraded = OpenPlayerStore(path);
+	check("prepare two previous portal choices before the v10 migration",
+	      upgraded && upgraded->WritePortal(local, PortalChoice::Blue) &&
+	      upgraded->WritePortal(host, PortalChoice::Chronicle));
+	upgraded.reset();
+	check("reopen the previous portal schema", execute("PRAGMA user_version=9"));
+	upgraded = OpenPlayerStore(path);
+	check("v9 portal preferences survive expansion unchanged",
+	      upgraded && upgraded->ReadPortal(local)->selected == PortalChoice::Blue &&
+	      upgraded->ReadPortal(host)->selected == PortalChoice::Chronicle &&
+	      upgraded->WritePortal(local, 0) && upgraded->WritePortal(host, 0));
 	check("guests and other counters cannot unlock the portal one kill early",
 	      upgraded && !upgraded->ReadPortal(local)->unlocked && !upgraded->WritePortal(local, 2));
+	ChallengeGrants = InvaderGrant;
+	check("confirmed capstone grants only Black Invader", !upgraded->WritePortal(local, 2) &&
+	      upgraded->WritePortal(local, PortalChoice::Invader) && upgraded->ReadPortal(local)->selected == PortalChoice::Invader);
+	ChallengeGrants = 0;
+	check("without confirmation the saved choice is dormant", upgraded->ReadPortal(local)->selected == 0 &&
+	      !upgraded->WritePortal(local, PortalChoice::Invader));
+	ChallengeGrants = InvaderGrant;
+	check("reconfirmation restores the saved choice", upgraded->ReadPortal(local)->selected == PortalChoice::Invader &&
+	      upgraded->WritePortal(local, 0));
 	ChallengeGrants = PortalGrant;
 	check("a challenge grant unlocks the Angelic portal",
 	      upgraded->ReadPortal(local)->unlocked && upgraded->WritePortal(local, 2) &&

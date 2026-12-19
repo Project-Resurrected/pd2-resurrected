@@ -84,8 +84,8 @@ class CosmeticPortal(unittest.TestCase):
         # including the root, ordering, names, flags and stock texture dependencies.
         stock = json.loads(DEFINITION.read_bytes())
         root = next(e for e in stock["entities"] if e["name"] == "entity_root")
-        next(c["vfx"] for c in root["components"] if c["type"] == "VfxVariantComponent").pop()
-        stock["dependencies"]["particles"].pop()
+        del next(c["vfx"] for c in root["components"] if c["type"] == "VfxVariantComponent")[2:]
+        del stock["dependencies"]["particles"][2:]
         del stock["dependencies"]["textures"][2:]
         original = json.dumps(stock, separators=(",", ":")).encode()
         self.assertEqual(hashlib.sha256(original).hexdigest(), eclipse.STOCK_DEFINITION)
@@ -149,8 +149,10 @@ class CosmeticPortal(unittest.TestCase):
         variants = next(c["vfx"] for c in root["components"] if c["type"] == "VfxVariantComponent")
         streams = [v["filename"] for v in variants]
         self.assertEqual(len(streams), constant("VariantCount"))
-        self.assertEqual(streams, [BLUE, GOLD, ECLIPSE])
-        self.assertEqual([d["path"] for d in definition["dependencies"]["particles"]], [GOLD, BLUE, ECLIPSE])
+        invader = FOLDER + "vfx_invader_portal_black.particles"
+        self.assertTrue((ROOT / "files" / invader).is_file())
+        self.assertEqual(streams, [BLUE, GOLD, ECLIPSE, invader])
+        self.assertEqual([d["path"] for d in definition["dependencies"]["particles"]], [GOLD, BLUE, ECLIPSE, invader])
         self.assertEqual([c["filename"] for c in root["components"] if c["type"] == "VfxDefinitionComponent"], [BLUE])
         particles = (ROOT / "files" / streams[2]).read_bytes()
         cache = json.loads((ROOT / "files/data/hd/texture_desc_cache.json").read_bytes())

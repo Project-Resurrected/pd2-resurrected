@@ -324,7 +324,7 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 				if (command.size == sizeof("aura-display 0 0 0")) {
 					const int portal = command.text[15] - '0';
 					if (command.text[14] != ' ' || command.text[16] != ' ' ||
-					    !store::PortalChoice{0, true}.Allows(portal) ||
+					    !store::PortalChoice{0, true, false, store::ChallengeFactsOn()}.Allows(portal) ||
 					    (command.text[17] != '0' && command.text[17] != '1')) continue;
 					if (lan::SetGuestPortal(command.ticket, portal, command.text[17] == '1'))
 						NotifyPortalUnlock(client);

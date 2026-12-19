@@ -6,20 +6,22 @@
 namespace pd2::portal {
 
 // Match town_portal.json. An out-of-range index crashes every client rendering the portal.
-constexpr int VariantCount = 3;
+constexpr int VariantCount = 4;
+constexpr int InvaderVariant = 3;
 constexpr int Angelic = persistence::PortalChoice::Angelic;
 constexpr int State = 220;  // chronicleportal
 constexpr int Stat = 364;   // customization_index
 
 constexpr auto Variant(int choice, int count) noexcept -> int {
-	return choice == Angelic && choice < count ? choice : 0;
+	const int index = choice == persistence::PortalChoice::Invader ? InvaderVariant : choice == Angelic ? Angelic : 0;
+	return index < count ? index : 0;
 }
 
-// The host sets and clears Angelic only. Chronicle gold (index 1) is D2R's own: the client's Chronicle sync asks for it
+// The host sets and clears Angelic and Black Invader only. Chronicle gold (index 1) is D2R's own: the client's Chronicle sync asks for it
 // (cosmetics/chronicle.h), so the host never grants or keeps it.
 constexpr auto Next(int current, int desired) noexcept -> int {
-	if (desired == Angelic) return Angelic;
-	return current == Angelic ? 0 : current;
+	if (desired == Angelic || desired == InvaderVariant) return desired;
+	return current == Angelic || current == InvaderVariant ? 0 : current;
 }
 
 // The SDK has no state-list service. Use the stock sender's owner state on the host game
