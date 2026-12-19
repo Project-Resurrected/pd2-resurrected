@@ -203,10 +203,10 @@ entry and writes no file. The legacy (SD) pause layouts have no row.
   (wheel, arrows and bar, as the stock options; the bar shows only when the rows overflow). No pages.
 - One row per objective, divided by the pause menu's divider: Chronicle's chevron on the left, the label, `value /
   target` on the right, then the stock check (confirmed done), **Pending** (blue: done on this PC, not yet confirmed;
-  never the check), or a grey X (not done). A value above the confirmed one is blue too.
+  never the check), or the close button's red X (not done). A value above the confirmed one is blue too.
 - The chevron opens the objective's how-to: its authored `instruction` when the catalog has one, else plain words
-  from the game's own monster and level names ("Kill Diablo
-  Clone alone in The Pandemonium Fortress, 10 times, both modes added"; `challenge_how.inc`, written by
+  from the game's own monster and level names ("Kill Diablo Clone alone in The Pandemonium Fortress", then "10 times,
+  both modes added"; `challenge_how.inc`, written by
   `season_catalog.py keys`). A grouped objective (more than one fact) then lists each target with this PC's progress:
   done or not yet for `each`, the count for `total`. After the cutoff targets show no local progress.
 - The panel is the stock options frame scaled to about 45% of a 16:9 screen. The layout pools 64 rows
