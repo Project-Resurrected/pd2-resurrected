@@ -44,6 +44,14 @@ auto PotionRing(d2r::MissileParams params, int32_t count, Create create) noexcep
 	return created;
 }
 
+// The row's Skill, for the burst and the ring. The tpot_fire_*, tpot_gas_* and tpot_cold_* rows leave it empty (-1),
+// which PD2's 1.13c create accepted but D2R's asserts on (Missile.cpp:194): those get Attack (0), the skill the
+// tpot_light_* rows name.
+auto PotionSkill(const uint8_t* row) noexcept -> int32_t {
+	const int32_t skill = At<int16_t>(row, d2r::rva::MsSkill);
+	return skill < 0 ? 0 : skill;
+}
+
 // The explosion: from the potion (flags 0x22, no offset), as PD2's.
 auto BurstParams(Unit* owner, Unit* missile, int32_t sub, int32_t skill, int32_t level) noexcept -> d2r::MissileParams {
 	d2r::MissileParams params;
@@ -75,7 +83,7 @@ auto SrvHitThrowPotion(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t
 		return 1;
 	}
 	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, missile);
-	const int32_t skill = At<int16_t>(row, MsSkill);
+	const int32_t skill = PotionSkill(row);
 	const int32_t level = MissileInt(MissileLevel, missile) + At<int32_t>(row, MsHitPar2);
 	int32_t burst = 0, ring = 0;
 	d2r::MissileParams params = BurstParams(owner, missile, At<int16_t>(row, MsHitSubMissile1), skill, level);
@@ -120,7 +128,7 @@ auto CltHitThrowPotion(Unit* missile, Unit* /*hit*/) noexcept -> int32_t {
 		return 1;
 	}
 	const uint32_t dataFlag = d2r::api.unitDataFlag(missile);
-	const int32_t skill = At<int16_t>(row, MsSkill), level = MissileInt(MissileLevel, missile);
+	const int32_t skill = PotionSkill(row), level = MissileInt(MissileLevel, missile);
 	int32_t burst = 0, ring = 0;
 	d2r::MissileParams params = BurstParams(owner, missile, At<int16_t>(row, MsCltHitSubMissile1), skill, level);
 	if (d2r::ValidMissile(dataFlag, params.missile) && d2r::api.clientCreateMissile(&params, 0) != nullptr) {
