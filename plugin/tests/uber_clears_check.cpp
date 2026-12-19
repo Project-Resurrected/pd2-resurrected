@@ -61,6 +61,20 @@ int main() {
 		w.See(e.level, "Guest", 2, false);
 		std::snprintf(label, sizeof(label), "%s: a guest soloist is named for delivery", e.name);
 		check(label, w.Complete(done, out) && !out.local && out.unit == 2);
+		w.See(Town, "Host", 1, true);  // the host waits in town for the whole fight
+		w.See(e.level, "Guest", 2, false);
+		w.See(Town, "Host", 1, true);
+		std::snprintf(label, sizeof(label), "%s: a guest alone in the arena, host in town, gets the clear", e.name);
+		check(label, w.Complete(done, out) && out.who == "Guest" && !out.local && out.unit == 2);
+		std::snprintf(label, sizeof(label), "%s: the clear is not credited twice", e.name);
+		check(label, !w.Complete(done, out));
+
+		w.See(e.level, "Guest", 2, false);
+		w.See(e.other, "Host", 1, true);  // the host steps into the arena, then back to town
+		w.See(Town, "Host", 1, true);
+		std::snprintf(label, sizeof(label), "%s: a host entering the guest's arena voids it for both", e.name);
+		check(label, !w.Complete(done, out));
+
 		std::snprintf(label, sizeof(label), "%s: nobody seen, no credit", e.name);
 		check(label, !w.Complete(done, out));
 	}

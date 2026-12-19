@@ -12,7 +12,8 @@
 
 namespace {
 using pd2::cosmetics::Row;
-auto R(const char* cat, uint32_t choice, const char* name, const char* req, const char* preview, const char* note = "") -> Row {
+auto R(const char* cat, uint32_t choice, const char* name, const char* req, const char* preview, const char* note = "",
+       const char* milestone = "") -> Row {
 	Row r {};
 	std::snprintf(r.category, sizeof r.category, "%s", cat);
 	r.choice = choice;
@@ -20,6 +21,7 @@ auto R(const char* cat, uint32_t choice, const char* name, const char* req, cons
 	std::snprintf(r.note, sizeof r.note, "%s", note);
 	std::snprintf(r.requirement, sizeof r.requirement, "%s", req);
 	std::snprintf(r.preview, sizeof r.preview, "%s", preview);
+	std::snprintf(r.milestone, sizeof r.milestone, "%s", milestone);
 	return r;
 }
 
@@ -72,6 +74,47 @@ auto ChronicleSync() -> int {
 	r.stored = true;  // the save of 2 was refused: 1 is stored
 	if (Decide(refused, r, 100).setting != -1) return 114;  // still waiting for the adopted choice
 	if (Decide(refused, r, 100 + RetryMs).setting != 0) return 115;
+	return 0;
+}
+// Season Challenges rewards (#3510): reward rows are Alpha only; a confirmed milestone grants its row's choice through
+// the store's unlock (persistence::ChallengeGrants); a placeholder stays locked even when unlocked; any number of
+// milestones and any ids work, so the owner's picks drop in as table rows.
+auto ChallengeRewards() -> int {
+	using namespace pd2::cosmetics;
+	using namespace pd2::persistence;
+	std::vector<Row> rows = {
+	    R("portal", 3, "Default", "", "portal_default"),
+	    R("portal", 2, "Angelic", "Requires 1,000,000 account monster kills", "portal_angelic"),
+	    R("aura", 1, "None", "", "none", "No backlight"),
+	    R("aura", 6, "Rathma", "Requires a solo Tier 2 Rathma kill", "aura_rathma"),
+	    R("aura", 6, "Season Reward 3", "Milestone 3", "aura_rathma", "", "milestone-3"),
+	    R("aura", 65535, "Season Reward 6", "Milestone 6: reward not chosen yet", "milestone", "", "milestone-6"),
+	    R("aura", 8, "Season Reward 9", "Milestone 9", "aura_lucion", "", "milestone-9"),
+	    R("aura", 4, "Season Reward 12", "Milestone 12", "aura_dclone", "", "milestone-12"),
+	    R("portal", 2, "Season Reward 15", "Milestone 15", "portal_angelic", "", "first-clear"),
+	    R("footsteps", 1, "None", "", "none", "No footsteps"),
+	};
+	// Standard: every reward row is dropped, the rest keep their order; Alpha keeps them all.
+	auto standard = rows;
+	standard.resize(Keep(standard, false));
+	if (standard.size() != 5 || Count(standard, 1) != 2 || std::string_view(Option(standard, 1, 1)->name) != "Rathma" ||
+	    std::string_view(standard.back().category) != "footsteps") return 201;
+	auto alpha = rows;
+	if (Keep(alpha, true) != rows.size()) return 202;
+	// Nothing confirmed, nothing granted: a Standard store never sees a grant.
+	if (Grants(alpha, {}) != 0 || Grants(standard, {"milestone-3", "milestone-9", "first-clear"}) != 0) return 203;
+	// Confirmed milestone-3, milestone-6 (a placeholder) and first-clear; milestone-9 and -12 still locked.
+	const uint32_t grants = Grants(alpha, {"milestone-3", "milestone-6", "first-clear"});
+	if (grants != ((1u << 6) | PortalGrant)) return 204;
+	// The store folds the grants into its unlocks (player_store.cpp), so the picker and the write agree.
+	Snapshot s {true, AuraChoice {AuraChoice::None, static_cast<int>(grants & AuraGrants), true},
+	            PortalChoice {PortalChoice::Blue, (grants & PortalGrant) != 0}, {}};
+	if (!Cell(alpha, s, 1, 2).unlocked || Cell(alpha, s, 1, 3).unlocked || Cell(alpha, s, 1, 4).unlocked ||
+	    Cell(alpha, s, 1, 5).unlocked || !Cell(alpha, s, 0, 2).unlocked) return 205;
+	if (std::string_view(Cell(alpha, s, 1, 3).art) != "PANEL\\pd2r\\cosmetics_preview_milestone_locked" ||
+	    std::string_view(Cell(alpha, s, 1, 3).tooltip) != "Season Reward 6\nMilestone 6: reward not chosen yet") return 206;
+	// More milestones than the provisional four: each unlocked one grants.
+	if (Grants(alpha, {"milestone-3", "milestone-9", "milestone-12"}) != AuraGrants) return 207;
 	return 0;
 }
 }  // namespace
@@ -157,5 +200,6 @@ int main() {
 	if (cache.Update(false, 8) || cache.Update(false, 8)) return 22;  // closed between games, the view unchanged
 	if (!cache.Update(true, 8) || cache.Update(true, 8)) return 23;   // game 2: the same view draws on opening
 	if (cache.Update(false, 8) || !cache.Update(true, 8)) return 24;  // game 3 too
+	if (const int r = ChallengeRewards()) return r;
 	return ChronicleSync();
 }

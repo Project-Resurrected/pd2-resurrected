@@ -301,6 +301,22 @@ int main() {
 	check("retroactive credit requires matching local solo and tier records",
 	      upgraded && upgraded->ReadAura(local)->unlocked == (1 << 4) && !upgraded->WriteAura(local, 6) &&
 	      !upgraded->WriteAura(local, 8) && !upgraded->WriteAura(local, 255) && upgraded->WriteAura(local, 4));
+	// #3510: a confirmed Season Challenges milestone grants its reward's choice on every character of the account; the
+	// per-character choice survives a restart and stays the character's own. Without the grant it reads as None and is
+	// refused, its row kept, so it returns with the grant.
+	ChallengeGrants = 1u << 6;
+	check("a challenge grant unlocks its choice for the character that picks it",
+	      upgraded->WriteAura(local, 6) && upgraded->ReadAura(local)->selected == 6 &&
+	      upgraded->ReadAura({"local", "never"})->selected == AuraChoice::None);
+	upgraded.reset();
+	upgraded = OpenPlayerStore(path);
+	check("a challenge reward choice survives a restart", upgraded && upgraded->ReadAura(local)->selected == 6);
+	ChallengeGrants = 0;
+	check("without the grant the choice reads as None and cannot be written",
+	      upgraded->ReadAura(local)->selected == AuraChoice::None && !upgraded->WriteAura(local, 6));
+	ChallengeGrants = 1u << 6;
+	check("the grant restores the stored choice", upgraded->ReadAura(local)->selected == 6 && upgraded->WriteAura(local, 4));
+	ChallengeGrants = 0;
 	check("managed and offline histories share unlocks across modes, with independent selections",
 	      execute("INSERT INTO lan_progress SELECT id,'hc',zeroblob(16),5,1,NULL FROM identity_profile;"
 	              "INSERT INTO lan_progress SELECT id,'hc',zeroblob(16),6,1,NULL FROM identity_profile;"
@@ -320,6 +336,11 @@ int main() {
 	upgraded = OpenPlayerStore(path);
 	check("guests and other counters cannot unlock the portal one kill early",
 	      upgraded && !upgraded->ReadPortal(local)->unlocked && !upgraded->WritePortal(local, 2));
+	ChallengeGrants = PortalGrant;
+	check("a challenge grant unlocks the Angelic portal",
+	      upgraded->ReadPortal(local)->unlocked && upgraded->WritePortal(local, 2) &&
+	      upgraded->ReadPortal(local)->selected == 2 && upgraded->WritePortal(local, 0));
+	ChallengeGrants = 0;
 	const LanEvent threshold[] = {{local, accountSession, counter, 123, 1, false, {}, ProgressMode::Softcore}};
 	check("exactly one million unlocks without changing either character's look",
 	      upgraded->WriteLanEvents(threshold) == LanWriteResult::Committed &&

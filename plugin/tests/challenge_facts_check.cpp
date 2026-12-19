@@ -45,6 +45,18 @@ int main() {
 	          OpenSeason("pd2r-challenge-track 1\nseason ..\\x\nstate open\n").empty() &&
 	          OpenSeason("pd2r-challenge-track 2\nseason alpha-s1\nstate open\n").empty());
 
+	// #3510: only the confirmed track's `unlocked` milestones unlock a reward, open or closed. A locked milestone, the
+	// game's own facts file (pending progress), another version or an unsafe season unlock nothing.
+	const auto unlocked = UnlockedMilestones(
+	    "pd2r-challenge-track 1\nseason alpha-s1\nstate closed\nobjective reach-80 85 80 done\n"
+	    "milestone milestone-3 unlocked\nmilestone milestone-6 locked\nmilestone first-clear unlocked\n");
+	check("confirmed milestones unlock", unlocked == Milestones {"first-clear", "milestone-3"});
+	check("pending or malformed tracks unlock nothing",
+	      UnlockedMilestones(text).empty() && UnlockedMilestones("").empty() &&
+	          UnlockedMilestones("pd2r-challenge-track 2\nseason alpha-s1\nmilestone milestone-3 unlocked\n").empty() &&
+	          UnlockedMilestones("pd2r-challenge-track 1\nseason ..\\x\nmilestone milestone-3 unlocked\n").empty() &&
+	          UnlockedMilestones("pd2r-challenge-track 1\nmilestone milestone-3 unlocked\n").empty());
+
 	// Counts never decrease: restart (empty held), crash recovery (file ahead) and a missing file (held ahead).
 	Facts held;
 	Grow(held, doc.facts);

@@ -4,6 +4,7 @@
 
 
 #include <cstdint>
+#include <string>
 
 namespace D2RL { struct PluginContext; }
 
@@ -50,6 +51,8 @@ void QueueSessionHint(bool inGame) noexcept;
 // Season Challenges (#3507), same opt-in: one fact earned by the local character; written before the next "left".
 auto ChallengeFactsOn() noexcept -> bool;
 void RecordChallengeFact(ProgressMode mode, const char* key, uint64_t value) noexcept;
+// Same opt-in (#3510): the confirmed-track file's text; nothing off Alpha, empty when missing.
+auto ReadConfirmedTrack() noexcept -> std::optional<std::string>;
 void StopPlayerPersistence() noexcept;
 auto ResolveHomeIdentity(const char* name, const std::array<uint8_t, 32>* digest, HomeIdentity& identity, int64_t* fileCreatedUnixSeconds = nullptr,
                          ProgressMode* mode = nullptr) noexcept -> bool;

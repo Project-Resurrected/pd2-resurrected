@@ -5,7 +5,9 @@
 
 #include "chronicle.h"
 #include "player_store.h"
+#include "../alpha/challenge_facts.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -22,6 +24,7 @@ struct Row {
 	char note[64];         // what the preview cannot say; usually empty
 	char requirement[64];  // the unlock rule, shown while locked
 	char preview[40];      // cosmetics_preview_<preview>, from tools/cosmetics_art.py
+	char milestone[44];    // Season Challenges (#3510): the catalog milestone id that unlocks it; empty for the rest
 };
 
 struct Category {
@@ -42,6 +45,26 @@ struct Snapshot {
 
 inline auto InCategory(const Row& r, size_t category) noexcept -> bool {
 	return std::strcmp(r.category, Categories[category].key) == 0;
+}
+
+// Season Challenges rewards are Alpha only: off Alpha their rows are dropped at load, so Standard never shows or equips
+// one. Keeps the table order; returns the new count.
+inline auto Keep(std::span<Row> rows, bool alpha) noexcept -> size_t {
+	const auto end = std::remove_if(rows.begin(), rows.end(), [&](const Row& r) { return !alpha && *r.milestone; });
+	return static_cast<size_t>(end - rows.begin());
+}
+
+// The store choices the confirmed milestones grant (persistence::ChallengeGrants): a reward row whose milestone the
+// track lists as unlocked grants its choice when it is one the store can grant (a boss backlight, the Angelic portal).
+// Any other choice is a placeholder and stays locked whatever the track says, so the owner's rewards drop in as rows.
+inline auto Grants(std::span<const Row> rows, const alpha::Milestones& unlocked) noexcept -> uint32_t {
+	uint32_t grants = 0;
+	for (const auto& r : rows) {
+		if (!*r.milestone || !unlocked.contains(std::string_view(r.milestone))) continue;
+		if (InCategory(r, 1) && r.choice < 32) grants |= (1u << r.choice) & persistence::AuraGrants;
+		else if (InCategory(r, 0) && r.choice == persistence::PortalChoice::Angelic) grants |= persistence::PortalGrant;
+	}
+	return grants;
 }
 
 // The category's index-th option, or null past its last.
