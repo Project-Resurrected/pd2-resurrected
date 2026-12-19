@@ -203,7 +203,7 @@ int main() {
 	v = Evaluate(c, nullptr, local, early);
 	check("offline: nothing confirmed, local shows pending", !v.confirmed && v.confirmedDone == 0 && v.done == 2 &&
 	                                                           v.objectives[0].Pending() && v.objectives[2].value == 6);
-	check("offline status says so", StatusText(v).starts_with("Not confirmed yet"));
+	check("offline: no banner, pending shows on the rows", StatusText(v).empty());
 	Track other = t;
 	other.revision = 3;
 	check("a track of another revision confirms nothing", !Evaluate(c, &other, local, early).confirmed);
@@ -240,28 +240,30 @@ int main() {
 	    {"id": "ub", "label": "Ubers", "goal": {"kind": "total", "facts": ["clear:rathma", "clear:ubertristram"], "target": 3}}]})", g));
 	const Facts gf {{"kill:910", 1}, {"clear:rathma", 2}};
 	auto gr = Rows(g, Evaluate(g, nullptr, gf, 0), gf, Echo);
-	using M = std::optional<Row::Mark>;
+	using B = std::vector<bool>;
 	check("each: the goal (Hell said once), then every target with an icon, no done or not yet words",
 	      gr[0].details == std::vector<std::string> {"Kill each of these once on Hell, in either mode:",
 	                                                 "   [act2hireTraitorBoss] in [Fall of Caldeum]",
 	                                                 "   [IceBoss] in [Ice Map]"} &&
-	          gr[0].marks == std::vector<M> {std::nullopt, Row::Mark::Pending, Row::Mark::Open});
-	check("a target done only on this PC is pending, never the check", gr[0].marks[1] != M(Row::Mark::Confirmed));
+	          gr[0].confirmed == B {false, false, false});
+	check("only an each goal with several targets opens", gr[0].expandable && !gr[1].expandable && !rows[0].expandable &&
+	                                                         !rows[1].expandable && !rows[2].expandable);
+	check("a target done only on this PC is never shown confirmed (green)", !gr[0].confirmed[1]);
 	check("total: every target with its count and no icon; a clear's monsters joined",
 	      gr[1].details == std::vector<std::string> {"Kill any of these, 3 times, both modes added:",
 	                                                 "   [Rathma] and [Mendeln] alone in [RathmaMap2]: 2",
 	                                                 "   [UberMephisto], [UberDiablo] and [Baal Crab] alone in [Tristram]: 0"} &&
-	          gr[1].marks == std::vector<M>(3));
+	          gr[1].confirmed == B(3));
 	Track gt {.season = "alpha-s1", .revision = 1, .open = true, .objectives = {{"t1", 2, 2, true}}};
 	const auto gc = Rows(g, Evaluate(g, &gt, gf, 0), gf, Echo);
 	check("an objective confirmed done that needs every target: each target confirmed", gc[0].mark == Row::Mark::Confirmed &&
-	                                                                                    gc[0].marks == std::vector<M> {std::nullopt, Row::Mark::Confirmed, Row::Mark::Confirmed});
+	                                                                                    gc[0].confirmed == B {false, true, true});
 	const auto same = [](std::string_view k) { return std::string(k == "Mendeln" ? "Rathma" : k); };
 	check("one name shown once", FactHow("clear:rathma", same) == "Kill Rathma alone in RathmaMap2");
 	Track gone {.season = "alpha-s1", .revision = 1, .open = false};
 	gr = Rows(g, Evaluate(g, &gone, gf, 0), gf, Echo);
 	check("after the cutoff a target shows no local progress", gr[0].details[1] == "   [act2hireTraitorBoss] in [Fall of Caldeum]" &&
-	                                                               gr[0].marks == std::vector<M>(3));
+	                                                               gr[0].confirmed == B(3));
 	check("an unknown key shows as itself", FactHow("kill:99999", Echo) == "kill:99999");
 
 	// Pin to parse: an authored instruction survives the pin, stays apart from its title, and leads the details.

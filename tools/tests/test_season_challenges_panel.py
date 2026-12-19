@@ -133,7 +133,7 @@ class SeasonChallengesPanel(unittest.TestCase):
         self.assertIs(found["Undrawn"]["fields"]["visible"], True, "visible as built, so a rebuild shows it")
         self.assertIn('Show(panel, "Undrawn", false);', SOURCE)
         self.assertRegex(SOURCE, r"if \(Rebuilt\(panel\)\) \{\s*g_dirty = true;\s*if \(pad::g_sigs\) pad::g_step = 0;\s*else g_focusTries = \d+;")
-        self.assertIn('Find(panel, "Expand0", w)', SOURCE)
+        self.assertIn('Find(panel, g_firstChevron, w)', SOURCE)
         self.assertIn("g_widgets->focusWidget(g_context, w)", SOURCE)
 
     def test_header_is_the_title_one_confirmed_bar_and_a_status_only_when_needed(self):
@@ -192,11 +192,10 @@ class SeasonChallengesPanel(unittest.TestCase):
             self.assertIn(f'"{pattern}"', altar, name)
         self.assertNotIn("OverlayA", SOURCE, "the overlay's two-panel frame would draw over this panel's own")
         self.assertNotRegex(SOURCE, r"exeBase \+ 0x|rva::")  # signatures only
-        self.assertIn('FindChild)(panel, "Expand0")', SOURCE)
         self.assertIn("pad::Cleanup();", SOURCE)
         self.assertIn("g_panels->closePanel(g_context, g_handle);", SOURCE)  # B, through the panel's own vtable copy
 
-    def test_owner_polish_icons_blank_slot_no_tooltip_and_a_close_count(self):
+    def test_owner_spec_no_mark_no_tooltip_green_targets_and_a_close_count(self):
         found = {w["name"]: w for w in widgets(load(LAYOUTS / "core-rules/SeasonChallengeshd.json"))}
         pool = int(const("constexpr size_t Pool"))
         # (1) no hover tooltip on any chevron
@@ -207,16 +206,15 @@ class SeasonChallengesPanel(unittest.TestCase):
             self.assertNotIn(gone, found)
         self.assertNotRegex(SOURCE, r'"Cross"|"Pending"')
         self.assertIn('Show(panel, "Check" + n, row->mark == Mark::Confirmed);', SOURCE)
-        # (2) target icons: the check box art, the check only for confirmed, a lit empty box for pending
-        icons = int(re.search(r"IconPool = (\d+);", SOURCE).group(1))
-        self.assertEqual(icons, gen.ICON_POOL)
-        frames = {name: frame for name, frame in gen.ICON_FRAMES}
-        self.assertEqual(frames, {"TargetOpen": 2, "TargetPending": 1, "TargetDone": 4})
-        for k in (0, icons - 1):
-            for name, frame in frames.items():
-                self.assertEqual(found[f"{name}{k}"]["fields"]["frame"], frame)
-        self.assertNotIn(f"TargetDone{icons}", found)
+        # (2) no target icons: a target confirmed done is green text on its own line, the rest neutral
+        self.assertNotIn("TargetDone0", found)
+        self.assertEqual(found["DetailDone0"]["fields"]["style"]["fontColor"], "$FontColorGreen")
+        self.assertEqual(found["DetailDone0"]["fields"]["rect"], found["Detail0"]["fields"]["rect"])
         self.assertNotRegex(SOURCE + (ROOT / "plugin/core-rules/alpha/challenge_panel.h").read_text("utf-8"), r'": (done|not yet)"')
+        # only an each goal with several targets shows its chevron and opens; pad focus starts on the first of them
+        self.assertIn('Show(panel, "Expand" + n, row != nullptr && row->expandable, true);', SOURCE)
+        self.assertIn("const bool open = row->expandable && g_expanded.contains(i);", SOURCE)
+        self.assertIn("FindChild)(panel, g_firstChevron.c_str())", SOURCE)
         # (4) the count sits about 14 px after the bar's end cap, vertically centred on the bar
         self.assertEqual(found["TotalText"]["fields"]["rect"]["x"] - gen.BAR_END, 28)
         self.assertEqual(found["TotalText"]["fields"]["style"]["alignment"], {"h": "left", "v": "center"})

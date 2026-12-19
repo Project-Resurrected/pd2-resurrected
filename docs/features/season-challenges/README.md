@@ -125,7 +125,7 @@ One JSON file per season revision, edited by hand:
   "objectives": [
     {"id": "reach-80", "label": "Reach level 80", "goal": {"kind": "reach", "facts": ["level"], "target": 80}},
     {"id": "tier1-bosses", "label": "Kill every Tier 1 map boss", "goal": {"kind": "each", "facts": ["group:tier1"]}},
-    {"id": "solo-dclone-10", "label": "Clear Diablo Clone solo 10 times",
+    {"id": "solo-dclone-10", "label": "Clear Diablo Clone solo",
      "goal": {"kind": "total", "facts": ["clear:dclone"], "target": 10}}
   ],
   "milestones": [{"id": "milestone-3", "label": "Three objectives", "objectives": 3, "reward": null}]
@@ -200,22 +200,22 @@ entry and writes no file. The legacy (SD) pause layouts have no row.
   objectives and targets come from the catalog.
 - The stock tall panel frame (`PANEL_BG`, about 674 x 874 px at 1080p, centred), titled **Challenges**. Under the title
   Chronicle's completion bar, filled by confirmed challenges only, with `confirmed / total` beside it. A status line
-  shows only when one applies: not confirmed yet (offline), the cutoff reminder, the read-only closed season, or no
-  catalog. Then one list in D2R's own scroll view (wheel, arrows and bar, as the stock options; the bar shows only when
+  shows only for the cutoff reminder, the read-only closed season, or no catalog (no offline banner: pending values
+  show blue on their rows). Then one list in D2R's own scroll view (wheel, arrows and bar, as the stock options; the bar shows only when
   the rows overflow). No pages.
 - One row per objective, each its own dark bevelled card (the advanced stats panel's nine-tile cell; no gold lines)
-  with a small gap to the next; the card grows over its open how-to. Chronicle's chevron on the left, the label, `value /
-  target` on the right, then the stock check only when confirmed done; otherwise the slot is blank. A value above the
+  with a small gap to the next; the card grows over its open how-to. The label names the activity without repeating
+  the count (`Kill map bosses`; level and tier numbers stay), `value / target` on the right, then the stock check only
+  when confirmed done; otherwise no mark. A value above the
   confirmed one (done or counted on this PC, not yet confirmed) is blue, never the check. The chevrons have no tooltip.
 - Under the bar the count sits in its own slot about 14 px after the bar's end cap; the bar is scaled to reach it.
-- The chevron opens the objective's how-to: its authored `instruction` when the catalog has one, else plain words
-  from the game's own monster and level names ("Kill Diablo Clone alone in The Pandemonium Fortress", then "10 times,
-  both modes added"; `challenge_how.inc`, written by
-  `season_catalog.py keys`). A grouped objective (more than one fact) then lists each target with this PC's progress:
-  a small check box icon beside each target of `each` (empty and dark: not done; empty with a lit rim: done on this
-  PC, not confirmed; the check: confirmed), the count for `total`. After the cutoff targets show no local progress. Lines longer
-  than the card wrap at spaces (`Wrap`, 56 characters).
-- With the controller the panel takes pad focus on the first chevron, as the Sacrifice Altar does (openPanel skips the
+- Only an `each` goal with more than one target (the map tiers, each Uber encounter) has Chronicle's chevron on the
+  left and opens; every other row, totals included, stays a single line. Open, it shows the how-to (its authored
+  `instruction` when the catalog has one, else plain words from the game's own monster and level names,
+  `challenge_how.inc`, written by `season_catalog.py keys`), then each target's name: green (`$FontColorGreen`) once
+  confirmed done, neutral otherwise; no icons and no done or not yet words. Lines longer than the card wrap at spaces
+  (`Wrap`, 56 characters).
+- With the controller the panel takes pad focus on the first row that opens, as the Sacrifice Altar does (openPanel skips the
   UI switcher; [altar-world-focus.md](../../research/controller/altar-world-focus.md)): D-pad moves between rows, A opens
   one, B closes the panel. Any missing signature leaves it to mouse and keyboard.
 - The layout pools 64 rows

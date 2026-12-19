@@ -25,7 +25,8 @@ def material(group: str) -> set[int]:
     return ints(re.search(rf"MaterialBosses{group}\[\] = \{{([^}}]+)\}};", AREA).group(1))
 
 
-# The epic's proposed objectives (design fixtures, not launch content)
+# The epic's proposed objectives (design fixtures, not launch content). Labels name the activity; a count is on
+# the row (value / target), never repeated in the name; level and tier numbers stay.
 UBERS = ["ubertristram", "dclone", "rathma", "lucion", "colossalancients"]
 R1 = {
     "schema": 1, "season": "alpha-s1", "revision": 1, "title": "Alpha Season 1",
@@ -35,10 +36,10 @@ R1 = {
         {"id": "tier1-bosses", "label": "Kill every Tier 1 map boss", "goal": {"kind": "each", "facts": ["group:tier1"]}},
         {"id": "tier2-bosses", "label": "Kill every Tier 2 map boss", "goal": {"kind": "each", "facts": ["group:tier2"]}},
         {"id": "tier3-bosses", "label": "Kill every Tier 3 map boss", "goal": {"kind": "each", "facts": ["group:tier3"]}},
-        {"id": "map-bosses-100", "label": "Kill 100 map bosses",
+        {"id": "map-bosses-100", "label": "Kill map bosses",
          "goal": {"kind": "total", "target": 100,
                   "facts": ["group:tier1", "group:tier2", "group:tier3", "group:dungeon", "group:unique", "group:outervoid"]}},
-        *[{"id": f"solo-{u}-10", "label": f"Clear {u} solo 10 times",
+        *[{"id": f"solo-{u}-10", "label": f"Clear {u} solo",
            "goal": {"kind": "total", "facts": [f"clear:{u}"], "target": 10}} for u in UBERS],
         {"id": "solo-every-uber", "label": "Clear each Uber encounter solo", "goal": {"kind": "each", "facts": ["group:uber"]}},
     ],

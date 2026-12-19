@@ -56,10 +56,7 @@ constexpr size_t Pool = 64;
 constexpr int32_t RowHeight = 110, CardGap = 10, LineHeight = 40, DetailTop = 92, ListHeight = 1348, FillWidth = 892;
 // Detail characters a line holds before it wraps: DETAIL_W (1056 units, 528 px at 1080p) at about 9.4 px a character
 constexpr size_t DetailChars = 56;
-// ICON_POOL of the layout: target status icons, one per target line shown. shortcut: past it a line shows no icon and
-// one log line says so; raise both if open rows ever need more.
-constexpr size_t IconPool = 96;
-constexpr int32_t IconDrop = 3;  // from a line's top to its icon's (a 33-unit icon on a 40-unit line)
+
 constexpr float NoticeSeconds = 6.0f;
 
 const D2RL::PluginContext* g_context = nullptr;
@@ -78,7 +75,7 @@ alpha::Facts g_merged;
 std::set<size_t> g_expanded;
 bool g_dirty = true;
 bool g_overflowLogged = false;
-bool g_iconsLogged = false;
+std::string g_firstChevron = "Expand0";  // the first row that opens: where pad focus starts
 int g_focusTries = -1;  // frames left to move focus onto the first chevron after a (re)build; -1: done
 bool g_bound = false;
 uint64_t g_frames = 0;
@@ -214,34 +211,27 @@ void Draw(WidgetHandle panel) noexcept {
 			plog::Warn("Season Challenges: %zu objectives, the panel shows the first %zu", rows.size(), Pool);
 		using Mark = alpha::Row::Mark;
 		int32_t y = 0;
-		size_t icon = 0;
+		bool first = true;
+		g_firstChevron = "Expand0";
 		for (size_t i = 0; i < Pool; ++i) {
 			const auto n = std::to_string(i);
 			const auto* row = i < rows.size() ? &rows[i] : nullptr;
 			Show(panel, "Challenge" + n, row != nullptr, true);  // a disabled row would take its chevron's clicks and focus
-			Show(panel, "Expand" + n, row != nullptr, true);
+			Show(panel, "Expand" + n, row != nullptr && row->expandable, true);
 			if (!row) continue;
-			const bool open = g_expanded.contains(i);
-			std::string detail;
+			const bool open = row->expandable && g_expanded.contains(i);
+			if (row->expandable && first) {
+				first = false;
+				g_firstChevron = "Expand" + n;
+			}
+			// one box neutral, one green over it: a line is text in one and a blank line in the other
+			std::string detail, done;
 			int32_t lines = 0;
 			for (size_t d = 0; d < row->details.size(); ++d) {
-				// a target's icon sits beside the first line it wraps to
-				if (open && row->marks[d]) {
-					if (icon < IconPool) {
-						const auto k = std::to_string(icon++);
-						const int32_t top = y + DetailTop + lines * LineHeight + IconDrop;
-						for (const auto& [name, mark] : {std::pair {"TargetOpen", Mark::Open}, std::pair {"TargetPending", Mark::Pending},
-						                                  std::pair {"TargetDone", Mark::Confirmed}}) {
-							Place(panel, name + k, top, -1);
-							Show(panel, name + k, *row->marks[d] == mark);
-						}
-					} else if (!std::exchange(g_iconsLogged, true)) {
-						plog::Warn("Season Challenges: more than %zu target lines open, the rest show no icon", IconPool);
-					}
-				}
 				for (const auto& line : alpha::Wrap({row->details[d]}, DetailChars)) {
-					detail += (detail.empty() ? "" : "\n") + line;
-					++lines;
+					const auto sep = lines++ ? "\n" : "";
+					detail += sep + (row->confirmed[d] ? std::string(" ") : line);
+					done += sep + (row->confirmed[d] ? line : std::string(" "));
 				}
 			}
 			if (!open) lines = 0;
@@ -255,11 +245,12 @@ void Draw(WidgetHandle panel) noexcept {
 			Text(panel, "CountPending" + n, row->pendingCount ? row->count : "");
 			Show(panel, "Check" + n, row->mark == Mark::Confirmed);  // else a blank slot: a pending row has its blue count
 			Show(panel, "Expanded" + n, open);
+			Place(panel, "DetailDone" + n, DetailTop, open ? lines * LineHeight : 1);
 			Text(panel, "Detail" + n, open ? detail : "");
+			Text(panel, "DetailDone" + n, open ? done : "");
 			Show(panel, "Detail" + n, open);
+			Show(panel, "DetailDone" + n, open);
 		}
-		for (; icon < IconPool; ++icon)
-			for (const char* name : {"TargetOpen", "TargetPending", "TargetDone"}) Show(panel, name + std::to_string(icon), false);
 		WidgetHandle content {};
 		D2RL::Widgets::Rect r {};
 		if (Find(panel, "ChallengeContent", content) && g_widgets->getWidgetRect(g_context, content, &r) == Result::Success) {
@@ -285,7 +276,7 @@ auto Rebuilt(WidgetHandle panel) noexcept -> bool {
 void FocusFirst(WidgetHandle panel) noexcept {
 	WidgetHandle w {};
 	D2RL::Widgets::State state {};
-	if (!Find(panel, "Expand0", w) || g_focusTries < 0) return;
+	if (!Find(panel, g_firstChevron, w) || g_focusTries < 0) return;
 	if (g_widgets->getWidgetState(g_context, w, &state) == Result::Success && state.focused) {
 		g_focusTries = -1;
 		return;
@@ -431,7 +422,7 @@ void Step() noexcept {
 	Call<void(void*) noexcept>(FocusPanel)(panel);
 	Wrap(panel);
 	void* manager = Call<void*() noexcept>(FocusManager)();
-	void* chevron = Call<void*(void*, const char*) noexcept>(FindChild)(panel, "Expand0");
+	void* chevron = Call<void*(void*, const char*) noexcept>(FindChild)(panel, g_firstChevron.c_str());
 	if (manager != nullptr && chevron != nullptr && At<void*>(chevron, 0x550) == panel &&  // +0x550: a widget's panel
 	    (At<void*>(manager, 0x188) != panel || At<void*>(manager, 0x190) == nullptr))
 		Call<void(void*, void*) noexcept>(FocusWidget)(manager, chevron);

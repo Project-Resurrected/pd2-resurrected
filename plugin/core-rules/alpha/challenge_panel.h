@@ -420,17 +420,18 @@ inline auto HellOnly(std::string_view key) -> bool {
 	return false;
 }
 
-// One challenge row. Collapsed: the label, "value / target" and a mark: the check when confirmed done, else none (a
-// pending row shows by its blue count, never the check). Expanded: `details`, short lines for a narrow panel: the plain-language
+// One challenge row. Collapsed: the label, "value / target" and the check when confirmed done, else no mark (a
+// pending row shows by its blue count, never the check). Expanded (`expandable` rows only): `details`, short lines for a narrow panel: the plain-language
 // goal, then for a grouped objective (more than one fact) one indented line per target with this PC's progress on it.
 struct Row {
 	enum class Mark { Confirmed, Pending, Open } mark = Mark::Open;
 	std::string label, count;
 	bool pendingCount = false;  // the shown value is above the confirmed one: drawn blue
+	// Only an `each` goal with more than one target opens (the map tiers, each Uber): its how-to, then each target's
+	// name, green once that target is confirmed done. Every other row stays a single line.
+	bool expandable = false;
 	std::vector<std::string> details;
-	// beside each detail line, the target's own status icon (none for the how-to lines, total counts or after the
-	// cutoff): Confirmed only when the objective is confirmed done, Pending when only this PC has it, Open when not done
-	std::vector<std::optional<Mark>> marks;
+	std::vector<bool> confirmed;  // per detail line: a target confirmed done (drawn green)
 };
 
 inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, const Lookup& lookup) -> std::vector<Row> {
@@ -455,7 +456,8 @@ inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, 
 			row.details = {o.kind == GoalKind::Total ? "Kill any of these" + where + ", " + n + " times, both modes added:"
 			               : o.target == o.facts.size() ? "Kill each of these once" + where + ", in either mode:"
 			                                            : "Kill " + n + " of these once each" + where + ", in either mode:"};
-			row.marks.resize(1);
+			row.expandable = o.kind == GoalKind::Each;
+			row.confirmed.resize(1);
 			// the track confirms objectives, not targets: one is confirmed when its objective is confirmed done and it
 			// is done here, or when that objective needs every target
 			const bool all = ov.confirmedDone && o.target == o.facts.size();
@@ -463,21 +465,16 @@ inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, 
 				auto line = "   " + FactHow(f, lookup, true);
 				const auto it = merged.find(f);
 				const uint64_t value = it == merged.end() ? 0 : it->second;
-				std::optional<Row::Mark> mark;
-				if (o.kind == GoalKind::Total) {
-					if (!closed) line += ": " + std::to_string(value);  // after the cutoff only confirmed values count
-				} else if (all || (value && ov.confirmedDone)) {
-					mark = Row::Mark::Confirmed;
-				} else if (!closed) {
-					mark = value ? Row::Mark::Pending : Row::Mark::Open;
-				}
+				// a total's targets show their counts (not shown: a total never opens); after the cutoff only
+				// confirmed values count
+				if (o.kind == GoalKind::Total && !closed) line += ": " + std::to_string(value);
+				row.confirmed.push_back(o.kind == GoalKind::Each && (all || (value && ov.confirmedDone)));
 				row.details.push_back(std::move(line));
-				row.marks.push_back(mark);
 			}
 		}
 		// an authored instruction replaces the worded first line; how often and each target stay
 		if (!o.instruction.empty()) row.details[0] = o.instruction;
-		row.marks.resize(row.details.size());
+		row.confirmed.resize(row.details.size());
 		out.push_back(std::move(row));
 	}
 	return out;
@@ -548,7 +545,7 @@ auto OpenOnce(bool& opening, Open&& open) -> bool {
 	return true;
 }
 
-// The status line under the bar: only a warning or a read-only state, empty in the routine confirmed season.
+// The status line under the bar: only the cutoff reminder or the read-only closed season, else empty.
 inline auto StatusText(const View& view) -> std::string {
 	if (view.state == View::State::Closed) return "The season is over. This track is read-only.";
 	if (view.state == View::State::Reminder) {
@@ -558,8 +555,7 @@ inline auto StatusText(const View& view) -> std::string {
 		              static_cast<long long>(hours), hours == 1 ? "" : "s");
 		return text;
 	}
-	if (!view.confirmed) return "Not confirmed yet: progress on this PC shows as pending.";
-	return {};
+	return {};  // routine, offline included: no banner; pending values show blue on their rows
 }
 
 }  // namespace pd2::alpha
