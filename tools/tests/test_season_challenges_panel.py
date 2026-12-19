@@ -133,7 +133,7 @@ class SeasonChallengesPanel(unittest.TestCase):
         found = {w["name"]: w for w in widgets(load(LAYOUTS / "core-rules/SeasonChallengeshd.json"))}
         self.assertIs(found["Undrawn"]["fields"]["visible"], True, "visible as built, so a rebuild shows it")
         self.assertIn('Show(panel, "Undrawn", false);', SOURCE)
-        self.assertRegex(SOURCE, r"if \(Rebuilt\(panel\)\) \{\s*g_dirty = true;\s*g_focusTries = \d+;")
+        self.assertRegex(SOURCE, r"if \(Rebuilt\(panel\)\) \{\s*g_dirty = true;\s*if \(pad::g_sigs\) pad::g_step = 0;\s*else g_focusTries = \d+;")
         self.assertIn('Find(panel, "Expand0", w)', SOURCE)
         self.assertIn("g_widgets->focusWidget(g_context, w)", SOURCE)
 
@@ -181,6 +181,21 @@ class SeasonChallengesPanel(unittest.TestCase):
             self.assertLessEqual(gen.DETAIL_TOP + lines * gen.LINE_H, card - 8, lines)
         # no chevron tooltip: D2R drew it over the list (qa 42/44)
         self.assertNotIn("tooltipString", found["Expand0"]["fields"])
+
+    def test_the_pad_open_reuses_the_altars_checked_steps(self):
+        # #3520: openPanel skips the controller UI switcher, so D-pad and A reached the game. The altar's fix (#1456,
+        # checked in game) is repeated: same byte patterns, no fixed RVA, and its overlay frame call left out.
+        altar = (ROOT / "plugin/core-events/altar_panel.cpp").read_text("utf-8")
+        mine = dict(re.findall(r'sigscan::Entry (\w+) \{"\w+", "season-pad", sigscan::Kind::Code, 0, 0,\s*"([^"]+)"\}', SOURCE))
+        self.assertEqual(set(mine), {"FocusPanel", "FetchPanel", "ResetInput", "PadMode", "ClearFocus", "FocusManager", "OverlayB",
+                                     "OverlayC", "FocusWidget", "FindChild", "MessageHandled", "MarkHandled"})
+        for name, pattern in mine.items():
+            self.assertIn(f'"{pattern}"', altar, name)
+        self.assertNotIn("OverlayA", SOURCE, "the overlay's two-panel frame would draw over this panel's own")
+        self.assertNotRegex(SOURCE, r"exeBase \+ 0x|rva::")  # signatures only
+        self.assertIn('FindChild)(panel, "Expand0")', SOURCE)
+        self.assertIn("pad::Cleanup();", SOURCE)
+        self.assertIn("g_panels->closePanel(g_context, g_handle);", SOURCE)  # B, through the panel's own vtable copy
 
     def test_layout_matches_its_generator(self):
         self.assertEqual(gen.main(["--check"]), 0)

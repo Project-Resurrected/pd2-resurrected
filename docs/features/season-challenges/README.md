@@ -213,6 +213,9 @@ entry and writes no file. The legacy (SD) pause layouts have no row.
   `season_catalog.py keys`). A grouped objective (more than one fact) then lists each target with this PC's progress:
   done or not yet for `each`, the count for `total`. After the cutoff targets show no local progress. Lines longer
   than the card wrap at spaces (`Wrap`, 56 characters).
+- With the controller the panel takes pad focus on the first chevron, as the Sacrifice Altar does (openPanel skips the
+  UI switcher; [altar-world-focus.md](../../research/controller/altar-world-focus.md)): D-pad moves between rows, A opens
+  one, B closes the panel. Any missing signature leaves it to mouse and keyboard.
 - The layout pools 64 rows
   (`tools/season_challenges_layout.py` writes it from shared size tokens); a catalog past 64 objectives shows its
   first 64 and logs it.
