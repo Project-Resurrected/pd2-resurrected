@@ -20,6 +20,8 @@ int main() {
 	check("map-event Baal outside the Worldstone Chamber", !KillKey(544, 185, 2));
 	check("Tomb Event boss and a boss off its map", !KillKey(1258, 220, 2) && !KillKey(910, 186, 2));
 	check("not an Outer Void boss: griswoldmap", !KillKey(770, 201, 2));
+	check("Outer Void bosses carry `mapevent` and still count", is(ChallengeKill(910, 201, 2, true), "kill:910@201"));
+	check("a `mapevent` boss on a tier map never counts", !ChallengeKill(910, 185, 2, true) && is(ChallengeKill(910, 185, 2, false), "kill:910"));
 
 	FactsDoc doc;
 	const char text[] = "pd2r-challenge-facts 1\nseason alpha-s1\nmode softcore\nclear:dclone 6\nkill:544@hell 1\nkill:910 3\nlevel 85\n";

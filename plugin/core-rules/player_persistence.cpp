@@ -21,7 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
+#include <optional>
 #include <mutex>
 #include <thread>
 
@@ -129,12 +129,21 @@ void PublishHint(uint64_t generation, bool inGame) noexcept {
 	}
 }
 
-// The file's text, at most one byte over the facts cap so an oversized file is refused; empty when missing.
-auto ReadSmall(const std::filesystem::path& path) -> std::string {
-	std::ifstream in(path, std::ios::binary);
+// The file's text, at most one byte over the facts cap so an oversized file is refused; empty when missing, nothing
+// when it exists but cannot be read (held by another process), so it is never mistaken for a missing file.
+auto ReadSmall(const std::filesystem::path& path) -> std::optional<std::string> {
+	const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+	                                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (file == INVALID_HANDLE_VALUE) {
+		const auto error = GetLastError();
+		return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ? std::optional<std::string>(std::string {}) : std::nullopt;
+	}
 	std::string text(alpha::FactsCap + 1, '\0');
-	in.read(text.data(), static_cast<std::streamsize>(text.size()));
-	text.resize(static_cast<size_t>(in.gcount()));
+	DWORD read = 0;
+	const bool ok = ReadFile(file, text.data(), static_cast<DWORD>(text.size()), &read, nullptr) != FALSE;
+	CloseHandle(file);
+	if (!ok) return std::nullopt;
+	text.resize(read);
 	return text;
 }
 
@@ -150,14 +159,23 @@ void WriteChallengeFacts() noexcept {
 	}
 	bool ok = true;
 	try {
-		const auto season = alpha::OpenSeason(ReadSmall(g_saveDir / alpha::TrackFile));
+		const auto track = ReadSmall(g_saveDir / alpha::TrackFile);
+		const auto season = track ? alpha::OpenSeason(*track) : std::string {};
+		ok = track.has_value();
 		for (int hardcore = 0; hardcore < 2 && !season.empty(); ++hardcore) {
 			auto& held = g_held[hardcore];
 			if (earned[hardcore].empty() && held.season != season) continue;
 			if (held.season != season) held = {season, hardcore ? "hardcore" : "softcore", {}};
 			const auto path = g_saveDir / alpha::FactsFile(hardcore);
 			alpha::FactsDoc file;
-			const auto text = ReadSmall(path);
+			const auto read = ReadSmall(path);
+			if (!read) {
+				// Keep the earned facts for the next write rather than overwrite a file we could not read.
+				for (const auto& [key, value] : earned[hardcore]) alpha::Earn(held.facts, key, value);
+				ok = false;
+				continue;
+			}
+			const auto& text = *read;
 			if (!text.empty() && alpha::ReadFacts(text, file) && file.mode == held.mode) {
 				if (file.season == season) {
 					alpha::Grow(held.facts, file.facts);
@@ -167,6 +185,7 @@ void WriteChallengeFacts() noexcept {
 					MoveFileExW(path.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 				}
 			} else if (!text.empty()) {
+				// Malformed, or another mode's header: keep it beside the file, never fold it in.
 				auto bad = path;
 				bad += L".bad";
 				MoveFileExW(path.c_str(), bad.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);

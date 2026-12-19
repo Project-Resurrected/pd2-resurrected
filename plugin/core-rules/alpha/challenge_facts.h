@@ -50,6 +50,13 @@ constexpr auto KillKey(uint32_t row, int32_t level, int32_t difficulty) noexcept
 	return nullptr;
 }
 
+// KillKey for a death, `mapEvent` when the monster has state `mapevent` (259). Outer Void bosses carry it
+// (native_unique.cpp EmpowerBoss) and count; anywhere else it marks a map-event boss (Dark Wanderer), which never does.
+constexpr auto ChallengeKill(uint32_t row, int32_t level, int32_t difficulty, bool mapEvent) noexcept -> const char* {
+	constexpr int32_t OuterVoid = 201;
+	return mapEvent && level != OuterVoid ? nullptr : KillKey(row, level, difficulty);
+}
+
 // Lower-case id, up to 40 (season_catalog.py ID): also a file name part.
 inline auto ValidSeason(std::string_view s) noexcept -> bool {
 	const auto ok = [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'); };

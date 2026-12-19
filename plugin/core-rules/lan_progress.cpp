@@ -111,14 +111,15 @@ void RecordChallenge(Game* game, const D2RL::Lifecycle::MonsterDeathEvent* event
 	if (!player) return;
 	const auto level = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(player, 12, 0);
 	if (level > 0) persistence::RecordChallengeFact(mode, alpha::LevelKey, static_cast<uint64_t>(level));
-	const auto* key = alpha::KillKey(event->monster.classId, event->levelId, At<uint8_t>(game, d2r::rva::GameDifficulty));
+	constexpr int32_t MapEventState = 259;  // `mapevent`: Dark Wanderer and Outer Void bosses
+	auto* monster = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 1, event->monster.id);
+	const bool mapEvent = monster && d2r::Engine<int (*)(Unit*, int) noexcept>(UnitHasState)(monster, MapEventState) != 0;
+	const auto* key = alpha::ChallengeKill(event->monster.classId, event->levelId,
+	                                       At<uint8_t>(game, d2r::rva::GameDifficulty), mapEvent);
 	void* room = key ? d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(player) : nullptr;
 	if (!room || d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(room) != event->levelId) return;
 	// Zhar once per map run: MapCounter's SCZH credit already decided it for this death.
 	if (event->monster.classId == native_unique::Zhar && category != LanCounter::MapBosses) return;
-	constexpr int32_t MapEventState = 259;  // `mapevent`, wanderer.cpp BossState
-	auto* monster = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 1, event->monster.id);
-	if (monster && d2r::Engine<int (*)(Unit*, int) noexcept>(UnitHasState)(monster, MapEventState) != 0) return;
 	persistence::RecordChallengeFact(mode, key, 1);
 }
 

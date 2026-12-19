@@ -106,7 +106,7 @@ uses it.
 - `kill:` keys: the table `plugin/core-rules/alpha/challenge_keys.inc`, which `keys` generates from this registry, so the
   game emits every registry kill key and a catalog-only edit needs no plugin change. A key counts when its monster dies
   in one of its levels (and difficulty) while the character is in that level, alive or dead, whoever killed it. Every copy
-  and repeat counts; Zhar counts once per map run (`SCZH`); a monster with the `mapevent` state (259) never counts, and
+  and repeat counts; Zhar counts once per map run (`SCZH`); a monster with the `mapevent` state (259) counts only in the Outer Void, whose bosses carry it, and
   map-event bosses and the Tomb Event boss have no key. The existing kill counters and their reports are unchanged.
 - Facts gather in memory and are written on the player database's writer thread just before the session hint reports
   `left`, and when the game closes. The writer keeps the larger of its own total and the file's for every key, so a
