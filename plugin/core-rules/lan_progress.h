@@ -9,6 +9,8 @@ namespace pd2::lan {
 
 auto RegisterMonsterKills(const D2RL::PluginContext* context) noexcept -> bool;
 void RecordPlayerDeath(d2r::Game* game, d2r::Unit* player) noexcept;
+// Host game thread: notes every player in an Uber arena for the solo clear (#3509).
+void SeeUberArenas(d2r::Game* game) noexcept;
 auto MonsterKillsAvailable() noexcept -> bool;
 auto PlayerDeathsAvailable() noexcept -> bool;
 

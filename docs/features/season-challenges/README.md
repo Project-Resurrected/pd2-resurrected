@@ -80,8 +80,9 @@ Outer Void writes only its `@201` key, so the tier objectives need the boss's ow
 
 Uber clears and their completing monsters: Uber Tristram (136) the last of `ubermephisto`, `uberdiablo`, `uberbaal`;
 Diablo Clone (170) `uberdiablonew`; Rathma (224-226) the last of `rathmaBoneClone` and `rathmaPoisonClone` at stage 5-7;
-Lucion (227) `Lucion`; Colossal Ancients (137) the last of `colossal1`-`colossal3`. The first four follow
-`BossCounter` in `plugin/core-rules/lan_progress.cpp`; nothing credits the Colossal Ancients yet.
+Lucion (227) `Lucion`; Colossal Ancients (137, D2R's own five-statue arena; PD2's map route stays cut) the last of
+`colossal1`-`colossal3`. The first four follow `BossCounter` in `plugin/core-rules/lan_progress.cpp`; the Ancients have
+their own once-per-game mask (`SCCA`).
 
 Crediting rules the emitter follows (epic #3505): a map boss or Hell Baal credits every connected player in the boss's
 level at the kill, dead or alive; players in town or disconnected get nothing. A clear counts only solo: a second
@@ -112,7 +113,13 @@ uses it.
   `left`, and when the game closes. The writer keeps the larger of its own total and the file's for every key, so a
   restart, a crash or a deleted file never lowers a count. A file of an earlier season is kept as
   `<name>.<season>.txt`; an unreadable one as `<name>.txt.bad`.
-- `validate` and `preview` print a note for catalog facts the game does not emit yet (the `clear:` keys until #3509).
+- `clear:` keys (#3509): while an arena is live the host notes every player in it (each 250 ms sample and at the
+  completing kill), keyed on the verified character identity; a player without one counts as a new entrant each join.
+  At completion exactly one player seen means one clear for that player, otherwise none; the arena then starts over.
+  The `UBRE` entry counter, the solo Tier 2 aura rule and the kill reports are unchanged. The host records its own clear;
+  a guest soloist's clear waits on the guest delivery (#3508), which today accepts only `kill:` keys. Pure rules:
+  `plugin/core-rules/alpha/uber_clears.h`, check `plugin/tests/uber_clears_check.cpp`.
+- `validate` and `preview` print a note for catalog facts the game does not emit yet.
 - Plugin check: `plugin/tests/challenge_facts_check.cpp` (file format, track file, classification, merge and goals).
 
 ## Season catalog

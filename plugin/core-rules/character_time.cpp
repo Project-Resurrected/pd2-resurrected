@@ -5,6 +5,7 @@
 #include "cosmetics/choices.h"
 #include "cosmetics/tab.h"
 #include "cosmetics/portal.h"
+#include "lan_progress.h"
 #include "log.h"
 #include "socket_rules.h"
 #include "chat_commands.h"
@@ -121,6 +122,8 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 	    d2r::sig::GameById.state != sigscan::State::Ok) return;
 	auto* game = d2r::FindHostGame().game;
 	if (!game) return;
+	// shortcut: a visit shorter than this 250 ms sample can go unseen; a server level-change hook would close it.
+	lan::SeeUberArenas(game);
 	const auto getUnit = d2r::Engine<d2r::Unit* (*)(void*, int32_t) noexcept>(d2r::sig::ClientUnit);
 	const auto now = Clock::now();
 	std::array<store::LanWrite, 16> live {};

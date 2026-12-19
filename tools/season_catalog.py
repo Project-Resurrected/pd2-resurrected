@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 EXCEL = ROOT / "files/data/global/excel"
 REGISTRY = ROOT / "docs/features/season-challenges/fact-keys.tsv"
 EMITTED = ROOT / "plugin/core-rules/alpha/challenge_keys.inc"  # the kill facts core-rules emits (#3507)
+CLEARS = ROOT / "plugin/core-rules/alpha/uber_clears.h"  # the solo Uber clears it emits (#3509)
 COLUMNS = ("key", "group", "map", "monster", "row", "levels", "difficulty", "merge", "note")
 
 # The keys the game emits. One line per key: (group, map item, monstats Ids, levels, difficulty, note).
@@ -129,8 +130,9 @@ def emitted_text(rows: list[dict[str, str]]) -> str:
 
 
 def emitted() -> set[str]:
-    """The fact keys the game writes today: its kill table and `level`."""
-    return set(re.findall(r'^\{"([^"]+)"', EMITTED.read_text("utf-8"), re.M)) | {"level"}
+    """The fact keys the game writes today: its kill table, its Uber clears and `level`."""
+    return (set(re.findall(r'^\{"([^"]+)"', EMITTED.read_text("utf-8"), re.M)) |
+            set(re.findall(r'"(clear:[a-z0-9]+)"', CLEARS.read_text("utf-8"))) | {"level"})
 
 
 def load_registry(path: Path = REGISTRY) -> list[dict[str, str]]:

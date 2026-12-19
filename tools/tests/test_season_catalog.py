@@ -65,7 +65,7 @@ class RegistryTest(unittest.TestCase):
 
     def test_plugin_emits_every_kill_key(self):
         self.assertEqual(sc.EMITTED.read_bytes().decode("utf-8").replace("\r\n", "\n"), sc.emitted_text(self.rows))
-        self.assertEqual(sc.emitted(), {r["key"] for r in self.rows if r["key"].startswith("kill:")} | {"level"})
+        self.assertEqual(sc.emitted(), {r["key"] for r in self.rows if r["key"].startswith(("kill:", "clear:"))} | {"level"})
 
     def test_committed_keys_name_real_rows_of_their_tier(self):
         # Reads the committed registry, not build_keys(): a hand edit or a table change that moves a row fails here.
