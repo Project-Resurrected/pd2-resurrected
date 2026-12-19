@@ -76,8 +76,10 @@ int main() {
 	const int32_t phleg = pd2::nativemaprooms::Coverable(177);
 	check("native map: Phlegethon has a coverable total under D2R's 1,024", phleg > 0 && phleg < 1024);
 	check("native map: 9 of 1,024 on entry reads 50+", !Explored(Covered({1024, 9}, phleg)));
-	check("native map: 90% of the coverable rooms is explored", Explored(Covered({1024, (phleg * 9 + 9) / 10}, phleg)) &&
-	      !Explored(Covered({1024, phleg * 9 / 10 - 1}, phleg)));
+	check("native map: Phlegethon's coverable total is the generated 261", phleg == 261);
+	check("native map: 234 of 261 made (89%) reads 50+", !Explored(Covered({1024, 234}, phleg)));
+	check("native map: 235 of 261 made (90%) is explored", Explored(Covered({1024, 235}, phleg)));
+	check("native map: 922 of 1,024 would have been needed before", !Explored({1024, 921}) && Explored({1024, 922}));
 	Text(0, Explored(Covered({1024, phleg}, phleg)), text, sizeof text);
 	check("native map: cleared and explored reads 0", std::strcmp(text, "Monsters Remaining: 0") == 0);
 	check("Den of Evil (8) keeps D2R's 26", Covered({26, 6}, pd2::nativemaprooms::Coverable(8)).total == 26);
