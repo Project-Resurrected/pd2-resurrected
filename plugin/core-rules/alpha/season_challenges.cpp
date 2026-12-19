@@ -65,6 +65,7 @@ alpha::Facts g_merged;
 std::set<size_t> g_expanded;
 bool g_dirty = true;
 bool g_overflowLogged = false;
+int g_focusTries = -1;  // frames left to move focus onto the first chevron after a (re)build; -1: done
 bool g_bound = false;
 uint64_t g_frames = 0;
 std::string g_notice;
@@ -203,7 +204,7 @@ void Draw(WidgetHandle panel) noexcept {
 		for (size_t i = 0; i < Pool; ++i) {
 			const auto n = std::to_string(i);
 			const auto* row = i < rows.size() ? &rows[i] : nullptr;
-			Show(panel, "Challenge" + n, row != nullptr);
+			Show(panel, "Challenge" + n, row != nullptr, true);  // a disabled row would take its chevron's clicks and focus
 			Show(panel, "Expand" + n, row != nullptr, true);
 			if (!row) continue;
 			const bool open = g_expanded.contains(i);
@@ -231,9 +232,28 @@ void Draw(WidgetHandle panel) noexcept {
 			r.height = y + 20;
 			g_widgets->setWidgetRect(g_context, content, &r);
 		}
-		Show(panel, "ChallengeScroll", y + 20 > ListHeight);  // as stock lists: the bar only when the rows overflow
+		Show(panel, "ChallengeScroll", y + 20 > ListHeight, true);  // as stock lists: the bar only when the rows overflow
+		Show(panel, "Undrawn", false);
 	} catch (...) {
 	}
+}
+
+// D2R builds the panel's widgets again from the layout on a switch between mouse and controller, and shows them all
+// again on each open: Undrawn is visible in the layout and hidden by Draw, so seeing it means draw everything again.
+auto Rebuilt(WidgetHandle panel) noexcept -> bool {
+	WidgetHandle w {};
+	D2RL::Widgets::State state {};
+	return Find(panel, "Undrawn", w) && g_widgets->getWidgetState(g_context, w, &state) == Result::Success && state.visible;
+}
+
+// After a (re)build, as the Cosmetics page: put focus on the first chevron, so the D-pad and A work in the panel and
+// never reach the game behind it. It can take a few frames before the shown chevron takes focus.
+void FocusFirst(WidgetHandle panel) noexcept {
+	WidgetHandle w {};
+	D2RL::Widgets::State state {};
+	if (!Find(panel, "Expand0", w) || --g_focusTries < 0) return;
+	if (g_widgets->getWidgetState(g_context, w, &state) == Result::Success && state.focused) g_focusTries = -1;
+	else g_widgets->focusWidget(g_context, w);
 }
 
 auto PanelOpen(WidgetHandle& panel) noexcept -> bool {
@@ -258,9 +278,16 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame* frame, void
 	}
 	g_bound = bound;
 	if (++g_frames % 30 == 0) Poll();
-	if (WidgetHandle panel {}; g_dirty && PanelOpen(panel)) {
-		g_dirty = false;
-		Draw(panel);
+	if (WidgetHandle panel {}; PanelOpen(panel)) {
+		if (Rebuilt(panel)) {
+			g_dirty = true;
+			g_focusTries = 30;
+		}
+		if (g_dirty) {
+			g_dirty = false;
+			Draw(panel);
+		}
+		if (g_focusTries >= 0) FocusFirst(panel);
 	}
 	if (g_noticeLeft > 0.0f && bound) {
 		g_noticeLeft -= frame->deltaTimeSeconds;
@@ -308,7 +335,7 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	g_context = context;
 	const D2RL::SharedEventService* events = nullptr;
 	const bool ok = context->QueryService(&g_widgets) == D2RL::ServiceQueryResult::Success &&
-	                D2RL::HasWidgetServiceField(g_widgets, D2RL::WidgetServiceSetWidgetRectFieldEnd) &&
+	                D2RL::HasWidgetServiceField(g_widgets, D2RL::WidgetServiceSetWidgetRectFieldEnd) &&  // focusWidget is before it
 	                context->QueryService(&g_panels) == D2RL::ServiceQueryResult::Success &&
 	                D2RL::HasPanelServiceField(g_panels, D2RL::PanelServiceOpenPanelFieldEnd) &&
 	                context->QueryService(&g_overlay) == D2RL::ServiceQueryResult::Success &&

@@ -107,6 +107,30 @@ class SeasonChallengesPanel(unittest.TestCase):
             self.assertEqual(nav.get("up"), {"name": f"Expand{n - 1}"} if n else None)
             self.assertEqual(nav.get("down"), {"name": f"Expand{n + 1}"} if n + 1 < pool else None)
 
+    def test_a_shown_container_of_controls_stays_enabled(self):
+        # #3520: Show() without `true` disables the widget; a disabled row or scroll bar ate every click and focus
+        panel = load(LAYOUTS / "core-rules/SeasonChallengeshd.json")
+        found = {w["name"]: w for w in widgets(panel)}
+        interactive = {"ButtonWidget", "ScrollControllerWidget", "ToggleButtonWidget"}
+        calls = re.findall(r'Show\(panel, "(\w+)"( \+ n)?, ([^;]*)\);', SOURCE)
+        self.assertTrue(calls)
+        for name, pooled, args in calls:
+            target = found[name + "0" if pooled else name]
+            has_controls = any(w.get("type") in interactive for w in widgets(target)) or target["type"] in interactive
+            if has_controls:
+                self.assertTrue(args.rstrip().endswith(", true"), f"{name}: shown disabled, its controls go dead")
+        self.assertIn("Challenge", [c[0] for c in calls])
+        self.assertIn("ChallengeScroll", [c[0] for c in calls])
+
+    def test_a_rebuilt_panel_is_drawn_again_and_takes_focus(self):
+        # #3520: a mouse/controller switch rebuilds the widgets from the layout (blank rows, A reached the game)
+        found = {w["name"]: w for w in widgets(load(LAYOUTS / "core-rules/SeasonChallengeshd.json"))}
+        self.assertIs(found["Undrawn"]["fields"]["visible"], True, "visible as built, so a rebuild shows it")
+        self.assertIn('Show(panel, "Undrawn", false);', SOURCE)
+        self.assertRegex(SOURCE, r"if \(Rebuilt\(panel\)\) \{\s*g_dirty = true;\s*g_focusTries = \d+;")
+        self.assertIn('Find(panel, "Expand0", w)', SOURCE)
+        self.assertIn("g_widgets->focusWidget(g_context, w)", SOURCE)
+
     def test_layout_matches_its_generator(self):
         self.assertEqual(gen.main(["--check"]), 0)
         self.assertEqual(gen.POOL, int(const("constexpr size_t Pool")))

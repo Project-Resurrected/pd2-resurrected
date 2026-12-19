@@ -107,6 +107,11 @@
     },
     {
       "type": "TextBoxWidget",
+      "name": "Undrawn",
+      "fields": {"rect": {"x": 0, "y": 0, "width": 1, "height": 1}, "text": "", "visible": true}
+    },
+    {
+      "type": "TextBoxWidget",
       "name": "ChallengesTitle",
       "fields": {
         "rect": {"x": 25, "y": 188, "width": 1445, "height": 62},

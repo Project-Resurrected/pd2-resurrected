@@ -72,7 +72,11 @@ def frame() -> list:
 
 def summary() -> list:
     lines = [text(name, {"x": 0, "y": y, "width": PANEL_W, "height": h}, color) for name, y, h, color in SUMMARY]
-    return lines + [text("ChallengesTitle", {"x": LIST_X + 10, "y": SECTION_Y, "width": LIST_W, "height": SECTION_H},
+    # Undrawn: visible as the layout builds it, hidden by the plugin's draw; seeing it shown means D2R built the panel's
+    # widgets again (mouse/controller switch) or showed them all again (an open), so the plugin draws them again
+    undrawn = {"type": "TextBoxWidget", "name": "Undrawn", "fields": {"rect": {"x": 0, "y": 0, "width": 1, "height": 1},
+                                                                      "text": "", "visible": True}}
+    return lines + [undrawn, text("ChallengesTitle", {"x": LIST_X + 10, "y": SECTION_Y, "width": LIST_W, "height": SECTION_H},
                          "$FontColorGoldYellow", h="left", size="$MediumLargeFontSize", text="Challenges")]
 
 
