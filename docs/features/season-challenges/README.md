@@ -1,0 +1,193 @@
+# Season Challenges: facts files and season catalog
+
+The contract the game, the launcher and the league service share for Alpha League Season Challenges
+([#3506](https://github.com/synpoox/pd2-resurrected/issues/3506), epic [#3505](https://github.com/synpoox/pd2-resurrected/issues/3505)).
+The game records **facts** (what happened). A versioned **season catalog** turns facts into objectives and milestones.
+The launcher shows the result and writes back what the league service **confirmed**. Standard writes and reads none of these files.
+
+- Fact keys: [fact-keys.tsv](fact-keys.tsv), generated from the committed tables by `tools/season_catalog.py keys`.
+- Reference reader, merge, validator and pin: `tools/season_catalog.py`; tests: `tools/tests/test_season_catalog.py`.
+- Engine questions the design left open: [research notes](../../research/season-challenges/engine-questions.md).
+
+## Facts files
+
+Two files in the Alpha save folder (`Saved Games\Diablo II Resurrected\mods\PD2RLeague\`), one per mode:
+
+| File | Holds |
+| --- | --- |
+| `pd2r-challenges-softcore.txt` | facts of every softcore character in the profile |
+| `pd2r-challenges-hardcore.txt` | facts of every hardcore character in the profile |
+
+The game writes them only under the same opt-in as the [session hint](../../alpha-session-hint.md) (a valid
+`PD2R_ALPHA_RUN` on the `PD2RLeague` profile) and only while the [confirmed-track file](#confirmed-track-file) names an
+open season. Retired and deleted characters keep their facts: the file is the mode's account total, not a character's.
+
+Format: plain UTF-8 text (ASCII in practice), LF line ends, no BOM, at most **16 KiB**. A reader refuses a larger
+file. The registry has under 100 keys, so a full file is about 2 KiB.
+
+```text
+pd2r-challenge-facts 1
+season alpha-s1
+mode softcore
+clear:dclone 6
+kill:544@hell 1
+kill:910 3
+level 85
+```
+
+- Line 1 is the format and its version. A reader refuses any other version.
+- `season` is copied from the confirmed-track file. A file of another season is not merged; the game starts a new
+  file when the season changes and keeps the old one as `<name>.<season>.txt`.
+- `mode` is `softcore` or `hardcore` and must match the file name.
+- Then one `<key> <count>` line per fact, sorted by key, each key once, counts as non-negative whole numbers. A key
+  that is absent is 0.
+
+Atomic write, as the session hint: write `<name>.tmp`, flush, then `MoveFileEx` replace with write-through. Readers
+ignore `.tmp` files and never see a partial document. Writes run on the player database's writer thread, not the
+game thread, and the game writes the file at Save & Exit and on game leave, not per kill.
+
+### Counts only grow
+
+A count never goes down. The writer writes the larger of the value it holds and the value in the file, for every key.
+A reader compares each new file with the last one it accepted: if any key's count fell (`grow()` in the tool) it
+refuses the whole file, keeps the last accepted one and reports it. A deleted file is the same as a file whose counts
+fell. `level` is the highest level any character of the mode has reached, so it only grows too.
+
+## Fact keys
+
+| Key | Earned when | Merge |
+| --- | --- | --- |
+| `kill:<row>` | the monster with that monstats row dies in one of its registry levels | counts add |
+| `kill:<row>@<difficulty>` | as above, only on `normal`, `nightmare` or `hell`; `kill:544@hell` is Hell Baal | counts add |
+| `kill:<row>@<level>` | the monster dies in that level; `kill:<row>@201` is a tier boss in the Outer Void | counts add |
+| `clear:<encounter>` | one full solo Uber encounter, credited at its completing kill | counts add |
+| `level` | a character of the mode reaches a level | highest |
+
+`<row>` is the monstats row counted without the `Expansion` divider, as the game and
+`plugin/core-events/maps/native_area.h` count it. The registry gives each key its monstats `Id`, row, level ids and
+level names, read from `files/data/global/excel` (`monstats.txt`, `levels.txt`, `misc.txt`). A tier boss killed in the
+Outer Void writes only its `@201` key, so the tier objectives need the boss's own map.
+
+| Group | Keys | Source |
+| --- | --- | --- |
+| `tier1`, `tier2`, `tier3` | 10 each: one boss per tier map (m01-m29); Tier 3 has both River of Blood bosses (`baalminionboss`, `griswoldmap`), Kyovashad, Demon Road and Skovos | `native_area.h` `Swaps`; Skovos and Demon Road are placed by their DS1s |
+| `dungeon` | 3: `fingermageboss`, `siegebeastMapBoss`, `KanemithBoss` | `MaterialBossesD` |
+| `unique` | Zhar, Warlord of Blood, Rakanoth, Iskatu, Kamyr, the Imperial Palace boss, the City of Ureh boss, both Djinns, Na-Krul | `native_area.h`, `native_unique.h` |
+| `outervoid` | 28 `kill:<row>@201` keys: every boss the Outer Void can roll | `MaterialBossesA`-`C` |
+| `actboss` | `kill:544@hell` | `baalcrab` |
+| `uber` | `clear:ubertristram`, `clear:dclone`, `clear:rathma`, `clear:lucion`, `clear:colossalancients` | completing monsters in the registry |
+| `character` | `level` | |
+
+Uber clears and their completing monsters: Uber Tristram (136) the last of `ubermephisto`, `uberdiablo`, `uberbaal`;
+Diablo Clone (170) `uberdiablonew`; Rathma (224-226) the last of `rathmaBoneClone` and `rathmaPoisonClone` at stage 5-7;
+Lucion (227) `Lucion`; Colossal Ancients (137) the last of `colossal1`-`colossal3`. The first four follow
+`BossCounter` in `plugin/core-rules/lan_progress.cpp`; nothing credits the Colossal Ancients yet.
+
+Crediting rules the emitter follows (epic #3505): a map boss or Hell Baal credits every connected player in the boss's
+level at the kill, dead or alive; players in town or disconnected get nothing. A clear counts only solo: a second
+player entering the arena at any point voids it, the same player may leave and re-enter. Zhar counts once per map run
+(the `SCZH` counter `lan_progress.cpp` already uses). Random map-event bosses have no key.
+
+Gaps between today's counters and these rules ([research](../../research/season-challenges/engine-questions.md)),
+for the emitter issue: today `lan_progress.cpp` credits only the player who lands the killing blow, not every player in
+the level; its solo test (`UBRE` == 1) counts re-entries, so a rejoin of the same player voids a clear; each Tristram and
+Rathma mask allows one clear per game; and nothing credits Djinn, Na-Krul or the Colossal Ancients. The solo rule must
+key on the verified character identity, never the character name.
+
+A genuinely new event type (for example corruption) is one adapter in the game that emits a new key family and one
+registry row; no catalog, sync, reward or UI code changes. Until its row exists, the validator refuses a catalog that
+uses it.
+
+## Season catalog
+
+One JSON file per season revision, edited by hand:
+
+```json
+{
+  "schema": 1, "season": "alpha-s1", "revision": 1, "title": "Alpha Season 1",
+  "objectives": [
+    {"id": "reach-80", "label": "Reach level 80", "goal": {"kind": "reach", "facts": ["level"], "target": 80}},
+    {"id": "tier1-bosses", "label": "Kill every Tier 1 map boss", "goal": {"kind": "each", "facts": ["group:tier1"]}},
+    {"id": "solo-dclone-10", "label": "Clear Diablo Clone solo 10 times",
+     "goal": {"kind": "total", "facts": ["clear:dclone"], "target": 10}}
+  ],
+  "milestones": [{"id": "milestone-3", "label": "Three objectives", "objectives": 3, "reward": null}]
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `schema` | 1 |
+| `season` | lower-case id (`a-z`, `0-9`, `-`, up to 40), stable for the whole season |
+| `revision` | whole number from 1; every pinned change takes a higher one |
+| `objectives` | the display order is the array order; any number of them |
+| objective `id` | lower-case id, unique in the catalog (milestones included), never reused for another meaning |
+| `label` | 1-80 characters, shown in game and in the launcher |
+| `goal.facts` | keys from the registry, or `group:<name>` for a whole group; a fact selected twice is refused |
+| `goal.kind` | `reach`: the one fact's highest value (only `level`); `total`: the sum of the counts; `each`: how many of the facts are at least 1 |
+| `goal.target` | whole number from 1; `each` defaults to all its facts and cannot exceed them; a `reach` on `level` is at most 99 |
+| `milestones` | each unlocks when that many objectives are done; counts grow strictly and are at most the number of objectives; `reward` is a cosmetic id or null (the owner's choice) |
+
+Unknown fields are refused. The epic's twelve objectives and four milestones are design fixtures in the test, not
+launch content; the sizes are not fixed in any API or UI.
+
+## Cross-mode merge
+
+The track is account-wide, so the launcher (and the league service, from the accepted saves) merges the two mode files
+before the catalog reads them (`merge_modes()`):
+
+- counts add: softcore 6 Diablo Clone clears and hardcore 4 make 10;
+- named entries and one-time goals count once: an `each` goal counts a key that is at least 1 in either mode once;
+- `level` is the highest of the two;
+- a file of another season, or two files of one mode, is refused.
+
+Saves, stashes, standings and Fallen status stay per mode; only the challenge track is merged.
+
+## Confirmed-track file
+
+`pd2r-challenges-track.txt` in the same folder. The launcher writes it (atomic, as above) after the league service
+accepts a save after Save & Exit, and at launch. The game only reads it; without it the game writes no facts and shows no
+challenge entry.
+
+```text
+pd2r-challenge-track 1
+season alpha-s1
+revision 2
+catalog-sha256 <hex of the pinned revision file>
+state open
+objective reach-80 85 90
+objective tier1-bosses 10 10 done
+milestone milestone-3 unlocked
+```
+
+- `state` is `open` or `closed`. After the season's hard cutoff it is `closed`: the game keeps showing the track,
+  read-only, and stops writing facts.
+- `objective <id> <value> <target> [done]` in catalog order; `milestone <id> unlocked|locked`. Labels come from the
+  pinned catalog, which the launcher installs beside it as `pd2r-challenges-catalog.json` (the pinned bytes, checked
+  against `catalog-sha256`).
+- The game shows confirmed values, and its own facts above them as pending, until the next file confirms them.
+
+## Edit, validate, preview, pin
+
+```text
+py -3 tools/season_catalog.py validate CATALOG.json
+py -3 tools/season_catalog.py preview CATALOG.json softcore.txt hardcore.txt
+py -3 tools/season_catalog.py pin CATALOG.json SEASONS_DIR
+py -3 tools/season_catalog.py verify SEASONS_DIR
+```
+
+1. **Edit** the one catalog file: add, remove, reorder or retune objectives and milestones. Facts already emitted
+   need no code change.
+2. **Validate** lists every problem: duplicate ids, unsupported facts or groups, invalid targets, wrong goal kinds,
+   milestone counts.
+3. **Preview** prints each objective's progress and the milestones for sample facts files (softcore, hardcore).
+4. **Pin** at season start. It validates again, resolves every `group:` to its keys and stores the result as
+   `SEASONS_DIR/<season>/r<revision>.json`, with its SHA-256 in `SEASONS_DIR/pins.tsv`. A pinned revision is frozen:
+   pinning the same or a lower revision again is refused, and a change is a new revision. Because the pinned file carries
+   its resolved keys and merges, a later registry change cannot alter an old season.
+5. **Verify** checks that every pinned revision still matches its hash and validates on its own, so an old season
+   stays reproducible.
+
+The test walks two revisions: revision 2 removes one objective, moves another to the top, retunes a target and adds a
+synthetic `corrupt:map` objective that is refused until its registry row exists. Revision 1's result is unchanged after
+revision 2 is pinned, and editing its pinned bytes fails verification.

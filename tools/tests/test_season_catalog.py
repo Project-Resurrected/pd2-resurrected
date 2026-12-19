@@ -1,0 +1,238 @@
+"""Season Challenges (#3506): the fact-key registry against the committed tables and plugin sets, and the season
+catalog's edit -> validate -> preview -> pin workflow across two revisions."""
+import copy
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import season_catalog as sc  # noqa: E402
+
+AREA = (ROOT / "plugin/core-events/maps/native_area.h").read_text("utf-8")
+COMBAT = (ROOT / "plugin/common/combat_stats.h").read_text("utf-8")
+LAN = (ROOT / "plugin/core-rules/lan_progress.cpp").read_text("utf-8")
+
+
+def ints(text: str) -> set[int]:
+    return {int(n) for n in re.findall(r"\d+", text)}
+
+
+def material(group: str) -> set[int]:
+    return ints(re.search(rf"MaterialBosses{group}\[\] = \{{([^}}]+)\}};", AREA).group(1))
+
+
+# The epic's proposed objectives (design fixtures, not launch content)
+UBERS = ["ubertristram", "dclone", "rathma", "lucion", "colossalancients"]
+R1 = {
+    "schema": 1, "season": "alpha-s1", "revision": 1, "title": "Alpha Season 1",
+    "objectives": [
+        {"id": "reach-80", "label": "Reach level 80", "goal": {"kind": "reach", "facts": ["level"], "target": 80}},
+        {"id": "hell-baal", "label": "Kill Hell Baal", "goal": {"kind": "each", "facts": ["kill:544@hell"]}},
+        {"id": "tier1-bosses", "label": "Kill every Tier 1 map boss", "goal": {"kind": "each", "facts": ["group:tier1"]}},
+        {"id": "tier2-bosses", "label": "Kill every Tier 2 map boss", "goal": {"kind": "each", "facts": ["group:tier2"]}},
+        {"id": "tier3-bosses", "label": "Kill every Tier 3 map boss", "goal": {"kind": "each", "facts": ["group:tier3"]}},
+        {"id": "map-bosses-100", "label": "Kill 100 map bosses",
+         "goal": {"kind": "total", "target": 100,
+                  "facts": ["group:tier1", "group:tier2", "group:tier3", "group:dungeon", "group:unique", "group:outervoid"]}},
+        *[{"id": f"solo-{u}-10", "label": f"Clear {u} solo 10 times",
+           "goal": {"kind": "total", "facts": [f"clear:{u}"], "target": 10}} for u in UBERS],
+        {"id": "solo-every-uber", "label": "Clear each Uber encounter solo", "goal": {"kind": "each", "facts": ["group:uber"]}},
+    ],
+    "milestones": [{"id": f"milestone-{n}", "label": f"{n} objectives", "objectives": n, "reward": None}
+                   for n in (3, 6, 9, 12)],
+}
+
+
+def facts(mode: str, values: dict[str, int], season: str = "alpha-s1") -> dict:
+    return sc.read_facts(sc.write_facts(season, mode, values))
+
+
+SOFT = {"level": 85, "kill:544@hell": 1, "kill:910": 3, "clear:dclone": 6, "corrupt:map": 4}
+HARD = {"level": 72, "kill:910": 2, "clear:dclone": 4, "corrupt:map": 3}
+
+
+class RegistryTest(unittest.TestCase):
+    rows = sc.build_keys()
+
+    def group(self, name):
+        return [r for r in self.rows if r["group"] == name]
+
+    def test_committed_registry_is_current(self):
+        self.assertEqual(sc.REGISTRY.read_bytes().decode("utf-8"), sc.keys_text(self.rows))
+
+    def test_keys_are_unique_and_well_formed(self):
+        keys = [r["key"] for r in self.rows]
+        self.assertEqual(len(keys), len(set(keys)))
+        for k in keys:
+            self.assertRegex(k, sc.KEY)
+        self.assertIn("kill:544@hell", keys)  # Hell Baal: baalcrab is row 544
+        self.assertIn("level", keys)
+
+    def test_thirty_tier_bosses(self):
+        for tier in ("tier1", "tier2", "tier3"):
+            self.assertEqual(len(self.group(tier)), 10, tier)
+        rows = {int(r["row"]) for t in ("tier1", "tier2", "tier3") for r in self.group(t)}
+        self.assertEqual(len(rows), 30)
+        listed = ints(re.search(r"tierBosses\[\] = \{([^}]+)\}", COMBAT).group(1))
+        self.assertEqual(rows - listed, {770, 1209})  # griswoldmap and KyovoshadBoss are beyond PD2's credited set
+        self.assertLessEqual(listed, rows)
+        self.assertEqual({int(r["row"]) for r in self.group("tier1")}, material("A"))
+        self.assertEqual({int(r["row"]) for r in self.group("tier2")}, material("B"))
+
+    def test_bosses_sit_on_their_maps_levels(self):
+        swaps = {(int(lv), int(boss)) for lv, boss in re.findall(r"\{(\d+), \w+, (\d+)\}", AREA)}
+        swaps |= {(212, int(b)) for b in re.findall(r"\{ImperialBossRoom, \w+, (\d+)\}", AREA)}
+        ds1 = {(208, 1139), (209, 1138)}  # Skovos and Demon Road: their DS1s place the boss by name
+        maps = {r["code"]: int(r["len"]) for r in sc._rows(sc.EXCEL / "misc.txt") if re.fullmatch(r"m\d\d", r["code"])}
+        multi = {int(e): ints(more) for e, more in re.findall(r"\{(\d+), \{([\d, ]+)\}\}", AREA)}
+        for r in [r for g in ("tier1", "tier2", "tier3", "dungeon", "unique") for r in self.group(g)]:
+            with self.subTest(r["monster"]):
+                levels = ints(" ".join(x.split(" ")[0] for x in r["levels"].split(",")))
+                entry = maps[r["map"].split(" ")[0]]
+                self.assertLessEqual(levels, {entry} | multi.get(entry, set()))
+                for lv in levels:
+                    self.assertIn((lv, int(r["row"])), swaps | ds1)
+
+    def test_dungeon_and_outer_void(self):
+        self.assertEqual({int(r["row"]) for r in self.group("dungeon")}, material("D"))
+        void = self.group("outervoid")
+        self.assertEqual({int(r["row"]) for r in void}, material("A") | material("B") | material("C"))
+        self.assertTrue(all(r["key"].endswith("@201") for r in void))
+
+    def test_unique_maps_have_their_bosses(self):
+        names = {r["monster"] for r in self.group("unique")}
+        self.assertLessEqual({"DjinnLightBoss", "DjinnDarkBoss", "NaKrulBoss", "ZharTheMad", "WarlordOfBlood",
+                              "Rakanoth", "Iskatu", "ImperialPalaceBoss", "ImperialPalaceMiniBoss", "CityofUrehBoss"},
+                             names)
+        self.assertEqual({r["map"][:3] for r in self.group("unique")} | {"m37"},
+                         {f"m{n}" for n in range(33, 41)})
+
+    def test_five_uber_encounters_and_their_completers(self):
+        ubers = {r["key"]: r for r in self.group("uber")}
+        self.assertEqual(set(ubers), {f"clear:{u}" for u in UBERS})
+        credited = ints(re.search(r"auto BossCounter.*?default:", LAN, re.S).group(0)) - {0x55425247}
+        for key in ("clear:ubertristram", "clear:dclone", "clear:rathma", "clear:lucion"):
+            self.assertLessEqual(ints(ubers[key]["row"]), credited, key)
+        self.assertEqual(ubers["clear:colossalancients"]["monster"], "colossal1,colossal2,colossal3")
+
+
+class WorkflowTest(unittest.TestCase):
+    def setUp(self):
+        self.registry = sc.load_registry()
+        # A new event type is one adapter: its registry row. No catalog, sync or UI code changes.
+        self.with_corruption = self.registry + [{"key": "corrupt:map", "group": "corruption", "merge": "sum"}]
+
+    def problems(self, catalog, registry=None):
+        return sc.validate(catalog, self.registry if registry is None else registry)[0]
+
+    def revision2(self):
+        r2 = copy.deepcopy(R1)
+        r2["revision"] = 2
+        obj = r2["objectives"]
+        del obj[[o["id"] for o in obj].index("tier3-bosses")]                     # remove
+        obj.insert(0, obj.pop([o["id"] for o in obj].index("hell-baal")))         # reorder
+        obj[[o["id"] for o in obj].index("reach-80")]["goal"]["target"] = 90       # retune
+        obj[[o["id"] for o in obj].index("reach-80")]["label"] = "Reach level 90"
+        obj.append({"id": "corrupt-5-maps", "label": "Corrupt 5 maps",           # add (synthetic event type)
+                    "goal": {"kind": "total", "facts": ["corrupt:map"], "target": 5}})
+        return r2
+
+    def test_example_catalog_validates(self):
+        self.assertEqual(self.problems(R1), [])
+        _, resolved = sc.validate(R1, self.registry)
+        self.assertEqual(len(resolved["objectives"]), 12)
+        self.assertEqual(len(resolved["objectives"][2]["goal"]["facts"]), 10)
+
+    def test_two_revisions_edit_validate_preview_pin(self):
+        r2 = self.revision2()
+        self.assertTrue(any("unsupported fact 'corrupt:map'" in p for p in self.problems(r2)))  # no adapter yet
+        self.assertEqual(self.problems(r2, self.with_corruption), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            seasons = Path(tmp)
+            p1 = sc.pin(R1, seasons, self.registry)
+            files = [facts("softcore", SOFT), facts("hardcore", HARD)]
+            before = sc.progress(sc.load_pinned(p1), sc.merge_modes(sc.load_pinned(p1), files))
+            with self.assertRaisesRegex(ValueError, "new revision"):
+                sc.pin(R1, seasons, self.registry)
+            p2 = sc.pin(r2, seasons, self.with_corruption)
+            self.assertEqual(sc.verify(seasons), [])
+
+            new = sc.load_pinned(p2)
+            got = sc.progress(new, sc.merge_modes(new, files))
+            ids = [o["id"] for o in got["objectives"]]
+            self.assertEqual(ids[0], "hell-baal")
+            self.assertNotIn("tier3-bosses", ids)
+            self.assertEqual(ids[-1], "corrupt-5-maps")
+            by = {o["id"]: o for o in got["objectives"]}
+            self.assertEqual((by["reach-80"]["value"], by["reach-80"]["target"]), (85, 90))  # level: highest mode
+            self.assertTrue(by["corrupt-5-maps"]["done"])            # 4 + 3: counts add across modes
+            self.assertEqual(by["solo-dclone-10"]["value"], 10)      # 6 + 4
+            self.assertEqual(by["tier1-bosses"]["value"], 1)          # named entry counts once (both modes killed it)
+            self.assertEqual(by["map-bosses-100"]["value"], 5)        # repeats add: 3 + 2
+            self.assertEqual(by["solo-every-uber"]["value"], 1)
+
+            # The frozen season stays reproducible: same bytes, same result, whatever the registry does next
+            old = sc.load_pinned(p1)
+            self.assertEqual(sc.progress(old, sc.merge_modes(old, files)), before)
+            self.assertEqual({o["id"]: o["done"] for o in before["objectives"]}["reach-80"], True)
+            with self.assertRaisesRegex(ValueError, "already|new revision"):
+                sc.pin(dict(r2, revision=1), seasons, self.with_corruption)
+            p1.write_bytes(p1.read_bytes().replace(b'"target": 80', b'"target": 81'))
+            self.assertEqual(sc.verify(seasons), ["alpha-s1 r1: missing or changed since it was pinned"])
+
+    def test_rejects(self):
+        def bad(change):
+            c = copy.deepcopy(R1)
+            change(c)
+            return " | ".join(self.problems(c))
+        self.assertIn("duplicate id 'hell-baal'", bad(lambda c: c["objectives"].append(copy.deepcopy(c["objectives"][1]))))
+        self.assertIn("unsupported fact 'kill:1'", bad(lambda c: c["objectives"][1]["goal"].update(facts=["kill:1"])))
+        self.assertIn("unsupported group", bad(lambda c: c["objectives"][2]["goal"].update(facts=["group:tier9"])))
+        self.assertIn("target must be", bad(lambda c: c["objectives"][5]["goal"].update(target=0)))
+        self.assertIn("target must be", bad(lambda c: c["objectives"][5]["goal"].update(target="100")))
+        self.assertIn("more than the 10", bad(lambda c: c["objectives"][2]["goal"].update(target=11)))
+        self.assertIn("99 or less", bad(lambda c: c["objectives"][0]["goal"].update(target=100)))
+        self.assertIn("merge by max", bad(lambda c: c["objectives"][0]["goal"].update(facts=["clear:dclone"])))
+        self.assertIn("goal kind must be", bad(lambda c: c["objectives"][0]["goal"].update(kind="sum")))
+        self.assertIn("selected twice", bad(lambda c: c["objectives"][2]["goal"].update(facts=["group:tier1", "kill:910"])))
+        self.assertIn("must grow", bad(lambda c: c["milestones"][1].update(objectives=3)))
+        self.assertIn("at most 12", bad(lambda c: c["milestones"][3].update(objectives=13)))
+        self.assertIn("lower-case id", bad(lambda c: c["objectives"][0].update(id="Reach 80")))
+        self.assertIn("revision must be", bad(lambda c: c.update(revision=0)))
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(ValueError, "duplicate id"):
+            c = copy.deepcopy(R1)
+            c["objectives"].append(copy.deepcopy(c["objectives"][0]))
+            sc.pin(c, Path(tmp), self.registry)
+
+
+class FactsFileTest(unittest.TestCase):
+    def test_round_trip_and_format(self):
+        text = sc.write_facts("alpha-s1", "softcore", {"level": 85, "kill:910": 3})
+        self.assertEqual(text, "pd2r-challenge-facts 1\nseason alpha-s1\nmode softcore\nkill:910 3\nlevel 85\n")
+        self.assertEqual(sc.read_facts(text)["facts"], {"kill:910": 3, "level": 85})
+
+    def test_malformed_and_oversized_files_are_refused(self):
+        good = sc.write_facts("alpha-s1", "hardcore", {"level": 1})
+        for text in (good.replace("mode hardcore", "mode standard"), good.replace("level 1", "level -1"),
+                     good + "level 2\n", "pd2r-challenge-facts 2\n" + good.split("\n", 1)[1],
+                     good + "x" * sc.FACTS_CAP):
+            with self.subTest(text[:40]), self.assertRaises(ValueError):
+                sc.read_facts(text)
+
+    def test_counts_only_grow(self):
+        self.assertEqual(sc.grow({"kill:910": 3, "level": 80}, {"kill:910": 4, "level": 80}), [])
+        self.assertEqual(sc.grow({"kill:910": 3, "clear:dclone": 1}, {"kill:910": 2}), ["clear:dclone", "kill:910"])
+
+    def test_merge_refuses_another_season_and_two_files_of_one_mode(self):
+        _, resolved = sc.validate(R1, sc.load_registry())
+        with self.assertRaisesRegex(ValueError, "season"):
+            sc.merge_modes(resolved, [facts("softcore", {"level": 1}, season="alpha-s0")])
+        with self.assertRaisesRegex(ValueError, "per mode"):
+            sc.merge_modes(resolved, [facts("softcore", {"level": 1}), facts("softcore", {"level": 2})])
+
+
+if __name__ == "__main__":
+    unittest.main()
