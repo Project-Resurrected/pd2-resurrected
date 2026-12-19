@@ -9,6 +9,7 @@
 #include "../core-events/maps/native_unique.h"
 #include "character_time.h"
 #include "alpha/challenge_facts.h"
+#include "socket_rules.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -99,28 +100,36 @@ auto BossCounter(Game* game, uint32_t monster, int32_t level) noexcept -> LanCou
 
 // Season Challenges (#3507): the host or single-player character's facts. A registry boss counts when it dies in the
 // character's level, dead or alive, whoever killed it; every copy and repeat counts. Hell Baal is the registry's
-// `kill:544@hell`. The existing counters above are untouched.
+// `kill:544@hell`. Each guest in that level, dead or alive, gets the same credit on its own device (#3508); a guest
+// in town, elsewhere or gone has no unit there. The existing counters above are untouched.
 void RecordChallenge(Game* game, const D2RL::Lifecycle::MonsterDeathEvent* event, LanCounter category) noexcept {
 	using namespace d2r::sig;
 	constexpr auto ok = sigscan::State::Ok;
 	if (UnitRoom.state != ok || RoomLevelId.state != ok || UnitHasState.state != ok || !persistence::ChallengeFactsOn()) return;
 	uint32_t unitId = 0;
-	const auto mode = playtime::LocalMode(game, &unitId);
-	auto* player = mode == persistence::ProgressMode::Unknown ? nullptr
-	    : d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 0, unitId);
-	if (!player) return;
-	const auto level = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(player, 12, 0);
+	const auto mode = playtime::LocalMode(game, &unitId);  // the game's mode, every player's
+	if (mode == persistence::ProgressMode::Unknown) return;
+	const auto find = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit);
+	const auto inLevel = [&](Unit* player) {
+		void* room = player ? d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(player) : nullptr;
+		return room && d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(room) == event->levelId;
+	};
+	auto* player = find(game, 0, unitId);
+	const auto level = player ? d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(player, 12, 0) : 0;
 	if (level > 0) persistence::RecordChallengeFact(mode, alpha::LevelKey, static_cast<uint64_t>(level));
 	constexpr int32_t MapEventState = 259;  // `mapevent`: Dark Wanderer and Outer Void bosses
-	auto* monster = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 1, event->monster.id);
+	auto* monster = find(game, 1, event->monster.id);
 	const bool mapEvent = monster && d2r::Engine<int (*)(Unit*, int) noexcept>(UnitHasState)(monster, MapEventState) != 0;
 	const auto* key = alpha::ChallengeKill(event->monster.classId, event->levelId,
 	                                       At<uint8_t>(game, d2r::rva::GameDifficulty), mapEvent);
-	void* room = key ? d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(player) : nullptr;
-	if (!room || d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(room) != event->levelId) return;
 	// Zhar once per map run: MapCounter's SCZH credit already decided it for this death.
-	if (event->monster.classId == native_unique::Zhar && category != LanCounter::MapBosses) return;
-	persistence::RecordChallengeFact(mode, key, 1);
+	if (!key || (event->monster.classId == native_unique::Zhar && category != LanCounter::MapBosses)) return;
+	if (inLevel(player)) persistence::RecordChallengeFact(mode, key, 1);
+	uint32_t guests[16];
+	const int count = RemotePlayerIds(guests);
+	for (int i = 0; i < count; ++i) {
+		if (inLevel(find(game, 0, guests[i]))) CreditRemotePlayer(guests[i], key, static_cast<uint8_t>(mode));
+	}
 }
 
 // Level ups between kills (UI thread).

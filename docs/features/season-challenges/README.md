@@ -100,7 +100,7 @@ uses it.
 
 ## In the game
 
-`core-rules` records the facts of the host or single-player character (#3507; guests: #3508, Uber clears: #3509):
+`core-rules` records the facts of the host or single-player character (#3507), and its guests' (#3508; Uber clears: #3509):
 
 - `level`: the character's level at each monster death in its game and at each level up.
 - `kill:` keys: the table `plugin/core-rules/alpha/challenge_keys.inc`, which `keys` generates from this registry, so the
@@ -112,6 +112,20 @@ uses it.
   `left`, and when the game closes. The writer keeps the larger of its own total and the file's for every key, so a
   restart, a crash or a deleted file never lowers a count. A file of an earlier season is kept as
   `<name>.<season>.txt`; an unreadable one as `<name>.txt.bad`.
+- Guests (#3508): in a player-hosted Alpha game, each guest in the boss's level at the kill, dead or alive, gets the
+  same `kill:` credit as the host, on its own device. Players in town, in another level or disconnected get nothing.
+  The credit travels over core-rules' existing plugin channel (the sockets channel) in an ordinary Loader session,
+  with no authenticated relay, and the guest adds it to its own facts file. Each credit has the host game's random id
+  and a sequence number; the guest records each pair once, in any order, and acknowledges every copy. The host resends
+  an unacknowledged credit every 3 seconds while the guest stays in the game. A guest names itself with a random token
+  made once per game process, not its character name (names are not unique over time, research section 3), so a guest
+  who rejoins the same game gets the credits it missed and none twice. A guest that restarts its game is a new guest
+  and misses credits it never acknowledged. A guest without the feature, without the Alpha opt-in, or on Standard sends
+  no hello and gets nothing; a credit that still reaches one is ignored. Plugin check:
+  `plugin/tests/challenge_credit_check.cpp` (duplicate, lost acknowledgement, out-of-order delivery, rejoin).
+- **Trust:** a guest's credit comes from the host, which the guest cannot check. A host (or a guest that claims another
+  player's unit) can send false credit. This is within the accepted trust limits: progress is honest-play provenance
+  like Alpha saves, not cheat-proof (epic #3505), and a player can already edit their own facts file.
 - `validate` and `preview` print a note for catalog facts the game does not emit yet (the `clear:` keys until #3509).
 - Plugin check: `plugin/tests/challenge_facts_check.cpp` (file format, track file, classification, merge and goals).
 
