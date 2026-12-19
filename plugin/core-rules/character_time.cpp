@@ -215,6 +215,7 @@ void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 	}
 	const auto identity = CosmeticIdentity();
 	if (!identity.key[0]) return;
+	pd2::cosmetics::RefreshGrants();  // a challenge reward choice reads back only while its milestone grants it
 	const auto portal = store::ReadPortal(identity.View());
 	{
 		std::lock_guard lock(g_lock);

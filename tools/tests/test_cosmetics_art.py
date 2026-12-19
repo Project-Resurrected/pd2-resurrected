@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import cosmetics_art  # noqa: E402
 
-COLUMNS = ["Category", "Choice", "Name", "Note", "Requirement", "Preview", "Effect", "Unit", "Attr"]
+COLUMNS = ["Category", "Choice", "Name", "Note", "Requirement", "Preview", "Effect", "Unit", "Attr", "Milestone"]
 
 
 def table(path):
@@ -32,15 +32,23 @@ class OptionsTable(unittest.TestCase):
         portal = dict(re.findall(r"(Follow|Chronicle|Angelic|Blue) = (\d+)", store.split("struct PortalChoice")[1].split("};")[0]))
         bosses = re.findall(r"\{(\d+), \d+, \"(\w+)\"\}", (ROOT / "plugin/common/cosmetic_aura.h").read_text())
         # None first and never locked; then D2R's own reward, the level 99 aura and the three boss rewards. No filler.
-        self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "aura"],
+        self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "aura" and not r["Milestone"]],
                          [(aura["None"], True), (aura["Chronicle"], False), (aura["MaxLevel"], False)] +
                          [(c, False) for c, _ in bosses])
-        self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "portal"],
+        self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "portal" and not r["Milestone"]],
                          [(portal["Blue"], True), (portal["Chronicle"], False), (portal["Angelic"], False)])
+        # Season Challenges rewards (#3510): one row per provisional milestone, after the options it may reuse. Until
+        # the owner picks a reward its choice is one no store grants, so it stays locked whatever the track says.
+        rewards = [r for r in rows if r["Milestone"]]
+        self.assertEqual([r["Milestone"] for r in rewards], ["milestone-3", "milestone-6", "milestone-9", "milestone-12"])
+        for r in rewards:
+            self.assertTrue(re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", r["Milestone"]), r)  # season_catalog.py ID
+            self.assertEqual((r["Choice"], r["Effect"], r["Preview"]), ("65535", "", "milestone"), r)
+            self.assertTrue(r["Requirement"], r)
         for r in rows:
             effect = r["Effect"]
             self.assertTrue(effect.startswith("data/hd/vfx/particles/") or effect.startswith("data:data/hd/global/ui/panel/chronicle/rewardanims/")
-                            or (r["Name"] == "None" and not effect), r)
+                            or ((r["Name"] == "None" or r["Milestone"]) and not effect), r)
             self.assertEqual(effect.startswith("data:"), r["Preview"].startswith("chronicle_"), r)
             self.assertLess(len(r["Category"]), 16, r)
             self.assertLess(max(len(r["Name"]), len(r["Preview"]) + 1), 40, r)

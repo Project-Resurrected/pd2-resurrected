@@ -182,7 +182,7 @@ int main() {
 	          rows[2].details == std::vector<std::string> {"Kill [uberdiablonew] alone in [The Pandemonium Fortress]",
 	                                                       "10 times, both modes added"} &&
 	          rows[0].details == std::vector<std::string> {"Reach character level 80 in either mode"});
-	check("milestones: a compact summary line", MilestoneText(c, v) == "Milestones: 1 of 1 unlocked (1 pending)");
+	check("milestones: a compact summary line", MilestoneText(c, v) == "Milestones: 0 of 1 unlocked, 1 pending confirmation");
 	check("not close to the cutoff: no reminder", v.state == View::State::Open);
 
 	// Offline: no track, the panel still shows every local value as pending.

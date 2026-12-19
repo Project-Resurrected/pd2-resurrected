@@ -467,7 +467,7 @@ inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, 
 	return out;
 }
 
-// The compact milestone line beside the totals: how many are unlocked (confirmed, and pending on top) and the next one.
+// The compact milestone line beside the totals: how many are unlocked (confirmed only), pending apart, and the next one.
 inline auto MilestoneText(const Catalog& catalog, const View& view) -> std::string {
 	if (catalog.milestones.empty()) return {};
 	size_t confirmed = 0, unlocked = 0;
@@ -477,8 +477,9 @@ inline auto MilestoneText(const Catalog& catalog, const View& view) -> std::stri
 		unlocked += view.milestones[i].confirmed || view.milestones[i].unlocked;
 		if (!next && !view.milestones[i].confirmed && !view.milestones[i].unlocked) next = &catalog.milestones[i];
 	}
-	auto text = "Milestones: " + std::to_string(unlocked) + " of " + std::to_string(catalog.milestones.size()) + " unlocked";
-	if (unlocked > confirmed) text += " (" + std::to_string(unlocked - confirmed) + " pending)";
+	// only the confirmed track unlocks a reward (#3510): pending ones are counted apart, never as unlocked
+	auto text = "Milestones: " + std::to_string(confirmed) + " of " + std::to_string(catalog.milestones.size()) + " unlocked";
+	if (unlocked > confirmed) text += ", " + std::to_string(unlocked - confirmed) + " pending confirmation";
 	if (next) text += ". Next: " + next->label + " at " + std::to_string(next->objectives) + " challenges";
 	return text;
 }

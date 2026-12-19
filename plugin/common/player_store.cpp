@@ -313,7 +313,7 @@ public:
 		    "AND (t.profile_id='local' OR t.profile_id=(SELECT id FROM identity_profile WHERE slot=1))");
 		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character) ||
 		    sqlite3_step(stmt.get()) != SQLITE_ROW) return std::nullopt;
-		AuraChoice aura {AuraChoice::None, sqlite3_column_int(stmt.get(), 1),
+		AuraChoice aura {AuraChoice::None, sqlite3_column_int(stmt.get(), 1) | static_cast<int>(ChallengeGrants & AuraGrants),
 		                 sqlite3_column_type(stmt.get(), 0) != SQLITE_NULL};
 		if (aura.stored && aura.Allows(sqlite3_column_int(stmt.get(), 0))) aura.selected = sqlite3_column_int(stmt.get(), 0);
 		return aura;
@@ -343,7 +343,7 @@ public:
 		    sqlite3_bind_int(stmt.get(), 3, static_cast<int>(LanCounter::MonsterKills)) != SQLITE_OK ||
 		    sqlite3_step(stmt.get()) != SQLITE_ROW) return std::nullopt;
 		PortalChoice portal {};
-		portal.unlocked = sqlite3_column_int64(stmt.get(), 1) >= PortalChoice::Threshold;
+		portal.unlocked = sqlite3_column_int64(stmt.get(), 1) >= PortalChoice::Threshold || (ChallengeGrants & PortalGrant);
 		portal.notified = sqlite3_column_int(stmt.get(), 2) != 0;
 		if (portal.Allows(sqlite3_column_int(stmt.get(), 0))) portal.selected = sqlite3_column_int(stmt.get(), 0);
 		return portal;

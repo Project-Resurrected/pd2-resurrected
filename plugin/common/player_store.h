@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -36,6 +37,12 @@ inline auto ModeFromSave(std::span<const uint8_t> save) noexcept -> ProgressMode
 	if (version != Retail && version != Extended5 && version != Extended6) return ProgressMode::Unknown;
 	return (save[0x14] & 4) ? ProgressMode::Hardcore : ProgressMode::Softcore;
 }
+
+// Season Challenges rewards (#3510): the choices the Alpha account's confirmed milestones grant, set by the Cosmetics
+// tab from its table and the confirmed-track file, 0 on Standard. Bit n grants aura choice n (4, 6, 8); PortalGrant
+// the Angelic portal. A stored choice that loses its grant reads as the default and its row stays.
+constexpr uint32_t AuraGrants = (1u << 4) | (1u << 6) | (1u << 8), PortalGrant = 1u << 16;
+inline std::atomic<uint32_t> ChallengeGrants {0};
 
 // The cosmetic stores keep each character's choice only. A Chronicle option is a preference: D2R's own server check
 // (Chronicle completion) decides whether it shows, so the store cannot grant one.

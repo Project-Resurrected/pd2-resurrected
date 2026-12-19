@@ -8,6 +8,7 @@
 
 
 #include <cstdint>
+#include <string>
 
 namespace D2RL { struct PluginContext; }
 
@@ -59,6 +60,8 @@ void RecordChallengeFact(ProgressMode mode, const char* key, uint64_t value) noe
 // off. `merged` is left alone when the version is still `known`.
 auto ChallengeFolder() noexcept -> std::filesystem::path;
 auto ChallengeTotals(std::string_view season, alpha::Facts& merged, uint64_t known = 0) noexcept -> uint64_t;
+// Same opt-in (#3510): the confirmed-track file's text; nothing off Alpha, empty when missing.
+auto ReadConfirmedTrack() noexcept -> std::optional<std::string>;
 void StopPlayerPersistence() noexcept;
 auto ResolveHomeIdentity(const char* name, const std::array<uint8_t, 32>* digest, HomeIdentity& identity, int64_t* fileCreatedUnixSeconds = nullptr,
                          ProgressMode* mode = nullptr) noexcept -> bool;
