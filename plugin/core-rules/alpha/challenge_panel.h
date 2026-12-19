@@ -19,10 +19,12 @@ namespace pd2::alpha {
 
 constexpr char CatalogFile[] = "pd2r-challenges-catalog.json";
 constexpr size_t CatalogCap = 256 * 1024;
+constexpr size_t InstructionMax = 72;  // characters: one line of the panel (season_catalog.py INSTRUCTION_MAX)
 constexpr int64_t RemindSeconds = 24 * 60 * 60;  // the Save & Exit reminder shows this close to the track's `end`
 
 struct Objective {
 	std::string id, label;
+	std::string instruction;  // optional authored how-to; empty: the panel words it from the facts
 	GoalKind kind = GoalKind::Total;
 	std::vector<std::string> facts;
 	uint64_t target = 0;
@@ -207,11 +209,18 @@ inline auto ReadCatalog(std::string_view text, Catalog& out) -> bool {
 		const auto* kind = goal ? goal->Get("kind") : nullptr;
 		const auto* facts = goal ? goal->Get("facts") : nullptr;
 		const auto* target = goal ? goal->Get("target") : nullptr;
+		const auto* instruction = o.Get("instruction");
 		if (!id || id->type != Value::String || !ValidSeason(id->s) || !ids.insert(id->s).second || !label(name, 80 * 4) ||
 		    !kind || kind->type != Value::String || !facts || facts->type != Value::Array || facts->items.empty() ||
 		    !whole(target, 1))
 			return false;
-		Objective obj {id->s, name->s, GoalKind::Total, {}, target->n};
+		// one line of at most InstructionMax characters (UTF-8 lead bytes; a continuation byte is 10xxxxxx)
+		if (instruction && (instruction->type != Value::String || instruction->s.find_first_not_of(' ') == std::string::npos ||
+		                    std::ranges::count_if(instruction->s, [](char ch) { return (ch & 0xC0) != 0x80; }) >
+		                        static_cast<std::ptrdiff_t>(InstructionMax) ||
+		                    std::ranges::any_of(instruction->s, [](char ch) { return static_cast<unsigned char>(ch) < 0x20; })))
+			return false;
+		Objective obj {id->s, name->s, instruction ? instruction->s : std::string {}, GoalKind::Total, {}, target->n};
 		if (kind->s == "reach") obj.kind = GoalKind::Reach;
 		else if (kind->s == "each") obj.kind = GoalKind::Each;
 		else if (kind->s != "total") return false;
@@ -451,6 +460,8 @@ inline auto Rows(const Catalog& catalog, const View& view, const Facts& merged, 
 				row.details.push_back(std::move(line));
 			}
 		}
+		// an authored instruction replaces the worded first line; how often and each target stay
+		if (!o.instruction.empty()) row.details[0] = o.instruction;
 		out.push_back(std::move(row));
 	}
 	return out;

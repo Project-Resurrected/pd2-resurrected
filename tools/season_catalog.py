@@ -57,6 +57,7 @@ UBERS = [  # clear key, levels, completing monsters (the last of them to die com
 ]
 KEY = re.compile(r"(kill:\d+(@(normal|nightmare|hell|\d+))?|clear:[a-z0-9]+|level|[a-z]+:[a-z0-9@:_-]+)")
 ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+INSTRUCTION_MAX = 72  # one line of the narrow in-game panel (challenge_panel.h InstructionMax)
 KINDS = {"reach": "max", "total": "sum", "each": "sum"}  # goal kind -> the merge its facts need
 FACTS_HEADER = "pd2r-challenge-facts 1"
 FACTS_CAP = 16 * 1024
@@ -193,8 +194,8 @@ def validate(catalog: dict, registry: list[dict[str, str]] | None) -> tuple[list
             p.append(f"{where}: must be an object")
             continue
         oid, label, goal = o.get("id"), o.get("label"), o.get("goal")
-        if set(o) - {"id", "label", "goal"}:
-            p.append(f"{where}: unknown fields: {', '.join(sorted(set(o) - {'id', 'label', 'goal'}))}")
+        if set(o) - {"id", "label", "instruction", "goal"}:
+            p.append(f"{where}: unknown fields: {', '.join(sorted(set(o) - {'id', 'label', 'instruction', 'goal'}))}")
         if not isinstance(goal, dict):
             p.append(f"{where}: goal must be an object")
             goal = {}
@@ -210,6 +211,10 @@ def validate(catalog: dict, registry: list[dict[str, str]] | None) -> tuple[list
         where = f"objective {oid!r}"
         if not isinstance(label, str) or not label.strip() or len(label) > 80:
             p.append(f"{where}: label must be 1-80 characters")
+        instruction = o.get("instruction")
+        if "instruction" in o and (not isinstance(instruction, str) or not instruction.strip() or
+                                   len(instruction) > INSTRUCTION_MAX or any(ord(c) < 0x20 for c in instruction)):
+            p.append(f"{where}: instruction must be one line of 1-{INSTRUCTION_MAX} characters")
         kind, target = goal.get("kind"), goal.get("target")
         if kind not in KINDS:
             p.append(f"{where}: goal kind must be one of {', '.join(KINDS)}")
@@ -236,6 +241,7 @@ def validate(catalog: dict, registry: list[dict[str, str]] | None) -> tuple[list
         elif kind == "reach" and keys == ["level"] and target > 99:
             p.append(f"{where}: target level must be 99 or less")
         objectives.append({"id": oid, "label": label,
+                           **({"instruction": instruction} if "instruction" in o else {}),  # old pins keep their bytes
                            "goal": {"kind": kind, "facts": keys, "target": target,
                                     "merge": {k: merge.get(k, "") for k in keys}}})
     milestones, mseen, last = [], set(), 0

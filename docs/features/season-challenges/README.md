@@ -140,6 +140,7 @@ One JSON file per season revision, edited by hand:
 | `objectives` | the display order is the array order; any number of them |
 | objective `id` | lower-case id, unique in the catalog (milestones included), never reused for another meaning |
 | `label` | 1-80 characters, shown in game and in the launcher |
+| `instruction` | optional: the authored how-to the game panel shows when the objective is expanded; one line of 1-72 characters (the narrow panel's width). Without it the panel words the goal from its facts |
 | `goal.facts` | keys from the registry, or `group:<name>` for a whole group; a fact selected twice is refused |
 | `goal.kind` | `reach`: the one fact's highest value (only `level`); `total`: the sum of the counts; `each`: how many of the facts are at least 1 |
 | `goal.target` | whole number from 1; `each` defaults to all its facts and cannot exceed them; a `reach` on `level` is at most 99 |
@@ -203,7 +204,8 @@ entry and writes no file. The legacy (SD) pause layouts have no row.
 - One row per objective, divided by the pause menu's divider: Chronicle's chevron on the left, the label, `value /
   target` on the right, then the stock check (confirmed done), **Pending** (blue: done on this PC, not yet confirmed;
   never the check), or a grey X (not done). A value above the confirmed one is blue too.
-- The chevron opens the objective's how-to in plain words from the game's own monster and level names ("Kill Diablo
+- The chevron opens the objective's how-to: its authored `instruction` when the catalog has one, else plain words
+  from the game's own monster and level names ("Kill Diablo
   Clone alone in The Pandemonium Fortress, 10 times, both modes added"; `challenge_how.inc`, written by
   `season_catalog.py keys`). A grouped objective (more than one fact) then lists each target with this PC's progress:
   done or not yet for `each`, the count for `total`. After the cutoff targets show no local progress.

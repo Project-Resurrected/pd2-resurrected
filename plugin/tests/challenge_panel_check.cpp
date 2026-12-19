@@ -28,6 +28,65 @@ constexpr char Pinned[] = R"({
 }
 )";
 
+// season_catalog.py pin of test_season_catalog.py PANEL_PIN, byte for byte (that test checks): titles with their own
+// authored instructions, and one objective without one.
+constexpr char PinnedInstruction[] = R"({
+ "milestones": [],
+ "objectives": [
+  {
+   "goal": {
+    "facts": [
+     "clear:dclone"
+    ],
+    "kind": "total",
+    "merge": {
+     "clear:dclone": "sum"
+    },
+    "target": 10
+   },
+   "id": "solo-dclone-10",
+   "instruction": "Kill Diablo Clone alone in the Pandemonium Fortress",
+   "label": "Clear dclone solo 10 times"
+  },
+  {
+   "goal": {
+    "facts": [
+     "kill:910",
+     "kill:878"
+    ],
+    "kind": "each",
+    "merge": {
+     "kill:878": "sum",
+     "kill:910": "sum"
+    },
+    "target": 2
+   },
+   "id": "tier1-bosses",
+   "instruction": "Kill each Tier 1 map boss once on Hell",
+   "label": "Kill every Tier 1 map boss"
+  },
+  {
+   "goal": {
+    "facts": [
+     "kill:544@hell"
+    ],
+    "kind": "each",
+    "merge": {
+     "kill:544@hell": "sum"
+    },
+    "target": 1
+   },
+   "id": "hell-baal",
+   "label": "Kill Hell Baal"
+  }
+ ],
+ "revision": 3,
+ "schema": 1,
+ "season": "alpha-s1",
+ "title": "Alpha Season 1"
+}
+)";
+
 // A catalog of `objectives` total goals on kill:<i> (target 2) and a milestone at each of `milestones`.
 auto Sized(size_t objectives, const std::vector<int>& milestones) -> std::string {
 	std::string text = R"({"schema": 1, "season": "alpha-s9", "revision": 1, "objectives": [)";
@@ -181,6 +240,33 @@ int main() {
 	gr = Rows(g, Evaluate(g, &gone, gf, 0), gf, Echo);
 	check("after the cutoff a target shows no local progress", gr[0].details[1] == "   [act2hireTraitorBoss] in [Fall of Caldeum]");
 	check("an unknown key shows as itself", FactHow("kill:99999", Echo) == "kill:99999");
+
+	// Pin to parse: an authored instruction survives the pin, stays apart from its title, and leads the details.
+	Catalog pi;
+	check("a pinned catalog with instructions parses", ReadCatalog(PinnedInstruction, pi) && pi.revision == 3 &&
+	                                                       pi.objectives.size() == 3);
+	check("the title and its instruction stay distinct",
+	      pi.objectives[0].label == "Clear dclone solo 10 times" &&
+	          pi.objectives[0].instruction == "Kill Diablo Clone alone in the Pandemonium Fortress" &&
+	          pi.objectives[2].instruction.empty());
+	const Facts pf {{"kill:910", 1}};
+	const auto pr = Rows(pi, Evaluate(pi, nullptr, pf, 0), pf, Echo);
+	check("the instruction leads; how often and each target stay",
+	      pr[0].label == "Clear dclone solo 10 times" &&
+	          pr[0].details == std::vector<std::string> {"Kill Diablo Clone alone in the Pandemonium Fortress",
+	                                                     "10 times, both modes added"} &&
+	          pr[1].details == std::vector<std::string> {"Kill each Tier 1 map boss once on Hell",
+	                                                     "   [act2hireTraitorBoss] in [Fall of Caldeum]: done",
+	                                                     "   [IceBoss] in [Ice Map]: not yet"});
+	check("an old catalog without one keeps the worded fallback",
+	      pr[2].details[0] == "Kill [Baal Crab] in [The Worldstone Chamber] on Hell");
+	check("pending is never presented as confirmed", pr[1].mark == Row::Mark::Open && pr[1].pendingCount &&
+	                                                     !Evaluate(pi, nullptr, pf, 0).objectives[1].confirmedDone);
+	std::string tooLong(PinnedInstruction);
+	tooLong.replace(tooLong.find("Kill Diablo Clone"), 0, std::string(InstructionMax, 'x'));
+	std::string twoLines(PinnedInstruction);
+	twoLines.replace(twoLines.find("Kill Diablo Clone"), 0, "\\n");
+	check("an over-long or two-line instruction is refused", !ReadCatalog(tooLong, bad) && !ReadCatalog(twoLines, bad));
 
 	// #3520: openPanel sends the row's own message back through the listener; the nested one must pass, not reopen.
 	bool opening = false;

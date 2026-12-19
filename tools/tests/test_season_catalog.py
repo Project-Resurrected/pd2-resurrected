@@ -1,6 +1,7 @@
 """Season Challenges (#3506): the fact-key registry against the committed tables and plugin sets, and the season
 catalog's edit -> validate -> preview -> pin workflow across two revisions."""
 import copy
+import json
 import re
 import sys
 import tempfile
@@ -52,6 +53,20 @@ def facts(mode: str, values: dict[str, int], season: str = "alpha-s1") -> dict:
 
 SOFT = {"level": 85, "kill:544@hell": 1, "kill:910": 3, "clear:dclone": 6, "corrupt:map": 4}
 HARD = {"level": 72, "kill:910": 2, "clear:dclone": 4, "corrupt:map": 3}
+
+
+PANEL_PIN = {  # pinned, then parsed by plugin/tests/challenge_panel_check.cpp (PinnedInstruction): a title and its
+    # distinct authored instruction, and one objective without one (the panel's worded fallback)
+    "schema": 1, "season": "alpha-s1", "revision": 3, "title": "Alpha Season 1",
+    "objectives": [
+        {"id": "solo-dclone-10", "label": "Clear dclone solo 10 times",
+         "instruction": "Kill Diablo Clone alone in the Pandemonium Fortress",
+         "goal": {"kind": "total", "facts": ["clear:dclone"], "target": 10}},
+        {"id": "tier1-bosses", "label": "Kill every Tier 1 map boss",
+         "instruction": "Kill each Tier 1 map boss once on Hell",
+         "goal": {"kind": "each", "facts": ["kill:910", "kill:878"]}},
+        {"id": "hell-baal", "label": "Kill Hell Baal", "goal": {"kind": "each", "facts": ["kill:544@hell"]}}],
+    "milestones": []}
 
 
 class RegistryTest(unittest.TestCase):
@@ -260,6 +275,42 @@ class FactsFileTest(unittest.TestCase):
             sc.merge_modes(resolved, [facts("softcore", {"level": 1}, season="alpha-s0")])
         with self.assertRaisesRegex(ValueError, "per mode"):
             sc.merge_modes(resolved, [facts("softcore", {"level": 1}), facts("softcore", {"level": 2})])
+
+
+
+class Instructions(unittest.TestCase):
+    """The optional authored how-to (#3495): one bounded line that survives validation and the pin."""
+
+    def setUp(self):
+        self.registry = sc.load_registry()
+
+    def test_pin_keeps_it_and_the_panel_check_parses_those_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = sc.pin(PANEL_PIN, Path(tmp), self.registry).read_bytes()
+            self.assertEqual(sc.verify(Path(tmp)), [])
+        resolved = json.loads(data)
+        self.assertEqual(resolved["objectives"][0]["instruction"], "Kill Diablo Clone alone in the Pandemonium Fortress")
+        self.assertNotEqual(resolved["objectives"][0]["instruction"], resolved["objectives"][0]["label"])
+        self.assertNotIn("instruction", resolved["objectives"][2])
+        check = (ROOT / "plugin/tests/challenge_panel_check.cpp").read_text("utf-8")
+        literal = re.search(r'PinnedInstruction\[\] = R"\((.*?)\)";', check, re.S).group(1)
+        self.assertEqual(literal.encode("utf-8"), data, "the C++ check parses exactly what the pin writes")
+
+    def test_old_catalogs_keep_their_bytes(self):
+        problems, resolved = sc.validate(R1, self.registry)
+        self.assertEqual(problems, [])
+        self.assertFalse(any("instruction" in o for o in resolved["objectives"]))
+
+    def test_bounded_one_line(self):
+        base = json.loads(json.dumps(PANEL_PIN))
+        for bad in ("", "  ", "x" * (sc.INSTRUCTION_MAX + 1), "two\nlines", 5, None):
+            base["objectives"][0]["instruction"] = bad
+            problems, _ = sc.validate(base, self.registry)
+            self.assertTrue(any("instruction" in p for p in problems), repr(bad))
+        base["objectives"][0]["instruction"] = "x" * sc.INSTRUCTION_MAX
+        self.assertEqual(sc.validate(base, self.registry)[0], [])
+        with open(ROOT / "plugin/core-rules/alpha/challenge_panel.h", encoding="utf-8") as f:
+            self.assertIn(f"InstructionMax = {sc.INSTRUCTION_MAX};", f.read())
 
 
 if __name__ == "__main__":
