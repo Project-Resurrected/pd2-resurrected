@@ -76,7 +76,7 @@ auto ChronicleSync() -> int {
 	if (Decide(refused, r, 100 + RetryMs).setting != 0) return 115;
 	return 0;
 }
-// Season Challenges rewards (#3510): reward rows are Alpha only; a confirmed milestone grants its row's choice through
+// Season Challenges rewards (#3510): Standard previews are locked; a confirmed milestone grants its row's choice through
 // the store's unlock (persistence::ChallengeGrants); a placeholder stays locked even when unlocked; any number of
 // milestones and any ids work, so the owner's picks drop in as table rows.
 auto ChallengeRewards() -> int {
@@ -94,27 +94,37 @@ auto ChallengeRewards() -> int {
 	    R("portal", 2, "Season Reward 15", "Milestone 15", "portal_angelic", "", "first-clear"),
 	    R("footsteps", 1, "None", "", "none", "No footsteps"),
 	};
-	// Standard: every reward row is dropped, the rest keep their order; Alpha keeps them all.
-	auto standard = rows;
-	standard.resize(Keep(standard, false));
-	if (standard.size() != 5 || Count(standard, 1) != 2 || std::string_view(Option(standard, 1, 1)->name) != "Rathma" ||
-	    std::string_view(standard.back().category) != "footsteps") return 201;
-	auto alpha = rows;
-	const Row capstone[] = {R("portal", 4, "Black Invader Portal", "Complete all six", "portal_invader", "", "milestone-6")};
+	// Even when ordinary options with the same choices are owned and worn, reward rows stay locked.
+	Snapshot standard {true, AuraChoice {6, static_cast<int>(AuraGrants), true}, PortalChoice {2, true}, {}};
+	if (Count(rows, 1) != 6 || !Cell(rows, standard, 1, 1).equipped || !Cell(rows, standard, 0, 1).equipped ||
+	    std::string_view(Box(rows, standard, 1).tooltip) != "Backlight: Rathma") return 201;
+	for (size_t category : {0, 1}) {
+		for (size_t i = 2; i < Count(rows, category); ++i) {
+			const auto cell = Cell(rows, standard, category, i);
+			if (!cell.shown || cell.unlocked || cell.equipped || Allows(standard, category, *Option(rows, category, i)) ||
+			    std::string_view(cell.note) != "Alpha League only") return 202;
+		}
+	}
+	const auto& alpha = rows;
+	const Row capstone[] = {R("portal", 4, "Black Invader Portal", "Complete all six Season Challenges", "portal_invader", "", "milestone-6")};
 	if (Grants(capstone, {}) || Grants(capstone, {"milestone-3"}) || Grants(capstone, {"milestone-6"}) != InvaderGrant) return 208;
 	Snapshot candidate {true, {}, PortalChoice {}, {}};
 	if (Cell(capstone, candidate, 0, 0).unlocked) return 209;
 	candidate.portal.invader = true;
+	const auto preview = Cell(capstone, candidate, 0, 0);
+	if (!preview.shown || preview.unlocked || Allows(candidate, 0, capstone[0]) ||
+	    std::string_view(preview.art) != "PANEL\\pd2r\\cosmetics_preview_portal_invader_locked" ||
+	    std::string_view(preview.tooltip) != "Black Invader Portal\nAlpha League only\nComplete all six Season Challenges") return 211;
+	candidate.alpha = true;
 	if (!Cell(capstone, candidate, 0, 0).unlocked || candidate.portal.Allows(PortalChoice::Angelic)) return 210;
-	if (Keep(alpha, true) != rows.size()) return 202;
-	// Nothing confirmed, nothing granted: a Standard store never sees a grant.
-	if (Grants(alpha, {}) != 0 || Grants(standard, {"milestone-3", "milestone-9", "first-clear"}) != 0) return 203;
+	if (Grants(alpha, {}) != 0) return 203;
 	// Confirmed milestone-3, milestone-6 (a placeholder) and first-clear; milestone-9 and -12 still locked.
 	const uint32_t grants = Grants(alpha, {"milestone-3", "milestone-6", "first-clear"});
 	if (grants != ((1u << 6) | PortalGrant)) return 204;
 	// The store folds the grants into its unlocks (player_store.cpp), so the picker and the write agree.
 	Snapshot s {true, AuraChoice {AuraChoice::None, static_cast<int>(grants & AuraGrants), true},
 	            PortalChoice {PortalChoice::Blue, (grants & PortalGrant) != 0}, {}};
+	s.alpha = true;
 	if (!Cell(alpha, s, 1, 2).unlocked || Cell(alpha, s, 1, 3).unlocked || Cell(alpha, s, 1, 4).unlocked ||
 	    Cell(alpha, s, 1, 5).unlocked || !Cell(alpha, s, 0, 2).unlocked) return 205;
 	if (std::string_view(Cell(alpha, s, 1, 3).art) != "PANEL\\pd2r\\cosmetics_preview_milestone_locked" ||

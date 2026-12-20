@@ -167,7 +167,6 @@ void __cdecl OnTablesLoaded(const D2RL::PluginContext* context, const D2RL::Life
 		plog::Warn("cosmetics tab: the options table did not load (state %u, %u rows)", static_cast<uint32_t>(info.state),
 		           info.rowCount);
 	}
-	count = Keep(std::span<Row>(rows, count), persistence::ChallengeFactsOn());
 	std::lock_guard lock(g_lock);
 	std::copy_n(rows, count, g_rows);
 	g_rowCount = count;
@@ -453,7 +452,7 @@ auto EquippedIndex(size_t category) noexcept -> size_t {
 	std::lock_guard lock(g_lock);
 	const std::span<const Row> rows(g_rows, g_rowCount.load());
 	for (size_t i = 0; i < PoolSize; ++i)
-		if (const Row* r = Option(rows, category, i); r && g_snapshot.valid && static_cast<int>(r->choice) == Selected(g_snapshot, category))
+		if (const Row* r = Option(rows, category, i); r && Equipped(g_snapshot, category, *r))
 			return i;
 	return 0;
 }
@@ -471,7 +470,7 @@ void Equip(size_t category, size_t index) noexcept {
 		snapshot = g_snapshot;
 	}
 	snapshot.progress = g_progress;
-	if (Allows(snapshot, category, row.choice)) EquipCosmetic(static_cast<Cosmetic>(category), static_cast<int>(row.choice));
+	if (Allows(snapshot, category, row)) EquipCosmetic(static_cast<Cosmetic>(category), static_cast<int>(row.choice));
 }
 
 // The controller panel shows a category: its options, and the equipped one focused.
@@ -521,7 +520,7 @@ void DrawPad(WidgetHandle panel, std::span<const Row> rows, const Snapshot& s) n
 	// the large preview: the focused option, else the equipped one
 	const size_t equipped = [&] {
 		for (size_t i = 0; i < shown; ++i)
-			if (const Row* o = Option(rows, category, i); s.valid && static_cast<int>(o->choice) == Selected(s, category)) return i;
+			if (const Row* o = Option(rows, category, i); o && Equipped(s, category, *o)) return i;
 		return size_t {0};
 	}();
 	const size_t focus = g_padFocus >= 0 && static_cast<size_t>(g_padFocus) < shown ? static_cast<size_t>(g_padFocus) : equipped;
@@ -533,11 +532,11 @@ void DrawPad(WidgetHandle panel, std::span<const Row> rows, const Snapshot& s) n
 		g_widgets->setWidgetVisible(g_context, art, o != nullptr);
 	}
 	SetText(panel, "PadName", o ? o->name : "");
-	SetText(panel, "PadNote", o ? o->note : "");
+	SetText(panel, "PadNote", cell.note);
 	char rule[96] = "";
 	if (!s.valid && playtime::IsReplicaSession())
 		std::snprintf(rule, sizeof(rule), "%s", Unverified);
-	else if (o && s.valid && !cell.unlocked)
+	else if (o && (s.valid || PreviewOnly(s, *o)) && !cell.unlocked)
 		std::snprintf(rule, sizeof(rule), "Locked: %s", o->requirement);
 	SetText(panel, "PadRule", rule);
 	const Row* worn = s.valid ? Option(rows, category, equipped) : nullptr;
@@ -788,6 +787,7 @@ void PollTab() noexcept {
 		// a TCP/IP guest knows its character only once the host binds it: ask, as the cosmetic chat commands do
 		playtime::RequestReplicaBinding(g_context);
 	}
+	next.alpha = persistence::ChallengeFactsOn();
 	std::lock_guard lock(g_lock);
 	g_snapshot = next;
 	++g_seq;

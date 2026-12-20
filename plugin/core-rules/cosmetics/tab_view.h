@@ -41,17 +41,16 @@ struct Snapshot {
 	persistence::FootstepsChoice footsteps;
 	chronicle::Progress progress;  // the UI thread's read of the local player: level and Chronicle completion
 	char classLetter = 0;
+	bool alpha = false;
 };
 
 inline auto InCategory(const Row& r, size_t category) noexcept -> bool {
 	return std::strcmp(r.category, Categories[category].key) == 0;
 }
 
-// Season Challenges rewards are Alpha only: off Alpha their rows are dropped at load, so Standard never shows or equips
-// one. Keeps the table order; returns the new count.
-inline auto Keep(std::span<Row> rows, bool alpha) noexcept -> size_t {
-	const auto end = std::remove_if(rows.begin(), rows.end(), [&](const Row& r) { return !alpha && *r.milestone; });
-	return static_cast<size_t>(end - rows.begin());
+// A milestone may share a stored choice with an ordinary option. Only the milestone row is preview-only.
+inline auto PreviewOnly(const Snapshot& s, const Row& row) noexcept -> bool {
+	return *row.milestone && !s.alpha;
 }
 
 // The store choices the confirmed milestones grant (persistence::ChallengeGrants): a reward row whose milestone the
@@ -85,9 +84,15 @@ inline auto Selected(const Snapshot& s, size_t category) noexcept -> int {
 	return category == 0 ? s.portal.selected : category == 1 ? s.aura.selected : s.footsteps.selected;
 }
 
+inline auto Equipped(const Snapshot& s, size_t category, const Row& row) noexcept -> bool {
+	return s.valid && !PreviewOnly(s, row) && static_cast<int>(row.choice) == Selected(s, category);
+}
+
 // Chronicle options need the category complete (D2R's server checks it again), the level 99 aura level 99; the store
 // knows the rest. Follow is no option: the Chronicle sync resolves it.
-inline auto Allows(const Snapshot& s, size_t category, uint32_t choice) noexcept -> bool {
+inline auto Allows(const Snapshot& s, size_t category, const Row& row) noexcept -> bool {
+	if (PreviewOnly(s, row)) return false;
+	const auto choice = row.choice;
 	using persistence::AuraChoice, persistence::PortalChoice;
 	const int c = choice > 0xffff ? -1 : static_cast<int>(choice);
 	if (!s.valid) return false;
@@ -121,7 +126,7 @@ inline auto Box(std::span<const Row> rows, const Snapshot& s, size_t category) n
 	BoxView view;
 	const Row* shown = nullptr;
 	for (size_t i = 0; const Row* r = Option(rows, category, i); ++i)
-		if (s.valid && static_cast<int>(r->choice) == Selected(s, category)) shown = r;
+		if (Equipped(s, category, *r)) shown = r;
 	view.known = shown != nullptr;
 	if (const Row* art = shown ? shown : Option(rows, category, 0)) Preview(view.art, sizeof(view.art), *art, false, s.classLetter);
 	if (shown) std::snprintf(view.tooltip, sizeof(view.tooltip), "%s: %s", Categories[category].name, shown->name);
@@ -135,6 +140,7 @@ struct CellView {
 	char art[72] = "";
 	bool unlocked = false;
 	bool equipped = false;
+	const char* note = "";
 	char tooltip[200] = "";
 };
 
@@ -143,11 +149,12 @@ inline auto Cell(std::span<const Row> rows, const Snapshot& s, size_t category, 
 	const Row* o = Option(rows, category, index);
 	if (!o) return view;
 	view.shown = true;
-	view.unlocked = Allows(s, category, o->choice);
-	view.equipped = s.valid && static_cast<int>(o->choice) == Selected(s, category);
-	const bool locked = s.valid && !view.unlocked;
+	view.unlocked = Allows(s, category, *o);
+	view.equipped = Equipped(s, category, *o);
+	const bool locked = PreviewOnly(s, *o) || (s.valid && !view.unlocked);
 	Preview(view.art, sizeof(view.art), *o, locked, s.classLetter);
-	std::snprintf(view.tooltip, sizeof(view.tooltip), "%s%s%s%s%s", o->name, *o->note ? "\n" : "", o->note,
+	view.note = PreviewOnly(s, *o) ? "Alpha League only" : o->note;
+	std::snprintf(view.tooltip, sizeof(view.tooltip), "%s%s%s%s%s", o->name, *view.note ? "\n" : "", view.note,
 	              locked && *o->requirement ? "\n" : "", locked ? o->requirement : "");
 	return view;
 }

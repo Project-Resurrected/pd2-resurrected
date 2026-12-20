@@ -265,8 +265,8 @@ whose `Milestone` column holds the milestone id. Inventory > Cosmetics shows it 
 - Only the confirmed-track file unlocks it: `milestone <id> unlocked`, in an open or a closed season. The game's own
   facts are pending and never unlock a reward. Once unlocked it serves every Alpha character of the account, softcore and
   hardcore; the choice is saved per character like the other cosmetics, and the host shows it to everyone.
-- Reward rows are Alpha only: without the Alpha opt-in (the session hint's) they are dropped when the table loads, so
-  Standard never shows, grants or equips one.
+- Standard shows each reward in table order with a grey preview and its Alpha unlock requirement.
+  Inspecting a reward in Standard cannot grant or equip it.
 - The Alpha candidate has one reward, Black Invader Portal (`black-invader-portal`). Only `milestone-6` at six
   completed objectives grants it. Its stored portal choice is 4. It uses rendering variant 3, reusing the black
   Invader effect. Saved choice 3 remains blue. Angelic keeps its own unlock and rendering variant 2.
