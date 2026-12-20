@@ -290,3 +290,4 @@ uberscaling	287
 holygrail	288																																										holygrail_aura																															
 holygrail_top3	289																																										holygrail_aura	maxlevel_t8_aura																														
 phasing	290					1																																												phasing																								
+genesisfootsteps	291																																																																									0

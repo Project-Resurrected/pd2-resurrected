@@ -70,12 +70,16 @@ struct PortalChoice {
 	}
 };
 
-// D2R's Chronicle footsteps (state 219) or none: no PD2R footsteps exist, so both choices are always allowed.
+// Launcher grant for this process only. A stored preference never grants access.
+inline std::atomic<bool> GenesisFootsteps {false};
 struct FootstepsChoice {
-	static constexpr int None = 1, Chronicle = 2;
+	static constexpr int None = 1, Chronicle = 2, Genesis = 3;
 	int selected = None;
 	bool stored = false;  // false: never chosen; the first Chronicle sync records one
-	static auto Allows(int choice) noexcept -> bool { return choice == None || choice == Chronicle; }
+	bool genesis = false;
+	auto Allows(int choice) const noexcept -> bool {
+		return choice == None || choice == Chronicle || (choice == Genesis && genesis);
+	}
 };
 
 struct AccountTotals {

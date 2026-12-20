@@ -421,6 +421,7 @@ void ParkInventory() noexcept {
 }
 
 void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noexcept {
+	chronicle::DrawTrails();
 	if (g_panels) ParkInventory();
 	if (++g_frames % WatchFrames != 0) return;
 	// Without the tab (no art or no store) the stock Chronicle panel stays the way to toggle D2R's rewards.
@@ -691,6 +692,8 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
 	g_context = context;
+	wchar_t grant[2] {};
+	persistence::GenesisFootsteps = GetEnvironmentVariableW(L"PD2R_GENESIS_FOOTSTEPS", grant, 2) == 1 && grant[0] == L'1';
 	g_art = ArtInstalled(context);
 	if (!g_art) plog::Warn("cosmetics tab: off, its art is not installed (run tools/cosmetics_art.py, then install)");
 	const D2RL::SharedEventService* events = nullptr;

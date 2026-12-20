@@ -25,9 +25,19 @@ Rathma's reward should be blue. Preserve the original PD2 looks for all three bo
 Each character can display one cosmetic aura at a time, independently of its portal and gameplay auras.
 A character with no choice shows no backlight, even at level 99. Inventory > Cosmetics offers None first, then the native
 Chronicle backlight, the level 99 glow (level 99 only) and the unlocked boss auras. None stays off until the player picks another one.
-Footsteps offer None and the native Chronicle footsteps, chosen per character apart from portal and backlight.
 
 [Issue #3325](https://github.com/synpoox/pd2-resurrected/issues/3325) tracks restoring the boss rewards.
 The [original port omitted the trophy flags](../pd2/uber-bosses-dll.md#6-guaranteed-drops-and-rolls)
 and [the level 99 implementation](https://github.com/synpoox/pd2-resurrected/issues/1838) excluded the boss markers.
 Verify the PD2 marker for each solo Tier 2 kill and its appearance in HD before treating the existing overlay entries as complete.
+
+## Genesis Footsteps
+
+The first character save accepted in Genesis permanently unlocks black, wispy footsteps for the signed-in account.
+Signing in, having a role or playing in the pilot does not qualify. The unlock follows the account into Standard
+and later leagues. It is separate from the Black Invader Portal and its six Season Challenges.
+
+Choose None, Chronicle Footsteps or Genesis Footsteps under Inventory > Cosmetics > Footsteps for each character.
+Chronicle still requires the Sets category. In multiplayer, the guest sends only the selected look alongside
+its aura and portal. The host mirrors it with PD2R state 291. Each client draws a short-lived visual
+(PD2R missile 1128) at moving players' positions. A late joiner can read the current state without replaying steps.

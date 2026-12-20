@@ -23,7 +23,7 @@ int main() {
 	    choices.Display(display, false) != sizeof("aura-display 4") ||
 	    std::string_view(display) != "aura-display 4") return 2;
 	choices.Update(AuraChoice{4}, PortalChoice{Angelic, true, false}, FootstepsChoice{FootstepsChoice::Chronicle, true});
-	if (choices.refresh || choices.Display(display, true) != sizeof(display) ||
+	if (choices.refresh || choices.Display(display, true) != sizeof("aura-display 4 2 1") ||
 	    std::string_view(display) != "aura-display 4 2 1" || choices.footsteps != FootstepsChoice::Chronicle ||
 	    !choices.footstepsStored) return 3;
 	choices.Update(AuraChoice{6}, std::nullopt, FootstepsChoice{});
@@ -31,7 +31,14 @@ int main() {
 	choices.Update(std::nullopt, PortalChoice{0, true, true}, std::nullopt);
 	if (!choices.refresh || choices.portal != 0 || choices.aura != 6) return 5;
 	choices.Update(std::nullopt, PortalChoice{PortalChoice::Invader, false, false, true}, FootstepsChoice{});
-	if (choices.Display(display, false) != sizeof(display) || std::string_view(display) != "aura-display 6 4 0") return 7;
+	if (choices.Display(display, false) != sizeof("aura-display 6 4 0") || std::string_view(display) != "aura-display 6 4 0") return 7;
+	choices.Update(std::nullopt, std::nullopt, FootstepsChoice{FootstepsChoice::Genesis, true, true});
+	if (choices.Display(display, false) != sizeof(display) || !choices.GenesisDisplay(display, sizeof(display)) ||
+	    std::string_view(display) != "aura-display 6 4 0 1") return 10;
+	display[19] = '2';
+	if (choices.GenesisDisplay(display, sizeof(display))) return 11;
+	choices.Update(std::nullopt, std::nullopt, FootstepsChoice{});
+	if (choices.GenesisDisplay(display, choices.Display(display, false))) return 12;
 	using pd2::playtime::AcceptGuestPortal;
 	const int guest = display[15] - '0';
 	if (!AcceptGuestPortal(guest, true) || AcceptGuestPortal(guest, false) ||

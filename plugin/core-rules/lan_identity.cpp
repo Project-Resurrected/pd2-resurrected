@@ -7,6 +7,7 @@
 #include <sddl.h>
 
 #include "lan_identity.h"
+#include "cosmetics/choices.h"
 #include "mod_resources.h"
 #include "combat_stats.h"
 #include "chat_commands.h"
@@ -70,6 +71,7 @@ struct Admission {
 	net::PeerHandle peer {};
 	D2RL::PlayerHandle peerPlayer = D2RL::InvalidPlayerHandle;
 	int aura = -1;
+	bool genesis = false;
 	int portal = -1;
 	bool portalNotified = false;
 };
@@ -729,7 +731,8 @@ auto TicketActive(const Ticket& ticket) noexcept -> bool {
 
 // Cosmetic display only. A guest's profile remains on that guest, as for /accountstats.
 auto IsCosmeticDisplay(const char* text, uint32_t size) noexcept -> bool {
-	return (size == sizeof("aura-display 0") || size == sizeof("aura-display 0 0 0")) &&
+	return (size == sizeof("aura-display 0") || size == sizeof("aura-display 0 0 0") ||
+	        playtime::CosmeticChoices::GenesisDisplay(text, size)) &&
 	       std::strncmp(text, "aura-display ", 13) == 0;
 }
 
@@ -752,17 +755,23 @@ auto SetGuestPortal(const Ticket& ticket, int choice, bool notify) noexcept -> b
 	return false;
 }
 
-auto GuestAura(Unit* unit) noexcept -> int {
+auto GuestAura(Unit* unit, bool& genesis) noexcept -> int {
 	std::lock_guard lock(g_lock);
 	for (const auto& entry : g_admissions)
-		if (!entry.retired && entry.unit == unit) return entry.aura;
+		if (!entry.retired && entry.unit == unit) {
+			genesis = entry.genesis;
+			return entry.aura;
+		}
 	return -1;
 }
 
-void SetGuestAura(const Ticket& ticket, int choice) noexcept {
+void SetGuestAura(const Ticket& ticket, int choice, bool genesis) noexcept {
 	std::lock_guard lock(g_lock);
 	for (auto& entry : g_admissions)
-		if (!entry.retired && entry.grant.token == ticket) entry.aura = choice;
+		if (!entry.retired && entry.grant.token == ticket) {
+			entry.aura = choice;
+			entry.genesis = genesis;
+		}
 }
 
 auto StillBound(Game* game, void* client, Unit* player, const Ticket& ticket) noexcept -> bool {

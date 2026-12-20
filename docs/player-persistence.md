@@ -8,8 +8,10 @@ Inventory > Cosmetics is the place to equip portals, backlights and footsteps, i
 rewards, with the mouse, the controller menu's Cosmetics tab or the Legacy (G) view; see
 [the tab notes](research/cosmetics/inventory-tab-prototype.md). Each character keeps one choice per category
 (`cosmetic_portal`, `cosmetic_aura` and, from schema 9, `cosmetic_footsteps`: None or Chronicle Footsteps).
-Schema 10 adds Black Invader Portal as choice 4 and keeps all earlier portal choices. The identity tool
-only opens the current schema. If it refuses a version 9 profile, close the tool, preserve a copy of the
+Schema 10 adds Black Invader Portal as choice 4 and keeps all earlier portal choices.
+Schema 11 preserves both earlier footsteps choices and adds Genesis Footsteps as choice 3. The launcher supplies
+the account unlock for this session. Without it, a saved Genesis choice displays as None and stays stored until
+the player chooses another option. The identity tool only opens the current schema. If it refuses an older profile, close the tool, preserve a copy of the
 profile and saves, then start the updated mod once in that same profile and exit before retrying. Core-rules
 backs up the previous database before upgrading it. If the upgrade fails or the profile is newer, keep the
 original and backup intact and use the matching release. Never edit the version stamp to force a profile open.

@@ -50,6 +50,12 @@ constexpr const char* Migrations[] = {
     "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
     "INSERT INTO cosmetic_portal_v10 SELECT * FROM cosmetic_portal; DROP TABLE cosmetic_portal;"
     "ALTER TABLE cosmetic_portal_v10 RENAME TO cosmetic_portal;",
+    // Genesis is a third preference. Its account grant belongs to the launcher.
+    "CREATE TABLE cosmetic_footsteps_v11 (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (1,2,3)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+    "INSERT INTO cosmetic_footsteps_v11 SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
+    "ALTER TABLE cosmetic_footsteps_v11 RENAME TO cosmetic_footsteps;",
 };
 constexpr int SchemaVersion = static_cast<int>(std::size(Migrations));
 
@@ -372,15 +378,16 @@ public:
 		auto stmt = Prepare(db_.get(), "SELECT choice FROM cosmetic_footsteps WHERE account_id=?1 AND character_id=?2");
 		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character)) return std::nullopt;
 		const int step = sqlite3_step(stmt.get());
-		if (step == SQLITE_DONE) return FootstepsChoice {};
+		FootstepsChoice footsteps {.genesis = GenesisFootsteps.load()};
+		if (step == SQLITE_DONE) return footsteps;
 		if (step != SQLITE_ROW) return std::nullopt;
-		FootstepsChoice footsteps {FootstepsChoice::None, true};
-		if (FootstepsChoice::Allows(sqlite3_column_int(stmt.get(), 0))) footsteps.selected = sqlite3_column_int(stmt.get(), 0);
+		footsteps.stored = true;
+		if (footsteps.Allows(sqlite3_column_int(stmt.get(), 0))) footsteps.selected = sqlite3_column_int(stmt.get(), 0);
 		return footsteps;
 	}
 
 	auto WriteFootsteps(CharacterKey key, int choice) noexcept -> bool override {
-		if (!FootstepsChoice::Allows(choice)) return false;
+		if (!FootstepsChoice {.genesis = GenesisFootsteps.load()}.Allows(choice)) return false;
 		Transaction transaction(db_.get());
 		if (!transaction || !Current(db_.get())) return false;
 		auto stmt = Prepare(db_.get(), "INSERT INTO cosmetic_footsteps VALUES(?1,?2,?3) "

@@ -37,8 +37,8 @@ auto TicketActive(const Ticket& ticket) noexcept -> bool;
 auto IsCosmeticDisplay(const char* text, uint32_t size) noexcept -> bool;
 auto GuestPortal(d2r::Unit* unit) noexcept -> int;
 auto SetGuestPortal(const Ticket& ticket, int choice, bool notify) noexcept -> bool;
-auto GuestAura(d2r::Unit* unit) noexcept -> int;
-void SetGuestAura(const Ticket& ticket, int choice) noexcept;
+auto GuestAura(d2r::Unit* unit, bool& genesis) noexcept -> int;
+void SetGuestAura(const Ticket& ticket, int choice, bool genesis) noexcept;
 auto StillBound(d2r::Game* game, void* client, d2r::Unit* player, const Ticket& ticket) noexcept -> bool;
 void RequestChat(const D2RL::PluginContext* context, uint64_t channel, uint64_t peer,
                  const char* text, uint32_t size) noexcept;

@@ -322,7 +322,8 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 			if (lan::IsCosmeticDisplay(command.text, command.size)) {
 				const int choice = command.text[13] - '0';
 				if (!store::AuraChoice{store::AuraChoice::None, 0x150}.Allows(choice)) continue;  // any known value
-				if (command.size == sizeof("aura-display 0 0 0")) {
+				const bool genesis = characterTime::CosmeticChoices::GenesisDisplay(command.text, command.size);
+				if (genesis || command.size == sizeof("aura-display 0 0 0")) {
 					const int portal = command.text[15] - '0';
 					if (command.text[14] != ' ' || command.text[16] != ' ' ||
 					    !characterTime::AcceptGuestPortal(portal, store::ChallengeFactsOn()) ||
@@ -330,7 +331,7 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 					if (lan::SetGuestPortal(command.ticket, portal, command.text[17] == '1'))
 						NotifyPortalUnlock(client);
 				}
-				lan::SetGuestAura(command.ticket, choice);
+				lan::SetGuestAura(command.ticket, choice, genesis);
 				continue;
 			}
 			using namespace pd2::combat;

@@ -36,6 +36,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import genesis_footsteps  # noqa: E402
 import pd2_strings  # noqa: E402
 import pd2_table  # noqa: E402
 
@@ -160,20 +161,21 @@ def backdrop(panel: np.ndarray, stone: np.ndarray) -> np.ndarray:
     return out
 
 
-def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE) -> list[np.ndarray]:
+def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE, *, data: Path = DATA) -> list[np.ndarray]:
     """FRAMES + BLEND frames of the row's effect at the game camera, 1/FPS apart, from AssetKit's effect
     renderer (cached by its inputs). No ground, so nothing cuts the effect's lower half, and a field wide enough
     that the effect stays inside it."""
-    # Black Invader only darkens its backdrop. Use a neutral midtone so tone mapping keeps its smoky rim and translucent centre.
-    dark = row["Preview"] == "portal_invader"
-    args = [row["Effect"], "--ground", "none", "--bg", "#85898b" if dark else "#000000", "--t", "2.0", "--frames", str(FRAMES + BLEND),
+    # Black Invader and Genesis darken their backdrop. Use a neutral midtone so tone mapping keeps its smoky rim and translucent centre.
+    footprint = row["Preview"] == "footsteps_genesis"
+    dark = footprint or row["Preview"] == "portal_invader"
+    args = [row["Effect"], "--ground", "none", "--bg", "#85898b" if dark else "#000000", "--t", "0.08" if footprint else "2.0", "--frames", str(FRAMES + BLEND),
             "--dt", f"{1 / FPS:.6f}", "--size", "x".join(map(str, RENDER)), "--scale", "1.5",
-            "--root", f"mod={DATA}", "--root", f"casc={game}"]
+            "--root", f"mod={data}", "--root", f"casc={game}"]
     if row.get("Unit"):
         args += ["--unit", row["Unit"]]
     if row.get("Attr"):
         args += ["--attr", row["Attr"]]
-    local = DATA / row["Effect"].removeprefix("data/")
+    local = data / row["Effect"].removeprefix("data/")
     key = hashlib.sha1("\0".join([*args, str(game)]).encode() + (local.read_bytes() if local.is_file() else b"")).hexdigest()[:16]
     out = cache / f"{row['Preview']}-{key}"
     if not (out / "done").is_file():
@@ -306,6 +308,7 @@ def main() -> None:
     os.environ.setdefault("MODKIT_CASCLIB", str(toolkit / "build/CascLib/Release/CascLib.dll"))
     storage = casc.Storage(a.game)
     try:
+        genesis_footsteps.build(storage, a.out)
         panel = sprite(storage.read(CHRONICLE))
         bar = sprite(storage.read(SCROLLBAR))
         slot = storage.read(SLOT)
@@ -341,7 +344,11 @@ def main() -> None:
             if row["Requirement"]:  # a Season Challenges placeholder reward: shown locked
                 art[name + "_locked"] = (strip([locked(nothing())]), PREVIEW[0], 1)
             continue
-        colour = strip(frame_effects(loop(render(row, a.game, toolkit)), dark=row["Preview"] == "portal_invader"))
+        footprint = row["Preview"] == "footsteps_genesis"
+        frames = render(row, a.game, toolkit, data=a.out if footprint else DATA)
+        # A print is a short burst. Replay it twice, starting on a visible frame for the legacy still.
+        animation = frames[:FRAMES // 2] * 2 if footprint else loop(frames)
+        colour = strip(frame_effects(animation, dark=footprint or row["Preview"] == "portal_invader"))
         art[name] = (colour, PREVIEW[0], FRAMES)
         if not row["Requirement"]:
             continue  # always available, never shown locked

@@ -279,7 +279,7 @@ int main() {
 	      reopened->ReadLanTotal(local, clock) == 20 && reopened->ReadTimes(local)->createdUnixSeconds == 1000);
 	reopened.reset();
 	check("future version is preserved", execute("PRAGMA user_version=999") && !OpenPlayerStore(path) &&
-	      !BackupPlayerStore(path) && execute("PRAGMA user_version=10"));
+	      !BackupPlayerStore(path) && execute("PRAGMA user_version=11"));
 	const auto unrelated = root / "unrelated.sqlite3";
 	{
 		std::ofstream file(unrelated, std::ios::binary);
@@ -350,6 +350,21 @@ int main() {
 	      upgraded && upgraded->ReadPortal(local)->selected == PortalChoice::Blue &&
 	      upgraded->ReadPortal(host)->selected == PortalChoice::Chronicle &&
 	      upgraded->WritePortal(local, 0) && upgraded->WritePortal(host, 0));
+	check("prepare previous footsteps choices", upgraded->WriteFootsteps(firstGuest, FootstepsChoice::None) &&
+	      upgraded->WriteFootsteps(nextGuest, FootstepsChoice::Chronicle));
+	upgraded.reset();
+	check("rebuild the v10 footsteps constraint",
+	      execute("CREATE TABLE steps_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	              "choice INTEGER NOT NULL CHECK(choice IN (1,2)),"
+	              "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+	              "INSERT INTO steps_old SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
+	              "ALTER TABLE steps_old RENAME TO cosmetic_footsteps; PRAGMA user_version=10;") &&
+	      !execute("UPDATE cosmetic_footsteps SET choice=3") && !ReadPlayerStore(path));
+	upgraded = OpenPlayerStore(path);
+	check("v10 footsteps survive by account for identical character keys",
+	      upgraded && upgraded->ReadFootsteps(firstGuest)->stored &&
+	      upgraded->ReadFootsteps(firstGuest)->selected == FootstepsChoice::None &&
+	      upgraded->ReadFootsteps(nextGuest)->selected == FootstepsChoice::Chronicle);
 	check("guests and other counters cannot unlock the portal one kill early",
 	      upgraded && !upgraded->ReadPortal(local)->unlocked && !upgraded->WritePortal(local, 2));
 	ChallengeGrants = InvaderGrant;
@@ -397,6 +412,18 @@ int main() {
 	      upgraded->ReadAura(host)->selected == AuraChoice::None && upgraded->ReadAura(host)->stored &&
 	      upgraded->WriteAura(host, AuraChoice::Chronicle) && upgraded->ReadAura(host)->selected == AuraChoice::Chronicle &&
 	      !upgraded->WriteAura(host, 3) && (upgraded->ReadAura(host)->unlocked & (1 << 8)) && upgraded->WriteAura(host, 8));
+	GenesisFootsteps = true;
+	check("Genesis is per character and available independently of Chronicle",
+	      upgraded->ReadFootsteps(host)->genesis && upgraded->WriteFootsteps(host, FootstepsChoice::Genesis) &&
+	      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Genesis && !upgraded->ReadFootsteps(local)->stored &&
+	      !upgraded->WriteFootsteps(host, 4));
+	GenesisFootsteps = false;
+	check("another launch without the account grant sees None and cannot equip Genesis",
+	      !upgraded->WriteFootsteps(host, FootstepsChoice::Genesis) && upgraded->ReadFootsteps(host)->stored &&
+	      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None);
+	GenesisFootsteps = true;
+	check("the preference survives an unentitled launch", upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Genesis);
+	GenesisFootsteps = false;
 	check("footsteps: unchosen reads None unstored; None and Chronicle store per character; nothing else",
 	      upgraded->ReadFootsteps(unchosen)->selected == FootstepsChoice::None && !upgraded->ReadFootsteps(unchosen)->stored &&
 	      upgraded->WriteFootsteps(host, FootstepsChoice::Chronicle) && !upgraded->WriteFootsteps(host, 0) &&

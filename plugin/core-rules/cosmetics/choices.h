@@ -17,7 +17,7 @@ struct CosmeticChoices {
 	bool auraStored = false;  // false: never chosen; the Chronicle sync records the first choice
 	int portal = -1;
 	bool unlocked = false;
-	int footsteps = -1;  // client only: D2R's server sets the Chronicle footsteps state, so no host display carries it
+	int footsteps = -1;  // only the Genesis display bit travels to the host
 	bool footstepsStored = false;
 	bool refresh = true;
 
@@ -40,7 +40,10 @@ struct CosmeticChoices {
 
 	// The original short message updates the aura alone. An unknown portal must
 	// never be sent as an explicit request to restore the native portal.
-	static constexpr char Message[] = "aura-display 0 0 0";
+	static constexpr char Message[] = "aura-display 0 0 0 1";
+	static auto GenesisDisplay(const char* text, uint32_t size) noexcept -> bool {
+		return size == sizeof(Message) && text[18] == ' ' && text[19] == '1' && !text[20];
+	}
 	auto Display(char (&text)[sizeof(Message)], bool notify) const noexcept -> uint32_t {
 		if (aura < 0) return 0;
 		std::memcpy(text, Message, sizeof(text));
@@ -51,7 +54,9 @@ struct CosmeticChoices {
 		}
 		text[15] = static_cast<char>('0' + portal);
 		text[17] = notify ? '1' : '0';
-		return sizeof(text);
+		if (footsteps == persistence::FootstepsChoice::Genesis) return sizeof(text);
+		text[18] = '\0';  // the original full display also clears an earlier Genesis selection
+		return sizeof("aura-display 0 0 0");
 	}
 };
 

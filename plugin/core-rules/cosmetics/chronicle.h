@@ -82,6 +82,44 @@ inline auto Decide(Mirror& m, const Input& in, uint64_t now) noexcept -> Step {
 	return step;
 }
 
+// PD2R missile row, client-side only. Sample actual movement, never interpolate jumps or emit while idle.
+inline constexpr int GenesisPrint = 1128;
+struct Trail {
+	int x = 0, y = 0;
+	uint64_t next = 0;
+
+	auto Step(int mode, int px, int py, uint64_t now) noexcept -> bool {
+		const bool walking = mode == 2 || mode == 6;  // walk, town walk
+		if (!walking && mode != 3) {
+			*this = {};
+			return false;
+		}
+		if ((x == px && y == py) || now < next) return false;
+		x = px;
+		y = py;
+		next = now + (walking ? 240 : 160);
+		return true;
+	}
+};
+
+// Rebuild from the synchronized player set each sample. Removal, leaving range and disconnect
+// discard the old position without retaining any engine pointers.
+struct Trails {
+	struct Entry { uint32_t id; Trail trail; };
+	Entry entries[16] {};
+	unsigned count = 0;
+
+	auto Sample(const Trails& previous, uint32_t id, int mode, int x, int y, uint64_t now) noexcept -> bool {
+		if (count == 16) return false;
+		auto& entry = entries[count++];
+		entry.id = id;
+		for (unsigned i = 0; i < previous.count; ++i)
+			if (previous.entries[i].id == id) entry.trail = previous.entries[i].trail;
+		return entry.trail.Step(mode, x, y, now);
+	}
+};
+void DrawTrails() noexcept;
+
 // The UI thread, while a character is bound: run the three rewards (chronicle.cpp).
 void Tick() noexcept;
 // The class letter of D2R's per-class reward animations (ChronicleReward_Aura_<letter>), or 0 without a player.

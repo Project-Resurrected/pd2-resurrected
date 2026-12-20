@@ -143,19 +143,21 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 			continue;
 		}
 		int selected = -1;
+		bool genesis = false;
 		int portalChoice = -1;
 		if (write.guest) {
-			selected = lan::GuestAura(unit);
+			selected = lan::GuestAura(unit, genesis);
 			portalChoice = lan::GuestPortal(unit);
 		} else {
 			std::lock_guard lock(g_lock);
 			if (g_local.session == write.session) {
 				selected = g_choices.aura;
+				genesis = g_choices.footsteps == store::FootstepsChoice::Genesis;
 				portalChoice = g_choices.portal;
 			}
 		}
 		if (d2r::At<int>(client, d2r::rva::ClientState) == d2r::rva::ClientInGame) {
-			if (selected >= 0) aura::Apply(game, unit, selected);
+			if (selected >= 0) aura::Apply(game, unit, selected, genesis);
 			portalOwners[count] = unit;
 			portalChoices[count] = portalChoice;
 		}
@@ -232,12 +234,12 @@ void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 	next.Update(choice, portal, footsteps);
 	const bool notify = portal && portal->unlocked && !portal->notified;
 	if (!g_local.game) {
-		// RequestChat has one pending slot per peer. Send the two selections atomically.
+		// RequestChat has one pending slot per peer. Send all selections atomically.
 		char display[sizeof(CosmeticChoices::Message)];
 		const auto size = next.Display(display, notify);
 		if (!size) return;
 		const bool changed = next.aura != g_choices.aura || next.portal != g_choices.portal ||
-		                     next.unlocked != g_choices.unlocked;
+		                     next.unlocked != g_choices.unlocked || next.footsteps != g_choices.footsteps;
 		if ((changed || g_displayRetries || notify) && !QueueChatCommandToHost(context, display, size)) return;
 		// A host can miss the first display while binding the peer. Replay only these cosmetic choices.
 		if (changed) g_displayRetries = 2;

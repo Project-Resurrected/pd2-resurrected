@@ -97,7 +97,7 @@ inline auto Allows(const Snapshot& s, size_t category, const Row& row) noexcept 
 	const int c = choice > 0xffff ? -1 : static_cast<int>(choice);
 	if (!s.valid) return false;
 	if (category == 0) return c == PortalChoice::Chronicle ? s.progress.portal : c != PortalChoice::Follow && s.portal.Allows(c);
-	if (category == 2) return c == persistence::FootstepsChoice::Chronicle ? s.progress.footsteps : persistence::FootstepsChoice::Allows(c);
+	if (category == 2) return c == persistence::FootstepsChoice::Chronicle ? s.progress.footsteps : s.footsteps.Allows(c);
 	if (c == AuraChoice::Chronicle) return s.progress.backlight;
 	return c == AuraChoice::MaxLevel ? s.progress.level >= 99 : s.aura.Allows(c);
 }

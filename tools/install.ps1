@@ -243,7 +243,9 @@ if ($Data) {
         }
         # The Cosmetics tab's art is derived from Blizzard art and not in git: the release package carries it, and a dev
         # install without it renders it once (tools\cosmetics_art.py, cached). Without it the plugin keeps the tab off.
-        if (-not (Test-Path (Join-Path $modData "hd\global\ui\panel\pd2r\cosmetics_backdrop.sprite"))) {
+        if (-not (Test-Path (Join-Path $modData "hd\global\ui\panel\pd2r\cosmetics_backdrop.sprite")) -or
+            -not (Test-Path (Join-Path $modData "hd\global\ui\panel\pd2r\cosmetics_preview_footsteps_genesis.sprite")) -or
+            -not (Test-Path (Join-Path $modData "hd\vfx\particles\character\common\FX_Genesis_Footprint.particles"))) {
             py -3 (Join-Path $Data "tools\cosmetics_art.py") --game $Game --out $modData --toolkit $Toolkit
             if ($LASTEXITCODE -ne 0) { Write-Warning "cosmetics_art failed ($LASTEXITCODE): the Cosmetics tab stays off" }
         }

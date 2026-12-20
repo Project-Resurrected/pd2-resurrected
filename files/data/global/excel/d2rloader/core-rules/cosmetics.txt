@@ -10,4 +10,5 @@ aura	6	Rathma		Requires a solo Tier 2 Rathma kill	aura_rathma	data/hd/vfx/partic
 aura	8	Lucion		Requires a solo Tier 2 Lucion kill	aura_lucion	data/hd/vfx/particles/overlays/paladin/lucion_aura/lucion_aura.particles			
 footsteps	1	None	No footsteps		none				
 footsteps	2	Chronicle Footsteps		Chronicle: identify all Set items	chronicle_footsteps_	data:data/hd/global/ui/panel/chronicle/rewardanims/chroniclereward_footsteps_.sprite			
+footsteps	3	Genesis Footsteps		Save a character in Genesis	footsteps_genesis	data/hd/vfx/particles/character/common/FX_Genesis_Footprint.particles			
 portal	4	Black Invader Portal	Alpha League Season Challenges	Complete all six Season Challenges	portal_invader	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_invader_portal_black.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1	milestone-6

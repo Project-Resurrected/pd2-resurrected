@@ -153,8 +153,9 @@ int main() {
 	    R("aura", 999, "Unknown", "Never allowed", "aura_dclone"),
 	    R("footsteps", 1, "None", "", "none", "No footsteps"),
 	    R("footsteps", 2, "Chronicle Footsteps", "Chronicle: identify all Set items", "chronicle_footsteps_"),
+	    R("footsteps", 3, "Genesis Footsteps", "Save a character in Genesis", "footsteps_genesis"),
 	};
-	if (Count(rows, 0) != 3 || Count(rows, 1) != 7 || Count(rows, 2) != 2 || Option(rows, 1, 7) != nullptr) return 1;
+	if (Count(rows, 0) != 3 || Count(rows, 1) != 7 || Count(rows, 2) != 3 || Option(rows, 1, 7) != nullptr) return 1;
 	// No unlocks, level 99, a character never chosen: None is equipped; only the level-earned aura is open.
 	Snapshot bare {true, AuraChoice {}, PortalChoice {}, FootstepsChoice {}, {true, 99, false, false}, 'p'};
 	const auto none = Cell(rows, bare, 1, 0);
@@ -182,6 +183,11 @@ int main() {
 	    std::string_view(Cell(rows, bare, 2, 1).art) != "PANEL\\pd2r\\cosmetics_preview_chronicle_footsteps_p_locked" ||
 	    std::string_view(Cell(rows, bare, 2, 1).tooltip) != "Chronicle Footsteps\nChronicle: identify all Set items" ||
 	    std::string_view(Box(rows, bare, 2).tooltip) != "Footsteps: None") return 20;
+	if (Cell(rows, bare, 2, 2).unlocked ||
+	    std::string_view(Cell(rows, bare, 2, 2).tooltip) != "Genesis Footsteps\nSave a character in Genesis") return 22;
+	bare.footsteps = {FootstepsChoice::Genesis, true, true};
+	if (!Cell(rows, bare, 2, 2).unlocked || !Cell(rows, bare, 2, 2).equipped || Cell(rows, bare, 2, 1).unlocked ||
+	    std::string_view(Box(rows, bare, 2).tooltip) != "Footsteps: Genesis Footsteps") return 23;
 	bare.progress.footsteps = true;
 	bare.footsteps = {FootstepsChoice::Chronicle, true};
 	if (!Cell(rows, bare, 2, 1).unlocked || !Cell(rows, bare, 2, 1).equipped || Cell(rows, bare, 2, 0).equipped ||
@@ -217,5 +223,14 @@ int main() {
 	if (!cache.Update(true, 8) || cache.Update(true, 8)) return 23;   // game 2: the same view draws on opening
 	if (cache.Update(false, 8) || !cache.Update(true, 8)) return 24;  // game 3 too
 	if (const int r = ChallengeRewards()) return r;
+	pd2::chronicle::Trail trail;
+	if (trail.Step(1, 10, 10, 0) || !trail.Step(2, 10, 10, 1) || trail.Step(2, 11, 10, 100) ||
+	    trail.Step(2, 10, 10, 260) || !trail.Step(3, 12, 10, 300) || trail.Step(7, 12, 10, 310) ||
+	    !trail.Step(6, 13, 10, 400)) return 25;
+	// A late join sees both wearers. Reordering and removing the first leaves the other timer intact.
+	pd2::chronicle::Trails joined, remaining, rejoined;
+	if (!joined.Sample({}, 7, 3, 10, 20, 100) || !joined.Sample({}, 9, 3, 20, 10, 100) ||
+	    remaining.Sample(joined, 9, 3, 21, 10, 120) || remaining.count != 1 ||
+	    !rejoined.Sample(remaining, 7, 3, 10, 20, 140) || !rejoined.Sample(remaining, 9, 3, 21, 10, 300)) return 26;
 	return ChronicleSync();
 }

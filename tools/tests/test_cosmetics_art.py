@@ -1,9 +1,12 @@
 """The inventory Cosmetics tab: the shipped options table (files/data/global/excel/d2rloader/core-rules/cosmetics.txt),
 the local-only art, and the art tool's pure steps (tools/cosmetics_art.py)."""
 import csv
+import json
 import re
 import subprocess
 import sys
+import tempfile
+from unittest.mock import Mock, patch
 import unittest
 from pathlib import Path
 
@@ -12,6 +15,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import cosmetics_art  # noqa: E402
+import genesis_footsteps  # noqa: E402
 
 COLUMNS = ["Category", "Choice", "Name", "Note", "Requirement", "Preview", "Effect", "Unit", "Attr", "Milestone"]
 
@@ -52,11 +56,50 @@ class OptionsTable(unittest.TestCase):
             self.assertTrue(all(32 <= ord(ch) < 127 for v in r.values() for ch in v), r)
 
 
+    def test_genesis_is_a_separate_display_only_trail(self):
+        steps = [r for r in table(cosmetics_art.TABLE) if r["Category"] == "footsteps"]
+        self.assertEqual([(r["Choice"], r["Name"]) for r in steps],
+                         [("1", "None"), ("2", "Chronicle Footsteps"), ("3", "Genesis Footsteps")])
+        genesis = steps[-1]
+        self.assertEqual(genesis["Requirement"], "Save a character in Genesis")
+        self.assertFalse(genesis["Milestone"])
+        self.assertEqual(genesis["Preview"], "footsteps_genesis")
+        data = ROOT / "files/data"
+        for filename, field, name, header, symbol in (
+                ("states", "state", "genesisfootsteps", "common/cosmetic_aura.h", "GenesisState"),
+                ("missiles", "Missile", "genesisfootprint", "core-rules/cosmetics/chronicle.h", "GenesisPrint")):
+            rows = table(data / f"global/excel/{filename}.txt")
+            source = (ROOT / "plugin" / header).read_text()
+            index = int(re.search(rf"{symbol} = (\d+);", source)[1])
+            self.assertEqual([i for i, r in enumerate(rows) if r[field] == name or r["*ID"] == str(index)], [index])
+            self.assertEqual((rows[index][field], rows[index]["*ID"]), (name, str(index)))
+        self.assertFalse(any(rows[index][key] for key in ("pSrvDoFunc", "pSrvHitFunc", "CollideType", "Skill")))
+        folder = data / "hd/missiles"
+        models = json.loads((folder / "missiles.json").read_bytes())
+        self.assertEqual(models["footprint"], "footsteps_01")
+        unit = json.loads((folder / (models["genesisfootprint"] + ".json")).read_bytes())
+        self.assertEqual(unit["dependencies"]["particles"], [{"path": genesis["Effect"]}])
+        self.assertEqual([c["filename"] for e in unit["entities"] for c in e["components"]
+                          if c["type"] == "VfxDefinitionComponent"], [genesis["Effect"]])
+
+
 class GeneratedArt(unittest.TestCase):
+    def test_genesis_rejects_unrecognized_source_or_modified_output(self):
+        storage = Mock()
+        storage.read.return_value = b"unrecognized"
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            with self.assertRaises(ValueError):
+                genesis_footsteps.build(storage, data)
+            with patch.object(genesis_footsteps, "generate", return_value=b"changed"):
+                with self.assertRaises(ValueError):
+                    genesis_footsteps.build(storage, data)
+            self.assertEqual(list(data.iterdir()), [])
+
     def test_derived_art_is_gitignored(self):
         # derived from Blizzard art: rendered for the release package, never committed
         names = [f"files/data/{cosmetics_art.PANEL}/cosmetics_{n}.sprite" for n in ("backdrop", "tab", "preview_aura_rathma")]
-        names += ["files/data/global/ui/panel/pd2r/cosmetics_card.dc6",
+        names += ["files/" + genesis_footsteps.TARGET, "files/data/global/ui/panel/pd2r/cosmetics_card.dc6",
                   "files/data/global/ui/panel/chronicle/rewardanims/chroniclereward_footsteps_a.dc6"]
         out = subprocess.run(["git", "check-ignore", *names], cwd=ROOT, capture_output=True, text=True).stdout.split()
         self.assertEqual(sorted(out), sorted(names))
