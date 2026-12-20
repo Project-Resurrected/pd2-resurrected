@@ -9,9 +9,29 @@ SOURCE = "data/hd/vfx/particles/character/common/FX_Chronicle_Footprint.particle
 TARGET = SOURCE.replace("Chronicle", "Genesis")
 
 
+# Stock SHA-256 -> approved low smoke SHA-256. The PC scripts are reordered between builds,
+# and non-PC compile caches differ. Keep each source paired with its own verified output.
+OUTPUTS = {
+    # 3.3.93847
+    "efec50e226c2be7a56a7c8a01dee2713aef53fbbac1952f32639d1c7a737c800":
+        "65a6b74b2c773d0e474fb42d65dc7a62e09d6925d64e44b4cad87a07fcfe20d5",
+    # 3.4.95032
+    "f05967dc76139c2f099c20acfea0f7105602b13f6d5c7cac48409fa33aa179e6":
+        "ac35a1cc170cb38a566a69178ab71f9c8c81b96d42a0db9063b46d50ded6fb17",
+}
+
+
 def generate(b: bytes) -> bytes:
-    if hashlib.sha256(b).hexdigest() != "efec50e226c2be7a56a7c8a01dee2713aef53fbbac1952f32639d1c7a737c800":
-        raise ValueError("Unreviewed Chronicle graph")
+    source = hashlib.sha256(b).hexdigest()
+    if source not in OUTPUTS:
+        raise ValueError(f"Unreviewed Chronicle graph {SOURCE} (SHA-256 {source})")
+    sibling = _low_smoke(b)
+    if hashlib.sha256(sibling).hexdigest() != OUTPUTS[source]:
+        raise ValueError(f"Unexpected Genesis particle output for Chronicle SHA-256 {source}")
+    return sibling
+
+
+def _low_smoke(b: bytes) -> bytes:
     from assetkit.fx import graph, cbvm, lang
     from assetkit.formats.hd_particles import ParticleFile
 
@@ -90,13 +110,8 @@ def generate(b: bytes) -> bytes:
     return cbvm.write_scripts(file, updates)
 
 
-EXPECTED = "65a6b74b2c773d0e474fb42d65dc7a62e09d6925d64e44b4cad87a07fcfe20d5"
-
-
 def build(storage, data: Path) -> None:
     sibling = generate(storage.read("data:" + SOURCE))
-    if hashlib.sha256(sibling).hexdigest() != EXPECTED:
-        raise ValueError("Unexpected Genesis particle output")
     target = data / TARGET.removeprefix("data/")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(sibling)

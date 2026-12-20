@@ -358,6 +358,17 @@ def main() -> None:
         images.write_sprite(out / f"{name}.sprite", img, fw, n)
     print(f"cosmetics art: {len(art)} sprites in {out}")
     print(f"cosmetics art: {legacy(a.out, art, slot, pals)} legacy DC6 in {a.out / LEGACY}")
+    verify_genesis_art(a.out)
+
+
+def verify_genesis_art(data: Path) -> None:
+    required = [data / genesis_footsteps.TARGET.removeprefix("data/")]
+    for suffix in ("", "_locked"):
+        name = f"cosmetics_preview_footsteps_genesis{suffix}"
+        required.extend((data / PANEL / f"{name}.sprite", data / LEGACY / "pd2r" / f"{name}.dc6"))
+    for path in required:
+        if not path.is_file() or not path.stat().st_size:
+            raise FileNotFoundError(f"Missing or empty Genesis cosmetic asset: {path}")
 
 
 def legacy(data: Path, art: dict, slot: bytes, pals: list[bytes]) -> int:

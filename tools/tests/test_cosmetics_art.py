@@ -1,6 +1,7 @@
 """The inventory Cosmetics tab: the shipped options table (files/data/global/excel/d2rloader/core-rules/cosmetics.txt),
 the local-only art, and the art tool's pure steps (tools/cosmetics_art.py)."""
 import csv
+import hashlib
 import json
 import re
 import subprocess
@@ -89,12 +90,38 @@ class GeneratedArt(unittest.TestCase):
         storage.read.return_value = b"unrecognized"
         with tempfile.TemporaryDirectory() as folder:
             data = Path(folder)
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "Unreviewed Chronicle"):
                 genesis_footsteps.build(storage, data)
-            with patch.object(genesis_footsteps, "generate", return_value=b"changed"):
-                with self.assertRaises(ValueError):
+            outputs = {hashlib.sha256(src).hexdigest(): hashlib.sha256(dst).hexdigest()
+                       for src, dst in ((b"old", b"first"), (b"new", b"second"))}
+            with patch.object(genesis_footsteps, "OUTPUTS", outputs), patch.object(genesis_footsteps, "_low_smoke") as render:
+                storage.read.return_value = b"new"
+                render.return_value = b"first"
+                with self.assertRaisesRegex(ValueError, "Unexpected Genesis"):
                     genesis_footsteps.build(storage, data)
-            self.assertEqual(list(data.iterdir()), [])
+                self.assertEqual(list(data.iterdir()), [])
+                render.return_value = b"second"
+                genesis_footsteps.build(storage, data)
+                self.assertEqual((data / genesis_footsteps.TARGET.removeprefix("data/")).read_bytes(), b"second")
+
+    def test_genesis_art_requires_effect_and_both_previews(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            paths = [data / genesis_footsteps.TARGET.removeprefix("data/")]
+            for suffix in ("", "_locked"):
+                name = f"cosmetics_preview_footsteps_genesis{suffix}"
+                paths += [data / cosmetics_art.PANEL / f"{name}.sprite",
+                          data / cosmetics_art.LEGACY / "pd2r" / f"{name}.dc6"]
+            for path in paths:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"asset")
+            cosmetics_art.verify_genesis_art(data)
+            for path in paths:
+                with self.subTest(asset=path.name):
+                    path.write_bytes(b"")
+                    with self.assertRaisesRegex(FileNotFoundError, "Missing or empty Genesis"):
+                        cosmetics_art.verify_genesis_art(data)
+                    path.write_bytes(b"asset")
 
     def test_derived_art_is_gitignored(self):
         # derived from Blizzard art: rendered for the release package, never committed
