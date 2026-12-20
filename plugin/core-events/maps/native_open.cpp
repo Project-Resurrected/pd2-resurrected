@@ -17,6 +17,8 @@
 // spell 18 (core-rules' use slot 14) run from the tables behind these dispatchers.
 #include "native_open.h"
 
+#include "entrance_look.h"
+
 #include "native_map.h"
 #include "native_stats.h"
 #include "part_registry.h"
@@ -205,9 +207,11 @@ auto SpellUse(Game* game, Unit* player, Unit* item, Unit* target) noexcept -> ui
 		++g_kept;
 		return native_open::UseConsumeKeep;
 	}
+	entrance_look::Opening(game, player, level);  // before D2R builds the entrance on any client (#3523)
 	const int32_t opened = d2r::Engine<int32_t (*)(Game*, Unit*, uint32_t, int32_t, int32_t) noexcept>(
 		d2r::sig::OpenRedPortal)(game, player, OpenKey, level, 1);
 	if (opened == 0) {
+		entrance_look::Failed(level);
 		plog::Warn("native map: no red portal to level %d (D2R refused), %s (%u failed)", level,
 		           g_keepOnFail ? "the map is kept" : "the map is used up", ++g_failed);
 		g_kept += g_keepOnFail ? 1 : 0;

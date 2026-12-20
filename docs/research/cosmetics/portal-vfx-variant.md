@@ -294,3 +294,20 @@ Before adoption, compare the same build with and without the override using disp
    Record the retained name, stable handle and sampled state before first use, both unit indices,
    rendered motion, travel and observer closure. Check both logs for readiness, bounds and
    missing assets. Stop on a mismatch or assertion.
+
+## Map entrances (#3523)
+
+A map entrance is red portal 60 in Harrogath to the map level just opened. Its look follows the opener's portal choice
+(`plugin/core-events/maps/entrance_look.cpp`). Chronicle gold (1) and Black Invader (3) carry over. Blue, Angelic and
+anything unknown stay stock red.
+
+- Trace on 95032, loader 1.4.0, host view: the HD unit setup `0x778e00` ran for entrance unit 32 7 ms after the opening,
+  with destination 177 already at object data `+0x8`. It did not run again during 13 s in town. It ran again when the
+  player came back to town after 25.5 s. The linked return portal (unit 43) had destination 109.
+- The host records the look per map level before `OpenRedPortal`. It sends the game's records to every guest at
+  that point and to each guest at its join. The patch at `0x77902c` gives a class 60 unit a stream only when it
+  stands in Harrogath and its destination has a record.
+- `portal_permanent.json` is the stock 95032 file plus `[red, gold, red, Black Invader]`. A portal without a record never
+  reads the list.
+- Open point: a guest that sees the opening has no ordering guarantee between the plugin message and the
+  game's object packet. A late record shows on the next re-entry.
