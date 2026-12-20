@@ -1,6 +1,6 @@
 // #3523: a map entrance (red portal 60 in Harrogath to the map level just opened) takes its opener's portal look, in
 // the town portal's index space (core-rules cosmetics/portal.h). Other red portals, the entrance's linked return
-// portal and an opener without a supported look keep index 0, the stock red.
+// portal and an opener without a portal cosmetic (stock blue, explicit or not) keep index 0, the stock red.
 //
 // The host records the look keyed by the map level before D2R creates the entrance, and sends the game's records to
 // each guest at its join and at every opening. D2R's HD unit setup reads the look when it builds the portal on a client,
@@ -13,22 +13,22 @@
 namespace entrance_look {
 
 // portal_permanent.json's VfxVariantComponent, in town_portal.json's order: [0] stock red, [1] Chronicle gold,
-// [2] stock red (Angelic is not supported here: its retained effect is town_portal.json's alone), [3] Black Invader.
+// [2] Angelic, [3] Black Invader.
 constexpr int Variants = 4;
-constexpr int Gold = 1, Invader = 3;
+constexpr int Gold = 1, Angelic = 2, Invader = 3;
 constexpr int32_t Harrogath = 109;
 
-// The opener's look as D2R's town portal sender reads it (stat 364 under state 220, else 0). Unsupported looks stay
-// stock red: an index at or past the list size crashes every client that draws the portal.
+// The opener's look as D2R's town portal sender reads it (stat 364 under state 220, else 0: blue). Anything else
+// stays stock red: an index at or past the list size crashes every client that draws the portal.
 constexpr auto OpenerVariant(bool hasState, int stat) noexcept -> int {
-	return hasState && (stat == Gold || stat == Invader) ? stat : 0;
+	return hasState && stat > 0 && stat < Variants ? stat : 0;
 }
 
 constexpr int Capacity = 16;
 
 struct Entry {
 	int32_t level;     // the map level the entrance leads to
-	uint32_t variant;  // Gold or Invader
+	uint32_t variant;  // Gold, Angelic or Invader
 };
 
 // The table and the host-to-guest payload: fixed size and trivially copyable.
@@ -78,6 +78,55 @@ struct Looks {
 				if (host.entries[j].level == e.level) return false;
 		}
 		*this = host;
+		return true;
+	}
+};
+
+// Client: a map entrance the HD setup built before its record arrived (a guest at the opening, a guest opener, a late
+// joiner). The refresh redoes the setup's stream step for it once the record is in; an entry lives at most MaxAge ms.
+struct Late {
+	uint32_t entity;  // the HD entity (entt id with its version), 0 for a free slot
+	uint32_t unit;    // the client object's unit id
+	int32_t level;    // its destination
+	uint64_t since;   // tick of the setup
+};
+
+struct Lates {
+	static constexpr uint64_t MaxAge = 60'000;
+	std::array<Late, Capacity> slots {};
+
+	constexpr void Add(const Late& late) noexcept {
+		if (!late.entity) return;
+		Late* oldest = &slots[0];
+		for (auto& slot : slots) {
+			if (slot.entity == late.entity || !slot.entity) {
+				slot = late;
+				return;
+			}
+			if (slot.since < oldest->since) oldest = &slot;
+		}
+		*oldest = late;
+	}
+
+	// Hands each entry whose record is in now to `visit`, which returns false to keep it for a later try (its effect
+	// file not loaded yet). Entries past MaxAge are dropped.
+	template <class Visit>
+	constexpr void Take(const Looks& looks, uint64_t now, Visit visit) noexcept {
+		for (auto& slot : slots) {
+			if (!slot.entity) continue;
+			if (now - slot.since > MaxAge) {
+				slot = {};
+				continue;
+			}
+			if (const int variant = looks.Lookup(Harrogath, slot.level)) {
+				if (visit(slot, variant)) slot = {};
+			}
+		}
+	}
+
+	constexpr auto Empty() const noexcept -> bool {
+		for (const auto& slot : slots)
+			if (slot.entity) return false;
 		return true;
 	}
 };

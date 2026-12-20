@@ -2,6 +2,7 @@
 
 #include "pd2_engine.h"
 #include "player_store.h"
+#include "portal_state.h"
 
 namespace pd2::portal {
 
@@ -9,8 +10,6 @@ namespace pd2::portal {
 constexpr int VariantCount = 4;
 constexpr int InvaderVariant = 3;
 constexpr int Angelic = persistence::PortalChoice::Angelic;
-constexpr int State = 220;  // chronicleportal
-constexpr int Stat = 364;   // customization_index
 
 constexpr auto Variant(int choice, int count) noexcept -> int {
 	const int index = choice == persistence::PortalChoice::Invader ? InvaderVariant : choice == Angelic ? Angelic : 0;

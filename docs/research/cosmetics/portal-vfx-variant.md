@@ -298,8 +298,8 @@ Before adoption, compare the same build with and without the override using disp
 ## Map entrances (#3523)
 
 A map entrance is red portal 60 in Harrogath to the map level just opened. Its look follows the opener's portal choice
-(`plugin/core-events/maps/entrance_look.cpp`). Chronicle gold (1) and Black Invader (3) carry over. Blue, Angelic and
-anything unknown stay stock red.
+(`plugin/core-events/maps/entrance_look.cpp`). Chronicle gold (1), Angelic (2) and Black Invader (3) carry over.
+Blue, explicit or the default, and anything unknown stay stock red: D2R's sender reads both as stat 0.
 
 - Trace on 95032, loader 1.4.0, host view: the HD unit setup `0x778e00` ran for entrance unit 32 7 ms after the opening,
   with destination 177 already at object data `+0x8`. It did not run again during 13 s in town. It ran again when the
@@ -307,7 +307,16 @@ anything unknown stay stock red.
 - The host records the look per map level before `OpenRedPortal`. It sends the game's records to every guest at
   that point and to each guest at its join. The patch at `0x77902c` gives a class 60 unit a stream only when it
   stands in Harrogath and its destination has a record.
-- `portal_permanent.json` is the stock 95032 file plus `[red, gold, red, Black Invader]`. A portal without a record never
-  reads the list.
-- Open point: a guest that sees the opening has no ordering guarantee between the plugin message and the
-  game's object packet. A late record shows on the next re-entry.
+- `portal_permanent.json` is the stock 95032 file plus `[red, gold, Angelic, Black Invader]` and the Angelic textures
+  `town_portal.json` lists. Angelic uses the retained path above; the game holds it from startup, whatever object uses it.
+  A portal without a record never reads the list.
+- The relay clobbers only volatile registers. The call just before the site leaves only `rax` live. Both successors
+  write `rax`, `rcx` and `rdx` before reading them: the call at `0x77904d`, and `mov rax,[r13]` at `0x7791b6`.
+  `mov r15d,eax` zero-extends as the stock `movzx` did, and `ret` keeps the flags of `cmp eax,-1` for the `je`.
+- Guests get the records over the plugin channel, which is separate from the game's object packets. A two-client trace
+  (guest present: first setup 71 ms after the opening, destination already set; no repeat while watching) showed that the
+  look is set once, when the client builds the portal. So the relay also remembers an entrance built before its record,
+  with its HD entity (the setup's `r12d`) and registry (`rdi`). When the record arrives, a UI-thread refresh repeats the
+  setup's stream step with the setup's own calls, decoded from the same unique block: VFX slot, stream storage and index,
+  effect handle (state 4), release, create. It runs only on the setup's thread, for a live entity of the same registry
+  whose client unit is still that entrance. If the UI thread is not the setup's, it logs once and the entrance stays red.

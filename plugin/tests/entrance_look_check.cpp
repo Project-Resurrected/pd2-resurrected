@@ -7,11 +7,13 @@ using namespace entrance_look;
 using pd2::persistence::PortalChoice;
 
 static_assert(std::is_trivially_copyable_v<Looks> && sizeof(Looks) <= 224);  // one message, even for older loaders
-static_assert(Variants == pd2::portal::VariantCount && Invader == pd2::portal::InvaderVariant);
+static_assert(Variants == pd2::portal::VariantCount && Invader == pd2::portal::InvaderVariant && Angelic == pd2::portal::Angelic);
 
-// the opener's stat 364: gold and Black Invader carry over; blue, Angelic, none and anything unknown stay stock red
+// the opener's stat 364: gold, Angelic and Black Invader carry over; blue, none and anything unknown stay stock red
 static_assert(OpenerVariant(true, Gold) == Gold && OpenerVariant(true, Invader) == Invader);
-static_assert(OpenerVariant(true, 0) == 0 && OpenerVariant(true, pd2::portal::Angelic) == 0);
+static_assert(OpenerVariant(true, Angelic) == Angelic && OpenerVariant(true, 0) == 0);
+static_assert(OpenerVariant(true, pd2::portal::Variant(PortalChoice::Blue, Variants)) == 0);
+static_assert(OpenerVariant(true, pd2::portal::Variant(PortalChoice::Angelic, Variants)) == Angelic);
 static_assert(OpenerVariant(false, Invader) == 0 && OpenerVariant(true, Variants) == 0);
 static_assert(OpenerVariant(true, -1) == 0 && OpenerVariant(true, 255) == 0);
 static_assert(OpenerVariant(true, pd2::portal::Variant(PortalChoice::Invader, Variants)) == Invader);
@@ -32,8 +34,11 @@ constexpr auto Host() -> bool {
 	if (looks.count != 1 || looks.Lookup(Harrogath, Map) != Gold) return false;
 	looks.Forget(Map);  // a failed opening leaves nothing behind
 	if (looks.count != 0 || looks.Lookup(Harrogath, Map) != 0) return false;
-	looks.Record(Map, pd2::portal::Angelic);
+	looks.Record(Map, Variants);
 	if (looks.count != 0) return false;
+	looks.Record(Map, Angelic);
+	if (looks.Lookup(Harrogath, Map) != Angelic) return false;
+	looks.Forget(Map);
 	for (int32_t level = 137; level < 137 + Capacity + 2; ++level) looks.Record(level, Gold);
 	return looks.count == Capacity && !looks.Lookup(Harrogath, 137) && !looks.Lookup(Harrogath, 138) &&
 	       looks.Lookup(Harrogath, 137 + Capacity + 1) == Gold;
@@ -50,7 +55,7 @@ constexpr auto Guest() -> bool {
 	bad.entries[0].variant = Variants;
 	if (guest.Accept(bad) || guest.count != 2) return false;  // refused whole, the old copy stays
 	bad = host;
-	bad.entries[1].variant = pd2::portal::Angelic;
+	bad.entries[1].variant = 0;
 	if (guest.Accept(bad)) return false;
 	bad = host;
 	bad.entries[1].level = bad.entries[0].level;
@@ -69,4 +74,35 @@ constexpr auto Guest() -> bool {
 }
 static_assert(Guest());
 
-int main() { return Host() && Guest() ? 0 : 1; }
+// a guest's entrance built before its record: kept until the record comes, retried while its effect loads, dropped
+// when stale; one slot per entity, the oldest replaced when full
+constexpr auto Lateness() -> bool {
+	Lates lates;
+	lates.Add({0, 1, Map, 0});
+	if (!lates.Empty()) return false;
+	lates.Add({0x100001, 32, Map, 10});
+	lates.Add({0x100001, 32, Map, 20});  // the same entity again
+	lates.Add({0x100002, 33, Other, 10});
+	Looks looks;
+	int visits = 0;
+	lates.Take(looks, 100, [&](const auto&, int) { ++visits; return true; });
+	if (visits || lates.Empty()) return false;  // no record yet: kept
+	looks.Record(Map, Invader);
+	lates.Take(looks, 100, [&](const auto& late, int variant) { ++visits; return late.unit == 32 && variant == Invader && false; });
+	if (visits != 1) return false;  // not loaded: kept for a later try
+	lates.Take(looks, 100, [&](const auto&, int) { ++visits; return true; });
+	if (visits != 2) return false;
+	lates.Take(looks, 100, [&](const auto&, int) { ++visits; return true; });
+	if (visits != 2 || lates.Empty()) return false;  // applied once; the other entrance still waits
+	lates.Take(looks, 10 + Lates::MaxAge + 1, [&](const auto&, int) { ++visits; return true; });
+	if (visits != 2 || !lates.Empty()) return false;  // stale: dropped unseen
+	for (uint32_t i = 1; i <= Capacity + 1; ++i) lates.Add({i, i, Map, i});
+	int seen = 0;
+	bool first = false;
+	looks.Record(Map, Gold);
+	lates.Take(looks, 100, [&](const auto& late, int) { ++seen; first |= late.entity == 1; return true; });
+	return seen == Capacity && !first && lates.Empty();
+}
+static_assert(Lateness());
+
+int main() { return Host() && Guest() && Lateness() ? 0 : 1; }
