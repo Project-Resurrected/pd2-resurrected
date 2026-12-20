@@ -1,1 +1,1 @@
-Genesis testers unlock black wispy footsteps after their first accepted character save.
+- Genesis testers unlock black wispy footsteps after their first accepted character save.
