@@ -1,6 +1,10 @@
 #include "maps/entrance_look.h"
 #include "cosmetics/portal.h"
 
+#include "sig.h"
+
+#include <cstring>
+#include <string>
 #include <type_traits>
 
 using namespace entrance_look;
@@ -105,4 +109,50 @@ constexpr auto Lateness() -> bool {
 }
 static_assert(Lateness());
 
-int main() { return Host() && Guest() && Lateness() ? 0 : 1; }
+// A guest's entrances set up before LocalPlayerReady survive it and take the host's record that arrives after; GameLeft
+// drops them, so the next game never applies the last game's entrances or looks.
+constexpr auto Lifecycle() -> bool {
+	Looks looks;
+	Lates lates;
+	auto session = [&](bool ready) {
+		if (ClearsOn(ready)) looks = {}, lates = {};
+	};
+	session(false);  // GameLeft of an earlier game
+	lates.Add({7, 32, Map, 10});  // the town's entrance, set up while joining
+	session(true);  // LocalPlayerReady
+	looks.Record(Map, Angelic);  // the host's records, sent on Hello
+	int applied = 0;
+	lates.Take(looks, 20, [&](const Late& late, int variant) { applied += late.unit == 32 && variant == Angelic; return true; });
+	if (applied != 1) return false;
+	lates.Add({8, 33, Map, 30});  // re-entry before the game ends
+	session(false);  // GameLeft
+	looks.Record(Map, Gold);  // the next game's host record for the same map level
+	lates.Take(looks, 40, [&](const Late&, int) { ++applied; return true; });
+	return applied == 1 && lates.Empty() && looks.count == 1;
+}
+static_assert(Lifecycle());
+
+// The HD block signatures through the real scanner: each parses within sigscan::MaxPattern (the whole 394-byte block
+// does not, which turned the hook off at startup), Head finds only the stock copy, and Tail lines up at TailOffset.
+auto Signatures() -> bool {
+	uint8_t head[sigscan::MaxPattern], tail[sigscan::MaxPattern], registry[sigscan::MaxPattern];
+	bool headFixed[sigscan::MaxPattern], tailFixed[sigscan::MaxPattern], fixed[sigscan::MaxPattern];
+	const int headSize = sigscan::Parse(Head, head, headFixed), tailSize = sigscan::Parse(Tail, tail, tailFixed);
+	if (headSize != TailOffset || tailSize <= 0 || headSize + tailSize != BlockSize) return false;
+	if (sigscan::Parse(RegistryCalls, registry, fixed) <= 0) return false;
+	if (sigscan::Parse((std::string(Head) + " " + Tail).c_str(), registry, fixed) != -1) return false;
+	static uint8_t image[0x1000];
+	constexpr size_t At = 0x400, Decoy = 0x100;
+	std::memcpy(image + At, head, headSize);
+	std::memcpy(image + At + TailOffset, tail, tailSize);
+	std::memcpy(image + Decoy, head, headSize);
+	image[Decoy + 12] ^= 1;  // a red portal test for another class: not the block
+	size_t first = 0;
+	if (sigscan::Find(image, sizeof(image), Head, &first) != 1 || first != At) return false;
+	for (int i = 0; i < tailSize; ++i) {
+		if (tailFixed[i] && image[first + TailOffset + i] != tail[i]) return false;
+	}
+	return image[At + 12] == 0x3b && headFixed[12];  // the class 60 test is a fixed byte
+}
+
+int main() { return Host() && Guest() && Lateness() && Lifecycle() && Signatures() ? 0 : 1; }

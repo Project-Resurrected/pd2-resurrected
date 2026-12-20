@@ -62,7 +62,7 @@ void Connect(const D2RL::PluginContext* context, void* token) noexcept {
 }
 
 void OnSession(const D2RL::PluginContext* context, const life::GameplayEvent* event, void*) noexcept {
-	entrance_look::Reset();
+	if (entrance_look::ClearsOn(event->kind == life::GameplayEventKind::LocalPlayerReady)) entrance_look::Reset();
 	Session next {};
 	if (event->kind == life::GameplayEventKind::LocalPlayerReady) {
 		next.generation = event->sessionGeneration;

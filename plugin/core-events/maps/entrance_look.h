@@ -131,6 +131,33 @@ struct Lates {
 	}
 };
 
+// The HD unit setup's whole variant block, 0x77902c-0x7791b6 on 95032 (394 bytes): "cmp [rax],2; jne; cmp [rax+4],0x3b;
+// jne; movzx r15d,byte [rax+0x1bb]", the VFX slot call (rdi, r12d), the stream storage and its index, the effect handle,
+// the release of the old effect and the new one. Calls and RIP displacements are wildcards. The scanner takes at most
+// sigscan::MaxPattern (256) bytes, so Head (through the handle call) locates the block and must match once; Tail must
+// match at Head + TailOffset. The patch starts at the class test.
+constexpr const char* Head =
+    "83 38 02 0f 85 ?? ?? ?? ?? 83 78 04 3b 0f 85 ?? ?? ?? ?? 44 0f b6 b8 bb 01 00 00 41 8b d4 48 8b cf e8 ?? ?? "
+    "?? ?? 48 8b 57 30 48 8b f0 48 8b 4f 38 41 8b c4 48 2b ca 25 ff ff 0f 00 48 c1 f9 02 41 8b dc 48 3b c1 73 06 "
+    "44 39 24 82 74 14 48 8d 4c 24 54 c6 44 24 54 00 e8 ?? ?? ?? ?? 84 c0 74 01 cc 48 8b cf e8 ?? ?? ?? ?? 4c 8b "
+    "f0 48 8b d3 48 c1 ea 08 81 e2 ff 0f 00 00 48 8b 40 08 49 8b 4e 10 48 2b c8 48 c1 f9 03 48 3b d1 73 35 48 8b "
+    "0c d0 48 85 c9 74 2c 0f b6 c3 8b 0c 81 81 e1 ff ff 0f 00 81 f9 ff ff 0f 00 74 18 41 8b d4 49 8b ce e8 ?? ?? "
+    "?? ?? 48 69 d8 98 00 00 00 49 03 5e 38 eb 02 33 db 48 85 f6 0f 84 ?? ?? ?? ?? 48 85 db 0f 84 ?? ?? ?? ?? 4d "
+    "8b f7 4c 3b 7b 08 72 14 48 8d 4c 24 55 c6 44 24 55 00 e8 ?? ?? ?? ?? 84 c0 74 01 cc 49 8b d6 48 8b cb e8 ?? "
+    "?? ?? ??";
+constexpr const char* Tail =
+    "48 8b 08 0f b6 81 c8 00 00 00 3c 04 74 14 48 8d 4c 24 56 c6 44 24 56 00 e8 ?? ?? ?? ?? 84 c0 74 01 cc 48 8b "
+    "0e 48 85 c9 74 27 49 8b d6 48 8b cb e8 ?? ?? ?? ?? 48 8b 0e 48 8b 00 48 39 41 08 74 0b 48 8b ce e8 ?? ?? ?? "
+    "?? 48 8b 0e 48 85 c9 75 3a 4c 8b 3d ?? ?? ?? ?? 49 8b d6 48 8b cb e8 ?? ?? ?? ?? 48 8b 08 48 89 4d d0 48 85 "
+    "c9 74 0d b8 01 00 00 00 f0 0f c1 81 c4 00 00 00 48 8d 55 d0 49 8b cf e8 ?? ?? ?? ?? 48 89 06";
+constexpr int TailOffset = 0xff, BlockSize = 394;
+// The setup's registry: "call key; mov rcx,rax; call registry; mov [rsp+0x40],r14b; lea rdx,[r15+0x24]; mov rdi,rax"
+constexpr const char* RegistryCalls = "e8 ?? ?? ?? ?? 48 8b c8 e8 ?? ?? ?? ?? 44 88 74 24 40 49 8d 57 24 48 8b f8";
+
+// event_players' session events: GameLeft clears the records, late entrances and registry. LocalPlayerReady keeps them:
+// D2R sets up the town's units, the entrances among them, before it reports the local player ready.
+constexpr auto ClearsOn(bool localPlayerReady) noexcept -> bool { return !localPlayerReady; }
+
 constexpr uint16_t Message = 6;  // event_players' channel: 1 Hello, 2-5 the altar
 
 // Host game thread: before D2R opens the entrance to `level` for `player`, and after a failed opening.
@@ -139,6 +166,6 @@ void Failed(int32_t level) noexcept;
 // event_players: a guest joined (host), the host's records arrived (guest), the local game changed (both).
 void Joined(uint64_t peer) noexcept;
 void Received(const void* data, uint32_t size) noexcept;
-void Reset() noexcept;
+void Reset() noexcept;  // on ClearsOn only
 
 }  // namespace entrance_look

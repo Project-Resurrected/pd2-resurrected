@@ -190,28 +190,10 @@ void Refresh(const D2RL::PluginContext*, void*) noexcept {
 	if (again && ++g_attempts < 600) QueueRefresh();
 }
 
-// The setup's whole variant block, 0x77902c-0x7791b6 on 95032: "cmp [rax],2; jne; cmp [rax+4],0x3b; jne; movzx r15d,
-// byte [rax+0x1bb]", the VFX slot call (rdi, r12d), the stream storage and its index, the effect handle, the release of
-// the old effect and the new one. Calls and RIP displacements are wildcards. The patch starts at the class test.
-constexpr const char* Block =
-    "83 38 02 0f 85 ?? ?? ?? ?? 83 78 04 3b 0f 85 ?? ?? ?? ?? 44 0f b6 b8 bb 01 00 00 41 8b d4 48 8b cf e8 ?? "
-    "?? ?? ?? 48 8b 57 30 48 8b f0 48 8b 4f 38 41 8b c4 48 2b ca 25 ff ff 0f 00 48 c1 f9 02 41 8b dc 48 3b c1 "
-    "73 06 44 39 24 82 74 14 48 8d 4c 24 54 c6 44 24 54 00 e8 ?? ?? ?? ?? 84 c0 74 01 cc 48 8b cf e8 ?? ?? ?? "
-    "?? 4c 8b f0 48 8b d3 48 c1 ea 08 81 e2 ff 0f 00 00 48 8b 40 08 49 8b 4e 10 48 2b c8 48 c1 f9 03 48 3b d1 "
-    "73 35 48 8b 0c d0 48 85 c9 74 2c 0f b6 c3 8b 0c 81 81 e1 ff ff 0f 00 81 f9 ff ff 0f 00 74 18 41 8b d4 49 "
-    "8b ce e8 ?? ?? ?? ?? 48 69 d8 98 00 00 00 49 03 5e 38 eb 02 33 db 48 85 f6 0f 84 ?? ?? ?? ?? 48 85 db 0f "
-    "84 ?? ?? ?? ?? 4d 8b f7 4c 3b 7b 08 72 14 48 8d 4c 24 55 c6 44 24 55 00 e8 ?? ?? ?? ?? 84 c0 74 01 cc 49 "
-    "8b d6 48 8b cb e8 ?? ?? ?? ?? 48 8b 08 0f b6 81 c8 00 00 00 3c 04 74 14 48 8d 4c 24 56 c6 44 24 56 00 e8 "
-    "?? ?? ?? ?? 84 c0 74 01 cc 48 8b 0e 48 85 c9 74 27 49 8b d6 48 8b cb e8 ?? ?? ?? ?? 48 8b 0e 48 8b 00 48 "
-    "39 41 08 74 0b 48 8b ce e8 ?? ?? ?? ?? 48 8b 0e 48 85 c9 75 3a 4c 8b 3d ?? ?? ?? ?? 49 8b d6 48 8b cb e8 "
-    "?? ?? ?? ?? 48 8b 08 48 89 4d d0 48 85 c9 74 0d b8 01 00 00 00 f0 0f c1 81 c4 00 00 00 48 8d 55 d0 49 8b "
-    "cf e8 ?? ?? ?? ?? 48 89 06";
 constexpr size_t SiteOffset = 9, SiteSize = 18;
-// Offsets in Block of the calls and the global the refresh reuses
+// Offsets from the block start (Head, then Tail past TailOffset) of the calls and the global the refresh reuses
 constexpr size_t SlotCall = 0x21, StorageCall = 0x65, IndexCall = 0xb1, AtCall = 0xfa, ReleaseCall = 0x143,
                  SystemLoad = 0x150, CreateCall = 0x182;
-// The setup's registry: "call key; mov rcx,rax; call registry; mov [rsp+0x40],r14b; lea rdx,[r15+0x24]; mov rdi,rax"
-constexpr const char* RegistryCalls = "e8 ?? ?? ?? ?? 48 8b c8 e8 ?? ?? ?? ?? 44 88 74 24 40 49 8d 57 24 48 8b f8";
 
 auto CallTarget(uint64_t base, uint64_t at) noexcept -> uint64_t {
 	int32_t rel = 0;
@@ -238,19 +220,49 @@ auto AllocateRelay(uint64_t image) noexcept -> uint8_t* {
 // rcx and edx before use. rdi (registry) and r12d (entity) are callee-saved. r15d is the stock destination of the byte read.
 void WriteRelay(uint8_t* at) noexcept {
 	// mov rcx,rax; mov rdx,rdi; mov r8d,r12d; sub rsp,0x28; mov rax,imm64
-	static constexpr uint8_t Head[] = {0x48, 0x8b, 0xc8, 0x48, 0x8b, 0xd7, 0x45, 0x8b, 0xc4, 0x48, 0x83, 0xec, 0x28, 0x48, 0xb8};
-	static constexpr uint8_t Tail[] = {0xff, 0xd0, 0x48, 0x83, 0xc4, 0x28, 0x44, 0x8b, 0xf8, 0x83, 0xf8, 0xff, 0xc3};  // call rax; add rsp,0x28; mov r15d,eax; cmp eax,-1; ret
+	static constexpr uint8_t Prologue[] = {0x48, 0x8b, 0xc8, 0x48, 0x8b, 0xd7, 0x45, 0x8b, 0xc4, 0x48, 0x83, 0xec, 0x28, 0x48, 0xb8};
+	static constexpr uint8_t Epilogue[] = {0xff, 0xd0, 0x48, 0x83, 0xc4, 0x28, 0x44, 0x8b, 0xf8, 0x83, 0xf8, 0xff, 0xc3};  // call rax; add rsp,0x28; mov r15d,eax; cmp eax,-1; ret
 	const uint64_t entry = reinterpret_cast<uint64_t>(&Pick);
-	std::memcpy(at, Head, sizeof(Head));
-	std::memcpy(at + sizeof(Head), &entry, 8);
-	std::memcpy(at + sizeof(Head) + 8, Tail, sizeof(Tail));
+	std::memcpy(at, Prologue, sizeof(Prologue));
+	std::memcpy(at + sizeof(Prologue), &entry, 8);
+	std::memcpy(at + sizeof(Prologue) + 8, Epilogue, sizeof(Epilogue));
+}
+
+// The bytes at `at` (in the image) match `pattern`; false for a bad pattern or unreadable bytes.
+auto Matches(uint64_t at, const char* pattern) noexcept -> bool {
+	uint8_t bytes[sigscan::MaxPattern], actual[sigscan::MaxPattern];
+	bool fixed[sigscan::MaxPattern];
+	const int length = sigscan::Parse(pattern, bytes, fixed);
+	if (length <= 0 || ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(at), actual, length, nullptr) == 0) {
+		return false;
+	}
+	for (int i = 0; i < length; ++i) {
+		if (fixed[i] && actual[i] != bytes[i]) return false;
+	}
+	return true;
+}
+
+// One reason per ScanUnique result, so the log tells a rejected pattern from changed or already patched bytes.
+auto Count(int found) noexcept -> const char* {
+	if (found < 0) return "pattern rejected or no image";
+	if (found == 0) return "not found (bytes differ or already patched)";
+	return "found more than once";
 }
 
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
 	uint64_t match = 0, registryCalls = 0;
-	if (sigscan::ScanUnique(context->exeBase, Block, 0, &match) != 1 ||
-	    sigscan::ScanUnique(context->exeBase, RegistryCalls, 0, &registryCalls) != 1) {
-		std::snprintf(report, size, "off: HD portal look block not unique");
+	const int heads = sigscan::ScanUnique(context->exeBase, Head, 0, &match);
+	if (heads != 1) {
+		std::snprintf(report, size, "off: HD portal look block %s (%d)", Count(heads), heads);
+		return;
+	}
+	if (!Matches(context->exeBase + match + TailOffset, Tail)) {
+		std::snprintf(report, size, "off: HD portal look block tail differs at +0x%x", TailOffset);
+		return;
+	}
+	const int registries = sigscan::ScanUnique(context->exeBase, RegistryCalls, 0, &registryCalls);
+	if (registries != 1) {
+		std::snprintf(report, size, "off: HD portal look registry calls %s (%d)", Count(registries), registries);
 		return;
 	}
 	const uint64_t base = context->exeBase, block = base + match;
