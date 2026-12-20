@@ -338,7 +338,13 @@ int main() {
 	      upgraded && upgraded->WritePortal(local, PortalChoice::Blue) &&
 	      upgraded->WritePortal(host, PortalChoice::Chronicle));
 	upgraded.reset();
-	check("reopen the previous portal schema", execute("PRAGMA user_version=9"));
+	check("rebuild the v9 portal constraint and preserve previous choices",
+	      execute("CREATE TABLE portal_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	              "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3)),"
+	              "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+	              "INSERT INTO portal_old SELECT * FROM cosmetic_portal; DROP TABLE cosmetic_portal;"
+	              "ALTER TABLE portal_old RENAME TO cosmetic_portal; PRAGMA user_version=9;") &&
+	      !execute("UPDATE cosmetic_portal SET choice=4") && !ReadPlayerStore(path));
 	upgraded = OpenPlayerStore(path);
 	check("v9 portal preferences survive expansion unchanged",
 	      upgraded && upgraded->ReadPortal(local)->selected == PortalChoice::Blue &&
@@ -349,6 +355,9 @@ int main() {
 	ChallengeGrants = InvaderGrant;
 	check("confirmed capstone grants only Black Invader", !upgraded->WritePortal(local, 2) &&
 	      upgraded->WritePortal(local, PortalChoice::Invader) && upgraded->ReadPortal(local)->selected == PortalChoice::Invader);
+	upgraded.reset();
+	upgraded = OpenPlayerStore(path);
+	check("the v10 choice survives reopening", upgraded && upgraded->ReadPortal(local)->selected == PortalChoice::Invader);
 	ChallengeGrants = 0;
 	check("without confirmation the saved choice is dormant", upgraded->ReadPortal(local)->selected == 0 &&
 	      !upgraded->WritePortal(local, PortalChoice::Invader));

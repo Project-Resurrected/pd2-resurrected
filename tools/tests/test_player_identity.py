@@ -74,6 +74,33 @@ class IdentityChecks(unittest.TestCase):
         lines = [line.strip() for line in block.splitlines()]
         self.assertEqual(identity.SCHEMA, sum(line.endswith('",') or re.fullmatch(r"\w+,", line) is not None for line in lines))
 
+    def test_identity_tool_leaves_previous_and_future_profiles_untouched(self):
+        path = self.root / "pd2r-player.sqlite3"
+        for version in (9, identity.SCHEMA + 1):
+            with self.subTest(version=version):
+                with closing(sqlite3.connect(path)) as db:
+                    db.execute(f"PRAGMA user_version={version}")
+                before = path.read_bytes()
+                for read_only in (True, False):
+                    with self.assertRaisesRegex(ValueError, "start core-rules"):
+                        with identity.database(self.root, read_only=read_only):
+                            self.fail("only the native store may migrate the profile")
+                self.assertEqual(path.read_bytes(), before)
+                self.assertEqual(identity.members(self.root, "First"), pair(1))
+
+    def test_invader_choice_survives_enrollment_restore_and_reopen(self):
+        with identity.database(self.root) as db:
+            key = identity.file_key(self.root, "First")
+            db.execute("INSERT INTO cosmetic_portal VALUES('local',?,4)", (key,))
+            owner, original = identity.enroll(db, self.root, "First")
+            revision = identity.character(db, original)["current_revision"]
+            self.put("First", pair(2))
+            identity.reconcile(db, self.root, original, revision)
+            identity.manage(db, self.root, "restore", original, restore_revision=revision)
+        with identity.database(self.root, read_only=True) as db:
+            self.assertEqual(identity.members(self.root, "First"), pair(1))
+            self.assertEqual(tuple(db.execute("SELECT * FROM cosmetic_portal").fetchone()), (owner, original, 4))
+
     def test_enrollment_moves_only_the_verified_save_history(self):
         key = identity.file_key(self.root, "First")
         with identity.database(self.root) as db:
