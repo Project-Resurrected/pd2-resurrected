@@ -38,6 +38,9 @@ inline constexpr int32_t ItemStatCostRows = 655;  // itemstatcost.txt rows in fi
 inline constexpr int NpcMenuTyrael = 0x15;
 inline constexpr int NpcTableTyrael = 30;
 inline constexpr uint16_t MonTyrael2 = 0x16f;
+// NPC table row byte: the player level from which this NPC hires without its gate quest (0 = never). Tyrael's gate is
+// Terror's End, his travel gate; D2R applies it to hiring too.
+inline constexpr int NpcTableHireLevel = 0x11;
 
 // The cube number-of-inputs jump's nop (the toolkit holds D2R's bytes, CubeNumInputsJumpOrig, not our patch).
 inline constexpr uint8_t CubeNumInputsJumpOff[] = {0x66, 0x0f, 0x1f, 0x44, 0x00, 0x00};  // 6-byte nop

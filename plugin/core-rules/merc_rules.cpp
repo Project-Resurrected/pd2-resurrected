@@ -4,6 +4,9 @@
 //   and Cancel, with no Hire, so before his menu opens Hire goes in after Talk, with the Hire handler Kashya's menu
 //   uses. NpcMenuOpen then puts Resurrect before it when the merc is dead, as for Kashya. The server's NPC table
 //   marks which NPCs hire; Tyrael's mark is set, so his hire list (hireling rows whose Seller is tyrael2) is sent.
+//   The same row gates hiring on its quest (Tyrael's is Terror's End, which also gates Travel To Harrogath) unless the
+//   player's level reaches the row's hire level; Tyrael's hire level goes from 0 (never) to 1, so a player who has not
+//   killed Diablo can hire, and travel keeps its gate.
 // - Expanded merc inventory (#1627): every hireling wears an amulet, two rings, gloves, a belt and boots. D2R's "can a
 //   hireling equip this" checks, the server's (D2Game ItemMode.cpp, 0x472b10, which the save load and the equip message
 //   both reach) and the client's (0x159e60, the panel's), let a hireling wear any body armor (itemtypes row 3, tors)
@@ -231,12 +234,16 @@ auto InstallMercRules(const D2RL::PluginContext* context, char* report, size_t r
 	const bool hook = table && context->InstallInlineHook(NpcMenuOpen, NpcMenuOpenEntry, sizeof(NpcMenuOpenEntry),
 	                                                      MenuOpen, &g_menuOpenOriginal);
 	const bool seller = hook && context->PatchWriteU8(tyrael + NpcTableHires, NotHiring, sizeof(NotHiring), 1);
+	// D2R gates his hiring on Terror's End, his travel gate; from player level 1 the hire skips it, travel keeps it.
+	static constexpr uint8_t NoHireLevel[] = {0};  // the byte D2R has; 1 is written
+	const bool ungated =
+	    seller && context->PatchWriteU8(tyrael + NpcTableHireLevel, NoHireLevel, sizeof(NoHireLevel), 1);
 	const bool icon = InstallLightIcon(context);
 	std::snprintf(report, reportSize, "tyrael hire%s, light ascendant icon%s",
 	              !table ? " FAILED (npc table differs)" : !hook ? " FAILED (bytes differ)"
-	                                                     : seller ? "" : " FAILED (npc table write)",
+	              : !seller ? " FAILED (npc table write)" : ungated ? "" : " FAILED (hire level write)",
 	              icon ? "" : " FAILED (service, listener or signature)");
-	return (seller ? 1 : 0) + (icon ? 1 : 0);
+	return (ungated ? 1 : 0) + (icon ? 1 : 0);
 }
 
 auto InstallMercGear(const D2RL::PluginContext* context) noexcept -> void {
