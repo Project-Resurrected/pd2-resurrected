@@ -166,7 +166,7 @@ def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE, 
     renderer (cached by its inputs). No ground, so nothing cuts the effect's lower half, and a field wide enough
     that the effect stays inside it."""
     # Black Invader and Genesis darken their backdrop. Use a neutral midtone so tone mapping keeps its smoky rim and translucent centre.
-    footprint = row["Preview"] == "footsteps_genesis"
+    footprint = row["Preview"] == "footsteps_silver"
     dark = footprint or row["Preview"] == "portal_invader"
     args = [row["Effect"], "--ground", "none", "--bg", "#85898b" if dark else "#000000", "--t", "0.08" if footprint else "2.0", "--frames", str(FRAMES + BLEND),
             "--dt", f"{1 / FPS:.6f}", "--size", "x".join(map(str, RENDER)), "--scale", "1.5",
@@ -186,11 +186,15 @@ def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE, 
     for png in sorted(out.glob("*_t*.png")):
         rgba = np.asarray(Image.open(png).convert("RGBA"), float)
         rgb = rgba[..., :3] * rgba[..., 3:] / 255
-        frames.append(np.maximum(rgb[0, 0] - rgb, 0) if dark else rgb)
+        # Silver Smoke needs both signs of the contrast against the neutral plate.
+        if footprint:
+            frames.append(rgb[0, 0] - rgb)
+        else:
+            frames.append(np.maximum(rgb[0, 0] - rgb, 0) if dark else rgb)
     if len(frames) != FRAMES + BLEND:
         raise ValueError(f"{row['Preview']}: {len(frames)} frames rendered, expected {FRAMES + BLEND}")
     for f in frames:
-        if f[[0, -1]].max() > 1 or f[:, [0, -1]].max() > 1:
+        if np.abs(f[[0, -1]]).max() > 1 or np.abs(f[:, [0, -1]]).max() > 1:
             raise ValueError(f"{row['Preview']}: the effect reaches the edge of its {RENDER} render; widen RENDER")
     return frames
 
@@ -243,7 +247,7 @@ def slate() -> np.ndarray:
 def frame_effects(frames: list[np.ndarray], fill: float = 0.88, *, dark: bool = False) -> list[np.ndarray]:
     """The whole effect, faint glow included, centred in a Chronicle-shaped preview on a dark vignette: scaled to fit
     within fill of the slot each way over all frames alike, never cropped."""
-    ys, xs = np.nonzero(np.max([f.max(2) for f in frames], axis=0) > 1)
+    ys, xs = np.nonzero(np.max([np.abs(f).max(2) for f in frames], axis=0) > 1)
     if not len(ys):
         raise ValueError("the render is empty")
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
@@ -256,9 +260,12 @@ def frame_effects(frames: list[np.ndarray], fill: float = 0.88, *, dark: bool = 
     for f in frames:
         o = back.copy()
         tile = o[cy:cy + size[1], cx:cx + size[0]]
-        effect = resize(f[y0:y1, x0:x1], size)
+        crop = f[y0:y1, x0:x1]
+        effect = resize(crop, size)
         if dark:
             tile *= 1 - effect / np.array([133, 137, 139])
+            if crop.min() < 0:
+                tile += resize(-crop, size)  # resize clamps to unsigned pixels, so add the glow separately
         else:
             tile += effect
         out.append(np.dstack([np.clip(o, 0, 255), np.full((ph, pw), 255.0)]))
@@ -344,7 +351,7 @@ def main() -> None:
             if row["Requirement"]:  # a Season Challenges placeholder reward: shown locked
                 art[name + "_locked"] = (strip([locked(nothing())]), PREVIEW[0], 1)
             continue
-        footprint = row["Preview"] == "footsteps_genesis"
+        footprint = row["Preview"] == "footsteps_silver"
         frames = render(row, a.game, toolkit, data=a.out if footprint else DATA)
         # A print is a short burst. Replay it twice, starting on a visible frame for the legacy still.
         animation = frames[:FRAMES // 2] * 2 if footprint else loop(frames)
@@ -364,7 +371,7 @@ def main() -> None:
 def verify_genesis_art(data: Path) -> None:
     required = [data / genesis_footsteps.TARGET.removeprefix("data/")]
     for suffix in ("", "_locked"):
-        name = f"cosmetics_preview_footsteps_genesis{suffix}"
+        name = f"cosmetics_preview_footsteps_silver{suffix}"
         required.extend((data / PANEL / f"{name}.sprite", data / LEGACY / "pd2r" / f"{name}.dc6"))
     for path in required:
         if not path.is_file() or not path.stat().st_size:

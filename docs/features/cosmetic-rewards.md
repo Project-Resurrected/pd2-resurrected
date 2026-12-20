@@ -33,7 +33,7 @@ Verify the PD2 marker for each solo Tier 2 kill and its appearance in HD before 
 
 ## Genesis Footsteps
 
-The first character save accepted in Genesis permanently unlocks black, wispy footsteps for the signed-in account.
+The first character save accepted in Genesis permanently unlocks Silver Smoke footsteps for the signed-in account.
 Signing in, having a role or playing in the pilot does not qualify. The unlock follows the account into Standard
 and later leagues. It is separate from the Black Invader Portal and its six Season Challenges.
 

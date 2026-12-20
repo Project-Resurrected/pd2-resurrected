@@ -245,10 +245,10 @@ if ($Data) {
         $requiredArt = @(
             "hd\global\ui\panel\pd2r\cosmetics_backdrop.sprite"
             "hd\vfx\particles\character\common\FX_Genesis_Footprint.particles"
-            "hd\global\ui\panel\pd2r\cosmetics_preview_footsteps_genesis.sprite"
-            "hd\global\ui\panel\pd2r\cosmetics_preview_footsteps_genesis_locked.sprite"
-            "global\ui\panel\pd2r\cosmetics_preview_footsteps_genesis.dc6"
-            "global\ui\panel\pd2r\cosmetics_preview_footsteps_genesis_locked.dc6"
+            "hd\global\ui\panel\pd2r\cosmetics_preview_footsteps_silver.sprite"
+            "hd\global\ui\panel\pd2r\cosmetics_preview_footsteps_silver_locked.sprite"
+            "global\ui\panel\pd2r\cosmetics_preview_footsteps_silver.dc6"
+            "global\ui\panel\pd2r\cosmetics_preview_footsteps_silver_locked.dc6"
         )
         $missingArt = $requiredArt | Where-Object { -not (Get-Item -LiteralPath (Join-Path $modData $_) -ErrorAction SilentlyContinue).Length }
         if ($missingArt) {

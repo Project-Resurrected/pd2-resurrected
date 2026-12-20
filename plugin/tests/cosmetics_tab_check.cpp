@@ -153,7 +153,7 @@ int main() {
 	    R("aura", 999, "Unknown", "Never allowed", "aura_dclone"),
 	    R("footsteps", 1, "None", "", "none", "No footsteps"),
 	    R("footsteps", 2, "Chronicle Footsteps", "Chronicle: identify all Set items", "chronicle_footsteps_"),
-	    R("footsteps", 3, "Genesis Footsteps", "Save a character in Genesis", "footsteps_genesis"),
+	    R("footsteps", 3, "Genesis Footsteps", "Save a character in Genesis", "footsteps_silver"),
 	};
 	if (Count(rows, 0) != 3 || Count(rows, 1) != 7 || Count(rows, 2) != 3 || Option(rows, 1, 7) != nullptr) return 1;
 	// No unlocks, level 99, a character never chosen: None is equipped; only the level-earned aura is open.

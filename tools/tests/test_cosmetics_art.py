@@ -64,7 +64,7 @@ class OptionsTable(unittest.TestCase):
         genesis = steps[-1]
         self.assertEqual(genesis["Requirement"], "Save a character in Genesis")
         self.assertFalse(genesis["Milestone"])
-        self.assertEqual(genesis["Preview"], "footsteps_genesis")
+        self.assertEqual(genesis["Preview"], "footsteps_silver")
         data = ROOT / "files/data"
         for filename, field, name, header, symbol in (
                 ("states", "state", "genesisfootsteps", "common/cosmetic_aura.h", "GenesisState"),
@@ -94,7 +94,7 @@ class GeneratedArt(unittest.TestCase):
                 genesis_footsteps.build(storage, data)
             outputs = {hashlib.sha256(src).hexdigest(): hashlib.sha256(dst).hexdigest()
                        for src, dst in ((b"old", b"first"), (b"new", b"second"))}
-            with patch.object(genesis_footsteps, "OUTPUTS", outputs), patch.object(genesis_footsteps, "_low_smoke") as render:
+            with patch.object(genesis_footsteps, "OUTPUTS", outputs), patch.object(genesis_footsteps, "_silver_smoke") as render:
                 storage.read.return_value = b"new"
                 render.return_value = b"first"
                 with self.assertRaisesRegex(ValueError, "Unexpected Genesis"):
@@ -109,7 +109,7 @@ class GeneratedArt(unittest.TestCase):
             data = Path(folder)
             paths = [data / genesis_footsteps.TARGET.removeprefix("data/")]
             for suffix in ("", "_locked"):
-                name = f"cosmetics_preview_footsteps_genesis{suffix}"
+                name = f"cosmetics_preview_footsteps_silver{suffix}"
                 paths += [data / cosmetics_art.PANEL / f"{name}.sprite",
                           data / cosmetics_art.LEGACY / "pd2r" / f"{name}.dc6"]
             for path in paths:
@@ -122,6 +122,14 @@ class GeneratedArt(unittest.TestCase):
                     with self.assertRaisesRegex(FileNotFoundError, "Missing or empty Genesis"):
                         cosmetics_art.verify_genesis_art(data)
                     path.write_bytes(b"asset")
+
+    def test_dev_install_refreshes_pre_silver_previews(self):
+        installer = (ROOT / "tools/install.ps1").read_text()
+        required = installer.split("$requiredArt = @(", 1)[1].split(")", 1)[0]
+        self.assertNotIn("footsteps_genesis", required)
+        for ext in ("sprite", "dc6"):
+            for suffix in ("", "_locked"):
+                self.assertIn(f"cosmetics_preview_footsteps_silver{suffix}.{ext}", required)
 
     def test_derived_art_is_gitignored(self):
         # derived from Blizzard art: rendered for the release package, never committed
@@ -143,6 +151,15 @@ class Art(unittest.TestCase):
         self.assertEqual(frame.shape, (400, 500, 4))
         inside = cosmetics_art.opening(frame)
         self.assertTrue(inside[200, 250] and inside[11, 11] and not inside[5, 5] and not inside[395, 495])
+
+    def test_silver_preview_preserves_dark_smoke_and_bright_sparks(self):
+        contrast = np.zeros((90, 90, 3))
+        contrast[10:40, 20:70] = 80
+        contrast[50:80, 20:70] = -90
+        tile, = cosmetics_art.frame_effects([contrast], dark=True)
+        delta = tile[..., :3] - cosmetics_art.slate()
+        self.assertLess(delta.min(), -30)
+        self.assertGreater(delta.max(), 80)
 
     def test_black_portal_darkens_a_lit_tile(self):
         opacity = np.zeros((100, 100, 3))
