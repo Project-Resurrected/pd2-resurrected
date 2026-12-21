@@ -143,7 +143,7 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 			continue;
 		}
 		int selected = -1;
-		bool genesis = false;
+		bool genesis = false, angelic = false;  // a guest's Angelic choice does not reach the host yet
 		int portalChoice = -1;
 		if (write.guest) {
 			selected = lan::GuestAura(unit, genesis);
@@ -153,11 +153,12 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 			if (g_local.session == write.session) {
 				selected = g_choices.aura;
 				genesis = g_choices.footsteps == store::FootstepsChoice::Genesis;
+				angelic = g_choices.footsteps == store::FootstepsChoice::Angelic;
 				portalChoice = g_choices.portal;
 			}
 		}
 		if (d2r::At<int>(client, d2r::rva::ClientState) == d2r::rva::ClientInGame) {
-			if (selected >= 0) aura::Apply(game, unit, selected, genesis);
+			if (selected >= 0) aura::Apply(game, unit, selected, genesis, angelic);
 			portalOwners[count] = unit;
 			portalChoices[count] = portalChoice;
 		}

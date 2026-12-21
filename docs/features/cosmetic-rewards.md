@@ -42,6 +42,15 @@ Chronicle still requires the Sets category. In multiplayer, the guest sends only
 its aura and portal. The host mirrors it with PD2R state 291. Each client draws a short-lived visual
 (PD2R missile 1128) at moving players' positions. A late joiner can read the current state without replaying steps.
 
+## Angelic Footprints
+
+An account that owns the `angelic_footprints` look can pick Angelic Footprints under Inventory > Cosmetics > Footsteps.
+It is its own choice: owning it neither needs nor grants Genesis or Chronicle. Each step leaves a white core in a gold
+halo whose sparks rise as they fade. `tools/angelic_footsteps.py` derives it from the stock Chronicle print and checks
+the output per game build. The host marks the wearer with PD2R state 292, and each client draws PD2R missile 1129.
+Only the host's own and single-player characters show it for now; a guest's choice reaches the host with #3540.
+If the look lapses, the saved choice shows as None and stays stored.
+
 ## Account appearance handoff
 
 Account looks are owned by the account. What a character wears is that character's preference (#3536).

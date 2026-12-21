@@ -280,7 +280,7 @@ int main() {
 	      reopened->ReadLanTotal(local, clock) == 20 && reopened->ReadTimes(local)->createdUnixSeconds == 1000);
 	reopened.reset();
 	check("future version is preserved", execute("PRAGMA user_version=999") && !OpenPlayerStore(path) &&
-	      !BackupPlayerStore(path) && execute("PRAGMA user_version=11"));
+	      !BackupPlayerStore(path) && execute("PRAGMA user_version=12"));
 	const auto unrelated = root / "unrelated.sqlite3";
 	{
 		std::ofstream file(unrelated, std::ios::binary);
@@ -366,6 +366,28 @@ int main() {
 	      upgraded && upgraded->ReadFootsteps(firstGuest)->stored &&
 	      upgraded->ReadFootsteps(firstGuest)->selected == FootstepsChoice::None &&
 	      upgraded->ReadFootsteps(nextGuest)->selected == FootstepsChoice::Chronicle);
+	const pd2::appearance::Account genesisOnly = [] {
+		pd2::appearance::Account a;
+		a.valid = pd2::appearance::Permanent;
+		a.looks[0] = pd2::appearance::Permanent;
+		return a;
+	}();
+	pd2::appearance::Current = &genesisOnly;
+	check("prepare a v11 Genesis choice", upgraded->WriteFootsteps(firstGuest, FootstepsChoice::Genesis));
+	upgraded.reset();
+	check("rebuild the v11 footsteps constraint",
+	      execute("CREATE TABLE steps_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	              "choice INTEGER NOT NULL CHECK(choice IN (1,2,3)),"
+	              "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+	              "INSERT INTO steps_old SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
+	              "ALTER TABLE steps_old RENAME TO cosmetic_footsteps; PRAGMA user_version=11;") &&
+	      !execute("UPDATE cosmetic_footsteps SET choice=4") && !ReadPlayerStore(path));
+	upgraded = OpenPlayerStore(path);
+	check("v11 Genesis, None and Chronicle choices survive the Angelic upgrade",
+	      upgraded && upgraded->ReadFootsteps(firstGuest)->selected == FootstepsChoice::Genesis &&
+	      upgraded->ReadFootsteps(nextGuest)->selected == FootstepsChoice::Chronicle &&
+	      upgraded->WriteFootsteps(firstGuest, FootstepsChoice::None));
+	pd2::appearance::Current = nullptr;
 	check("guests and other counters cannot unlock the portal one kill early",
 	      upgraded && !upgraded->ReadPortal(local)->unlocked && !upgraded->WritePortal(local, 2));
 	ChallengeGrants = InvaderGrant;
@@ -441,6 +463,25 @@ int main() {
 	}
 	pd2::appearance::Current = &owned;
 	check("the restored look shows the kept choice again", upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Genesis);
+	pd2::appearance::Account angelic;  // angelic_footprints alone
+	angelic.valid = pd2::appearance::Permanent;
+	angelic.looks[1] = pd2::appearance::Permanent;
+	pd2::appearance::Current = &angelic;
+	check("Angelic is owned on its own: it neither needs nor grants Genesis",
+	      upgraded->ReadFootsteps(host)->angelic && !upgraded->ReadFootsteps(host)->genesis &&
+	      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None && !upgraded->WriteFootsteps(host, FootstepsChoice::Genesis) &&
+	      upgraded->WriteFootsteps(host, FootstepsChoice::Angelic) &&
+	      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Angelic && !upgraded->WriteFootsteps(host, 5));
+	pd2::appearance::Current = &owned;
+	check("Genesis alone cannot show or equip Angelic", upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None &&
+	      upgraded->ReadFootsteps(host)->stored && !upgraded->WriteFootsteps(host, FootstepsChoice::Angelic));
+	angelic.looks[1] = 1;
+	pd2::appearance::Current = &angelic;
+	check("a lapsed Angelic reads None and keeps the stored choice",
+	      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None && upgraded->ReadFootsteps(host)->stored &&
+	      !upgraded->WriteFootsteps(host, FootstepsChoice::Angelic));
+	angelic.looks[1] = pd2::appearance::Permanent;
+	check("the renewed Angelic shows again", upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Angelic);
 	pd2::appearance::Current = &signedOut;
 	check("footsteps: unchosen reads None unstored; None and Chronicle store per character; nothing else",
 	      upgraded->ReadFootsteps(unchosen)->selected == FootstepsChoice::None && !upgraded->ReadFootsteps(unchosen)->stored &&

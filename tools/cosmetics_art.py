@@ -36,6 +36,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import angelic_footsteps  # noqa: E402
 import genesis_footsteps  # noqa: E402
 import pd2_strings  # noqa: E402
 import pd2_table  # noqa: E402
@@ -57,6 +58,7 @@ PREVIEW = (210, 296)  # a stock Chronicle reward animation (291 x 410) at the eq
 FRAMES, BLEND, FPS = 48, 12, 30  # a 1.6 s loop at the stock reward animations' 30 fps
 CORNER = 72  # the Chronicle panel's border and corner ornament, in its own pixels
 STONES = [(322, 165, 462, 745), (700, 470, 842, 745)]  # bare stone beside the inventory's torso slot
+FOOTPRINTS = {"footsteps_silver": genesis_footsteps, "footsteps_angelic": angelic_footsteps}  # Preview -> generator
 RENDER = (700, 800)  # wide enough that every effect fades out inside it (checked per render)
 SLOT = "data:data/hd/global/ui/panel/chronicle/slot_reward.sprite"
 LEGACY = "global/ui/panel"
@@ -168,7 +170,7 @@ def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE, 
     # Black Invader and Genesis darken their backdrop. Use a neutral midtone so tone mapping keeps its smoky rim and translucent centre.
     footprint = row["Preview"] == "footsteps_silver"
     dark = footprint or row["Preview"] == "portal_invader"
-    args = [row["Effect"], "--ground", "none", "--bg", "#85898b" if dark else "#000000", "--t", "0.08" if footprint else "2.0", "--frames", str(FRAMES + BLEND),
+    args = [row["Effect"], "--ground", "none", "--bg", "#85898b" if dark else "#000000", "--t", "0.08" if row["Preview"] in FOOTPRINTS else "2.0", "--frames", str(FRAMES + BLEND),
             "--dt", f"{1 / FPS:.6f}", "--size", "x".join(map(str, RENDER)), "--scale", "1.5",
             "--root", f"mod={data}", "--root", f"casc={game}"]
     if row.get("Unit"):
@@ -315,7 +317,8 @@ def main() -> None:
     os.environ.setdefault("MODKIT_CASCLIB", str(toolkit / "build/CascLib/Release/CascLib.dll"))
     storage = casc.Storage(a.game)
     try:
-        genesis_footsteps.build(storage, a.out)
+        for generator in FOOTPRINTS.values():
+            generator.build(storage, a.out)
         panel = sprite(storage.read(CHRONICLE))
         bar = sprite(storage.read(SCROLLBAR))
         slot = storage.read(SLOT)
@@ -351,11 +354,11 @@ def main() -> None:
             if row["Requirement"]:  # a Season Challenges placeholder reward: shown locked
                 art[name + "_locked"] = (strip([locked(nothing())]), PREVIEW[0], 1)
             continue
-        footprint = row["Preview"] == "footsteps_silver"
+        footprint = row["Preview"] in FOOTPRINTS
         frames = render(row, a.game, toolkit, data=a.out if footprint else DATA)
         # A print is a short burst. Replay it twice, starting on a visible frame for the legacy still.
         animation = frames[:FRAMES // 2] * 2 if footprint else loop(frames)
-        colour = strip(frame_effects(animation, dark=footprint or row["Preview"] == "portal_invader"))
+        colour = strip(frame_effects(animation, dark=row["Preview"] in ("footsteps_silver", "portal_invader")))
         art[name] = (colour, PREVIEW[0], FRAMES)
         if not row["Requirement"]:
             continue  # always available, never shown locked
@@ -365,17 +368,19 @@ def main() -> None:
         images.write_sprite(out / f"{name}.sprite", img, fw, n)
     print(f"cosmetics art: {len(art)} sprites in {out}")
     print(f"cosmetics art: {legacy(a.out, art, slot, pals)} legacy DC6 in {a.out / LEGACY}")
-    verify_genesis_art(a.out)
+    verify_generated_art(a.out)
 
 
-def verify_genesis_art(data: Path) -> None:
-    required = [data / genesis_footsteps.TARGET.removeprefix("data/")]
-    for suffix in ("", "_locked"):
-        name = f"cosmetics_preview_footsteps_silver{suffix}"
-        required.extend((data / PANEL / f"{name}.sprite", data / LEGACY / "pd2r" / f"{name}.dc6"))
+def verify_generated_art(data: Path) -> None:
+    required = []
+    for preview, generator in FOOTPRINTS.items():
+        required.append(data / generator.TARGET.removeprefix("data/"))
+        for suffix in ("", "_locked"):
+            name = f"cosmetics_preview_{preview}{suffix}"
+            required.extend((data / PANEL / f"{name}.sprite", data / LEGACY / "pd2r" / f"{name}.dc6"))
     for path in required:
         if not path.is_file() or not path.stat().st_size:
-            raise FileNotFoundError(f"Missing or empty Genesis cosmetic asset: {path}")
+            raise FileNotFoundError(f"Missing or empty generated cosmetic asset: {path}")
 
 
 def legacy(data: Path, art: dict, slot: bytes, pals: list[bytes]) -> int:

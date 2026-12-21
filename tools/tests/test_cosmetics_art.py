@@ -15,6 +15,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+import angelic_footsteps  # noqa: E402
 import cosmetics_art  # noqa: E402
 import genesis_footsteps  # noqa: E402
 
@@ -60,8 +61,8 @@ class OptionsTable(unittest.TestCase):
     def test_genesis_is_a_separate_display_only_trail(self):
         steps = [r for r in table(cosmetics_art.TABLE) if r["Category"] == "footsteps"]
         self.assertEqual([(r["Choice"], r["Name"]) for r in steps],
-                         [("1", "None"), ("2", "Chronicle Footsteps"), ("3", "Genesis Footsteps")])
-        genesis = steps[-1]
+                         [("1", "None"), ("2", "Chronicle Footsteps"), ("3", "Genesis Footsteps"), ("4", "Angelic Footprints")])
+        genesis = steps[2]
         self.assertEqual(genesis["Requirement"], "Save a character in Genesis")
         self.assertFalse(genesis["Milestone"])
         self.assertEqual(genesis["Preview"], "footsteps_silver")
@@ -85,6 +86,51 @@ class OptionsTable(unittest.TestCase):
 
 
 class GeneratedArt(unittest.TestCase):
+    def test_angelic_is_its_own_display_only_trail(self):
+        angelic = [r for r in table(cosmetics_art.TABLE) if r["Category"] == "footsteps"][3]
+        self.assertEqual((angelic["Preview"], angelic["Effect"]), ("footsteps_angelic", angelic_footsteps.TARGET))
+        self.assertTrue(angelic["Requirement"])
+        store = (ROOT / "plugin/common/player_store.h").read_text()
+        self.assertEqual(int(re.search(r"Angelic = (\d+);", store)[1]), int(angelic["Choice"]))
+        data = ROOT / "files/data"
+        ids = {}
+        for filename, field, name, header, symbol in (
+                ("states", "state", "angelicfootsteps", "common/cosmetic_aura.h", "AngelicState"),
+                ("missiles", "Missile", "angelicfootprint", "core-rules/cosmetics/chronicle.h", "AngelicPrint")):
+            rows = table(data / f"global/excel/{filename}.txt")
+            index = int(re.search(rf"{symbol} = (\d+);", (ROOT / "plugin" / header).read_text())[1])
+            # a new PD2R id: no other row claims its name or number
+            self.assertEqual([i for i, r in enumerate(rows) if r[field] == name or r["*ID"] == str(index)], [index])
+            self.assertEqual(len({r["*ID"] for r in rows}), len(rows))
+            ids[filename] = rows[index]
+        self.assertEqual((ids["states"]["*ID"], ids["missiles"]["*ID"]), ("292", "1129"))
+        self.assertFalse(any(ids["missiles"][key] for key in ("pSrvDoFunc", "pSrvHitFunc", "CollideType", "Skill")))
+        folder = data / "hd/missiles"
+        model = json.loads((folder / "missiles.json").read_bytes())["angelicfootprint"]
+        unit = json.loads((folder / f"{model}.json").read_bytes())
+        self.assertEqual(unit["dependencies"]["particles"], [{"path": angelic["Effect"]}])
+        self.assertEqual([c["filename"] for e in unit["entities"] for c in e["components"]
+                          if c["type"] == "VfxDefinitionComponent"], [angelic["Effect"]])
+
+    def test_angelic_rejects_unrecognized_source_or_modified_output(self):
+        self.assertEqual(set(angelic_footsteps.OUTPUTS), set(genesis_footsteps.OUTPUTS))  # the same reviewed builds
+        storage = Mock()
+        storage.read.return_value = b"unrecognized"
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            with self.assertRaisesRegex(ValueError, "Unreviewed Chronicle"):
+                angelic_footsteps.build(storage, data)
+            outputs = {hashlib.sha256(b"new").hexdigest(): hashlib.sha256(b"good").hexdigest()}
+            with patch.object(angelic_footsteps, "OUTPUTS", outputs), patch.object(angelic_footsteps, "_white_gold") as render:
+                storage.read.return_value = b"new"
+                render.return_value = b"bad"
+                with self.assertRaisesRegex(ValueError, "Unexpected Angelic"):
+                    angelic_footsteps.build(storage, data)
+                self.assertEqual(list(data.iterdir()), [])
+                render.return_value = b"good"
+                angelic_footsteps.build(storage, data)
+                self.assertEqual((data / angelic_footsteps.TARGET.removeprefix("data/")).read_bytes(), b"good")
+
     def test_genesis_rejects_unrecognized_source_or_modified_output(self):
         storage = Mock()
         storage.read.return_value = b"unrecognized"
@@ -104,23 +150,25 @@ class GeneratedArt(unittest.TestCase):
                 genesis_footsteps.build(storage, data)
                 self.assertEqual((data / genesis_footsteps.TARGET.removeprefix("data/")).read_bytes(), b"second")
 
-    def test_genesis_art_requires_effect_and_both_previews(self):
+    def test_generated_art_requires_effects_and_both_previews(self):
         with tempfile.TemporaryDirectory() as folder:
             data = Path(folder)
-            paths = [data / genesis_footsteps.TARGET.removeprefix("data/")]
-            for suffix in ("", "_locked"):
-                name = f"cosmetics_preview_footsteps_silver{suffix}"
-                paths += [data / cosmetics_art.PANEL / f"{name}.sprite",
-                          data / cosmetics_art.LEGACY / "pd2r" / f"{name}.dc6"]
+            paths = []
+            for preview, generator in (("silver", genesis_footsteps), ("angelic", angelic_footsteps)):
+                paths.append(data / generator.TARGET.removeprefix("data/"))
+                for suffix in ("", "_locked"):
+                    name = f"cosmetics_preview_footsteps_{preview}{suffix}"
+                    paths += [data / cosmetics_art.PANEL / f"{name}.sprite",
+                              data / cosmetics_art.LEGACY / "pd2r" / f"{name}.dc6"]
             for path in paths:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b"asset")
-            cosmetics_art.verify_genesis_art(data)
+            cosmetics_art.verify_generated_art(data)
             for path in paths:
                 with self.subTest(asset=path.name):
                     path.write_bytes(b"")
-                    with self.assertRaisesRegex(FileNotFoundError, "Missing or empty Genesis"):
-                        cosmetics_art.verify_genesis_art(data)
+                    with self.assertRaisesRegex(FileNotFoundError, "Missing or empty generated"):
+                        cosmetics_art.verify_generated_art(data)
                     path.write_bytes(b"asset")
 
     def test_dev_install_refreshes_pre_silver_previews(self):
@@ -129,12 +177,14 @@ class GeneratedArt(unittest.TestCase):
         self.assertNotIn("footsteps_genesis", required)
         for ext in ("sprite", "dc6"):
             for suffix in ("", "_locked"):
-                self.assertIn(f"cosmetics_preview_footsteps_silver{suffix}.{ext}", required)
+                for preview in ("silver", "angelic"):
+                    self.assertIn(f"cosmetics_preview_footsteps_{preview}{suffix}.{ext}", required)
+        self.assertIn("FX_Angelic_Footprint.particles", required)
 
     def test_derived_art_is_gitignored(self):
         # derived from Blizzard art: rendered for the release package, never committed
         names = [f"files/data/{cosmetics_art.PANEL}/cosmetics_{n}.sprite" for n in ("backdrop", "tab", "preview_aura_rathma")]
-        names += ["files/" + genesis_footsteps.TARGET, "files/data/global/ui/panel/pd2r/cosmetics_card.dc6",
+        names += ["files/" + genesis_footsteps.TARGET, "files/" + angelic_footsteps.TARGET, "files/data/global/ui/panel/pd2r/cosmetics_card.dc6",
                   "files/data/global/ui/panel/chronicle/rewardanims/chroniclereward_footsteps_a.dc6"]
         out = subprocess.run(["git", "check-ignore", *names], cwd=ROOT, capture_output=True, text=True).stdout.split()
         self.assertEqual(sorted(out), sorted(names))

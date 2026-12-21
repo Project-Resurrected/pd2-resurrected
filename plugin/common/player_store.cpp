@@ -58,8 +58,21 @@ constexpr const char* Migrations[] = {
     "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
     "INSERT INTO cosmetic_footsteps_v11 SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
     "ALTER TABLE cosmetic_footsteps_v11 RENAME TO cosmetic_footsteps;",
+    // Angelic Footprints (4), its own account look
+    "CREATE TABLE cosmetic_footsteps_v12 (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (1,2,3,4)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+    "INSERT INTO cosmetic_footsteps_v12 SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
+    "ALTER TABLE cosmetic_footsteps_v12 RENAME TO cosmetic_footsteps;",
 };
 constexpr int SchemaVersion = static_cast<int>(std::size(Migrations));
+
+// The footsteps the account owns now. Read on every use, so a look that lapses hides without rewriting a choice.
+auto OwnedFootsteps() noexcept -> FootstepsChoice {
+	const auto now = std::time(nullptr);
+	return {.genesis = appearance::Owns(appearance::GenesisFootsteps, now),
+	        .angelic = appearance::Owns(appearance::AngelicFootprints, now)};
+}
 
 using Db = std::unique_ptr<sqlite3, decltype(&sqlite3_close)>;
 using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
@@ -380,7 +393,7 @@ public:
 		auto stmt = Prepare(db_.get(), "SELECT choice FROM cosmetic_footsteps WHERE account_id=?1 AND character_id=?2");
 		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character)) return std::nullopt;
 		const int step = sqlite3_step(stmt.get());
-		FootstepsChoice footsteps {.genesis = appearance::Owns(appearance::GenesisFootsteps, std::time(nullptr))};
+		FootstepsChoice footsteps = OwnedFootsteps();
 		if (step == SQLITE_DONE) return footsteps;
 		if (step != SQLITE_ROW) return std::nullopt;
 		footsteps.stored = true;
@@ -389,7 +402,7 @@ public:
 	}
 
 	auto WriteFootsteps(CharacterKey key, int choice) noexcept -> bool override {
-		if (!FootstepsChoice {.genesis = appearance::Owns(appearance::GenesisFootsteps, std::time(nullptr))}.Allows(choice)) return false;
+		if (!OwnedFootsteps().Allows(choice)) return false;
 		Transaction transaction(db_.get());
 		if (!transaction || !Current(db_.get())) return false;
 		auto stmt = Prepare(db_.get(), "INSERT INTO cosmetic_footsteps VALUES(?1,?2,?3) "

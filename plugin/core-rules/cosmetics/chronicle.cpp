@@ -123,21 +123,28 @@ void DrawTrails() noexcept {
 	}
 	const auto bank = d2r::api.unitDataFlag(local);
 	const auto* data = tables(bank);
-	if (!data || d2r::At<uint64_t>(data, TablesStateCount) <= aura::GenesisState ||
-	    !d2r::ValidMissile(bank, GenesisPrint)) return;
+	if (!data) return;
+	// Each look needs its own state and missile row, so older tables keep whichever look they carry.
+	const auto states = d2r::At<uint64_t>(data, TablesStateCount);
+	const bool genesis = states > aura::GenesisState && d2r::ValidMissile(bank, GenesisPrint);
+	const bool angelic = states > aura::AngelicState && d2r::ValidMissile(bank, AngelicPrint);
+	if (!genesis && !angelic) return;
 	const auto has = d2r::Engine<int (*)(Unit*, int) noexcept>(d2r::sig::UnitHasState);
 	Trails current;
 	for (int i = 0; i < 128; ++i) {
 		auto* unit = buckets[i];
 		for (int n = 0; unit && n < 16; ++n, unit = d2r::At<Unit*>(unit, UnitListNext)) {
-			if (d2r::At<int>(unit, UnitType) != 0 || !has(unit, aura::GenesisState) || has(unit, Footsteps.state)) continue;
+			if (d2r::At<int>(unit, UnitType) != 0 || has(unit, Footsteps.state)) continue;
+			const int missile = genesis && has(unit, aura::GenesisState) ? GenesisPrint
+			                  : angelic && has(unit, aura::AngelicState) ? AngelicPrint : 0;
+			if (!missile) continue;
 			d2r::MissileParams print {};
 			if (!d2r::UnitXY(unit, &print.x, &print.y) ||
 			    !current.Sample(trails, d2r::At<uint32_t>(unit, UnitIdField), d2r::At<int>(unit, UnitMode),
 			                    print.x, print.y, now)) continue;
 			print.flags = MissileAtXY;
 			print.owner = unit;
-			print.missile = GenesisPrint;
+			print.missile = missile;
 			d2r::api.clientCreateMissile(&print, 0);
 		}
 	}

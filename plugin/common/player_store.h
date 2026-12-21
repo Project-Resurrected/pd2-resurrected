@@ -70,14 +70,16 @@ struct PortalChoice {
 	}
 };
 
-// Genesis is the account look genesis_footsteps (account_appearance.h). A stored preference never grants access.
+// Genesis and Angelic are the account looks genesis_footsteps and angelic_footprints (account_appearance.h), each owned
+// on its own. A stored preference never grants access.
 struct FootstepsChoice {
-	static constexpr int None = 1, Chronicle = 2, Genesis = 3;
+	static constexpr int None = 1, Chronicle = 2, Genesis = 3, Angelic = 4;
 	int selected = None;
 	bool stored = false;  // false: never chosen; the first Chronicle sync records one
 	bool genesis = false;
+	bool angelic = false;
 	auto Allows(int choice) const noexcept -> bool {
-		return choice == None || choice == Chronicle || (choice == Genesis && genesis);
+		return choice == None || choice == Chronicle || (choice == Genesis && genesis) || (choice == Angelic && angelic);
 	}
 };
 

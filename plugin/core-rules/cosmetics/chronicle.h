@@ -84,6 +84,7 @@ inline auto Decide(Mirror& m, const Input& in, uint64_t now) noexcept -> Step {
 
 // PD2R missile row, client-side only. Sample actual movement, never interpolate jumps or emit while idle.
 inline constexpr int GenesisPrint = 1128;
+inline constexpr int AngelicPrint = 1129;
 struct Trail {
 	int x = 0, y = 0;
 	uint64_t next = 0;

@@ -154,8 +154,9 @@ int main() {
 	    R("footsteps", 1, "None", "", "none", "No footsteps"),
 	    R("footsteps", 2, "Chronicle Footsteps", "Chronicle: identify all Set items", "chronicle_footsteps_"),
 	    R("footsteps", 3, "Genesis Footsteps", "Save a character in Genesis", "footsteps_silver"),
+	    R("footsteps", 4, "Angelic Footprints", "Account appearance reward", "footsteps_angelic"),
 	};
-	if (Count(rows, 0) != 3 || Count(rows, 1) != 7 || Count(rows, 2) != 3 || Option(rows, 1, 7) != nullptr) return 1;
+	if (Count(rows, 0) != 3 || Count(rows, 1) != 7 || Count(rows, 2) != 4 || Option(rows, 1, 7) != nullptr) return 1;
 	// No unlocks, level 99, a character never chosen: None is equipped; only the level-earned aura is open.
 	Snapshot bare {true, AuraChoice {}, PortalChoice {}, FootstepsChoice {}, {true, 99, false, false}, 'p'};
 	const auto none = Cell(rows, bare, 1, 0);
@@ -188,6 +189,11 @@ int main() {
 	bare.footsteps = {FootstepsChoice::Genesis, true, true};
 	if (!Cell(rows, bare, 2, 2).unlocked || !Cell(rows, bare, 2, 2).equipped || Cell(rows, bare, 2, 1).unlocked ||
 	    std::string_view(Box(rows, bare, 2).tooltip) != "Footsteps: Genesis Footsteps") return 23;
+	if (Cell(rows, bare, 2, 3).unlocked) return 27;  // Genesis never opens Angelic
+	bare.footsteps = {FootstepsChoice::Angelic, true, false, true};
+	if (!Cell(rows, bare, 2, 3).unlocked || !Cell(rows, bare, 2, 3).equipped || Cell(rows, bare, 2, 2).unlocked ||
+	    std::string_view(Cell(rows, bare, 2, 3).art) != "PANEL\\pd2r\\cosmetics_preview_footsteps_angelic" ||
+	    std::string_view(Box(rows, bare, 2).tooltip) != "Footsteps: Angelic Footprints") return 28;
 	bare.progress.footsteps = true;
 	bare.footsteps = {FootstepsChoice::Chronicle, true};
 	if (!Cell(rows, bare, 2, 1).unlocked || !Cell(rows, bare, 2, 1).equipped || Cell(rows, bare, 2, 0).equipped ||
