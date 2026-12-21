@@ -442,7 +442,9 @@ auto AccountRefresh::Next(int64_t now) const noexcept -> int64_t {
 	appearance::Account account;
 	if (!appearance::Read(account)) return std::numeric_limits<int64_t>::max();
 	if (account.legacy || account.valid <= account.issued) return now + 300;  // signed out or legacy: poll slowly
-	return std::max(account.issued + (account.valid - account.issued) * 3 / 4, now + Guest::RetryAfter);
+	// a window ending sooner than the retry delay (a badge cutoff) renews at its own end; an ended one waits the delay
+	const int64_t soon = account.valid > now ? std::min(now + Guest::RetryAfter, account.valid) : now + Guest::RetryAfter;
+	return std::max(account.issued + (account.valid - account.issued) * 3 / 4, soon);
 }
 
 auto AccountRefresh::Due(int64_t now) noexcept -> bool {

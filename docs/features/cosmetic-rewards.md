@@ -146,7 +146,7 @@ on one worker thread with a queue of four requests, so the game, UI and frame th
 | `{"op":"game_close","version":1,"game":"<token>"}` | the host's game ends | ignored |
 | `{"op":"presentation","version":1,"game":"<token>","character":"<name>"}` | a guest learns the game token | a presentation |
 | the same plus `"player":"<token>"` | refresh, at three quarters of its lifetime | a presentation with that player token |
-| `{"op":"account","version":1}` | at three quarters of the account window (every 5 minutes without one) | the `PD2R_ACCOUNT_APPEARANCE` body |
+| `{"op":"account","version":1}` | at three quarters of the account window, or at its end when that comes within 30 s (every 5 minutes without one) | the `PD2R_ACCOUNT_APPEARANCE` body |
 
 Tokens are opaque, 16 to 64 of `[A-Za-z0-9_-]`, and carry no account or character id. A game token holds at most
 24 hours. Any other reply, such as `{"error":"..."}`, counts as none: the guest retries after 30 seconds.

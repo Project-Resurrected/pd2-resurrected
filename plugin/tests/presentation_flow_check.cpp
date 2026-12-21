@@ -550,6 +550,36 @@ void Account() {
 		check("a malformed refresh changes nothing", pd2::appearance::Revision == before &&
 		                                             !pd2::appearance::Owns(pd2::appearance::GenesisFootsteps, g_now + 100000));
 	}
+	// a badge sets the window's end: a refresh just before it repeats that cutoff, so the next one comes at the cutoff
+	const auto badged = [](int64_t issued, int64_t valid, bool badge) {
+		return "{\"genesis_footsteps\":false,\"appearance\":{\"version\":1,\"revision\":2,\"issued_at\":" + std::to_string(issued) +
+		       ",\"valid_until\":" + std::to_string(valid) + ",\"looks\":[],\"title\":{\"id\":\"genesis_founder\",\"until\":null}," +
+		       (badge ? "\"badge\":{\"id\":\"member_2\",\"until\":" + std::to_string(valid) + "}}}" : std::string("\"badge\":null}}"));
+	};
+	const int64_t cut = g_now + 200005;
+	pd2::appearance::Account seen;
+	AccountRefresh edge;
+	pd2::appearance::Publish(pd2::appearance::Parse(badged(cut - 900, cut, true)));
+	check("due before the cutoff", !edge.Due(cut - 900) && edge.Due(cut - 5));
+	edge.Replied(badged(cut - 5, cut, true), true, cut - 5);
+	check("the badge shows to its cutoff", pd2::appearance::Read(seen) && seen.Shown(seen.badge, cut - 1) == "member_2" &&
+	                                       seen.Shown(seen.title, cut - 1) == "genesis_founder" && seen.Shown(seen.badge, cut).empty());
+	check("no loop before the cutoff", !edge.Due(cut - 5) && !edge.Due(cut - 1));
+	check("renewal at the cutoff, not 30 s on", edge.Due(cut));
+	edge.Replied({}, false, cut);
+	check("a failed call still waits 30 s", !edge.Due(cut + Guest::RetryAfter - 1) && edge.Due(cut + Guest::RetryAfter));
+	edge.Replied(badged(cut, cut + 900, false), true, cut + Guest::RetryAfter);
+	check("the newer snapshot keeps the title without the badge", pd2::appearance::Read(seen) &&
+	                                                              seen.Shown(seen.title, cut + 31) == "genesis_founder" && seen.Shown(seen.badge, cut + 31).empty());
+	// a reply that repeats an ended cutoff is never revived and waits the retry delay
+	AccountRefresh late;
+	pd2::appearance::Publish(pd2::appearance::Parse(badged(cut - 900, cut, true)));
+	check("an ended snapshot is due", !late.Due(cut - 900) && late.Due(cut));
+	late.Replied(badged(cut - 900, cut, true), true, cut);
+	check("an ended snapshot is not revived", pd2::appearance::Read(seen) && seen.Shown(seen.badge, cut).empty() && seen.Shown(seen.title, cut).empty());
+	check("and is not polled in a loop", !late.Due(cut + Guest::RetryAfter - 1) && late.Due(cut + Guest::RetryAfter));
+	late.Replied({}, false, cut);
+
 	pd2::appearance::Account legacy;
 	check("legacy stays a launch-only grant", pd2::appearance::Parse(R"({"genesis_footsteps":true})").legacy &&
 	                                          !AccountRefresh::Accepts(R"({"genesis_footsteps":true})", legacy) &&
