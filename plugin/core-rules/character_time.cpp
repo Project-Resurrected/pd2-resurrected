@@ -158,6 +158,7 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 		}
 		if (d2r::At<int>(client, d2r::rva::ClientState) == d2r::rva::ClientInGame) {
 			if (selected >= 0) aura::Apply(game, unit, selected, genesis);
+			aura::Wings(game, unit, !write.guest && aura::WingsPrototype.load(std::memory_order_relaxed));
 			portalOwners[count] = unit;
 			portalChoices[count] = portalChoice;
 		}

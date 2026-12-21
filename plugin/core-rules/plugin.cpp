@@ -11,6 +11,7 @@
 #include "item_rules.h"
 #include "part_registry.h"
 #include "chat_commands.h"
+#include "cosmetic_aura.h"
 #include "crash_guard.h"
 #include "image_gate.h"
 #include "log.h"
@@ -144,6 +145,12 @@ auto StatusCommand(D2R::Game::Client* client, const D2RL::ConsoleCommandContext*
 		command->plugin->WriteConsoleMessage(on ? "core-rules: wounds trace on" : "core-rules: wounds trace off");
 		return D2RL::ConsoleCommandResult::Handled;
 	}
+	if (std::strcmp(args, "wings on") == 0 || std::strcmp(args, "wings off") == 0) {
+		const bool on = args[7] == 'n';
+		pd2::aura::WingsPrototype.store(on, std::memory_order_relaxed);
+		command->plugin->WriteConsoleMessage(on ? "core-rules: wings on" : "core-rules: wings off");
+		return D2RL::ConsoleCommandResult::Handled;
+	}
 	if (std::strncmp(args, "installs", 8) == 0 && (args[8] == '\0' || args[8] == ' ')) {
 		const char* rest = args + 8;
 		while (*rest == ' ') {
@@ -210,7 +217,7 @@ D2RL_PLUGIN_EXPORT auto D2RLoaderLoadPlugin(const D2RL::PluginContext* context) 
 	g_imageKnown = image_gate::Bind(context->exeBase);
 	InstallParts(context);
 	return context->RegisterConsoleCommand(PluginName, StatusCommand,
-	                                       "PD2 Resurrected Core Rules: every part and its counters; `installs [failed]` lists each skills install; `armageddon` (dev) turns a Phase Blade into the Armageddon Blade; `wounds trace on|off` (dev) logs open wounds hits.");
+	                                       "PD2 Resurrected Core Rules: every part and its counters; `installs [failed]` lists each skills install; `armageddon` (dev) turns a Phase Blade into the Armageddon Blade; `wounds trace on|off` (dev) logs open wounds hits; `wings on|off` (dev) shows the Wings prototype.");
 }
 
 D2RL_PLUGIN_EXPORT void D2RLoaderUnloadPlugin() noexcept {
