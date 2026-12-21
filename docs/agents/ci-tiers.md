@@ -74,8 +74,8 @@ deployment policy and owner review for the `release` environment.
   protected release environment. The self-hosted runner's separate job-started hook rejects fork PR events.
 - The hosted Python suite uses committed fixtures and inputs. Only the individual optional PD2-extract and local 2.5D
   cases listed by the hosted test runner may skip for their local-input reasons. Unexpected skips and a suite that runs
-  no tests fail `hosted-unit`. Actual game checks remain a separate maintainer step.
-- Locally, run targeted modules from `tools/tests`. The full discovery command is `py -3 -m unittest discover -s tools/tests`.
+  no tests fail `hosted-unit`. See [Game checks](maintainer.md#game-checks) for gaps that require a game run.
+- Locally, run only the affected test cases, files or build targets.
   See the [tool index](../../tools/README.md) for the offline reference and validator commands.
 
 ## Self-hosted runner consumers

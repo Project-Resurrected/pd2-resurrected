@@ -18,11 +18,9 @@ Stable rules only; details live in the linked files. Toolkit paths are relative 
 
 ## Tests
 
-- Run the local tests that cover your change: `py -3 -m unittest discover -s tools/tests -p "test_<area>*.py"`, plus the
-  build it touches (`plugin\build.ps1 -Tests` for plugin code). Some tests run only locally (`docs/agents/ci-tiers.md`): run those
-  when your change reaches them.
-- The full local suite is optional and never a condition for opening a PR. Docs-only changes need no unit tests, unless a
-  test reads the changed file (`test_layout` reads every `.md`; also the deviation list, issue forms).
+- Run targeted local tests only. Choose named cases, files or build targets covering the change and its direct
+  regressions. This applies to implementers, reviewers and orchestrators, including delegated work. Leave full
+  suites to hosted CI. For docs, check affected links, examples and any tests that read the changed files.
 - Push and open the PR as soon as the targeted checks pass. CI and review run at the same time; don't wait for one to start
   the other. Don't rerun a test or build that already passed on the same head.
 
@@ -30,8 +28,9 @@ Stable rules only; details live in the linked files. Toolkit paths are relative 
 
 - PRs to `next` need both required GitHub-hosted checks, `hosted-table-diff` and `hosted-unit`, green on the final head and a
   MERGEABLE PR. The owner switches the `main` ruleset during the next promotion. See [CI tiers](docs/agents/ci-tiers.md).
-- Order: push, open the PR, then review and game check in parallel, then fixes, then squash-merge.
-- Other code changes still get one brief in-game check as a separate maintainer step. Data-only edits (`files/data/`) merge on review and CI.
+- Review the latest commit while CI runs. Reuse earlier gameplay evidence for unchanged behavior across commits
+  and merges. Only request a game check for a specific gap that targeted tests cannot cover. See
+  [Game checks](docs/agents/maintainer.md#game-checks). Data-only edits in `files/data/` merge on review and CI.
 - After merge, delete the branch on the remote and locally.
 
 ## Changelog

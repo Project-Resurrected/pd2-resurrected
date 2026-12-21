@@ -65,7 +65,7 @@ Pass: the doctor alone gets the tester to a pinned toolkit, with no step that ne
 
 | # | Step | Evidence |
 |---|---|---|
-| 3.1 | The CONTRIBUTING tool-test block without `-p` (full suite, for this qualification only): `py -3 -m pip install numpy==2.5.4 Pillow==13.0.0 PyYAML==6.0.3`, then `py -3 -m unittest discover -s tools/tests` | Final `OK` line with counts. Every skip reads `trusted-tier:`, `windows-only:` or `no toolkit:` ([ci-tiers.md](../agents/ci-tiers.md)); any other failure or skip is a finding |
+| 3.1 | Install the [tool-test dependencies](../../CONTRIBUTING.md#setup) and run the specific test file for the chosen contribution | Final `OK` line with counts. Every skip reads `trusted-tier:`, `windows-only:` or `no toolkit:` ([ci-tiers.md](../agents/ci-tiers.md)); any other failure or skip is a finding |
 | 3.2 | Plugin path: `powershell -ExecutionPolicy Bypass -File plugin\build.ps1` | Build succeeds; the three `core-*.dll` files are produced |
 | 3.3 | Data path (needed for Phase 5; needs D2R for the vanilla cache and the `data` capability's CascLib build): `companions.py fetch`, then `py -3 -m modkit build .` with the toolkit on `PYTHONPATH` (CONTRIBUTING, Setup) | Build completes; `companions.py` reports SHA-256 OK |
 

@@ -1,7 +1,7 @@
 # Game check (pd2-resurrected)
 
 The generic recipe (lock, install, start, cheats, warp, shoot, close out, report) is the toolkit's
-`d2r-in-game-testing` skill. Run it. This file holds only what differs here. Rules in [`maintainer.md`](maintainer.md) ("Game checks") apply.
+`d2r-in-game-testing` skill. First check [whether a run is needed](maintainer.md#game-checks). Use the steps below only for a remaining gap.
 
 ## Setup for this repo
 
@@ -28,8 +28,9 @@ and mark the screenshots that determine the next step.
 
 ## Proof
 
-- One setup, one action, one proof. Further checks go to the owner as exact steps.
-- Plugins log no per-hit, missile, kill or drop line (#2101). Prove a behaviour by item or unit state, a `core-ui` / `core-rules` status counter, a console-command reply, or one screenshot.
+- Before reserving a slot, apply the [game check criteria](maintainer.md#game-checks). For a remaining gap,
+  use one setup, one action and one observation. Record the result on the existing issue or PR.
+- Plugins log no per-hit, missile, kill or drop line (#2101). Prove a behaviour by item or unit state, a `core-ui` / `core-rules` status counter, or one screenshot. A setup command alone does not prove the observed behavior.
 - Look at a screenshot at reduced size or zoomed to the region that matters. Open each one once. Report in words.
 - Tooltips and monster name plates are the owner's (hover reads fail through `game_ctl`).
 - Remove any test log line before the PR.

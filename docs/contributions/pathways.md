@@ -75,7 +75,7 @@ lives, and only as the edited tables the mod ships ([ADR 0007](../adr/0007-mod-d
 
 - **Needs**: git, Python 3.13 and a clone of the public [d2rAI-toolkit](https://github.com/synpoox/d2rAI-toolkit) at the pin; the doctor in [CONTRIBUTING.md](../../CONTRIBUTING.md#setup) checks it (`--capability data`).
 - **First task**: correct one value in a table under `files/data/` that [docs/deviations.md](../deviations.md) or an issue says is wrong. Edit the table; never add a patch.
-- **Validate**: The [tool tests](../../CONTRIBUTING.md#setup) that cover your change; the full suite is optional. For parity work, `py -3 tools/pd2_diff.py --scope P2` needs a PD2 install; say in the PR if you could not run it and a maintainer will. A deliberate difference from PD2 needs a deviations row. JSON keys are case-sensitive.
+- **Validate**: The [tool tests](../../CONTRIBUTING.md#setup) that cover your change. For parity work, `py -3 tools/pd2_diff.py --scope P2` needs a PD2 install; say in the PR if you could not run it and a maintainer will. A deliberate difference from PD2 needs a deviations row. JSON keys are case-sensitive.
 - **Credit**: git history and the changelog line.
 - **Today**: on a fork PR both `table-diff` and `unit` show red by design ([#901](https://github.com/synpoox/pd2-resurrected/issues/901)); it is not your fault. A maintainer runs `unit` and `pd2_diff` for you. A hosted tier that needs no game data is described in [docs/agents/ci-tiers.md](../agents/ci-tiers.md); it is switched on for pull requests in [#2525](https://github.com/synpoox/pd2-resurrected/issues/2525).
 
@@ -83,5 +83,5 @@ lives, and only as the edited tables the mod ships ([ADR 0007](../adr/0007-mod-d
 
 - **Needs**: CMake, Visual Studio and the toolkit clone above (doctor `--capability plugin`); D2R only for the in-game check. Read [ADR 0004](../adr/0004-plugins-split-by-multiplayer-scope.md) and the plugin rules in [AGENTS.md](../../AGENTS.md).
 - **First task**: ask in an issue first. A small start is one new rule, `plugin/core-rules/skill/<rule>.cpp`: one `.cpp` file with its install function and `PD2R_RULE` line; copy a neighbour in the same folder.
-- **Validate**: `plugin\build.ps1` builds clean, the [tool tests](../../CONTRIBUTING.md#setup) that cover your change pass (the full suite is optional), and a brief in-game check (Hell, level 99). A maintainer can run the check for you; say what you tested. No per-event disk logging.
+- **Validate**: Build the affected target and run the relevant [tool tests](../../CONTRIBUTING.md#setup). Reuse earlier game checks for unchanged behavior. A maintainer can verify a remaining gameplay gap for you. No per-event disk logging.
 - **Credit**: git history and the changelog line.

@@ -8,8 +8,8 @@ Rules that need the owner's machine, game slots, runners or AI orchestration. Mo
   in `hosted-table-diff` verifies portability and fixtures, and `hosted-unit` runs in full. See [CI tiers](ci-tiers.md).
 - The owner switches ruleset 28514209 during the next `next` → `main` promotion. Keep the self-hosted runner service
   running for manual and automatic releases. Any future service retirement requires explicit owner approval.
-- Use targeted local checks by default. Full local discovery is optional. In-game testing is a separate maintainer step.
-- Order: push, open the PR, then review (Opus) and game check in parallel, while CI runs, then fixes, then squash-merge.
+- Run only targeted local tests. Start review and any necessary game check while hosted CI runs.
+  After fixes, review the new head and verify its required checks. Carry forward unaffected gameplay evidence.
 - After merge, delete the branch on the remote and locally.
 
 ## Worktrees and local tools
@@ -35,6 +35,12 @@ Rules that need the owner's machine, game slots, runners or AI orchestration. Mo
 
 ## Game checks
 
+Reuse prior gameplay evidence when the behavior it covers is unchanged. A new commit, merge, review or
+CI run alone never requires another launch. Before assigning a game check, name the unverified behavior
+and explain why earlier evidence and targeted tests cannot establish it. For example, test preference
+migration and reload with a temporary database. Recheck rendering only if its behavior may have changed
+or the previous observation was inconclusive. Keep explicit release rehearsals and owner requests in scope.
+
 Pre-approved: run them without asking. Only when a check is due (see AGENTS.md Merge gate), run the toolkit `d2r-in-game-testing`
 skill plus `docs/agents/game-check.md` (this repo's differences). Grep `docs/console-commands.md` and toolkit
 `knowledge/cheat-commands.md` for the command you need; don't read them whole.
@@ -45,12 +51,12 @@ Fixed rules:
 - Slots: Slot2-5 only. Name the slot every time; never `lock any`.
 - Character: level 99 (reuse an existing save), Hell, no mercenary unless the check requires it. Warp with `goto <level>`
   (no `cheat` prefix on loader 1.4; toolkit `knowledge/cheat-commands.md`); prefer console over clicks.
-- Scope: start, warp, one console proof of the claim. No walking to, fighting or killing a boss unless that is the claim.
+- Use toolkit console commands for setup. Verify the requested behavior in game. No walking to, fighting or killing a boss unless that is the claim.
   A map check proves only: it opens from its item, its properties, the player's entry spot, the boss's spot.
 - Before queuing one, look for an earlier result: merged PRs, and the issue, its parent, sibling and gate issues.
-  Drop a check (or issue) that is already proven or moot. A lane posts its result table on the issue it proves.
+  Cite the existing result and the relevant change in the PR. Record only new observations on the existing issue or PR.
 - Stop after 5 minutes with no progress. Follow [slot closeout](game-slots.md#closeout-and-forward-refresh)
-  and open a `ready-for-human` issue with the steps left.
+  and record the remaining step on the existing issue or PR.
 - Tooltips and monster name plates are the owner's.
 - Report in words. Never commit, push or upload a screenshot, to any branch.
 

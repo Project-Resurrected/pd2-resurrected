@@ -64,10 +64,10 @@ Before you push, run the tool tests that cover your change (no PD2 data needed);
 
 ```bash
 py -3 -m pip install numpy==2.5.4 Pillow==13.0.0 PyYAML==6.0.3
-py -3 -m unittest discover -s tools/tests -p "test_<area>*.py"
+py -3 -m unittest discover -s tools/tests -p "test_<area>.py"
 ```
 
-The full suite (drop `-p`) is optional and never required to open a PR; CI runs it on the PR.
+Run only the affected cases, files or build targets locally. Hosted CI runs the full suite.
 
 ## Docs
 
@@ -114,7 +114,7 @@ Rules for new rules, hooks and logging are in [AGENTS.md](AGENTS.md), "Plugin co
 - Add `changelog.d/<issue>-<slug>.md` (the issue number, not the PR number), one plain sentence under ~100 characters with no @mentions, for anything a player would notice. Never edit `CHANGELOG.md`.
 - Findings from one game check go in one PR.
 - Open the PR once your targeted local checks pass. The `next` ruleset requires `hosted-table-diff` and `hosted-unit` on GitHub-hosted runners. Both run alongside independent review. See [CI tiers](docs/agents/ci-tiers.md) for coverage.
-- Data-only changes (tables and JSON in `files/data/`) merge on review plus CI. Other code changes get a separate brief in-game check (Hell, a level 99 character) before merge. A maintainer can run it for you. Say in the PR what you tested.
+- Data-only changes (tables and JSON in `files/data/`) merge on review plus CI. Cite prior game checks that still cover the behavior. For a specific gameplay change that targeted tests cannot verify, a maintainer can check it in game. Say in the PR what you tested and what remains unverified.
 
 ### Pull requests from forks
 
