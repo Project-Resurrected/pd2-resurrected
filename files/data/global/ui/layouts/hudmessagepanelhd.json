@@ -66,7 +66,7 @@
                                     "type": "TextBoxWidget", "name": "PrefixTitle",
                                     "fields": {
                                         "visible": false,
-                                        "rect": { "x": 46, "y": 0, "width": 246, "height": 50 },
+                                        "rect": { "x": 46, "y": 0, "width": 328, "height": 50 },
                                         "text": "[Genesis Founder]",
                                         "style": {
                                             "alignment": { "h": "left", "v": "center" },
@@ -78,7 +78,7 @@
                                 },
                                 {
                                     "type": "Widget", "name": "PrefixBody",
-                                    "fields": { "rect": { "x": 292, "y": 0, "width": 808, "height": 50 } },
+                                    "fields": { "rect": { "x": 374, "y": 0, "width": 726, "height": 50 } },
                                     "children": [
                                         {
                                             "type": "TextBoxWithLinksWidget", "name": "MessageText",

@@ -31,6 +31,10 @@ sigscan::Entry EntryAt {"ChatEntry", "chatrows", Kind::Code, 0, 0,
     "48 89 5c 24 10 48 89 6c 24 18 48 89 74 24 20 57 48 83 ec 20 48 63 fa 8b 91 00 03 00 00"};
 sigscan::Entry Measure {"ChatMeasure", "chatrows", Kind::Code, 0, 0,
     "40 55 53 41 55 41 57 48 8d ac 24 38 ff ff ff 48 81 ec c8 01 00 00"};
+sigscan::Entry TextBounds {"ChatTextBounds", "chatrows", Kind::Code, 0, 0,
+    "48 8b c4 48 89 58 18 55 56 57 41 56 41 57 48 81 ec 20 01 00 00 0f 29 70 c8 0f 29 78 b8 48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 84 24 f0 00 00 00"};
+sigscan::Entry Scale {"ChatScale", "chatrows", Kind::Code, 0, 0,
+    "40 53 48 83 ec 20 48 8b d9 48 8b 49 30 48 85 c9 74 13 e8 e9 ff ff ff f3 0f 59 83 80 00 00 00 48 83 c4 20 5b c3"};
 sigscan::Entry Child {"ChatChild", "chatrows", Kind::Code, 0, 0,
     "48 89 5c 24 10 48 89 74 24 18 57 48 83 ec 20 48 8b 59 58 48 8b f2 48 8b 41 60"};
 sigscan::Entry Bounds {"ChatBounds", "chatrows", Kind::Code, 0, 0,
@@ -39,7 +43,7 @@ sigscan::Entry Place {"ChatPlace", "chatrows", Kind::Code, -42, 0,
     "8b 07 8b 4f 04 89 43 70 89 4b 74 8b 47 08 8b 4f 0c 89 43 78 89 4b 7c"};
 sigscan::Entry LinkedDraw {"ChatLinkedDraw", "chatrows", Kind::Code, 0, 0,
     "40 53 48 83 ec 20 48 8b d9 48 81 c1 70 05 00 00 48 8b 01 ff 50 18 48 8b cb 48 83 c4 20 5b e9"};
-sigscan::Entry* const Sigs[] = {&PushSite, &BuildSite, &FillSite, &EntryAt, &Measure, &Child, &Bounds, &Place, &LinkedDraw};
+sigscan::Entry* const Sigs[] = {&PushSite, &BuildSite, &FillSite, &EntryAt, &Measure, &TextBounds, &Scale, &Child, &Bounds, &Place, &LinkedDraw};
 
 // D2RCore's direct player line: load ChatEntryPushed, forward the reporting arguments, clear R9D,
 // call RDI. Check the caller as well as the command scope so an unrelated local push cannot claim it.
@@ -127,28 +131,43 @@ void Fill(void* list, void* row, int index) noexcept {
 	const Prefix prefix = Select(line.prefix);
 	if (!prefix.Inset()) return;
 
-	// The HUD sizes short rows to their actual text width plus padding. Its independent height pass
-	// uses the unmodified template. Leave wrapping, links and any layout without auto-sizing stock.
+	// HD can keep the full template width even for one word. Use Fill's own text bounds and
+	// list scale instead of treating the row width as the width of the message.
 	Rect measured {};
 	reinterpret_cast<Rect* (*)(void*, Rect*, int) noexcept>(Measure.address)(list, &measured, index);
 	auto rect = Get(row);
-	if (measured.width != Width || !prefix.Fits(rect.width, measured.height) ||
+	const int available = Width - prefix.Inset();
+	if (measured.width != Width || rect.width <= 0 || (rect.width != Width && rect.width > available) ||
 	    *reinterpret_cast<const size_t*>(static_cast<const uint8_t*>(stock) + 0x560)) return;
+	Rect text {};
+	reinterpret_cast<void (*)(void*, Rect*) noexcept>(TextBounds.address)(static_cast<uint8_t*>(stock) + 0x570, &text);
+	const float scale = reinterpret_cast<float (*)(void*) noexcept>(Scale.address)(list);
+	if (!prefix.Fits(text.width, scale, measured.height)) return;
 	void* body = Find(group, "PrefixBody");
 	void* title = Find(group, "PrefixTitle");
 	void* badges[] = {Find(group, "Badge1"), Find(group, "Badge2"), Find(group, "Badge3")};
 	if (!Explicit(body) || !Explicit(title) || !Linked(Find(body, "MessageText")) || !badges[0] || !badges[1] || !badges[2]) return;
+	if (prefix.badge) {
+		void* badge = badges[prefix.badge - 1];
+		if (!Explicit(badge)) return;
+		auto icon = Get(badge);
+		icon.y = (measured.height - BadgeSize) / 2;
+		Set(badge, icon);
+	}
 	for (int i = 0; i < 3; ++i) Show(badges[i], prefix.badge == i + 1);
 	Show(title, prefix.title);
-	Set(title, {prefix.badge ? BadgeSpace : 0, 0, TitleSpace, Height});
-	Set(body, {prefix.Inset(), 0, Width, Height});
+	Set(title, {prefix.badge ? BadgeSpace : 0, 0, TitleSpace, measured.height});
+	Set(body, {prefix.Inset(), 0, available, measured.height});
 	// Native fill uses its second argument only as the parent of MessageText and to size that
 	// parent. Keep the original row ready for fallback, including all native link processing.
 	g_fill(list, body, index);
-	if (Get(body).width != rect.width || entryAt(list, index) != entry ||
+	const int filled = Get(body).width;
+	if (filled != (rect.width == Width ? available : rect.width) || entryAt(list, index) != entry ||
 	    revision != g_rows.Revision() || line.session != g_rows.Session()) return;
-	rect.width += prefix.Inset();
-	Set(row, rect);
+	if (rect.width != Width) {
+		rect.width += prefix.Inset();
+		Set(row, rect);
+	}
 	Show(stock, false);
 	Show(group, true);
 }

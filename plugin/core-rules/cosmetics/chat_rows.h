@@ -104,13 +104,14 @@ private:
 	size_t cursor_ {};
 };
 
-constexpr int Width = 1100, Height = 50, BadgeSpace = 46, TitleSpace = 246;
+constexpr int Width = 1100, Height = 50, MaxLineHeight = 80, BadgeSize = 40, BadgeSpace = 46, TitleSpace = 328;
 struct Prefix {
 	int badge;
 	bool title;
 	constexpr auto Inset() const noexcept -> int { return (badge ? BadgeSpace : 0) + (title ? TitleSpace : 0); }
-	constexpr auto Fits(int width, int height) const noexcept -> bool {
-		return Inset() && height == Height && width > 5 && width <= Width - Inset();
+	constexpr auto Fits(int pixels, float scale, int height) const noexcept -> bool {
+		return Inset() && height >= Height && height <= MaxLineHeight &&
+		       pixels > 0 && pixels <= (Width - Inset()) * scale;
 	}
 };
 constexpr auto Select(ChatPrefix p) noexcept -> Prefix {

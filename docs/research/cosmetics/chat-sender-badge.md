@@ -8,7 +8,7 @@ it cannot show one only for a chosen sender. The [native implementation](#bindin
 ## How D2R draws an in-game chat line
 
 Static evidence: D2R 3.4 game files (`data/global/ui/layouts`, build 95032) and the analysed D2R image in Ghidra (dump
-stamp `6ab3782c`). The text was not checked in a running game.
+stamp `6ab3782c`). See the [game check](#game-check) for the observed HD row size.
 
 - The lines are drawn by `hudmessagepanelhd.json` (`HUDMessagePanel`), not by `chatpanelhd.json`. `ChatPanel` holds
   only the input box, the channel name and the autocomplete list.
@@ -93,9 +93,11 @@ hooks and its helpers by signature. The signatures were checked on images `69a77
 In the [HD layout](../../../files/data/global/ui/layouts/hudmessagepanelhd.json) every fill first hides
 and disables the extra group and uses the native text box. For a short, unlinked line with room, the same
 native fill runs on the group's inset body. Both have a direct child called `MessageText`. The callback
-uses its row argument only to find that child and adjust its parent's width. A mismatch in measured width,
-entry, revision or game keeps the stock line visible. The independent height pass at `0x84cd30` still
-measures the original template. The feature leaves wrapped lines, links and other chat lists alone.
+uses its row argument only to find that child and adjust its parent's width. The independent height pass
+at `0x84cd30` measures the original template. A short HD row can retain the full template width.
+The plugin uses the native text bounds at `0x86d740` and list scale at `0x1e6750` to check whether the
+message fits beside the prefix. A mismatch in body width, entry, revision or game keeps the stock line
+visible. Wrapped lines, links and other chat lists keep their original display.
 
 ## Prior art
 
@@ -106,7 +108,10 @@ native chat line can carry one. Nothing was taken from it.
 
 ## Game check
 
-Native rendering still needs a game check. Send one short line from a player with both a title and a badge.
-Confirm both appear before that sender without clipping. Follow with a plain player's line, a system reply,
-a wrapped line and an item link. Confirm the link still works. Scroll through enough messages to reuse the
-row, then rejoin and check that no old prefix remains.
+On build 95032 at 1920 × 1080, a short player line measured 243 × 40 pixels inside a 1100 × 80
+layout-unit row at half scale. The badge and title appeared together before the sender without clipping.
+System replies stayed plain through row reuse. A wrapped player line kept the original layout and the
+following short line showed both items again.
+
+For a multiplayer check, alternate short messages from a decorated player and a plain player. Confirm
+that only the correct sender has a prefix, an item link still opens and no prefix carries over on rejoin.

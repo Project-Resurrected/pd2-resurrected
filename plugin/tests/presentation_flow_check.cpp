@@ -695,7 +695,11 @@ void ChatRows() {
 	});
 	const auto both = Select(rows.Lookup(&slots[1]).prefix);
 	check("both HUD copies", both.title && both.badge == 2 && Select(rows.Lookup(&slots[0]).prefix).badge == 2);
-	check("one line with room", both.Fits(808, 50) && !both.Fits(809, 50) && !both.Fits(500, 100));
+	check("one line with room", both.Fits(726, 1.f, 50) && !both.Fits(727, 1.f, 50));
+	check("HD text pixels on a full width row", both.Fits(243, .5f, 80) && both.Fits(363, .5f, 80) &&
+	      !both.Fits(364, .5f, 80) && !both.Fits(550, .5f, 80));
+	check("wrapped or invalid geometry stays plain", !both.Fits(242, .5f, 160) && !both.Fits(242, .5f, 49) &&
+	      !both.Fits(0, .5f, 80) && !both.Fits(242, 0.f, 80));
 	check("unknown controls stay hidden", !Select({"unknown", "PANEL\\pd2r\\member_20"}).Inset());
 	rows.Assign(&slots[0], {});
 	check("recycled slot cleared", empty(rows.Lookup(&slots[0])) && !empty(rows.Lookup(&slots[1])));
