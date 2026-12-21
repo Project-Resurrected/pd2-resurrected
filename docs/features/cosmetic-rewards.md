@@ -14,7 +14,10 @@ portal variant list only so Black Invader keeps variant 3.
 ## Archangel's Wake
 
 Archangel's Wake (#3541) is a town portal look the account owns (`archangels_wake` in the
-[handoff](#account-appearance-handoff)). White-gold wing sweeps frame a violet arch. Each character equips it under
+[handoff](#account-appearance-handoff)). Two broad silk sweeps of white-gold filaments rise from each root of a pointed
+arch whose deep blue-violet doorway holds drifting smoke, stars and a spiral at its floor; broken, tilted gold rings
+cross in front and light pools on the ground. Highlights run along the strands, the wings breathe and sway out of step
+and motes rise, on one 12 second loop. Each character equips it under
 Inventory > Cosmetics > Town Portal. It is portal choice 5 and rendering variant 4, after Black Invader (3); the retired
 choice and variant 2 are never reused. Without ownership a stored Wake shows the Default portal and stays stored until
 the player picks another one. In multiplayer the guest sends the choice with its aura, as Black Invader, and the host

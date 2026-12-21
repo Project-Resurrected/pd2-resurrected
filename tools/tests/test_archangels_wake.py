@@ -49,25 +49,45 @@ class ArchangelsWake(unittest.TestCase):
                          {wake.MASK + name + ".texture" for name in self.masks})
 
     def test_wings_frame_a_clear_violet_opening(self):
-        # The wings never cover the arch's interior, which the hollow darkens and the violet depths fill.
-        x, y = wake.grid(wake.FAR, wake.WINGS)
-        inside = wake.arch(x, y) < -.3
-        for name in ("wings0", "wings1"):
-            wing = self.masks[name]
-            self.assertLess(wing[inside].max(), .2, name)
-            self.assertGreater(wing[(x < -wake.HALF_WIDTH - 1) & (y > 0)].max(), .5, name)  # left
-            self.assertGreater(wing[(x > wake.HALF_WIDTH + 1) & (y > 0)].max(), .5, name)  # right
-        x, y = wake.grid(wake.NEAR)
-        inside = wake.arch(x, y) < -.3
+        # The wings and frame never cover the doorway's interior, which the hollow darkens and the violet deep fills.
+        x, y = wake.grid(wake.SCENE)
+        inside = wake.door(x, y) < -40
+        for name in ("wingsL", "wingsR", "frame"):
+            self.assertLess(self.masks[name][inside].max(), .2, name)
+        left, right = x < wake.DOOR[0] - 150, x > wake.DOOR[1] + 150
+        self.assertGreater(self.masks["wingsL"][left].max(), .5)
+        self.assertGreater(self.masks["wingsR"][right].max(), .5)
+        self.assertLess(self.masks["wingsL"][right].max(), .05)
+        x, y = wake.grid(wake.INNER)
+        inside = wake.door(x, y) < -20
         self.assertGreater(self.masks["hollow"][inside].min(), .99)
-        self.assertGreater(np.mean(self.masks["depths0"][inside]), .15)
-        violet = {name: rgb for name, rgb, *_ in wake.layers() if name.startswith("depths")}
-        for red, green, blue in violet.values():
-            self.assertGreater(blue, 2 * red)
+        self.assertGreater(np.mean([self.masks[f"depths{k}"][inside].mean() for k in range(3)]), .015)  # the deep is never empty
         for name, (red, green, blue), *_ in wake.layers():
-            if name.startswith("wings"):
-                self.assertTrue(red >= green >= blue, name)  # white to gold, never violet
+            if name.startswith(("depths", "vortex")):
+                self.assertGreater(blue, 1.5 * red, name)  # violet
+            if name.startswith(("wings", "frame", "flow", "arcs", "flourish", "pool")):
+                self.assertTrue(red >= green >= blue, name)  # white to gold
 
+    def test_the_idle_portal_loops(self):
+        # Every periodic term divides the loop, so the effect's own layers repeat every LOOP seconds.
+        import re
+        for spec in wake.layers():
+            for text in (str(v) for v in spec[2:7]):
+                for rate in re.findall(r"t\*([0-9.]+)", text):
+                    turns = float(rate) * wake.LOOP / (2 * np.pi)
+                    self.assertAlmostEqual(turns, round(turns), 4, (spec[0], text))
+                for period in re.findall(r"t/([0-9.]+)", text):
+                    self.assertAlmostEqual(wake.LOOP / float(period), round(wake.LOOP / float(period)), 6, (spec[0], text))
+
+    def test_the_pointed_doorway(self):
+        left, right, spring, head = wake.DOOR
+        self.assertLess(wake.door(np.array(wake.CX), np.array(head + 2)), 0)
+        self.assertGreater(wake.door(np.array(wake.CX), np.array(head - 4)), 0)
+        self.assertLess(wake.door(np.array(left + 3), np.array(700.0)), 0)
+        self.assertGreater(wake.door(np.array(left - 3), np.array(700.0)), 0)
+        # pointed, not round: just below the apex the doorway is far narrower than a semicircle would be
+        width = (right - left) / 2
+        self.assertGreater(wake.door(np.array(wake.CX + .5 * width), np.array(head + 25.0)), 0)
 
 if __name__ == "__main__":
     unittest.main()
