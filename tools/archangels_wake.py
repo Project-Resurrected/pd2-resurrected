@@ -255,14 +255,128 @@ def halo(facets, card):
     return sheen(image, 1.8) + .32 * eclipse.soften(image, 8)
 
 
+# Each sheet carries a different travelling bend and a shorter returning fold.
+# Phase, cycles per loop, spatial cycles, undertow cycles, opening delay.
+CURRENT = {
+    "upperL": (.24, 3, 1.29, 5, .085),
+    "upperR": (1.59, 4, 1.42, 3, .055),
+    "lowerL": (3.97, 4, 1.14, 5, .125),
+    "lowerR": (2.83, 3, 1.25, 4, .155),
+}
+
+
+def joints(name):
+    if name.startswith("hem"):
+        return spline(HEMS[name[3:]], 6)[0]
+    count = 12 if name.startswith("upper") else 9
+    return spline([k[:2] for k in SILK[name]], count + 1)[0]
+
+
 def stations(name):
-    # Windows overlap by half their support, so successive poses bend the
-    # ribbon continuously along its length. Each has a local pivot.
-    knots = SILK[name]
-    count = 8 if name.startswith("upper") else 6
-    path, length = spline([k[:2] for k in knots], count + 1)
-    for i, (x, y) in enumerate(path):
-        yield name + str(i), (y, length / count + 73, x), i / count, count
+    path = joints(name)
+    count = len(path) - 1
+    for i, (x, y) in enumerate((path[:-1] + path[1:]) / 2):
+        yield name + str(i), (y, 205. if name.startswith("hem") else 164., x), (i + .5) / count, count
+
+
+def current(name, path):
+    """Fit a closed flexing centreline to the rest lengths before compiling.
+    The samples are only joint positions. The game evaluates the resulting
+    periodic curves continuously, including between samples.
+    """
+    phase, speed, cycles, undertow, _ = CURRENT[name]
+    upper = name.startswith("upper")
+    sign = 1 if name.endswith("R") else -1
+    u = np.linspace(0, 1, len(path))
+    t = np.arange(96)[:, None] * math.tau / 96
+    # An accelerating crest, then a slower curling return. The shorter wave
+    # and the changing speed keep the crests from marching in lockstep.
+    bend = speed * t + phase - math.tau * cycles * u ** 1.21 + .47 * np.sin(t + phase)
+    echo = undertow * t - 11.3 * u - phase + .32 * np.cos(2 * t - u * 4)
+    drag = np.clip((u - .64) / .36, 0, 1) ** 2
+    reach = np.sin(u * math.pi * .56) ** 2 if upper else np.sin(u * math.pi * .55)
+    # The valley rises and falls. Air pushes across the ascending outside
+    # edge and turns the free end back over itself.
+    dx = (42 if upper else -27) * np.cos(bend + .4) + 12 * np.cos(echo)
+    dy = (62 if upper else 55) * np.sin(bend) + 13 * np.sin(echo + .6)
+    dx += drag * (41 * np.sin(bend - 1.3) + 17 * np.cos(2 * t + phase))
+    dy += drag * 43 * np.sin(bend - 1.5)
+    reach *= 1 + .37 * bell(u - .56, .26)
+    target = np.stack([sign * dx * reach, dy * reach], axis=2)
+
+    # Fit in the local frame of each chord. Penalize stretch more than
+    # rotation, and penalize changes in both between neighbouring chords.
+    # This smooths curvature even around the sharp returns at the tips.
+    edges = np.diff(path, axis=0)
+    count = len(edges)
+    frame = np.zeros((count, 2, count + 1, 2))
+    for i, (x, y) in enumerate(edges):
+        axes = np.array([[x, y], [-y, x]]) / (x * x + y * y)
+        frame[i, :, i] = -axes
+        frame[i, :, i + 1] = axes
+    # Exclude the pinned root. The first component stretches the cloth,
+    # the second bends it. The free end can rotate with the previous joint.
+    change = frame[:, :, 1:].reshape(count, 2, -1)
+    strain = change[:, 0] * 180
+    curvature = np.diff(change, axis=0).reshape(-1, count * 2) * 128
+    penalty = np.vstack((strain, curvature))
+    system = np.eye(count * 2) + penalty.T @ penalty
+    goal = target[:, 1:].reshape(len(t), -1)
+    delta = np.linalg.solve(system, goal.T).T.reshape(len(t), count, 2)
+    pose = np.pad(delta, ((0, 0), (1, 0), (0, 0)))
+    # Trim high harmonics to keep the per-particle program compact.
+    return np.fft.rfft(pose, axis=0)[:8] / len(t)
+
+
+def vector(values):
+    return "float4(" + ",".join(f"{v:.5f}" for v in values.flat) + ")"
+
+
+def segment(name, i, path, coeff):
+    """Map each rest chord onto two shared moving joints in the native VM.
+    In design coordinates y increases down, so negate y for the billboard.
+    """
+    upper = name.removeprefix("hem").startswith("upper")
+    sign = 1 if name.endswith("R") else -1
+    hem = name.startswith("hem")
+    phase, speed, _, _, delay = CURRENT[name.removeprefix("hem")]
+    if hem:
+        delay += .19
+        phase -= .73
+    pair = coeff[:, i:i + 2]
+    a, b = path[i:i + 2]
+    x, y = b - a
+    length = np.hypot(x, y)
+    u = (i + .5) / (len(path) - 1)
+    terms = [vector(pair[0].real)]
+    for n, v in enumerate(pair[1:], 1):
+        rate = math.tau * n / LOOP
+        terms.extend((f"{vector(2 * v.real)}*cos(t*{rate:.8f})",
+                      f"{vector(-2 * v.imag)}*sin(t*{rate:.8f})"))
+    motion = "float4 flex = " + "+\n".join(terms) + ";\n"
+    # The launch travels along the same chain. A smoothstep opens the fold,
+    # then a damped recoil passes through it after the leading edge.
+    for suffix, j in (("a", i), ("b", i + 1)):
+        at = j / (len(path) - 1)
+        start = delay + (.52 if upper else .49) * at
+        motion += f"""
+float q{suffix} = ObjectState == 2 ? 1.0 : saturate((t-{start:.6f})*1.26);
+float r{suffix} = saturate(q{suffix}*1.65);
+float open{suffix} = r{suffix}*r{suffix}*(3.0-2.0*r{suffix});
+float roll{suffix} = sin(3.14159265*q{suffix});
+float fold{suffix} = {at:.6f}*(open{suffix}-1.0+0.32*roll{suffix}*roll{suffix}*sin(6.2831853*q{suffix}-1.1));
+"""
+    return motion + f"""
+float2 launch = float2({sign * 78.0}, {-93.0 if upper else -65.0});
+float2 left = flex.xy + launch*folda;
+float2 rightEnd = flex.zw + launch*foldb;
+float2 chord = float2({x:.6f},{y:.6f}) + rightEnd - left;
+float turn = atan2(chord.x*{y:.6f}-chord.y*{x:.6f},chord.x*{x:.6f}+chord.y*{y:.6f});
+float stretch = length(chord)/{length:.6f};
+float2 drift = (left+rightEnd)*0.5;
+float crest = pow({ease(LOOP / speed, phase - math.tau * u)}, 4.0);
+float visible = (opena+openb)*0.5;
+"""
 
 
 def silk(rng, name):
@@ -285,9 +399,27 @@ def silk(rng, name):
         ridge = p + normal * (lane * width(u) * edge)[:, None]
         cloth.bundle(rng, ridge[::16], lambda t: 1 + .26 * width(t), 38,
                      braid=2.2, root=.08, tip=.15, bright=1.1 * strength, hot=.36)
+    yield from wave_masks(name, cloth)
+
+
+def hem_coefficients(name, coeff):
+    """The loose hem follows the same wind a fraction of a second later.
+    Sample the main curve along the portion covered by the second sheet.
+    """
+    n = len(joints("hem" + name))
+    along = np.linspace(.36 if name.startswith("upper") else .2, .94, n)
+    k = along * (coeff.shape[1] - 1)
+    i = k.astype(int)
+    lag = .16 + .24 * along
+    delta = coeff[:, i] + (coeff[:, i + 1] - coeff[:, i]) * (k - i)[None, :, None]
+    phase = np.arange(len(coeff))[:, None] * math.tau * lag / LOOP
+    return .83 * delta * np.exp(-1j * phase[:, :, None])
+
+
+def wave_masks(name, cloth):
     for key, card, pos, count in stations(name):
         def window(t):
-            return np.cos(np.clip((t - pos) * count, -1, 1) * np.pi / 2) ** 2
+            return .5 + .5 * np.cos(np.pi * np.clip((abs(t - pos) * count - .17) / .66, 0, 1))
 
         body = cloth.draw(card, window)
         yield key, sheen(body, .83) + .12 * eclipse.soften(body, 11)
@@ -363,7 +495,9 @@ def artwork():
         gold = Strands()
         for curve in FILIGREE[name]:
             trace(gold, curve, 1.05, 1.25)
-        gold.bundle(rng, HEMS[name], taper(31, 2, .2), 55, braid=1.3, bright=.58, hot=.09, tip=.29)
+        hem = Strands()
+        hem.bundle(rng, HEMS[name], taper(31, 2, .2), 55, braid=1.3, bright=.58, hot=.09, tip=.29)
+        yield from wave_masks("hem" + name, hem)
         path, _ = spline([k[:2] for k in knots])
         gold.bundle(rng, path[::20], taper(72, 12, 1), 12, braid=1.55, hot=.32, bright=.82)
         yield "gold" + name, sheen(gold.draw(SCENE), 1.12)
@@ -394,7 +528,7 @@ def masks():
     # The material samples the BC4 red channel as radiance. Shape the falloff
     # before the shared writer's square root so thin curls keep a clean edge.
     for name, mask in artwork():
-        power = 1.63 if name.startswith(("upper", "lower", "frame", "flow", "gold")) else 1.55
+        power = 1.63 if name.startswith(("upper", "lower", "hem", "frame", "flow", "gold")) else 1.55
         if name.startswith(("depths", "hollow", "vortex")):
             power = 1
         yield name, np.clip(mask, 0, 1) ** power
@@ -434,27 +568,19 @@ def layers():
     for name in SILK:
         upper = name.startswith("upper")
         sign = 1 if name.endswith("R") else -1
-        lag = (.3 if sign < 0 else 0) + (0 if upper else 1.2)
-        for key, rect, u, _ in stations(name):
-            phase = lag - u * 7.3
-            delay = .05 + .51 * u + (.04 if sign < 0 else 0) + (0 if upper else .08)
-            # A travelling deformation, with a second shorter wave behind it.
-            # Reveal in arc-length order and let the tip overshoot, then settle.
-            motion = f"""
-float q = ObjectState == 2 ? 1.0 : saturate((t-{delay:.5f})*2.32);
-float unfurl = q*q*(3.0-2.0*q);
-float kick = sin(q*3.14159265);
-float bend = {wave(4, phase)}+0.32*{wave(2, phase * 1.62)};
-float curl = {wave(4, phase + 1.57)};
-float crest = pow({ease(3, lag - 2 * math.pi * u)}, 5.0);
-"""
-            travel = (.05 + .95 * u) if upper else (.03 + .97 * u)
+        lag = CURRENT[name][0]
+        path = joints(name)
+        coeff = current(name, path)
+        for i, (key, rect, _, _) in enumerate(stations(name)):
             yield card(key, (1.33, 1.22, 1.19), rect,
-                       "unfurl*(.86+.84*crest+1.28*kick)",
-                       f"{sign * travel:.6f}*(.051*curl-.21*(1.0-unfurl))",
-                       f"{sign * travel:.6f}*(10.0*curl-92.0*(1.0-unfurl))",
-                       f"{travel:.6f}*(19.0*bend+22.0*kick-56.0*(1.0-unfurl))",
-                       ".81+.19*unfurl+.05*kick", motion)
+                       "visible*(.86+.84*crest+1.28*rolla*rolla)",
+                       "turn", "drift.x", "-drift.y", "stretch", segment(name, i, path, coeff))
+        hem = "hem" + name
+        trailing = hem_coefficients(name, coeff)
+        hem_path = joints(hem)
+        for i, (key, rect, _, _) in enumerate(stations(hem)):
+            yield card(key, (1.29, .91, .55), rect, "visible*(.9+.58*crest+.69*rolla*rolla)",
+                       "turn", "drift.x", "-drift.y", "stretch", segment(hem, i, hem_path, trailing))
         yield card("gold" + name, (.91, .64, .39), SCENE, f"wing*(.85+.27*{wave(3, lag)})",
                    f"{sign * .037}*{wave(4, lag - 5.4)}", dy=f"11.0*{wave(3, lag)}",
                    size=f".79+.21*wing+.022*{wave(6, lag)}")
@@ -467,7 +593,7 @@ float flight = q*(2.0-q);
 float burst = sin(3.14159265*q);
 """
             yield card("stream", (1.72, 1.18, .6), (535 if upper else 804, 240),
-                       f"{1.73 - .45 * i}*burst*burst", f"{0.0 if sign > 0 else math.pi}+{sign}.0*(flight-{.29 + .54 * i + (0 if upper else .22)})",
+                       f"{1.14 - .39 * i}*burst*burst", f"{0.0 if sign > 0 else math.pi}+{sign}.0*(flight-{.29 + .54 * i + (0 if upper else .22)})",
                        f"{sign}.0*(94.0+{441 - 62*i}.0*flight)",
                        f"{367 if upper else 249}.0*flight+{71 - 103*i}.0*burst", ".45+.64*flight", motion)
 

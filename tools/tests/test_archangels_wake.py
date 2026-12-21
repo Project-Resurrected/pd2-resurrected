@@ -88,12 +88,13 @@ class ArchangelsWake(unittest.TestCase):
                 self.assertLess(self.masks[key][np.hypot(x - px, y - py) < 3].max(), .01, (key, px, py))
 
     def test_native_unfurl_and_idle_deformation(self):
-        from assetkit.fx.sim import Sim
+        from assetkit.fx.sim import Sim, SimContext
 
         # Single samples of age-driven scripts, without a graphics adapter.
         effect = wake.eclipse.graph.load(wake.OUTPUT.read_bytes())
         effect.data = wake.OUTPUT.read_bytes()
-        sim = Sim(effect, attrs={"ObjectState": [1, 0., 0., 0.]}, max_dt=15)
+        sim = Sim(effect, attrs={"ObjectState": [1, 0., 0., 0.]}, max_dt=15,
+                  ctx=SimContext(camera=np.array([0., 0., 1.])))
 
         def pose(seconds):
             sim.step(seconds - sim.t)
@@ -126,6 +127,39 @@ class ArchangelsWake(unittest.TestCase):
                 return np.linalg.norm(np.diff([frame[k][:3] for k in keys], axis=0), axis=1)
             self.assertGreater(np.max(abs(spacing(start) - spacing(moving))), .05, group)
             self.assertGreater(np.linalg.norm(start[keys[-1]][:3] - moving[keys[-1]][:3]), .05, group)
+
+        # Reconstruct the two ends of every section from the compiled
+        # renderer inputs. A moving centre alone would not catch a torn seam.
+        for frame in (middle, start, moving):
+            for group in wake.SILK:
+                for name in (group, "hem" + group):
+                    cards = np.array([v for k, v in frame.items() if k.split()[-1].startswith(name)])
+                    extent = next(wake.stations(name))[1][1]
+                    chord = np.diff(wake.joints(name), axis=0)
+                    vector = (chord[:, 0] - 1j * chord[:, 1]) * np.exp(1j * cards[:, 4])
+                    radius = vector * cards[:, 3] / (2 * extent)
+                    centre = cards[:, 0] + 1j * cards[:, 1]
+                    np.testing.assert_allclose((centre + radius)[:-1], (centre - radius)[1:],
+                                               atol=2e-5, err_msg=name)
+
+    def test_flex_pins_roots_and_carries_bends_through_the_tips(self):
+        for group in wake.SILK:
+            path = wake.joints(group)
+            coeff = wake.current(group, path)
+            # Sample an entire cycle, including extrema between the fitted poses.
+            motion = np.fft.irfft(360 * coeff, n=360, axis=0)
+            np.testing.assert_allclose(motion[:, 0], 0, atol=1e-6)
+            spans = np.ptp(motion, axis=0)
+            self.assertGreater(spans[-1].max(), 75, group)
+            self.assertGreater(spans[len(path) // 2].max(), 40, group)
+            rest = np.diff(path, axis=0)
+            deformed = np.diff(path + motion, axis=1)
+            ratio = ((deformed[..., 0] + 1j * deformed[..., 1]) / (rest[:, 0] + 1j * rest[:, 1]))
+            self.assertGreater(abs(ratio).min(), .7, group)
+            self.assertLess(abs(ratio).max(), 1.35, group)
+            turns = np.angle(ratio)
+            self.assertLess(abs(np.diff(turns, axis=1)).max(), np.radians(20), group)
+            self.assertGreater(np.ptp(turns[:, -1]), np.radians(30), group)
 
     def test_the_idle_portal_loops(self):
         # Every periodic term divides the loop, so the effect's own layers repeat every LOOP seconds.
