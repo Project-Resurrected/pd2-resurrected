@@ -266,11 +266,11 @@ class AngelicWings(unittest.TestCase):
         from assetkit.fx.lang.isa import C, reg_cls, reg_idx
 
         effect = graph.load(data)
-        # A disabled light renderer can still allocate world lights on spawn or after a teleport.
+        # Check both event directions. Renderer flags alone leave the light calls and Body Glow axis live.
         for platform in effect.platforms:
             graph_variant = graph.load(data, platform=platform)
             for layer in graph_variant.layers:
-                if any(r.kind == "light" for r in layer.renderers):
+                if layer.name == "Body Glow" or any(r.kind == "light" for r in layer.renderers):
                     self.assertFalse(layer.inputs, platform)
                     self.assertFalse(any(layer.slot in e.targets for e in graph_variant.events), platform)
         renderers = [r for layer in effect.layers for r in layer.renderers if r.enabled]
@@ -345,6 +345,13 @@ class AngelicWings(unittest.TestCase):
         count, shown = walk((0, 0, 0), 2.0)
         self.assertGreater(count, 2000)
         self.assertEqual(len(shown), 0, "no facing seen yet: nothing guessed")
+        # Include disabled billboards. At a nonzero map position an unbound HeadPosition used to
+        # stretch the Body Glow axis thousands of units even before the first step.
+        for layer in run.layers:
+            for renderer in layer.slot.renderers:
+                if layer.n and renderer.kind == "billboard" and "input4" in renderer.inputs:
+                    axis = layer.streams[renderer.inputs["input4"]][:layer.n]
+                    self.assertLess(np.linalg.norm(axis, axis=1).max(), 10.0, layer.slot.name)
         for velocity, rest, behind in (((6, 0, 0), 3.0, 0), ((0, 0, -6), 40.0, 2)):
             sign = -np.sign(sum(velocity))
             count, running = walk(velocity, 0.5)

@@ -25,10 +25,10 @@ TARGET = "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings_
 OUTPUTS = {
     # 3.3.93847: the same graph; each script pair lists its kinds in the other order, and both get the same body
     "1da66e780251884d2280e14b246f7a89df2879ba4a6483964dbf1aadc7bf3d64":
-        "6184d80632be95149c9a5b6f6418bb4ac8ae5dadd66d2892a2cfa3d8a01553a8",
+        "96d8fe63f6eb644cb9c58f380b5c78847cbb0061ffd71b0e32b76972f89bfe58",
     # 3.4.95032
     "8f79dca13d0a8c8bad2065a57ec8b0a4d9561f2936eb752b05df9a77ba25891a":
-        "d8e250bbe83df83de295372e8dfff377ac291e39988899cb01881a47daae6cc8",
+        "870309d8f65361677d23044392054c692284add62d97ef1748fa188f6bab8d89",
 }
 
 LAYER = "Sparks Static"
@@ -232,16 +232,21 @@ def _wings(b: bytes, face: str | None = None) -> bytes:
         dict(op="prop", renderer=RENDERER, name="GradientRemap", value=False),
     ]
     pf = graph.PFile.read(graph.apply_edits(b, ops))
-    # Light allocates two world lights from its spawn script even with both renderers disabled.
-    # Disconnect both ends of the initial and teleport routes. Platforms share the event objects
-    # but have separate layer slots. Keep slot indices stable for every other event.
+    # Disabling rendering still runs the scripts. Light allocates world lights and Body Glow
+    # stretches an axial billboard from the unit toward HeadPosition (zero on this overlay).
+    # Events are shared across platforms, but each platform has its own layer slots.
     for platform, _ in graph.platforms(pf):
         effect = graph.load(b"", pf=pf, platform=platform)
-        light, = (layer for layer in effect.layers if layer.name == "Light")
-        for index in light.inputs:
-            event = effect.events[index]
-            pf.obj(event.obj).set_arr(2, (slot for slot in event.targets if slot != light.slot))
-        pf.obj(light.slot_obj).set(1, None)
+        for name in ("Light", "Body Glow"):
+            layer, = (item for item in effect.layers if item.name == name)
+            for index in layer.inputs:  # initial spawn and teleport
+                event = effect.events[index]
+                targets = [slot for slot in event.targets if slot != layer.slot]
+                if targets:
+                    pf.obj(event.obj).set_arr(2, targets)
+                else:
+                    pf.obj(event.obj).set(2, None)  # stock events with no listeners omit this field
+            pf.obj(layer.slot_obj).set(1, None)
     for layer in graph.load(b"", pf=pf).layers:
         if layer.name != LAYER:
             continue
