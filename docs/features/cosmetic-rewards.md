@@ -76,7 +76,8 @@ wings show from the first step, stay behind the walking direction and keep it at
 them at once. Turning on the spot without a
 step, as when casting, does not turn them ([prototype notes](../research/cosmetics/wings-prototype.md)). The host marks
 the wearer with PD2R state 293 and checks the owned look on every sample, so a lapse mid-session hides the wings at once.
-HD only: the Legacy (G) view has no Back tile. Only the host's own and single-player characters show it for now.
+HD only: the Legacy (G) view has no Back tile. A guest's Wings reach the host through the verified presentation flow
+below (#3540).
 If the look lapses, the saved choice shows as None and stays stored.
 
 ## Account appearance handoff
@@ -199,7 +200,10 @@ peer). The host keeps it until that peer is bound to an admitted slot (authentic
 
 The host shows a guest's requested account look only while an accepted presentation that lists it holds; it checks
 every sample, so expiry turns the look off and a refresh back on. The guest's display message names the look it
-wants (`P=5` requests Archangel's Wake, `aura-display A P 0 1` Genesis, `... 0 2` Angelic Footprints). Without proof the rest of that display
+wants (`P=5` requests Archangel's Wake, `aura-display A P 0 1` Genesis, `... 0 2` Angelic Footprints,
+`aura-display A P 0 F 1` Angelic Wings, with `F` 0 for no account footsteps). A guest sends the sixth field only while
+Wings is chosen, so removing it sends a shorter form and clears it; a host without this field refuses that display
+whole. Without proof the rest of that display
 still applies. The host relays each accepted presentation to its peers (message 11: unit id, serial, expiry, look
 bits, title, badge), which keep it per player for the name display (#3542). A slot that leaves is withdrawn with the
 same message and expiry 0. A joining peer gets the token and every held record. Serials grow within a game: a

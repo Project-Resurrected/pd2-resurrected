@@ -204,6 +204,27 @@ void DisplayCases() {
 	check("ordinary display", footsteps(plain) == -1 && plain.size() == sizeof("aura-display 0 0 0"));
 	check("legacy genesis message", footsteps(std::string("aura-display 2 1 0 1", sizeof("aura-display 2 1 0 1"))) == FootstepsChoice::Genesis);
 	check("unknown footsteps code", footsteps(std::string("aura-display 2 1 0 9", sizeof("aura-display 2 1 0 9"))) == 0);
+	// #3540: Wings travels in a sixth field beside any footsteps; without it the shorter forms are unchanged.
+	using pd2::persistence::BackChoice;
+	const auto worn = [](int steps, int back) {
+		CosmeticChoices c;
+		c.aura = 2;
+		c.portal = 1;
+		c.footsteps = steps;
+		c.back = back;
+		char text[sizeof(CosmeticChoices::Message)];
+		return std::string(text, c.Display(text));
+	};
+	const auto back = [](const std::string& t) { return CosmeticChoices::DisplayedBack(t.data(), static_cast<uint32_t>(t.size())); };
+	const std::string wings = worn(FootstepsChoice::Chronicle, BackChoice::Wings), both = worn(FootstepsChoice::Angelic, BackChoice::Wings);
+	check("wings alone", wings == std::string("aura-display 2 1 0 0 1", sizeof(CosmeticChoices::Message)) &&
+	                     back(wings) == BackChoice::Wings && footsteps(wings) == -1);
+	check("wings beside angelic", back(both) == BackChoice::Wings && footsteps(both) == FootstepsChoice::Angelic);
+	check("no wings keeps the shorter forms", worn(FootstepsChoice::Angelic, BackChoice::None) == angelic &&
+	      worn(FootstepsChoice::Chronicle, BackChoice::None) == plain && back(angelic) == BackChoice::None &&
+	      back(plain) == BackChoice::None);
+	check("malformed wings field", back(std::string("aura-display 2 1 0 0 2", sizeof(CosmeticChoices::Message))) == 0 &&
+	      back(std::string("aura-display 2 1 0 9 1", sizeof(CosmeticChoices::Message))) == 0);
 
 	// unsigned account looks never show; earned choices are not account looks
 	const Signer s(7);

@@ -280,14 +280,22 @@ void WakePortals() {
 	check("no proof leaves both portals stock", shown(0, false));
 	check("an unrelated look grants no Wake", offer(1, R"("angelic_footprints")") && shown(1, false));
 	check("verified Wake reaches both portals", offer(2, wake) && shown(2, true));
+	using pd2::persistence::BackChoice;
+	check("Wake grants no Wings", !host.Wings(a, BackChoice::Wings, start + 2));
 	check("same unit or same admission alone is insufficient",
 	      host.Portal(b, 101, request, start + 2) == PortalChoice::Blue &&
 	      host.Portal(a, 102, request, start + 2) == PortalChoice::Blue);
 	check("a replacement can withdraw Wake", offer(3, "") && shown(3, false));
 	check("renewal restores the same request until expiry", offer(4, wake) && shown(603, true) && shown(604, false));
-	check("a fresh proof restores an expired look", offer(605, wake) && shown(605, true));
+	// #3540: Wings follows the same verified slot; Wake and the other slot stay as they are.
+	check("a fresh proof restores an expired look", offer(605, R"("archangels_wake","angelic_wings")") && shown(605, true));
+	check("verified Wings shows on its own slot", host.Wings(a, BackChoice::Wings, start + 605) && !host.Wings(b, BackChoice::Wings, start + 605));
+	check("removing Wings hides them", !host.Wings(a, BackChoice::None, start + 605) && !host.Wings(a, -1, start + 605));
+	check("Wings expire with the proof", host.Wings(a, BackChoice::Wings, start + 1204) &&
+	      !host.Wings(a, BackChoice::Wings, start + 1205));
 	host.Leave(a);
 	check("retirement withdraws Wake", shown(606, false));
+	check("retirement withdraws Wings", !host.Wings(a, BackChoice::Wings, start + 606));
 	for (int c : {PortalChoice::Follow, PortalChoice::Blue, PortalChoice::Invader, PortalChoice::Chronicle})
 		check("other validated choices pass through", host.Portal(a, 101, c, start + 606) == c);
 }

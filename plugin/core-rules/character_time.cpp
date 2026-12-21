@@ -162,10 +162,10 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 			continue;
 		}
 		int selected = -1;
-		bool genesis = false, angelic = false, wings = false;  // Back is local only
+		bool genesis = false, angelic = false, wings = false;
 		int portalChoice = -1;
 		if (write.guest) {
-			selected = lan::GuestAura(unit, genesis, angelic);
+			selected = lan::GuestAura(unit, genesis, angelic, wings);
 			portalChoice = lan::GuestPortal(game, unit, d2r::At<uint32_t>(client, 0));
 		} else {
 			std::lock_guard lock(g_lock);
@@ -259,7 +259,7 @@ void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 		const auto size = shown.Display(display);
 		if (!size) return;
 		const bool changed = next.aura != g_choices.aura || shown.portal != g_sentPortal ||
-		                     next.footsteps != g_choices.footsteps;
+		                     next.footsteps != g_choices.footsteps || next.back != g_choices.back;
 		if ((changed || g_displayRetries) && !QueueChatCommandToHost(context, display, size)) return;
 		g_sentPortal = shown.portal;
 		// A host can miss the first display while binding the peer. Replay only these cosmetic choices.

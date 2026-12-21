@@ -37,11 +37,11 @@ int main() {
 	choices.Update(std::nullopt, PortalChoice{PortalChoice::Invader, true}, FootstepsChoice{});
 	if (choices.Display(display) != sizeof("aura-display 6 4 0") || std::string_view(display) != "aura-display 6 4 0") return 7;
 	choices.Update(std::nullopt, std::nullopt, FootstepsChoice{FootstepsChoice::Genesis, true, true});
-	if (choices.Display(display) != sizeof(display) ||
-	    choices.DisplayedFootsteps(display, sizeof(display)) != FootstepsChoice::Genesis ||
+	if (choices.Display(display) != choices.FootstepsSize ||
+	    choices.DisplayedFootsteps(display, choices.FootstepsSize) != FootstepsChoice::Genesis ||
 	    std::string_view(display) != "aura-display 6 4 0 1") return 10;
 	display[19] = '3';
-	if (choices.DisplayedFootsteps(display, sizeof(display)) != 0) return 11;
+	if (choices.DisplayedFootsteps(display, choices.FootstepsSize) != 0) return 11;
 	choices.Update(std::nullopt, std::nullopt, FootstepsChoice{});
 	if (choices.DisplayedFootsteps(display, choices.Display(display)) != -1) return 12;
 	using pd2::playtime::AcceptGuestPortal;
@@ -90,10 +90,12 @@ int main() {
 	pd2::appearance::Publish(account);
 	if (!choices.Wings(150) || choices.Wings(200) || choices.aura != 6 || choices.LocalPortal(150) != PortalChoice::Wake ||
 	    choices.LocalPortal(200) != PortalChoice::Blue) return 23;
-	if (choices.Display(display) != sizeof("aura-display 6 5 0") || std::string_view(display) != "aura-display 6 5 0")
-		return 24;  // Back never adds a field to the guest request
+	if (choices.Display(display) != sizeof(display) || std::string_view(display) != "aura-display 6 5 0 0 1")
+		return 24;  // #3540: a guest requests Wings in the sixth field; the host checks its verified presentation
 	choices.Update(std::nullopt, std::nullopt, std::nullopt, BackChoice{});
 	if (choices.Wings(150) || choices.LocalPortal(150) != PortalChoice::Wake) return 25;  // None is never worn
+	if (choices.Display(display) != sizeof("aura-display 6 5 0") || std::string_view(display) != "aura-display 6 5 0")
+		return 26;  // removing Wings sends the shorter form, which clears the request
 	pd2::appearance::Unpublish();
 	choices = {};
 	choices.Update(std::nullopt, PortalChoice{}, FootstepsChoice{});

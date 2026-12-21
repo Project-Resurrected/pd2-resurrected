@@ -76,6 +76,7 @@ struct Admission {
 	int aura = -1;
 	int footsteps = -1;  // the requested account footsteps look; shown only as the presentation session allows
 	int portal = -1;
+	int back = -1;  // the requested Back choice; Wings shows only as the presentation session allows
 };
 struct Request {
 	net::ChannelHandle channel;
@@ -802,7 +803,8 @@ auto TicketActive(const Ticket& ticket) noexcept -> bool {
 // Cosmetic display only. A guest's profile remains on that guest, as for /accountstats.
 auto IsCosmeticDisplay(const char* text, uint32_t size) noexcept -> bool {
 	return (size == sizeof("aura-display 0") || size == sizeof("aura-display 0 0 0") ||
-	        playtime::CosmeticChoices::DisplayedFootsteps(text, size) > 0) &&
+	        playtime::CosmeticChoices::DisplayedFootsteps(text, size) > 0 ||
+	        (size == sizeof(playtime::CosmeticChoices::Message) && playtime::CosmeticChoices::DisplayedBack(text, size) > 0)) &&
 	       std::strncmp(text, "aura-display ", 13) == 0;
 }
 
@@ -826,7 +828,7 @@ void SetGuestPortal(const Ticket& ticket, int choice) noexcept {
 }
 
 // Read every sample, so a lapsed presentation turns the look off and a refreshed one on without another display.
-auto GuestAura(Unit* unit, bool& genesis, bool& angelic) noexcept -> int {
+auto GuestAura(Unit* unit, bool& genesis, bool& angelic, bool& wings) noexcept -> int {
 	const int64_t now = std::time(nullptr);
 	std::lock_guard lock(g_lock);
 	for (const auto& entry : g_admissions)
@@ -834,17 +836,19 @@ auto GuestAura(Unit* unit, bool& genesis, bool& angelic) noexcept -> int {
 			const bool shown = presentation::link::Session().Shows(entry.grant.token, entry.footsteps, now);
 			genesis = shown && entry.footsteps == persistence::FootstepsChoice::Genesis;
 			angelic = shown && entry.footsteps == persistence::FootstepsChoice::Angelic;
+			wings = presentation::link::Session().Wings(entry.grant.token, entry.back, now);
 			return entry.aura;
 		}
 	return -1;
 }
 
-void SetGuestAura(const Ticket& ticket, int choice, int footsteps) noexcept {
+void SetGuestAura(const Ticket& ticket, int choice, int footsteps, int back) noexcept {
 	std::lock_guard lock(g_lock);
 	for (auto& entry : g_admissions)
 		if (!entry.retired && entry.grant.token == ticket) {
 			entry.aura = choice;
 			entry.footsteps = footsteps;
+			entry.back = back;
 		}
 }
 

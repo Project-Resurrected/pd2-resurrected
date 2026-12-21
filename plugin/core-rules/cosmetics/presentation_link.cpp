@@ -326,6 +326,12 @@ auto HostSession::Shows(const Slot& slot, int footsteps, int64_t now) noexcept -
 	return presentation::Shows(s_.host, slot, footsteps, now);
 }
 
+auto HostSession::Wings(const Slot& slot, int back, int64_t now) noexcept -> bool {
+	if (back != persistence::BackChoice::Wings) return false;
+	std::lock_guard lock(lock_);
+	return s_.host.Allows(slot, appearance::AngelicWings, now);
+}
+
 auto HostSession::Portal(const Slot& slot, uint32_t unitId, int choice, int64_t now) noexcept -> int {
 	using persistence::PortalChoice;
 	if (choice != PortalChoice::Wake) return choice;
