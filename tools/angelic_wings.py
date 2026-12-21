@@ -19,16 +19,16 @@ import hashlib
 from pathlib import Path
 
 SOURCE = "data/hd/vfx/particles/overlays/common/chronicle/vfx_chronicle_backlight.particles"
-TARGET = "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings.particles"
+TARGET = "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings_ribbons.particles"
 
 # Stock SHA-256 -> reviewed Angelic Wings SHA-256. Keep each source paired with its own verified output.
 OUTPUTS = {
     # 3.3.93847: the same graph; each script pair lists its kinds in the other order, and both get the same body
     "1da66e780251884d2280e14b246f7a89df2879ba4a6483964dbf1aadc7bf3d64":
-        "26b73ede9b8de55a58da95ced00299df849999884f879d620f599edba943f83d",
+        "611ffd7f0ae55887cd5181c2b5e7c46cdf268257e7b0a235ce945bc2a2bcbb2a",
     # 3.4.95032
     "8f79dca13d0a8c8bad2065a57ec8b0a4d9561f2936eb752b05df9a77ba25891a":
-        "7130dbfe672904d4366c35ae9629ca8965b6f3c0600d20f267095ff2f84ef388",
+        "f09e5c3155350aaf7f8b8ec1f829c58687f1775636f7467f038005c9714ebcbb",
 }
 
 LAYER = "Sparks Static"
@@ -62,7 +62,7 @@ self._8 = xform_l2w_f_masked(float3(0.0), 17);
 # to after a stop. The facing turns towards the walking direction at a rate
 # that falls along the ribbon, so the tips lag and settle after a turn; speed sweeps the ribbons back and down.
 # The ribbons breathe (lift and reach) and carry a wave and a pulse of light from root to tip, idle or moving.
-SEEN_FACE = "float3 target = moving ? float3(step.x / run, 0.0, step.z / run) : wanted;\n"
+SEEN_FACE = "float3 target = moving ? float3(step.x / distance, 0.0, step.z / distance) : wanted;\n"
 EVOLVE_SOURCE = """
 float3 t0 = view.position(0) - effect.position();
 float t1 = saturate(sqrt(dot(t0, t0)) * 0.33333334 + -294.0);
@@ -74,7 +74,9 @@ float3 step = here - self._8;
 self._8 = here;
 float run = sqrt(step.x * step.x + step.z * step.z);
 bool moving = dt > 0.0 && run > dt * 1.0 && run < 3.0;
-float speed = moving ? run / dt : 0.0;
+// CBVM evaluates both arms of a select, including the first stationary frame.
+float speed = moving ? run / max(dt, 0.000001) : 0.0;
+float distance = max(run, 0.000001);
 float side = self._B.x;
 float rib = self._B.y;
 float along = self._B.z;
@@ -82,7 +84,7 @@ float across = self._C.x;
 float stream = self._C.y;
 float3 held = float3(self._6.x, 0.0, self._6.z);
 float3 wanted = float3(self._D.y, 0.0, self._D.z);
-float3 target = moving ? float3(step.x / run, 0.0, step.z / run) : wanted;
+float3 target = moving ? float3(step.x / distance, 0.0, step.z / distance) : wanted;
 bool known = dot(held, held) > 0.25;
 // Turn through the signed angle. Normalized linear interpolation stalls on a direct reversal.
 float turn = acos(clamp(dot(held, target), -1.0, 1.0));
@@ -133,14 +135,15 @@ float wingScale = 0.65;
 float3 shoulder = float3(side * a.x, a.y, -a.z);
 p = shoulder + (p - shoulder) * float3(wingScale);
 float3 right = float3(face.z, 0.0, -face.x);
-float3 w = here + right * float3(p.x) + float3(0.0, p.y, 0.0) + face * float3(p.z);
+// Give the stock position input the completed offset through its own translation-only transform.
+float3 offsetWorld = right * float3(p.x) + float3(0.0, p.y, 0.0) + face * float3(p.z);
 float3 axis = right * float3(flow.x) + float3(0.0, flow.y, 0.0) + face * float3(flow.z);
 float core = abs(across) < 0.061 ? 1.0 : 0.0;
 float pulse = pow(0.5 + 0.5 * cos(7.0 * u - 3.8 * age + 0.75 * rib + 0.33 * side), 7.0);
 float taper = (0.22 + 0.95 * envelope) * saturate(6.0 * v);
 float light = (0.4 + 1.45 * pulse) * (0.88 + 0.12 * u);
 float seen = dot(face, face) > 0.5 ? 1.0 : 0.0;
-self._E = w;
+self._E = xform_l2w_f_masked(offsetWorld, 17);
 self._F = (0.135 + 0.145 * (1.0 - core)) * (0.44 + (1.02 - 0.16 * rib) * taper) * (1.0 - 0.58 * stream) * self._C.z * t2 * wingScale * seen;
 float extent = sqrt(dot(flow, flow) + 0.0001);
 float streak = clamp(0.042 * extent, 0.52, 1.15) + 0.26 * stream;
@@ -172,6 +175,48 @@ def _evolve(face: str | None) -> str:
     if EVOLVE_SOURCE.count(SEEN_FACE) != 1:
         raise ValueError("The Angelic Wings preview facing no longer matches the evolve script")
     return EVOLVE_SOURCE.replace(SEEN_FACE, f"float3 target = {face};\n")
+
+
+def _native_registers(script) -> None:
+    """Match stock CPU_VM operand conventions that the array-based simulation does not enforce.
+
+    The compiler can release an input before allocating the same instruction's result. A vector constructor,
+    broadcast, select or engine call can then overwrite its own components, mask or context. Rotate one spare
+    register per affected bank into the mapping on a collision. Read operands always use the previous mapping.
+    """
+    from assetkit.fx.lang.isa import C, NONE, reg, reg_cls, reg_flag, reg_idx, reg_type
+
+    slots = {}
+    spare = {}
+
+    def physical(r):
+        if r == NONE or reg_cls(r) == C:
+            return r
+        bank, index = reg_cls(r), reg_idx(r)
+        return reg(bank, slots.get((bank, index), index), reg_type(r), reg_flag(r))
+
+    for ins in script.code:
+        if ins.name in ("st", "stz"):
+            ins.regs = [physical(r) for r in ins.regs]
+            continue
+        if not ins.regs:
+            continue
+        dst = ins.regs[0]
+        ins.regs = [physical(r) for r in ins.regs]
+        ins.args = [(kind, physical(r)) for kind, r in ins.args]
+        if ins.name in ("mul", "madd") and reg_cls(ins.regs[1]) == C:
+            ins.regs[1], ins.regs[2] = ins.regs[2], ins.regs[1]  # stock puts the constant second
+        if dst == NONE or ins.name not in ("vct", "dup", "sel", "call"):
+            continue
+        bank, index = reg_cls(dst), reg_idx(dst)
+        current = reg_idx(ins.regs[0])
+        inputs = ins.regs[1:] + [r for _, r in ins.args]
+        if any((reg_cls(r), reg_idx(r)) == (bank, current) for r in inputs):
+            if bank not in spare:
+                spare[bank] = script.head[5 + bank]  # header words 6..8 count scene, uniform and particle registers
+                script.head[5 + bank] += 1
+            slots[bank, index], spare[bank] = spare[bank], current
+            ins.regs[0] = physical(dst)
 
 
 def _wings(b: bytes, face: str | None = None) -> bytes:
@@ -211,7 +256,12 @@ def _wings(b: bytes, face: str | None = None) -> bytes:
             new = _header(src) + _evolve(face)
         else:
             continue
-        result = lang.compile(new, base=sc)
+        # base already contains the unnamed entry before EffectID. Re-declaring it appends a second terminator.
+        result = lang.compile(new.replace("extern none;", ""), base=sc)
+        if n in EVOLVE:
+            # Stock only reads 7. Wings persist the change in yaw here from one frame to the next.
+            result.ext_desc[result.ext("7")][4] = 3
+        _native_registers(result)
         result.obj = sc.obj
         updates.append(result)
     if len(updates) != 5:

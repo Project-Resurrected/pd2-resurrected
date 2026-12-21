@@ -61,13 +61,13 @@ before the item ships.
 An original particle effect shaped as two wings of light (`tools/angelic_wings.py`) on overlay `angelic_wings`,
 carried by display state 293 `angelicwings`.
 
-**Bone attachment failed in game.** The first build attached the overlay entity to the `root` bone with an
+**Earlier attachment experiment.** The first build attached the overlay entity to the `root` bone with an
 `EntityAttachmentDefinitionComponent` and turned the particles with the effect's rotation (xform mask 19). In the
 movement check (offline, level 99 Warlock, Rogue Encampment) no wings showed on the back: the points fell to the feet
-and, after a turn, bright parallel streaks crossed the whole screen at shin height. That is a degenerate frame, not a
-turned one. No stock overlay uses `EntityAttachmentDefinitionComponent`: every stock use is a character's own entity or
+and, after a turn, bright parallel streaks crossed the whole screen at shin height. No stock overlay uses `EntityAttachmentDefinitionComponent`: every stock use is a character's own entity or
 a missile (`bind_demon_channel`, `miasma_chains` on `R_Wrist`). The bind poses are clean (`root` identity, scale 1.15
-on four classes; `helmet` upright at 5.8 to 6.8), so the bone was not the fault; the overlay was.
+on four classes, with `helmet` upright at 5.8 to 6.8). A later world-space build also produced ground streaks,
+so that symptom alone cannot identify an attachment fault.
 
 **Facing from movement.** The overlay now has no attachment: it sits at the unit's feet at world yaw 0, as every stock
 overlay. Each particle compares the effect's position (mask 17, translation only, as the stock sparks measure their
@@ -91,3 +91,20 @@ towards the tip. The angular calculation lets even a direct reversal settle. The
 changes along the curve so elongated particles stay tangent to a bending ribbon through a turn. The picker uses the
 same motion with a fixed facing. Its simulation checks the generated preview file for a moving crest and a pulse
 that peaks at three successive points along it.
+
+## Runtime payload checks
+
+A fixed-facing picker and an offline simulation both showed the intended ribbons while the game showed gold
+fragments near the ground. The generated CPU_VM scripts differed from stock in ways the simulation accepts.
+A call could overwrite its own context register. Vector constructors and broadcasts could reuse an input as their
+output, and selects could reuse the mask. The compiler also appended an extra unnamed external after `EffectID`,
+and the evolve script stored the change in yaw in a stream still declared read-only.
+
+The generator now separates those registers, puts constant multipliers second, keeps the stock external terminator
+and marks stream 7 read/write. It transforms the complete point into the billboard position input with mask 17.
+The tests inspect both serialized variants and simulate the moving effect from a nonzero world position.
+The new particle filename makes a cached copy of the old payload insufficient for the development install.
+
+These checks cannot establish which difference produced the ground streaks. Verify a fresh equip and a reload
+with Wings already selected. After the first step, check both shoulders through turns and at rest, with and
+without Backlight. Removing Wings should leave Backlight unchanged.

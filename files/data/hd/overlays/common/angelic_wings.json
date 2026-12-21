@@ -2,7 +2,7 @@
   "dependencies": {
     "particles": [
       {
-        "path": "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings.particles"
+        "path": "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings_ribbons.particles"
       }
     ],
     "models": [],
@@ -30,7 +30,7 @@
         {
           "type": "VfxDefinitionComponent",
           "name": "component_vfx",
-          "filename": "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings.particles",
+          "filename": "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings_ribbons.particles",
           "hardKillOnDestroy": true
         },
         {

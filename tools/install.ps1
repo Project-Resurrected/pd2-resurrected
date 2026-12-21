@@ -254,7 +254,7 @@ if ($Data) {
             "hd\global\ui\panel\pd2r\cosmetics_preview_footsteps_angelic_locked.sprite"
             "global\ui\panel\pd2r\cosmetics_preview_footsteps_angelic.dc6"
             "global\ui\panel\pd2r\cosmetics_preview_footsteps_angelic_locked.dc6"
-            "hd\vfx\particles\overlays\common\angelic_wings\vfx_angelic_wings.particles"
+            "hd\vfx\particles\overlays\common\angelic_wings\vfx_angelic_wings_ribbons.particles"
             "hd\global\ui\panel\pd2r\cosmetics_preview_back_wings.sprite"
             "hd\global\ui\panel\pd2r\cosmetics_preview_back_wings_locked.sprite"
             "global\ui\panel\pd2r\cosmetics_preview_back_wings.dc6"

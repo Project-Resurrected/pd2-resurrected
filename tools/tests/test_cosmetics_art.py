@@ -259,6 +259,44 @@ class AngelicWings(unittest.TestCase):
         self.assertNotIn("EntityAttachmentDefinitionComponent", components)
         self.assertFalse(components["TransformDefinitionComponent"]["inheritOnlyPosition"])
 
+    def check_wings_payload(self, data):
+        # AssetKit evaluates values in separate numpy arrays. Check the actual VM storage too.
+        from assetkit.formats.hd_particles import ParticleFile
+        from assetkit.fx import cbvm, gamekinds, graph
+        from assetkit.fx.lang.isa import C, reg_cls, reg_idx
+
+        renderers = [r for layer in graph.load(data).layers for r in layer.renderers if r.enabled]
+        self.assertEqual([(r.index, r.kind, r.inputs["input0"]) for r in renderers],
+                         [(angelic_wings.RENDERER, "billboard", "E")])
+        renderer, = renderers
+        self.assertTrue(gamekinds.drawn_by_game(renderer.kind, renderer.material))
+        self.assertEqual([renderer.inputs[f"input{i}"] for i in (1, 2, 4)], ["F", "12", "10"])
+        ids = {*angelic_wings.EMITTER, angelic_wings.SPAWN, *angelic_wings.EVOLVE}
+        scripts = {s.obj + 1: s for s in cbvm.scripts(ParticleFile(data)) if s.obj + 1 in ids}
+        self.assertEqual(scripts.keys(), ids)
+        for number, sc in scripts.items():
+            with self.subTest(script=number):
+                self.assertEqual(sc.ext_names[-2:], [None, "EffectID"])
+                self.assertEqual(sc.ext_names.count(None), 1)
+                if number in angelic_wings.EVOLVE:
+                    # Transform the complete point as stock does, in addition to measuring the origin.
+                    calls = [sc.fn_names[i.imm[2]] for i in sc.code if i.name == "call"]
+                    self.assertEqual(calls.count("xform_l2w_f_masked_float3_int_pCtxS"), 2)
+                for ins in sc.code:
+                    for r in ins.regs + [r for _, r in ins.args]:
+                        if r != cbvm.NONE and reg_cls(r) != C:
+                            self.assertLess(reg_idx(r), sc.head[5 + reg_cls(r)])
+                    if ins.name in ("st", "stz"):
+                        self.assertTrue(sc.ext_desc[ins.imm[0]][4] & 2, "store into a read-only stream")
+                    if ins.name in ("mul", "madd"):
+                        self.assertNotEqual(reg_cls(ins.regs[1]), C, "constant first multiplier")
+                    if ins.name not in ("call", "vct", "dup", "sel") or ins.regs[0] == cbvm.NONE:
+                        continue
+                    dst = ins.regs[0]
+                    inputs = ins.regs[1:] + [r for _, r in ins.args]
+                    self.assertNotIn((reg_cls(dst), reg_idx(dst)), [(reg_cls(r), reg_idx(r)) for r in inputs],
+                                     cbvm.ins_text(ins, sc))
+
     @unittest.skipUnless(os.environ.get("PD2R_GAME"), MISSING_GAME)
     def test_wings_follow_the_walking_direction_and_keep_it_at_rest(self):
         import pd2_strings
@@ -278,7 +316,10 @@ class AngelicWings(unittest.TestCase):
         finally:
             storage.close()
         data = angelic_wings.generate(stock)
-        run, pos = sim.Sim(data, seed=1), np.zeros(3, np.float32)
+        self.check_wings_payload(data)
+        self.check_wings_payload(preview)
+        # A persisted Back choice can create the overlay before the first step at a nonzero map position.
+        run, pos = sim.Sim(data, seed=1), np.array([1400, 24, -900], np.float32)
 
         def walk(velocity, seconds, dt=1 / 30):
             nonlocal pos
