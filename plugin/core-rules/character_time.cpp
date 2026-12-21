@@ -12,6 +12,7 @@
 #include "chat_commands.h"
 
 #include <D2RLPlugin/threads.h>
+#include <D2RLPlugin/plugin_communication.h>
 
 #include <windows.h>
 #include <bcrypt.h>
@@ -57,6 +58,7 @@ CosmeticChoices g_choices;
 uint64_t g_cosmeticRevision = 0;
 Clock::time_point g_nextCosmeticRead {};
 unsigned g_displayRetries = 0;
+int g_sentPortal = -1;  // the last effective request, independent of the stored preference
 uint64_t g_rightsSeen = 0;  // appearance::Revision at the last cosmetic read: a new account snapshot reads again
 std::array<Actor, 16> g_actors {};
 std::array<Actor, 64> g_finalTime {};
@@ -115,6 +117,21 @@ auto DrainFinalTime() noexcept -> bool {
 	return pending;
 }
 
+auto WakeOpener(d2r::Game* game, d2r::Unit* unit) noexcept -> bool {
+	if (!game || !unit || d2r::sig::ClientUnit.state != sigscan::State::Ok) return false;
+	const auto getUnit = d2r::Engine<d2r::Unit* (*)(void*, int32_t) noexcept>(d2r::sig::ClientUnit);
+	auto* client = d2r::At<void*>(game, d2r::rva::GameClients);
+	for (int i = 0; client && i < 16; ++i, client = d2r::At<void*>(client, d2r::rva::ClientNext)) {
+		if (getUnit(client, 0) != unit) continue;
+		const auto id = d2r::At<uint32_t>(client, 0);
+		if (id) return lan::GuestPortal(game, unit, id) == store::PortalChoice::Wake;
+		std::lock_guard lock(g_lock);
+		return g_enabled && g_ready && g_local.game == game && g_local.unit == d2r::At<uint32_t>(unit, d2r::rva::UnitIdField) &&
+		       g_choices.LocalPortal(std::time(nullptr)) == store::PortalChoice::Wake;
+	}
+	return false;
+}
+
 void Sample(const D2RL::PluginContext*, void*) noexcept {
 	{
 		std::lock_guard lock(g_lock);
@@ -149,19 +166,19 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 		int portalChoice = -1;
 		if (write.guest) {
 			selected = lan::GuestAura(unit, genesis, angelic);
-			portalChoice = lan::GuestPortal(unit);
+			portalChoice = lan::GuestPortal(game, unit, d2r::At<uint32_t>(client, 0));
 		} else {
 			std::lock_guard lock(g_lock);
 			if (g_local.session == write.session) {
 				// The cached choice stays; whether an account look shows follows the account's rights now (#3540).
-				const auto now = std::time(nullptr);
+				const auto sampleTime = std::time(nullptr);
 				selected = g_choices.aura;
 				genesis = g_choices.footsteps == store::FootstepsChoice::Genesis &&
-				          pd2::appearance::Owns(pd2::appearance::GenesisFootsteps, now);
+				          pd2::appearance::Owns(pd2::appearance::GenesisFootsteps, sampleTime);
 				angelic = g_choices.footsteps == store::FootstepsChoice::Angelic &&
-				          pd2::appearance::Owns(pd2::appearance::AngelicFootprints, now);
-				wings = g_choices.Wings(now);
-				portalChoice = g_choices.portal;
+				          pd2::appearance::Owns(pd2::appearance::AngelicFootprints, sampleTime);
+				wings = g_choices.Wings(sampleTime);
+				portalChoice = g_choices.LocalPortal(sampleTime);
 			}
 		}
 		if (d2r::At<int>(client, d2r::rva::ClientState) == d2r::rva::ClientInGame) {
@@ -213,8 +230,12 @@ void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 	const uint64_t rights = pd2::appearance::Revision.load();
 	{
 		std::lock_guard lock(g_lock);
-		if (!g_ready || Clock::now() < g_nextCosmeticRead) return;
-		if (!g_choices.refresh && rights == g_rightsSeen && (g_local.game || !g_displayRetries)) return;
+		if (!g_ready) return;
+		// Expiry need not publish a new snapshot. Withdraw or restore the request
+		// on the next sample even while an ordinary database retry is throttled.
+		const bool portalChanged = !g_local.game && g_choices.LocalPortal(std::time(nullptr)) != g_sentPortal;
+		if (!portalChanged && Clock::now() < g_nextCosmeticRead) return;
+		if (!portalChanged && !g_choices.refresh && rights == g_rightsSeen && (g_local.game || !g_displayRetries)) return;
 		if (!g_local.identity.key[0] && !g_replica.key[0]) return;
 		g_nextCosmeticRead = Clock::now() + 5s;
 		revision = g_cosmeticRevision;
@@ -231,13 +252,16 @@ void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 	auto next = g_choices;
 	next.Update(choice, portal, footsteps, back);
 	if (!g_local.game) {
+		auto shown = next;
+		shown.portal = next.LocalPortal(std::time(nullptr));
 		// RequestChat has one pending slot per peer. Send all selections atomically.
 		char display[sizeof(CosmeticChoices::Message)];
-		const auto size = next.Display(display);
+		const auto size = shown.Display(display);
 		if (!size) return;
-		const bool changed = next.aura != g_choices.aura || next.portal != g_choices.portal ||
+		const bool changed = next.aura != g_choices.aura || shown.portal != g_sentPortal ||
 		                     next.footsteps != g_choices.footsteps;
 		if ((changed || g_displayRetries) && !QueueChatCommandToHost(context, display, size)) return;
+		g_sentPortal = shown.portal;
 		// A host can miss the first display while binding the peer. Replay only these cosmetic choices.
 		if (changed) g_displayRetries = 2;
 		else if (g_displayRetries) --g_displayRetries;
@@ -316,6 +340,14 @@ auto Start(const D2RL::PluginContext* context, const D2RL::ThreadService* thread
 				g_sampleQueued = threads->runOnGameThread(context, Sample, nullptr) == D2RL::Threads::Result::Success;
 			}
 		});
+		static constexpr portal::WakeService wake {WakeOpener};
+		const D2RL::PluginCommunicationService* comms = nullptr;
+		const D2RL::PluginCommunication::PublishServiceRequest request {
+		    .structSize = D2RL::PluginCommunication::PublishServiceRequestSize,
+		    .name = portal::WakeServiceName, .serviceVersion = 1, .tableSize = sizeof(wake), .table = &wake};
+		if (context->QueryService(&comms) == D2RL::ServiceQueryResult::Success &&
+		    D2RL::HasPluginCommunicationServiceField(comms, D2RL::PluginCommunicationServiceRequiredSize))
+			comms->publishService(context, &request);
 		std::lock_guard lock(g_lock);
 		g_enabled = true;
 		return true;
@@ -337,6 +369,7 @@ void GameLeft() noexcept {
 	g_ready = false;
 	g_choices = {};
 	g_displayRetries = 0;
+	g_sentPortal = -1;
 	g_nextCosmeticRead = {};
 	++g_cosmeticRevision;
 	g_sampleQueued = false;
@@ -418,7 +451,9 @@ auto LoadedCosmetics() noexcept -> std::optional<std::pair<store::HomeIdentity, 
 	    g_choices.portal < 0 || g_choices.footsteps < 0) return std::nullopt;
 	auto identity = g_local.game ? g_local.identity : g_replica;
 	if (!identity.key[0]) return std::nullopt;
-	return std::pair {identity, g_choices};
+	auto shown = g_choices;
+	shown.portal = g_choices.LocalPortal(std::time(nullptr));
+	return std::pair {identity, shown};
 }
 
 void RefreshCosmetics() noexcept {
@@ -479,6 +514,7 @@ void RememberLocal(d2r::Game* game, d2r::Unit* unit, const store::HomeIdentity& 
 	std::lock_guard lock(g_lock);
 	g_choices = {};
 	g_displayRetries = 0;
+	g_sentPortal = -1;
 	g_nextCosmeticRead = {};
 	++g_cosmeticRevision;
 	g_local = {game, d2r::At<uint32_t>(unit, d2r::rva::UnitIdField), identity, session, fileCreatedUnixSeconds, mode};

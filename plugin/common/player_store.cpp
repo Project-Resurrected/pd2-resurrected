@@ -64,6 +64,12 @@ constexpr const char* Migrations[] = {
     "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
     "INSERT INTO cosmetic_footsteps_v12 SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
     "ALTER TABLE cosmetic_footsteps_v12 RENAME TO cosmetic_footsteps;",
+    // Archangel's Wake is portal choice 5. Its account ownership belongs to the launcher.
+    "CREATE TABLE cosmetic_portal_wake (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3,4,5)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+    "INSERT INTO cosmetic_portal_wake SELECT * FROM cosmetic_portal; DROP TABLE cosmetic_portal;"
+    "ALTER TABLE cosmetic_portal_wake RENAME TO cosmetic_portal;",
     // Back: None (1) or Angelic Wings (2), its own category beside the backlight
     "CREATE TABLE cosmetic_back (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
     "choice INTEGER NOT NULL CHECK(choice IN (1,2)),"
@@ -370,10 +376,16 @@ public:
 		auto stmt = Prepare(db_.get(), "SELECT choice FROM cosmetic_portal WHERE account_id=?1 AND character_id=?2");
 		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character)) return std::nullopt;
 		const int step = sqlite3_step(stmt.get());
-		PortalChoice portal {.invader = (ChallengeGrants & InvaderGrant) != 0};
+		PortalChoice portal {.invader = (ChallengeGrants & InvaderGrant) != 0,
+		                     .wake = appearance::Owns(appearance::ArchangelsWake, std::time(nullptr))};
 		if (step == SQLITE_DONE) return portal;
 		if (step != SQLITE_ROW) return std::nullopt;
-		if (portal.Allows(sqlite3_column_int(stmt.get(), 0))) portal.selected = sqlite3_column_int(stmt.get(), 0);
+		const int stored = sqlite3_column_int(stmt.get(), 0);
+		if (portal.Allows(stored)) portal.selected = stored;
+		else if (stored == PortalChoice::Wake) {
+			portal.selected = PortalChoice::Blue;
+			portal.dormantWake = true;
+		}
 		return portal;
 	}
 
@@ -475,6 +487,23 @@ private:
 	Db db_;
 };
 
+// Two builds wrote version 13. Match their actual table definitions before taking a backup.
+// SQLite quotes a renamed table's name and omits the final semicolon in sqlite_schema.
+auto UpgradeFrom13(sqlite3* db) -> const char* {
+	auto stmt = Prepare(db, "SELECT sql, (SELECT sql || ';' FROM sqlite_schema WHERE name='cosmetic_back')"
+	                        " FROM sqlite_schema WHERE type='table' AND name='cosmetic_portal'");
+	if (!stmt || sqlite3_step(stmt.get()) != SQLITE_ROW) return nullptr;
+	const auto* portal = reinterpret_cast<const char*>(sqlite3_column_text(stmt.get(), 0));
+	const auto* back = reinterpret_cast<const char*>(sqlite3_column_text(stmt.get(), 1));
+	if (!portal || (back && std::string_view(back) != Migrations[13])) return nullptr;
+	const auto expected = std::string("CREATE TABLE \"cosmetic_portal\" (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	                                  "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3,4") +
+	                      (back ? "" : ",5") + ")),PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID";
+	if (portal != expected) return nullptr;
+	// Preview already has Back and needs Wake. Canonical v13 already has Wake and needs Back.
+	return back ? Migrations[12] : Migrations[13];
+}
+
 auto Current(sqlite3* db) noexcept -> bool {
 	return Integer(db, "PRAGMA application_id") == ApplicationId &&
 	       Integer(db, "PRAGMA user_version") == SchemaVersion;
@@ -502,6 +531,8 @@ auto OpenPlayerStore(const std::filesystem::path& path) -> std::unique_ptr<Playe
 		if (!empty && (app != ApplicationId || version < 1 || version > SchemaVersion)) {
 			return nullptr;
 		}
+		const auto* upgrade13 = version == 13 ? UpgradeFrom13(db.get()) : Migrations[13];
+		if (!upgrade13) return nullptr;
 		if (version > 0 && version < SchemaVersion) {
 			// The migration connection holds the writer reservation. A separate reader can
 			// snapshot the last committed schema without allowing another writer in between.
@@ -511,7 +542,7 @@ auto OpenPlayerStore(const std::filesystem::path& path) -> std::unique_ptr<Playe
 			}
 		}
 		for (int index = version; index < SchemaVersion; ++index) {
-			if (!Exec(db.get(), Migrations[index])) {
+			if (!Exec(db.get(), index == 13 ? upgrade13 : Migrations[index])) {
 				return nullptr;
 			}
 		}

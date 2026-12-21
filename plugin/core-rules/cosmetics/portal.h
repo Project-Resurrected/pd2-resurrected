@@ -7,21 +7,25 @@
 namespace pd2::portal {
 
 // Match town_portal.json. An out-of-range index crashes every client rendering the portal.
-constexpr int VariantCount = 4;
+constexpr int VariantCount = 5;
 constexpr int InvaderVariant = 3;
+constexpr int WakeVariant = 4;
 // Index 2 is the retired Angelic Portal (#3537): kept in the list so Black Invader stays 3, never set.
 constexpr int RetiredVariant = 2;
 
 constexpr auto Variant(int choice, int count) noexcept -> int {
-	const int index = choice == persistence::PortalChoice::Invader ? InvaderVariant : 0;
+	const int index = choice == persistence::PortalChoice::Invader ? InvaderVariant
+	                : choice == persistence::PortalChoice::Wake    ? WakeVariant
+	                                                               : 0;
 	return index < count ? index : 0;
 }
 
-// The host sets and clears Black Invader only, and clears a stale retired index. Chronicle gold (index 1) is D2R's own:
-// the client's Chronicle sync asks for it (cosmetics/chronicle.h), so the host never grants or keeps it.
+// The host sets and clears Black Invader and Archangel's Wake only, and clears a stale retired index. Chronicle gold
+// (index 1) is D2R's own: the client's Chronicle sync asks for it (cosmetics/chronicle.h), so the host never grants
+// or keeps it.
 constexpr auto Next(int current, int desired) noexcept -> int {
-	if (desired == InvaderVariant) return desired;
-	return current == RetiredVariant || current == InvaderVariant ? 0 : current;
+	if (desired == InvaderVariant || desired == WakeVariant) return desired;
+	return current == RetiredVariant || current == InvaderVariant || current == WakeVariant ? 0 : current;
 }
 
 // The SDK has no state-list service. Use the stock sender's owner state on the host game

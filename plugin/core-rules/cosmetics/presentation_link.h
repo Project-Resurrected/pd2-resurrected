@@ -111,6 +111,7 @@ public:
 	void PeerLeft(Peer peer) noexcept;
 
 	auto Shows(const Slot& slot, int footsteps, int64_t now) noexcept -> bool;
+	auto Portal(const Slot& slot, uint32_t unitId, int choice, int64_t now) noexcept -> int;
 	auto TakeRelays(Relay* out, size_t cap) noexcept -> size_t;          // new records and withdrawals, for every peer
 	auto Records(Relay* out, size_t cap, int64_t now) noexcept -> size_t;  // the held records, for a joining peer
 

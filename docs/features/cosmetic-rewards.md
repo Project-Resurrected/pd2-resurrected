@@ -11,6 +11,25 @@ Lifetime [kill totals](../player-persistence.md#account-statistics) stay as they
 choice 2) reads as Default and is never equipped, granted or reused for another look. Rendering variant 2 stays in the
 portal variant list only so Black Invader keeps variant 3.
 
+## Archangel's Wake
+
+Archangel's Wake (#3541) is a town portal look the account owns (`archangels_wake` in the
+[handoff](#account-appearance-handoff)). A pointed arch of flame-like gold strands flares from bright roots into a fine
+crown tuft. From the crown a long silk sweep per side cascades down, then rises in an S that curls back inward, and a
+lower sweep runs out from under each root: grey-lilac gauze led by white threads with sparse gold strands. The deep
+violet doorway holds rising nebula filaments, stars and a dim eddy on its floor; broken gold rings sit behind the
+arch's head and sweep once in front, and light pools on the ground. Highlights glide along the strands, the wings
+breathe and sway out of step and motes rise, on one 12 second loop. Each character equips it under
+Inventory > Cosmetics > Town Portal. It is portal choice 5 and rendering variant 4, after Black Invader (3); the retired
+choice and variant 2 are never reused. Without ownership a stored Wake shows the Default portal and stays stored until
+the player picks another one. The host checks its local account grant at every player sample. A guest sends choice 5
+with its aura. That request only shows Wake while the host holds a [verified presentation](#verified-presentation)
+listing `archangels_wake` for that admission and player unit. Expiry or withdrawal restores blue for new town portals.
+Renewal restores the selection without another equip. A map entrance takes the opener's current look after a fresh
+Wake check at opening time. If that check fails the entrance stays stock red. Existing portals keep their opening look.
+`tools/archangels_wake.py` builds the effect, its
+masks and both portal variant lists.
+
 ## Uber boss rewards
 
 A solo Tier 2 kill of Diablo Clone, Rathma or Lucion unlocks that boss's existing PD2 cosmetic aura for the account.
@@ -180,7 +199,7 @@ peer). The host keeps it until that peer is bound to an admitted slot (authentic
 
 The host shows a guest's requested account look only while an accepted presentation that lists it holds; it checks
 every sample, so expiry turns the look off and a refresh back on. The guest's display message names the look it
-wants (`aura-display A P 0 1` Genesis, `... 0 2` Angelic Footprints); without a proof the rest of that display
+wants (`P=5` requests Archangel's Wake, `aura-display A P 0 1` Genesis, `... 0 2` Angelic Footprints). Without proof the rest of that display
 still applies. The host relays each accepted presentation to its peers (message 11: unit id, serial, expiry, look
 bits, title, badge), which keep it per player for the name display (#3542). A slot that leaves is withdrawn with the
 same message and expiry 0. A joining peer gets the token and every held record. Serials grow within a game: a

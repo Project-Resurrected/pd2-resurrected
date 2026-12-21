@@ -13,6 +13,10 @@ static_assert(Next(RetiredVariant, 0) == 0 && Next(RetiredVariant, 1) == 0);  //
 static_assert(Variant(3, 4) == 0 && Variant(4, 3) == 0 && Variant(4, 4) == InvaderVariant);
 static_assert(Next(RetiredVariant, InvaderVariant) == InvaderVariant && Next(InvaderVariant, RetiredVariant) == 0);
 static_assert(Next(InvaderVariant, 0) == 0);
+// #3541: Archangel's Wake is choice 5 and variant 4, after Black Invader; the host sets and clears it
+static_assert(Variant(5, VariantCount) == WakeVariant && Variant(5, WakeVariant) == 0 && WakeVariant == VariantCount - 1);
+static_assert(Next(0, WakeVariant) == WakeVariant && Next(InvaderVariant, WakeVariant) == WakeVariant);
+static_assert(Next(WakeVariant, 0) == 0 && Next(WakeVariant, 1) == 0 && Next(WakeVariant, InvaderVariant) == InvaderVariant);
 
 int main() {
 	using namespace pd2::persistence;
@@ -43,7 +47,31 @@ int main() {
 	using pd2::playtime::AcceptGuestPortal;
 	const int guest = display[15] - '0';
 	if (!AcceptGuestPortal(guest, true) || AcceptGuestPortal(guest, false) ||
-	    Variant(guest, VariantCount) != InvaderVariant || AcceptGuestPortal(5, true)) return 8;
+	    Variant(guest, VariantCount) != InvaderVariant || AcceptGuestPortal(6, true)) return 8;
+	// Wake is a request in either mode. Only a verified presentation can authorize it.
+	if (!AcceptGuestPortal(PortalChoice::Wake, true) || !AcceptGuestPortal(PortalChoice::Wake, false) ||
+	    PortalChoice{.invader = true}.Allows(PortalChoice::Wake) || !PortalChoice{.wake = true}.Allows(PortalChoice::Wake))
+		return 14;
+	choices.Update(std::nullopt, PortalChoice{PortalChoice::Wake, false, true}, FootstepsChoice{});
+	if (choices.Display(display) != sizeof("aura-display 6 5 0") || std::string_view(display) != "aura-display 6 5 0" ||
+	    Variant(display[15] - '0', VariantCount) != WakeVariant) return 15;
+	// A fresh local sample checks both expiry windows even without another store read.
+	namespace appearance = pd2::appearance;
+	appearance::Unpublish();
+	if (choices.LocalPortal(100) != PortalChoice::Blue) return 16;
+	auto owned = appearance::Parse(R"({"genesis_footsteps":false,"appearance":{"version":1,"revision":1,"issued_at":100,"valid_until":300,"looks":[{"id":"archangels_wake","until":200}],"title":null,"badge":null}})");
+	appearance::Publish(owned);
+	if (choices.LocalPortal(99) != PortalChoice::Blue || choices.LocalPortal(199) != PortalChoice::Wake ||
+	    choices.LocalPortal(200) != PortalChoice::Blue) return 17;
+	owned.valid = 150;
+	appearance::Publish(owned);
+	if (choices.LocalPortal(150) != PortalChoice::Blue) return 18;
+	appearance::Publish({});
+	choices.Update(std::nullopt, PortalChoice{.selected = PortalChoice::Blue, .dormantWake = true}, std::nullopt);
+	if (choices.LocalPortal(110) != PortalChoice::Blue || choices.portal != PortalChoice::Wake) return 19;
+	appearance::Publish(owned);
+	if (choices.LocalPortal(110) != PortalChoice::Wake) return 20;
+	appearance::Unpublish();
 	for (int c : {PortalChoice::Follow, PortalChoice::Chronicle, PortalChoice::Blue})
 		if (!AcceptGuestPortal(c, true) || !AcceptGuestPortal(c, false)) return 9;
 	// #3537: a guest's stale retired Angelic display is refused in both modes, and no grant reopens it
@@ -55,12 +83,17 @@ int main() {
 	account.looks[2] = 150;  // angelic_wings until 150
 	pd2::appearance::Publish(account);
 	choices.Update(std::nullopt, std::nullopt, std::nullopt, BackChoice{BackChoice::Wings, true});
-	if (!choices.Wings(149) || choices.Wings(150) || choices.Wings(99) || choices.back != BackChoice::Wings) return 14;
-	account.looks[2] = pd2::appearance::Permanent;  // renewed: back without a new choice; the v1 window still ends
+	if (!choices.Wings(149) || choices.Wings(150) || choices.Wings(99) || choices.back != BackChoice::Wings) return 21;
+	if (choices.portal != PortalChoice::Wake || choices.LocalPortal(149) != PortalChoice::Blue) return 22;
+	account.looks[2] = pd2::appearance::Permanent;  // renewed without a new choice
+	account.looks[3] = pd2::appearance::Permanent;  // Wake returns independently
 	pd2::appearance::Publish(account);
-	if (!choices.Wings(150) || choices.Wings(200) || choices.aura != 6 || choices.portal != PortalChoice::Invader) return 15;
+	if (!choices.Wings(150) || choices.Wings(200) || choices.aura != 6 || choices.LocalPortal(150) != PortalChoice::Wake ||
+	    choices.LocalPortal(200) != PortalChoice::Blue) return 23;
+	if (choices.Display(display) != sizeof("aura-display 6 5 0") || std::string_view(display) != "aura-display 6 5 0")
+		return 24;  // Back never adds a field to the guest request
 	choices.Update(std::nullopt, std::nullopt, std::nullopt, BackChoice{});
-	if (choices.Wings(150)) return 16;  // None is never worn
+	if (choices.Wings(150) || choices.LocalPortal(150) != PortalChoice::Wake) return 25;  // None is never worn
 	pd2::appearance::Unpublish();
 	choices = {};
 	choices.Update(std::nullopt, PortalChoice{}, FootstepsChoice{});

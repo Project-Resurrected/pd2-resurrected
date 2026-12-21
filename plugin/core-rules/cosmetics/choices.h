@@ -6,9 +6,10 @@
 
 namespace pd2::playtime {
 
-// The guest owns its cosmetic unlocks. The host accepts only known display choices for its own mode.
+// Validate the request, not ownership. Wake may arrive before its signed presentation.
+// The mode gate for Black Invader and the retired choice still apply.
 inline auto AcceptGuestPortal(int choice, bool alpha) noexcept -> bool {
-	return persistence::PortalChoice{.invader = alpha}.Allows(choice);
+	return choice == persistence::PortalChoice::Wake || persistence::PortalChoice{.invader = alpha}.Allows(choice);
 }
 
 // Only a successful read can change a live selection. A missing row reads as the
@@ -28,7 +29,7 @@ struct CosmeticChoices {
 			aura = marker->selected;
 			auraStored = marker->stored;
 		}
-		if (reward) portal = reward->selected;
+		if (reward) portal = reward->Preference();
 		if (steps) {
 			footsteps = steps->selected;
 			footstepsStored = steps->stored;
@@ -40,6 +41,13 @@ struct CosmeticChoices {
 	// wings go at once while the stored choice stays for a renewal.
 	auto Wings(int64_t now) const noexcept -> bool {
 		return back == persistence::BackChoice::Wings && appearance::Owns(appearance::AngelicWings, now);
+	}
+
+	// A cached preference survives a failed read, but never substitutes for a current grant.
+	auto LocalPortal(int64_t now) const noexcept -> int {
+		using persistence::PortalChoice;
+		return portal == PortalChoice::Wake && !appearance::Owns(appearance::ArchangelsWake, now)
+		           ? PortalChoice::Blue : portal;
 	}
 
 	// The original short message updates the aura alone. An unknown portal must

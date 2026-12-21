@@ -5,6 +5,7 @@
 
 #include <sqlite3.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <fstream>
@@ -282,7 +283,7 @@ int main() {
 	      reopened->ReadLanTotal(local, clock) == 20 && reopened->ReadTimes(local)->createdUnixSeconds == 1000);
 	reopened.reset();
 	check("future version is preserved", execute("PRAGMA user_version=999") && !OpenPlayerStore(path) &&
-	      !BackupPlayerStore(path) && execute("PRAGMA user_version=13"));
+	      !BackupPlayerStore(path) && execute("PRAGMA user_version=14"));
 	const auto unrelated = root / "unrelated.sqlite3";
 	{
 		std::ofstream file(unrelated, std::ios::binary);
@@ -499,7 +500,16 @@ int main() {
 	pd2::appearance::Publish(angelic);  // a snapshot is a copy: a renewal is a new publication
 	check("the renewed Angelic shows again", upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Angelic);
 	upgraded.reset();
-	check("a v12 profile has no Back table", execute("DROP TABLE cosmetic_back; PRAGMA user_version=12;") && !ReadPlayerStore(path));
+	constexpr auto oldPortal =
+	    "CREATE TABLE portal_v12 (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	    "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3,4)),"
+	    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+	    "INSERT INTO portal_v12 SELECT * FROM cosmetic_portal; DROP TABLE cosmetic_portal;"
+	    "ALTER TABLE portal_v12 RENAME TO cosmetic_portal;";
+	check("a v13 missing both Wake and Back cannot advance",
+	      execute(oldPortal) && execute("DROP TABLE cosmetic_back; PRAGMA user_version=13;") &&
+	      !OpenPlayerStore(path) && !ReadPlayerStore(path) && !execute("UPDATE cosmetic_portal SET choice=5"));
+	check("a v12 profile has no Back table or Wake", execute("PRAGMA user_version=12;") && !ReadPlayerStore(path));
 	upgraded = OpenPlayerStore(path);
 	check("v12 choices survive the Back upgrade, which starts at None",
 	      upgraded && upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Angelic &&
@@ -533,6 +543,49 @@ int main() {
 	      upgraded->ReadFootsteps(host)->stored && !upgraded->ReadFootsteps(local)->stored &&
 	      upgraded->WriteFootsteps(host, FootstepsChoice::None) && upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None &&
 	      upgraded->ReadAura(host)->selected == 8);
+	pd2::appearance::Publish(wings);
+	check("prepare the Wings preview with a Blue portal and Wings",
+	      upgraded->WritePortal(host, PortalChoice::Blue) && upgraded->WriteBack(host, BackChoice::Wings));
+	upgraded.reset();
+	check("an unrecognized v13 with both changes is left untouched",
+	      execute("PRAGMA user_version=13") && !OpenPlayerStore(path) && !ReadPlayerStore(path));
+	check("preview v13 has Back and the old portal constraint",
+	      execute(oldPortal) && !execute("UPDATE cosmetic_portal SET choice=5") && !ReadPlayerStore(path));
+	upgraded = OpenPlayerStore(path);
+	check("preview v13 gains Wake support without losing Blue or Wings",
+	      upgraded && upgraded->ReadPortal(host)->selected == PortalChoice::Blue &&
+	      upgraded->ReadBack(host)->selected == BackChoice::Wings && upgraded->ReadAura(host)->selected == 8);
+	pd2::appearance::Publish(signedOut);
+	pd2::appearance::Account wake;  // a current v1 grant of archangels_wake alone
+	wake.valid = pd2::appearance::Permanent;
+	wake.looks[std::find(std::begin(pd2::appearance::Looks), std::end(pd2::appearance::Looks), "archangels_wake") -
+	           std::begin(pd2::appearance::Looks)] = pd2::appearance::Permanent;
+	check("without archangels_wake the Wake cannot be equipped",
+	      !upgraded->ReadPortal(host)->wake && !upgraded->WritePortal(host, PortalChoice::Wake));
+	pd2::appearance::Publish(wake);
+	check("an owned Wake is a per-character choice",
+	      upgraded->ReadPortal(host)->wake && upgraded->WritePortal(host, PortalChoice::Wake) &&
+	      upgraded->ReadPortal(host)->selected == PortalChoice::Wake &&
+	      upgraded->ReadPortal(local)->selected != PortalChoice::Wake && !upgraded->WritePortal(host, 6));
+	pd2::appearance::Publish(signedOut);
+	upgraded.reset();
+	check("canonical v13 already has a saved Wake and no Back table",
+	      execute("DROP TABLE cosmetic_back; PRAGMA user_version=13;") && !ReadPlayerStore(path));
+	upgraded = OpenPlayerStore(path);
+	check("canonical v13 adds Back without clearing a dormant Wake",
+	      upgraded && upgraded->ReadBack(host)->selected == BackChoice::None &&
+	      upgraded->ReadPortal(host)->Preference() == PortalChoice::Wake);
+	check("a lost Wake reads Blue, keeps its row and cannot be equipped",
+	      upgraded->ReadPortal(host)->selected == PortalChoice::Blue &&
+	      upgraded->ReadPortal(host)->Preference() == PortalChoice::Wake && !upgraded->WritePortal(host, PortalChoice::Wake));
+	wake.looks[2] = pd2::appearance::Permanent;
+	pd2::appearance::Publish(wake);
+	check("Wake and Wings equip together after the canonical migration",
+	      upgraded->WriteBack(host, BackChoice::Wings) && upgraded->ReadBack(host)->selected == BackChoice::Wings &&
+	      upgraded->ReadPortal(host)->selected == PortalChoice::Wake);
+	check("the restored Wake shows the kept choice again",
+	      upgraded->ReadPortal(host)->selected == PortalChoice::Wake && upgraded->WritePortal(host, PortalChoice::Blue));
+	pd2::appearance::Publish(signedOut);
 	upgraded.reset();
 
 	check("version three fixture retains a committed LAN event",

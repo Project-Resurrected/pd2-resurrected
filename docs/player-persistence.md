@@ -6,14 +6,17 @@ PD2 Resurrected creates a SQLite database named **pd2r-player.sqlite3** in the a
 
 Inventory > Cosmetics is the place to equip portals, backlights and footsteps, including the native Chronicle
 rewards, with the mouse, the controller menu's Cosmetics tab or the Legacy (G) view; see
-[the tab notes](research/cosmetics/inventory-tab-prototype.md). Each character keeps one choice per category
+[the tab notes](research/cosmetics/inventory-tab-prototype.md). The HD panel also has a Back category for wings. Each character keeps one choice per category
 (`cosmetic_portal`, `cosmetic_aura` and, from schema 9, `cosmetic_footsteps`: None or Chronicle Footsteps).
 Schema 10 adds Black Invader Portal as choice 4 and keeps all earlier portal choices.
 Schema 11 preserves both earlier footsteps choices and adds Genesis Footsteps as choice 3. The launcher supplies
 the account unlock for this session ([handoff](features/cosmetic-rewards.md#account-appearance-handoff)). Without it, a saved Genesis choice displays as None and stays stored until
 the player chooses another option. Schema 12 adds Angelic Footprints as choice 4, owned the same way
-(`angelic_footprints`). Schema 13 adds `cosmetic_back`: None, or Angelic Wings when the account owns
-`angelic_wings`. The identity tool only opens the current schema. If it refuses an older profile, close the tool, preserve a copy of the
+(`angelic_footprints`). Schema 13 keeps all earlier portal choices and adds Archangel's Wake as choice 5.
+A saved Wake the account no longer owns displays as Default and stays stored. Schema 14 adds `cosmetic_back`
+for None or Angelic Wings. Profiles from the earlier schema 13 preview with Back and the old portal choices
+gain Wake support while keeping both preferences. Unrecognized combinations are left untouched.
+The identity tool only opens the current schema. If it refuses an older profile, close the tool, preserve a copy of the
 profile and saves, then start the updated mod once in that same profile and exit before retrying. Core-rules
 backs up the previous database before upgrading it. If the upgrade fails or the profile is newer, keep the
 original and backup intact and use the matching release. Never edit the version stamp to force a profile open.

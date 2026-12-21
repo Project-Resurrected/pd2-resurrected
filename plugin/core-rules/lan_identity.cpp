@@ -806,10 +806,13 @@ auto IsCosmeticDisplay(const char* text, uint32_t size) noexcept -> bool {
 	       std::strncmp(text, "aura-display ", 13) == 0;
 }
 
-auto GuestPortal(Unit* unit) noexcept -> int {
+auto GuestPortal(Game* game, Unit* unit, uint32_t clientId) noexcept -> int {
 	std::lock_guard lock(g_lock);
+	if (!unit || !clientId || !g_required || g_game != game || g_providerAmbiguous) return -1;
 	for (const auto& entry : g_admissions)
-		if (!entry.retired && entry.unit == unit) return entry.portal;
+		if (!entry.retired && entry.client == clientId && entry.provider == g_provider && entry.unit == unit &&
+		    entry.unitId == At<uint32_t>(unit, d2r::rva::UnitIdField))
+			return presentation::link::Session().Portal(entry.grant.token, entry.unitId, entry.portal, std::time(nullptr));
 	return -1;
 }
 

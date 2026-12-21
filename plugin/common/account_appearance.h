@@ -15,10 +15,11 @@
 namespace pd2::appearance {
 
 constexpr std::string_view GenesisFootsteps = "genesis_footsteps";
+constexpr std::string_view ArchangelsWake = "archangels_wake";
 constexpr std::string_view AngelicFootprints = "angelic_footprints";
 constexpr std::string_view AngelicWings = "angelic_wings";
 // The looks this build can show. Other well-formed ids in a handoff are ignored.
-constexpr std::string_view Looks[] = {GenesisFootsteps, AngelicFootprints, AngelicWings, "archangels_wake"};
+constexpr std::string_view Looks[] = {GenesisFootsteps, AngelicFootprints, AngelicWings, ArchangelsWake};
 constexpr int64_t Permanent = std::numeric_limits<int64_t>::max();  // `"until": null`
 constexpr int64_t Missing = std::numeric_limits<int64_t>::min();     // not owned
 constexpr size_t MaxIdSize = 32;

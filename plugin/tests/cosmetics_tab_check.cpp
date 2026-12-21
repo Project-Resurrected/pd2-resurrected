@@ -117,6 +117,16 @@ auto ChallengeRewards() -> int {
 	    std::string_view(preview.tooltip) != "Black Invader Portal\nAlpha League only\nComplete all six Season Challenges") return 211;
 	candidate.alpha = true;
 	if (!Cell(capstone, candidate, 0, 0).unlocked || candidate.portal.Allows(PortalChoice::Retired)) return 210;
+	// #3541: Archangel's Wake is an account look, in either mode: locked until owned, never a grant, equipped as stored
+	const Row wake[] = {R("portal", 5, "Archangel's Wake", "Owned by your account", "portal_wake")};
+	Snapshot looks {true, {}, PortalChoice {}, {}};
+	if (Grants(wake, {"milestone-6"}) || Cell(wake, looks, 0, 0).unlocked || Allows(looks, 0, wake[0])) return 212;
+	looks.portal = {PortalChoice::Wake, false, true};
+	if (!Cell(wake, looks, 0, 0).unlocked || !Cell(wake, looks, 0, 0).equipped || !Allows(looks, 0, wake[0])) return 213;
+	// as with Black Invader, the host owns the Wake's state, so the client never asks for or removes it
+	pd2::chronicle::Mirror wakeMirror;
+	pd2::chronicle::Input w {.choice = 5, .stored = true, .native = 1, .off = 3, .hostOwned = true, .unlocked = true, .setting = 0, .stateOn = true};
+	if (const auto s = pd2::chronicle::Decide(wakeMirror, w, 0); s.send != -1 || s.setting != -1) return 214;
 	if (Grants(alpha, {}) != 0) return 203;
 	// Confirmed milestone-3, milestone-6 (a placeholder) and first-clear (the retired Angelic: no grant); -9 and -12 locked.
 	const uint32_t grants = Grants(alpha, {"milestone-3", "milestone-6", "first-clear"});

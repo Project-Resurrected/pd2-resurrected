@@ -40,14 +40,19 @@ class OptionsTable(unittest.TestCase):
         self.assertEqual(list(rows[0]), COLUMNS)
         store = (ROOT / "plugin/common/player_store.h").read_text(encoding="utf-8")
         aura = dict(re.findall(r"(MaxLevel|None|Chronicle) = (\d+)", store.split("struct AuraChoice")[1].split("};")[0]))
-        portal = dict(re.findall(r"(Follow|Chronicle|Retired|Blue|Invader) = (\d+)", store.split("struct PortalChoice")[1].split("};")[0]))
+        portal = dict(re.findall(r"(Follow|Chronicle|Retired|Blue|Invader|Wake) = (\d+)", store.split("struct PortalChoice")[1].split("};")[0]))
         bosses = re.findall(r"\{(\d+), \d+, \"(\w+)\"\}", (ROOT / "plugin/common/cosmetic_aura.h").read_text())
         # None first and never locked; then D2R's own reward, the level 99 aura and the three boss rewards. No filler.
         self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "aura" and not r["Milestone"]],
                          [(aura["None"], True), (aura["Chronicle"], False), (aura["MaxLevel"], False)] +
                          [(c, False) for c, _ in bosses])
         self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "portal" and not r["Milestone"]],
-                         [(portal["Blue"], True), (portal["Chronicle"], False)])
+                         [(portal["Blue"], True), (portal["Chronicle"], False), (portal["Wake"], False)])
+        # #3541: Archangel's Wake is an account look with its own effect, never a milestone reward
+        wake, = [r for r in rows if r["Category"] == "portal" and r["Choice"] == portal["Wake"]]
+        self.assertEqual((wake["Name"], wake["Preview"], wake["Unit"], wake["Attr"]),
+                         ("Archangel's Wake", "portal_wake", "data/hd/objects/vfx_only/town_portal.json", "ObjectState=1"))
+        self.assertEqual(wake["Effect"], "data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal.particles")
         # #3537: the retired Angelic Portal has no row; its stored value is never offered again
         self.assertNotIn(portal["Retired"], [r["Choice"] for r in rows if r["Category"] == "portal"])
         reward, = [r for r in rows if r["Milestone"]]
@@ -90,6 +95,17 @@ class OptionsTable(unittest.TestCase):
         self.assertEqual(unit["dependencies"]["particles"], [{"path": genesis["Effect"]}])
         self.assertEqual([c["filename"] for e in unit["entities"] for c in e["components"]
                           if c["type"] == "VfxDefinitionComponent"], [genesis["Effect"]])
+
+    def test_footprints_have_the_stationary_client_do(self):
+        # A blank pCltDoFunc calls the null slot 0 of the client do table when the print updates (#3538):
+        # both use 1 like the stationary client-only trails, still with no server do, hit, collision or skill.
+        rows = {r["Missile"]: r for r in table(ROOT / "files/data/global/excel/missiles.txt")}
+        trail = rows["bonespeartrail"]
+        self.assertEqual((trail["pCltDoFunc"], trail["pSrvDoFunc"], trail["Vel"]), ("1", "", ""))
+        for name in ("genesisfootprint", "angelicfootprint"):
+            row = rows[name]
+            self.assertEqual((row["pCltDoFunc"], row["pCltHitFunc"], row["Vel"], row["ClientSend"]), ("1", "", "", ""))
+            self.assertFalse(any(row[key] for key in ("pSrvDoFunc", "pSrvHitFunc", "pSrvDmgFunc", "CollideType", "Skill")))
 
 
 class GeneratedArt(unittest.TestCase):
@@ -212,8 +228,8 @@ class GeneratedArt(unittest.TestCase):
         self.assertIn(angelic_wings.TARGET.removeprefix("data/").replace("/", "\\"), required)
         for ext in ("sprite", "dc6"):
             for suffix in ("", "_locked"):
-                for preview in ("silver", "angelic"):
-                    self.assertIn(f"cosmetics_preview_footsteps_{preview}{suffix}.{ext}", required)
+                for preview in ("footsteps_silver", "footsteps_angelic", "portal_wake", "back_wings"):
+                    self.assertIn(f"cosmetics_preview_{preview}{suffix}.{ext}", required)
         self.assertIn("FX_Angelic_Footprint.particles", required)
 
     def test_derived_art_is_gitignored(self):
@@ -466,6 +482,23 @@ class AngelicWings(unittest.TestCase):
 
 
 class Art(unittest.TestCase):
+    def test_wake_picker_has_clearance_without_changing_other_previews(self):
+        rows = {r["Preview"]: r for r in cosmetics_art.rows()}
+        with tempfile.TemporaryDirectory() as tmp:
+            for preview, expected in (("portal_wake", "896x800"), ("portal_invader", "700x800")):
+                with patch.object(subprocess, "run", side_effect=subprocess.CalledProcessError(1, "fx")) as render:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        cosmetics_art.render(rows[preview], ROOT, ROOT, Path(tmp))
+                args = render.call_args.args[0]
+                self.assertEqual(args[args.index("--size") + 1], expected)
+                self.assertEqual(args[args.index("--frames") + 1], "60")
+        # The leftmost motes extend past the old 350 px half-width.
+        effect = np.zeros((*cosmetics_art.WAKE_RENDER[::-1], 3))
+        cx = effect.shape[1] // 2
+        effect[400, [cx - 359, cx + 347]] = 255
+        tile = cosmetics_art.frame_effect(effect)
+        self.assertEqual(tile.shape, (296, 210, 4))
+
     def test_inset_frame_keeps_the_border_and_opens_the_centre(self):
         panel = np.full((300, 200, 4), 255.0)
         panel[10:-10, 10:-10, :3] = 5  # a light border round a dark inside

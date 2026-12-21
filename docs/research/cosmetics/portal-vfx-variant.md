@@ -217,9 +217,9 @@ five engine calls become a single SDK call (a request still to be written in `do
 
 ## Angelic Portal readiness (#3330)
 
-The candidate puts the authored Eclipse effect at
+The original #3330 implementation put the authored Eclipse effect at
 `data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal.particles`.
-Only the third variant and its particle dependency use this path. The root and index 0 still use
+At the time, only the third variant and its particle dependency used this path. The root and index 0 still use
 `vfx_town_portal_NewStuff.particles`. Index 1 and the mod's `xactportal_gold` use Chronicle gold.
 Keep the native dependency order (gold, blue) and append Eclipse. The variant array determines the index.
 
@@ -295,10 +295,25 @@ Before adoption, compare the same build with and without the override using disp
    rendered motion, travel and observer closure. Check both logs for readiness, bounds and
    missing assets. Stop on a mismatch or assertion.
 
+## Archangel's Wake readiness (#3541)
+
+On build 95032, the first Wake cast reached the readiness assertion at return RVA `0x779148`.
+The variant and dependency both named `vfx_archangels_wake.particles`. There was no bounds assertion
+and the effect subsequently appeared. This matches the asynchronous first-use case above.
+
+Both object 59 and the recorded object 60 entrance now select the startup-retained
+`vfx_town_portal.particles` for variant 4. The picker reads the same file. Retired variant 2 keeps
+its own effect at `vfx_solar_eclipse.particles` and remains unavailable to the sender. The two
+particle payloads, their masks, the stock base effects and the other indices are unchanged.
+
+Repeat the cold cast and late-join checks above with index 4 and the white-gold wings and violet
+opening. Check both portal ends, travel, closure and a fresh map entrance. Inspect both logs for
+readiness assertions even if the effect is visible.
+
 ## Map entrances (#3523)
 
 A map entrance is red portal 60 in Harrogath to the map level just opened. Its look follows the opener's portal choice
-(`plugin/core-events/maps/entrance_look.cpp`). Chronicle gold (1) and Black Invader (3) carry over; the retired Angelic (2, #3537) does not.
+(`plugin/core-events/maps/entrance_look.cpp`). Chronicle gold (1), Black Invader (3) and authorized Wake (4) carry over. Angelic (2) is retired (#3537).
 Blue, explicit or the default, and anything unknown stay stock red: D2R's sender reads both as stat 0.
 
 - Trace on 95032, loader 1.4.0, host view: the HD unit setup `0x778e00` ran for entrance unit 32 7 ms after the opening,
@@ -307,8 +322,8 @@ Blue, explicit or the default, and anything unknown stay stock red: D2R's sender
 - The host records the look per map level before `OpenRedPortal`. It sends the game's records to every guest at
   that point and to each guest at its join. The patch at `0x77902c` gives a class 60 unit a stream only when it
   stands in Harrogath and its destination has a record.
-- `portal_permanent.json` is the stock 95032 file plus `[red, gold, Angelic, Black Invader]` and the Angelic textures
-  `town_portal.json` lists. Angelic uses the retained path above; the game holds it from startup, whatever object uses it.
+- `portal_permanent.json` is the stock 95032 file plus `[red, gold, Angelic, Black Invader, Wake]` and the
+  Angelic and Wake textures from `town_portal.json`. Wake uses the retained path above for both objects.
   A portal without a record never reads the list.
 - The relay clobbers only volatile registers. The call just before the site leaves only `rax` live. Both successors
   write `rax`, `rcx` and `rdx` before reading them: the call at `0x77904d`, and `mov rax,[r13]` at `0x7791b6`.

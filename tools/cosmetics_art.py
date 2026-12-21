@@ -61,7 +61,8 @@ CORNER = 72  # the Chronicle panel's border and corner ornament, in its own pixe
 STONES = [(322, 165, 462, 745), (700, 470, 842, 745)]  # bare stone beside the inventory's torso slot
 FOOTPRINTS = {"footsteps_silver": genesis_footsteps, "footsteps_angelic": angelic_footsteps}  # Preview -> generator
 GENERATED = FOOTPRINTS | {"back_wings": angelic_wings}  # effects built at install, in the output data folder
-RENDER = (700, 800)  # wide enough that every effect fades out inside it (checked per render)
+RENDER = (700, 800)
+WAKE_RENDER = (896, 800)  # allow for both moving wing tips and the drifting gold motes
 SLOT = "data:data/hd/global/ui/panel/chronicle/slot_reward.sprite"
 LEGACY = "global/ui/panel"
 # legacy sizes, in the 320 x 502 legacy inventory (its grid: 290 x 232 at 15, 224); the layouts and tab.cpp match them
@@ -170,10 +171,11 @@ def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE, 
     renderer (cached by its inputs). No ground, so nothing cuts the effect's lower half, and a field wide enough
     that the effect stays inside it."""
     # Black Invader and Genesis darken their backdrop. Use a neutral midtone so tone mapping keeps its smoky rim and translucent centre.
+    canvas = WAKE_RENDER if row["Preview"] == "portal_wake" else RENDER
     footprint = row["Preview"] == "footsteps_silver"
     dark = footprint or row["Preview"] == "portal_invader"
     args = [row["Effect"], "--ground", "none", "--bg", "#85898b" if dark else "#000000", "--t", "0.08" if row["Preview"] in FOOTPRINTS else "2.0", "--frames", str(FRAMES + BLEND),
-            "--dt", f"{1 / FPS:.6f}", "--size", "x".join(map(str, RENDER)), "--scale", "1.5",
+            "--dt", f"{1 / FPS:.6f}", "--size", "x".join(map(str, canvas)), "--scale", "1.5",
             "--root", f"mod={data}", "--root", f"casc={game}"]
     if row.get("Unit"):
         args += ["--unit", row["Unit"]]
@@ -199,7 +201,7 @@ def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE, 
         raise ValueError(f"{row['Preview']}: {len(frames)} frames rendered, expected {FRAMES + BLEND}")
     for f in frames:
         if np.abs(f[[0, -1]]).max() > 1 or np.abs(f[:, [0, -1]]).max() > 1:
-            raise ValueError(f"{row['Preview']}: the effect reaches the edge of its {RENDER} render; widen RENDER")
+            raise ValueError(f"{row['Preview']}: the effect reaches the edge of its {canvas} render; widen the canvas")
     return frames
 
 

@@ -6,6 +6,9 @@
 #include <windows.h>
 
 #include "cosmetics/presentation_link.h"
+#include "cosmetics/choices.h"
+#include "cosmetics/portal.h"
+#include "maps/entrance_look.h"
 
 #include <atomic>
 #include <cstring>
@@ -245,6 +248,49 @@ struct HostSide {
 };
 
 constexpr uint32_t AngelicBit = 1u << 1;  // appearance::Looks[1]
+
+void WakePortals() {
+	using pd2::persistence::PortalChoice;
+	using namespace pd2::portal;
+	Service service;
+	HostSession host;
+	const Slot a {1}, b {2};
+	const std::string game = service.Mint("game"), player = service.Mint("join");
+	const int64_t start = g_now;
+	host.Begin(1);
+	check("Wake game open", host.Opened(1, game, start + 3600, start));
+	const int request = PortalChoice::Wake;
+	check("Wake display is a request", pd2::playtime::AcceptGuestPortal(request, false));
+	const auto offer = [&](int seconds, std::string looks) {
+		service.looks = looks;
+		const auto proof = service.Sign(game, player, "Alpha", start + seconds);
+		return host.Offer(11, proof, (seconds + 1) * 1000ULL) &&
+		       host.Resolve(11, a, 101, "Alpha", start + seconds, service.trust) == Result::Accepted;
+	};
+	const auto shown = [&](int seconds, bool expected) {
+		const int choice = host.Portal(a, 101, request, start + seconds);
+		const int stat = Next(WakeVariant, Variant(choice, VariantCount));
+		entrance_look::Looks looks;
+		// Map opened between player samples: even a stale Wake stat requires current proof.
+		looks.Record(177, entrance_look::OpeningVariant(true, WakeVariant, choice == PortalChoice::Wake));
+		return choice == (expected ? request : PortalChoice::Blue) && stat == (expected ? WakeVariant : 0) &&
+		       looks.Lookup(entrance_look::Harrogath, 177) == stat;
+	};
+	constexpr auto wake = R"("archangels_wake")";
+	check("no proof leaves both portals stock", shown(0, false));
+	check("an unrelated look grants no Wake", offer(1, R"("angelic_footprints")") && shown(1, false));
+	check("verified Wake reaches both portals", offer(2, wake) && shown(2, true));
+	check("same unit or same admission alone is insufficient",
+	      host.Portal(b, 101, request, start + 2) == PortalChoice::Blue &&
+	      host.Portal(a, 102, request, start + 2) == PortalChoice::Blue);
+	check("a replacement can withdraw Wake", offer(3, "") && shown(3, false));
+	check("renewal restores the same request until expiry", offer(4, wake) && shown(603, true) && shown(604, false));
+	check("a fresh proof restores an expired look", offer(605, wake) && shown(605, true));
+	host.Leave(a);
+	check("retirement withdraws Wake", shown(606, false));
+	for (int c : {PortalChoice::Follow, PortalChoice::Blue, PortalChoice::Invader, PortalChoice::Chronicle})
+		check("other validated choices pass through", host.Portal(a, 101, c, start + 606) == c);
+}
 
 void Flow() {
 	FakeCompanion hostPipe(PipeName("host")), aPipe(PipeName("alpha")), bPipe(PipeName("beta")), cPipe(PipeName("gamma"));
@@ -570,6 +616,7 @@ int main() {
 	      Pinned.count == 0 && Pinned.mode == "live"
 #endif
 	);
+	WakePortals();
 	Flow();
 	Account();
 	Snapshots();

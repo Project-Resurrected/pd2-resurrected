@@ -77,7 +77,7 @@ class IdentityChecks(unittest.TestCase):
 
     def test_identity_tool_leaves_previous_and_future_profiles_untouched(self):
         path = self.root / "pd2r-player.sqlite3"
-        for version in (9, identity.SCHEMA + 1):
+        for version in (9, 13, identity.SCHEMA + 1):
             with self.subTest(version=version):
                 with closing(sqlite3.connect(path)) as db:
                     db.execute(f"PRAGMA user_version={version}")
