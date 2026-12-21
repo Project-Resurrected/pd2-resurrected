@@ -59,11 +59,15 @@ struct AuraChoice {
 
 struct PortalChoice {
 	// Retired (#3537) was the Angelic Portal: a stored 2 reads as Follow and its row stays. Never reuse the value.
-	static constexpr int Follow = 0, Chronicle = 1, Retired = 2, Blue = 3, Invader = 4;
+	// Wake is the account look archangels_wake (account_appearance.h): a stored Wake the account no longer owns reads
+	// as Blue and its row stays, so the Chronicle sync never rewrites it and it shows again once owned.
+	static constexpr int Follow = 0, Chronicle = 1, Retired = 2, Blue = 3, Invader = 4, Wake = 5;
 	int selected = Follow;  // Follow: never chosen, or /portal default; the Chronicle sync resolves it to Chronicle or Blue
 	bool invader = false;
+	bool wake = false;
 	auto Allows(int choice) const noexcept -> bool {
-		return choice == Follow || choice == Chronicle || choice == Blue || (choice == Invader && invader);
+		return choice == Follow || choice == Chronicle || choice == Blue || (choice == Invader && invader) ||
+		       (choice == Wake && wake);
 	}
 };
 

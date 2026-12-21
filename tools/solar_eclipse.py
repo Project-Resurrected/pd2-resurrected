@@ -167,12 +167,12 @@ def masks():
     yield "pool", pool*visible*np.clip((.92-rr)*5, 0, 1)
 
 
-def write_masks(data_dir):
+def write_masks(data_dir, prefix=MASK, source=masks):
     cache = data_dir / "hd/texture_desc_cache.json"
     original = cache.read_bytes()
     rows = []
-    for name, mask in masks():
-        name = MASK + name + ".texture"
+    for name, mask in source():
+        name = prefix + name + ".texture"
         path = data_dir / name.removeprefix("data/")
         path.parent.mkdir(parents=True, exist_ok=True)
         pixels = np.uint8(np.sqrt(np.clip(mask, 0, 1)) * 255 + .5)
@@ -185,11 +185,14 @@ def write_masks(data_dir):
         rows.append(dict(filename=name, treatAsDecal=False, type=2, width=512, height=512, depth=1,
                          levels=10, format=63, layoutType=0, layoutData=0, thumbnailMip=5,
                          thumbnailBase64=base64.b64encode(thumb + b"".join(tail)).decode()))
-    # Preserve every other descriptor byte for byte.
-    keep = re.sub(rb',\{"filename":"' + re.escape(MASK.encode()) + rb'[^{}]+\}', b'', original)
-    updated = keep[:-1] + b"," + json.dumps(rows, separators=(",", ":")).encode()[1:]
-    assert [r for r in json.loads(updated) if not r["filename"].startswith(MASK)] == [
-        r for r in json.loads(original) if not r["filename"].startswith(MASK)]
+    # Preserve every other descriptor byte for byte. Rows already there keep their place; new ones go last.
+    pattern = rb',\{"filename":"' + re.escape(prefix.encode()) + rb'[^{}]+\}'
+    first = re.search(pattern, original)
+    keep = re.sub(pattern, b'', original)
+    at = first.start() if first else len(keep) - 1
+    updated = keep[:at] + b"," + json.dumps(rows, separators=(",", ":")).encode()[1:-1] + keep[at:]
+    assert [r for r in json.loads(updated) if not r["filename"].startswith(prefix)] == [
+        r for r in json.loads(original) if not r["filename"].startswith(prefix)]
     cache.write_bytes(updated)
 
 
@@ -224,6 +227,25 @@ def layers():
            "(1.0+0.27*cos(t*4.13))*(1.0+1.5*close)", "3.4465*cos(angle)", "3.4465*sin(angle)")
 
 
+# The Starburst template's stream bindings, shared with the other billboard portals (archangels_wake.py).
+EXTERNS = """extern int ObjectState = "__a_ObjectState" [3 2 1];
+extern ctx ParticleContextI = "ParticleContextI" [3 2 1];
+extern ctx ParticleContextS = "ParticleContextS" [4 2 1];
+extern ctx SceneContext = "SceneContext" [2 2 1];
+extern float effect.dt = "effect.dt" [4 2 1];
+extern float3 self._4 = "4" [4 0 1];
+extern float self._5 = "5" [4 0 3];
+extern float3 self._9 = "9" [4 0 6];
+extern float self._A = "A" [4 0 6];
+extern float self._B = "B" [4 0 6];
+extern float4 self._C = "C" [4 0 6];
+extern float self._D = "D" [4 0 6];
+extern bool self._E = "E" [4 0 6];
+extern none;
+extern int EffectID = "EffectID" [4 2 1];
+"""
+
+
 def evolve(kind, spec):
     _, (red, green, blue), size, rotation, gain, x, y, *motion = spec
     flow = ""
@@ -252,22 +274,7 @@ float trail = root+{direction}*(0.52*phase-0.15*sin(phase*5.9));
     if spec[0] in ("vault", "veil", "nebula", "stars0", "stars1"):
         gain = f"({gain})*saturate((opening-0.48)*2.3)*(1.0-close)"
     return f"""#kind {kind}
-extern int ObjectState = "__a_ObjectState" [3 2 1];
-extern ctx ParticleContextI = "ParticleContextI" [3 2 1];
-extern ctx ParticleContextS = "ParticleContextS" [4 2 1];
-extern ctx SceneContext = "SceneContext" [2 2 1];
-extern float effect.dt = "effect.dt" [4 2 1];
-extern float3 self._4 = "4" [4 0 1];
-extern float self._5 = "5" [4 0 3];
-extern float3 self._9 = "9" [4 0 6];
-extern float self._A = "A" [4 0 6];
-extern float self._B = "B" [4 0 6];
-extern float4 self._C = "C" [4 0 6];
-extern float self._D = "D" [4 0 6];
-extern bool self._E = "E" [4 0 6];
-extern none;
-extern int EffectID = "EffectID" [4 2 1];
-
+{EXTERNS}
 float t = effect.age();
 float close = min(1.0, self._5 + ((ObjectState >= 3 || !effect.isRunning()) ? effect.dt * 2.42 : 0.0));
 self._5 = close;
@@ -287,7 +294,15 @@ self.kill(close >= 1.0);
 """
 
 
-def particles():
+def eclipse_depth(name):
+    # Draw the ripples behind the opaque limb, even at coarse mip levels.
+    order = {"ripple": -1.0, "wake": -1.0, "pool": -1.0, "shadow": -.6, "vault": -.3}
+    return -1.2 if name.startswith("plasma") else order.get(name, 0.0)
+
+
+def particles(specs=None, evolver=evolve, prefix=MASK, label="Eclipse", blended=("shadow", "vault"),
+              depth=eclipse_depth, glow=(1, .52, .17)):
+    """The billboard portal: one card per spec (mask name first), `blended` masks alpha blended, the rest additive."""
     # Retain the mod's ObjectState entry, state gate and light. Build an independent set
     # of immortal billboard streams on their sustain event, including post-join state 2.
     original = SOURCE.read_bytes()
@@ -299,14 +314,14 @@ def particles():
     # before evaluating its scripts. The Starburst template has no state input.
     state, = donor.obj(source.layer("light").obj).arr(3)
     assert donor.str_field(donor.obj(state), 0) == "__a_ObjectState"
-    specs = list(layers())
+    specs = list(specs or layers())
     cards = []
     for i, spec in enumerate(specs):
         copied = pf.copy_from(donor, [template.obj, state])
         layer = copied[template.obj]
         node = pf.obj(layer)
         node.set_arr(3, [copied[state]])
-        pf.set_str(node, 20, f"Eclipse {i} {spec[0]}")
+        pf.set_str(node, 20, f"{label} {i} {spec[0]}")
         node.set(0, bytes(32) + node.get(0)[32:], 4)  # invLife = 0 until the closing transition
         cards.append(pf.add(pf.new("CLayerGraphCompileCache_LayerSlot", layer=layer, inputs=[2])))
     for g in graph._graphs(pf, None):
@@ -320,17 +335,15 @@ def particles():
         root.set_arr(3, [slots[0], slots[2], slots[5], *cards])
         root.set_arr(4, [events[0], events[1], events[3]])
         light = pf.obj(pf.obj(slots[5]).u32(0))
-        light.set(0, light.get(0)[:32] + struct.pack("<4f", 1, .52, .17, 1)*2, 4)
+        light.set(0, light.get(0)[:32] + struct.pack("<4f", *glow, 1)*2, 4)
     pf.remove(pf.unreachable())
     effect = graph.load(pf.data())
     for i, layer in enumerate(effect.layers[3:]):
         props = layer.renderers[0].props
-        pf.set_str(pf.obj(props["Blend.TextureBase"]["obj"]), 3, MASK + specs[i][0] + ".texture")
-        # Draw the ripples behind the opaque limb, even at coarse mip levels.
-        order = {"ripple": -1.0, "wake": -1.0, "pool": -1.0, "shadow": -.6, "vault": -.3}
-        depth = -1.2 if specs[i][0].startswith("plasma") else order.get(specs[i][0], 0.0)
-        for key, value in [("Transparent.Type", 2 if i < 2 else 0), ("SoftParticles", False),
-                           ("Transparent.CameraSortOffset", depth)]:
+        name = specs[i][0]
+        pf.set_str(pf.obj(props["Blend.TextureBase"]["obj"]), 3, prefix + name + ".texture")
+        for key, value in [("Transparent.Type", 2 if name in blended else 0), ("SoftParticles", False),
+                           ("Transparent.CameraSortOffset", depth(name))]:
             prop = props[key]
             pf.obj(prop["obj"]).set(2, graph.prop_bytes(prop["type_id"], value))
     # The source's removed mesh layers leave stale file names in the PopcornFX string table.
@@ -344,7 +357,7 @@ def particles():
     for layer, spec in zip(effect.layers[3:], specs, strict=True):
         for ref in layer.evolve_scripts:
             old = scripts[ref]
-            script = lang.compile(evolve(old.kind, spec))
+            script = lang.compile(evolver(old.kind, spec))
             script.obj = old.obj
             replacements.append(script)
     return api.cb.write_scripts(file, replacements)

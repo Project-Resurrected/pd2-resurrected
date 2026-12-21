@@ -11,6 +11,16 @@ Lifetime [kill totals](../player-persistence.md#account-statistics) stay as they
 choice 2) reads as Default and is never equipped, granted or reused for another look. Rendering variant 2 stays in the
 portal variant list only so Black Invader keeps variant 3.
 
+## Archangel's Wake
+
+Archangel's Wake (#3541) is a town portal look the account owns (`archangels_wake` in the
+[handoff](#account-appearance-handoff)). White-gold wing sweeps frame a violet arch. Each character equips it under
+Inventory > Cosmetics > Town Portal. It is portal choice 5 and rendering variant 4, after Black Invader (3); the retired
+choice and variant 2 are never reused. Without ownership a stored Wake shows the Default portal and stays stored until
+the player picks another one. In multiplayer the guest sends the choice with its aura, as Black Invader, and the host
+shows it. A map entrance opened by its owner takes the look too. `tools/archangels_wake.py` builds the effect, its
+masks and both portal variant lists.
+
 ## Uber boss rewards
 
 A solo Tier 2 kill of Diablo Clone, Rathma or Lucion unlocks that boss's existing PD2 cosmetic aura for the account.

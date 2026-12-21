@@ -61,6 +61,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `pd2_monsters_hd.py`: HD entries for the monsters PD2 adds.
 - `pd2_objects_hd.py`: HD entries for the objects PD2 adds.
 - `pd2_overlays_hd.py`: HD entries for the overlays PD2 adds.
+- `archangels_wake.py` builds the Archangel's Wake portal particles, masks and both variant lists from the Angelic Portal's billboard builder. Add `--verify` to check the committed files without writing.
 - `solar_eclipse.py` audits CASC and rebuilds the Angelic Portal particles, masks and variant list with pinned AssetKit. Pass `--game <stock-install>` and add `--verify` to check the stock source and generated bindings without writing. See [qualification and controls](../docs/research/cosmetics/portal-vfx-variant.md#angelic-portal-readiness-3330).
 - `pd2_invaders_hd.py`: the seven Invader HD units in player-class art (#1215).
 - `pd2_sequence_states_hd.py`: D2R state machines and body motion for PD2's sequence skills.

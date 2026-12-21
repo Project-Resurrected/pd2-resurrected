@@ -13,6 +13,10 @@ static_assert(Next(RetiredVariant, 0) == 0 && Next(RetiredVariant, 1) == 0);  //
 static_assert(Variant(3, 4) == 0 && Variant(4, 3) == 0 && Variant(4, 4) == InvaderVariant);
 static_assert(Next(RetiredVariant, InvaderVariant) == InvaderVariant && Next(InvaderVariant, RetiredVariant) == 0);
 static_assert(Next(InvaderVariant, 0) == 0);
+// #3541: Archangel's Wake is choice 5 and variant 4, after Black Invader; the host sets and clears it
+static_assert(Variant(5, VariantCount) == WakeVariant && Variant(5, WakeVariant) == 0 && WakeVariant == VariantCount - 1);
+static_assert(Next(0, WakeVariant) == WakeVariant && Next(InvaderVariant, WakeVariant) == WakeVariant);
+static_assert(Next(WakeVariant, 0) == 0 && Next(WakeVariant, 1) == 0 && Next(WakeVariant, InvaderVariant) == InvaderVariant);
 
 int main() {
 	using namespace pd2::persistence;
@@ -42,7 +46,14 @@ int main() {
 	using pd2::playtime::AcceptGuestPortal;
 	const int guest = display[15] - '0';
 	if (!AcceptGuestPortal(guest, true) || AcceptGuestPortal(guest, false) ||
-	    Variant(guest, VariantCount) != InvaderVariant || AcceptGuestPortal(5, true)) return 8;
+	    Variant(guest, VariantCount) != InvaderVariant || AcceptGuestPortal(6, true)) return 8;
+	// the guest owns its account looks: the host shows its Wake in either mode
+	if (!AcceptGuestPortal(PortalChoice::Wake, true) || !AcceptGuestPortal(PortalChoice::Wake, false) ||
+	    PortalChoice{.invader = true}.Allows(PortalChoice::Wake) || !PortalChoice{.wake = true}.Allows(PortalChoice::Wake))
+		return 14;
+	choices.Update(std::nullopt, PortalChoice{PortalChoice::Wake, false, true}, FootstepsChoice{});
+	if (choices.Display(display) != sizeof("aura-display 6 5 0") || std::string_view(display) != "aura-display 6 5 0" ||
+	    Variant(display[15] - '0', VariantCount) != WakeVariant) return 15;
 	for (int c : {PortalChoice::Follow, PortalChoice::Chronicle, PortalChoice::Blue})
 		if (!AcceptGuestPortal(c, true) || !AcceptGuestPortal(c, false)) return 9;
 	// #3537: a guest's stale retired Angelic display is refused in both modes, and no grant reopens it

@@ -35,14 +35,19 @@ class OptionsTable(unittest.TestCase):
         self.assertEqual(list(rows[0]), COLUMNS)
         store = (ROOT / "plugin/common/player_store.h").read_text(encoding="utf-8")
         aura = dict(re.findall(r"(MaxLevel|None|Chronicle) = (\d+)", store.split("struct AuraChoice")[1].split("};")[0]))
-        portal = dict(re.findall(r"(Follow|Chronicle|Retired|Blue|Invader) = (\d+)", store.split("struct PortalChoice")[1].split("};")[0]))
+        portal = dict(re.findall(r"(Follow|Chronicle|Retired|Blue|Invader|Wake) = (\d+)", store.split("struct PortalChoice")[1].split("};")[0]))
         bosses = re.findall(r"\{(\d+), \d+, \"(\w+)\"\}", (ROOT / "plugin/common/cosmetic_aura.h").read_text())
         # None first and never locked; then D2R's own reward, the level 99 aura and the three boss rewards. No filler.
         self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "aura" and not r["Milestone"]],
                          [(aura["None"], True), (aura["Chronicle"], False), (aura["MaxLevel"], False)] +
                          [(c, False) for c, _ in bosses])
         self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "portal" and not r["Milestone"]],
-                         [(portal["Blue"], True), (portal["Chronicle"], False)])
+                         [(portal["Blue"], True), (portal["Chronicle"], False), (portal["Wake"], False)])
+        # #3541: Archangel's Wake is an account look with its own effect, never a milestone reward
+        wake, = [r for r in rows if r["Category"] == "portal" and r["Choice"] == portal["Wake"]]
+        self.assertEqual((wake["Name"], wake["Preview"], wake["Unit"], wake["Attr"]),
+                         ("Archangel's Wake", "portal_wake", "data/hd/objects/vfx_only/town_portal.json", "ObjectState=1"))
+        self.assertTrue(wake["Effect"].endswith("/vfx_archangels_wake.particles"))
         # #3537: the retired Angelic Portal has no row; its stored value is never offered again
         self.assertNotIn(portal["Retired"], [r["Choice"] for r in rows if r["Category"] == "portal"])
         reward, = [r for r in rows if r["Milestone"]]

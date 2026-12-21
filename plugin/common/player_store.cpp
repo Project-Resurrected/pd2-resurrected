@@ -64,6 +64,12 @@ constexpr const char* Migrations[] = {
     "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
     "INSERT INTO cosmetic_footsteps_v12 SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
     "ALTER TABLE cosmetic_footsteps_v12 RENAME TO cosmetic_footsteps;",
+    // Archangel's Wake is portal choice 5. Its account ownership belongs to the launcher.
+    "CREATE TABLE cosmetic_portal_wake (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3,4,5)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+    "INSERT INTO cosmetic_portal_wake SELECT * FROM cosmetic_portal; DROP TABLE cosmetic_portal;"
+    "ALTER TABLE cosmetic_portal_wake RENAME TO cosmetic_portal;",
 };
 constexpr int SchemaVersion = static_cast<int>(std::size(Migrations));
 
@@ -362,10 +368,13 @@ public:
 		auto stmt = Prepare(db_.get(), "SELECT choice FROM cosmetic_portal WHERE account_id=?1 AND character_id=?2");
 		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character)) return std::nullopt;
 		const int step = sqlite3_step(stmt.get());
-		PortalChoice portal {.invader = (ChallengeGrants & InvaderGrant) != 0};
+		PortalChoice portal {.invader = (ChallengeGrants & InvaderGrant) != 0,
+		                     .wake = appearance::Owns("archangels_wake", std::time(nullptr))};
 		if (step == SQLITE_DONE) return portal;
 		if (step != SQLITE_ROW) return std::nullopt;
-		if (portal.Allows(sqlite3_column_int(stmt.get(), 0))) portal.selected = sqlite3_column_int(stmt.get(), 0);
+		const int stored = sqlite3_column_int(stmt.get(), 0);
+		if (portal.Allows(stored)) portal.selected = stored;
+		else if (stored == PortalChoice::Wake) portal.selected = PortalChoice::Blue;
 		return portal;
 	}
 

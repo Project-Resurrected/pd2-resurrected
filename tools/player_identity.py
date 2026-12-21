@@ -14,7 +14,7 @@ import sys
 from uuid import uuid4
 
 APP_ID = 0x50443252
-SCHEMA = 12  # plugin/common/player_store.cpp Migrations; test_player_identity checks they match
+SCHEMA = 13  # plugin/common/player_store.cpp Migrations; test_player_identity checks they match
 MAX_SAVE = 4 * 1024 * 1024
 EXTENSIONS = (".d2s", ".d2rl")
 

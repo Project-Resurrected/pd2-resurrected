@@ -12,6 +12,7 @@ import data_tables
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+import archangels_wake as wake  # noqa: E402
 import solar_eclipse as eclipse  # noqa: E402
 
 HEADER = "".join((ROOT / f).read_text(encoding="utf-8") for f in (
@@ -25,6 +26,7 @@ ECLIPSE = FOLDER + "vfx_town_portal.particles"
 DEFINITION = ROOT / "files/data/hd/objects/vfx_only/town_portal.json"
 PERMANENT_DEFINITION = DEFINITION.with_name("portal_permanent.json")
 INVADER = FOLDER + "vfx_invader_portal_black.particles"
+WAKE = FOLDER + "vfx_archangels_wake.particles"
 # CASC data:data/hd/objects/vfx_only/portal_permanent.json on 3.4.95032, which is already compact JSON
 STOCK_PERMANENT_95032 = "303b5485e07c262a9d20a5e79e905358d10e8236f6b76acab416d462727c1178"
 
@@ -94,18 +96,19 @@ class CosmeticPortal(unittest.TestCase):
         self.assertEqual(len(variants), 1)
         streams = [v["filename"] for v in variants[0]["vfx"]]
         self.assertEqual(len(streams), constant("VariantCount"))
-        self.assertEqual(streams, [RED, GOLD, ECLIPSE, INVADER])
+        self.assertEqual(streams, [RED, GOLD, ECLIPSE, INVADER, WAKE])
         self.assertEqual(streams.index(INVADER), constant("InvaderVariant"))
+        self.assertEqual(streams.index(WAKE), constant("WakeVariant"))
         entrance = (ROOT / "plugin/core-events/maps/entrance_look.h").read_text(encoding="utf-8")
         self.assertIn(f"constexpr int Variants = {len(streams)};", entrance)
         self.assertIn(f"constexpr int Gold = {streams.index(GOLD)}, Retired = {streams.index(ECLIPSE)}, "
-                      f"Invader = {streams.index(INVADER)};", entrance)
+                      f"Invader = {streams.index(INVADER)}, Wake = {streams.index(WAKE)};", entrance)
         self.assertEqual([c["filename"] for c in root["components"] if c["type"] == "VfxDefinitionComponent"], [RED])
-        self.assertEqual([d["path"] for d in definition["dependencies"]["particles"]], [RED, GOLD, ECLIPSE, INVADER])
-        # the Angelic effect's textures, as town_portal.json lists them
+        self.assertEqual([d["path"] for d in definition["dependencies"]["particles"]], [RED, GOLD, ECLIPSE, INVADER, WAKE])
+        # the Angelic and Wake effects' textures, as town_portal.json lists them
         town = [d["path"] for d in json.loads(DEFINITION.read_bytes())["dependencies"]["textures"]]
         textures = [d["path"] for d in definition["dependencies"]["textures"]]
-        self.assertEqual(textures[1:], [t for t in town if t.startswith("data/hd/vfx/textures/solar_eclipse/")
+        self.assertEqual(textures[1:], [t for t in town if t.startswith(("data/hd/vfx/textures/solar_eclipse/", wake.MASK))
                                         or t == "data/hd/vfx/textures/default/White.texture"])
         root["components"].remove(variants[0])
         del definition["dependencies"]["particles"][1:]
@@ -125,7 +128,7 @@ class CosmeticPortal(unittest.TestCase):
         self.assertEqual(hashlib.sha256(original).hexdigest(), eclipse.STOCK_DEFINITION)
         graph = eclipse.particles()
         self.assertEqual(graph, (ROOT / "files" / ECLIPSE).read_bytes())
-        self.assertEqual(eclipse.bind(original, graph), DEFINITION.read_bytes())
+        self.assertEqual(wake.bind(eclipse.bind(original, graph), wake.particles()), DEFINITION.read_bytes())
         with TemporaryDirectory() as temp:
             data = Path(temp)
             cache = Path("hd/texture_desc_cache.json")
@@ -185,8 +188,8 @@ class CosmeticPortal(unittest.TestCase):
         self.assertEqual(len(streams), constant("VariantCount"))
         invader = FOLDER + "vfx_invader_portal_black.particles"
         self.assertTrue((ROOT / "files" / invader).is_file())
-        self.assertEqual(streams, [BLUE, GOLD, ECLIPSE, invader])
-        self.assertEqual([d["path"] for d in definition["dependencies"]["particles"]], [GOLD, BLUE, ECLIPSE, invader])
+        self.assertEqual(streams, [BLUE, GOLD, ECLIPSE, invader, WAKE])
+        self.assertEqual([d["path"] for d in definition["dependencies"]["particles"]], [GOLD, BLUE, ECLIPSE, invader, WAKE])
         self.assertEqual([c["filename"] for c in root["components"] if c["type"] == "VfxDefinitionComponent"], [BLUE])
         particles = (ROOT / "files" / streams[2]).read_bytes()
         cache = json.loads((ROOT / "files/data/hd/texture_desc_cache.json").read_bytes())

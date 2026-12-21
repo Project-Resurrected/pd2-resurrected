@@ -5,9 +5,10 @@
 
 namespace pd2::playtime {
 
-// The guest owns its cosmetic unlocks. The host accepts only known display choices for its own mode.
+// The guest owns its cosmetic unlocks and its account looks (Archangel's Wake). The host accepts only known display
+// choices for its own mode.
 inline auto AcceptGuestPortal(int choice, bool alpha) noexcept -> bool {
-	return persistence::PortalChoice{.invader = alpha}.Allows(choice);
+	return persistence::PortalChoice{.invader = alpha, .wake = true}.Allows(choice);
 }
 
 // Only a successful read can change a live selection. A missing row reads as the

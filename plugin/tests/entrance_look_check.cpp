@@ -21,6 +21,9 @@ static_assert(pd2::portal::Variant(PortalChoice::Retired, Variants) == 0);
 static_assert(OpenerVariant(false, Invader) == 0 && OpenerVariant(true, Variants) == 0);
 static_assert(OpenerVariant(true, -1) == 0 && OpenerVariant(true, 255) == 0);
 static_assert(OpenerVariant(true, pd2::portal::Variant(PortalChoice::Invader, Variants)) == Invader);
+// #3541: Archangel's Wake carries over too
+static_assert(Wake == pd2::portal::WakeVariant && OpenerVariant(true, Wake) == Wake && OpenerVariant(false, Wake) == 0);
+static_assert(OpenerVariant(true, pd2::portal::Variant(PortalChoice::Wake, Variants)) == Wake);
 
 constexpr int32_t Map = 177, Other = 150;
 

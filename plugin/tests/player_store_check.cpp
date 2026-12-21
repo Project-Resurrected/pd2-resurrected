@@ -5,6 +5,7 @@
 
 #include <sqlite3.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <fstream>
@@ -282,7 +283,7 @@ int main() {
 	      reopened->ReadLanTotal(local, clock) == 20 && reopened->ReadTimes(local)->createdUnixSeconds == 1000);
 	reopened.reset();
 	check("future version is preserved", execute("PRAGMA user_version=999") && !OpenPlayerStore(path) &&
-	      !BackupPlayerStore(path) && execute("PRAGMA user_version=12"));
+	      !BackupPlayerStore(path) && execute("PRAGMA user_version=13"));
 	const auto unrelated = root / "unrelated.sqlite3";
 	{
 		std::ofstream file(unrelated, std::ios::binary);
@@ -505,6 +506,36 @@ int main() {
 	      upgraded->ReadFootsteps(host)->stored && !upgraded->ReadFootsteps(local)->stored &&
 	      upgraded->WriteFootsteps(host, FootstepsChoice::None) && upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None &&
 	      upgraded->ReadAura(host)->selected == 8);
+	check("prepare a Blue portal before the Wake migration", upgraded->WritePortal(host, PortalChoice::Blue));
+	upgraded.reset();
+	check("rebuild the v12 portal constraint",
+	      execute("CREATE TABLE portal_v12 (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	              "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3,4)),"
+	              "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+	              "INSERT INTO portal_v12 SELECT * FROM cosmetic_portal; DROP TABLE cosmetic_portal;"
+	              "ALTER TABLE portal_v12 RENAME TO cosmetic_portal; PRAGMA user_version=12;") &&
+	      !execute("UPDATE cosmetic_portal SET choice=5") && !ReadPlayerStore(path));
+	upgraded = OpenPlayerStore(path);
+	check("v12 portal choices survive the Wake migration",
+	      upgraded && upgraded->ReadPortal(host)->selected == PortalChoice::Blue);
+	pd2::appearance::Account wake;  // a current v1 grant of archangels_wake alone
+	wake.valid = pd2::appearance::Permanent;
+	wake.looks[std::find(std::begin(pd2::appearance::Looks), std::end(pd2::appearance::Looks), "archangels_wake") -
+	           std::begin(pd2::appearance::Looks)] = pd2::appearance::Permanent;
+	check("without archangels_wake the Wake cannot be equipped",
+	      !upgraded->ReadPortal(host)->wake && !upgraded->WritePortal(host, PortalChoice::Wake));
+	pd2::appearance::Current = &wake;
+	check("an owned Wake is a per-character choice",
+	      upgraded->ReadPortal(host)->wake && upgraded->WritePortal(host, PortalChoice::Wake) &&
+	      upgraded->ReadPortal(host)->selected == PortalChoice::Wake &&
+	      upgraded->ReadPortal(local)->selected != PortalChoice::Wake && !upgraded->WritePortal(host, 6));
+	pd2::appearance::Current = &signedOut;
+	check("a lost Wake reads Blue, keeps its row and cannot be equipped",
+	      upgraded->ReadPortal(host)->selected == PortalChoice::Blue && !upgraded->WritePortal(host, PortalChoice::Wake));
+	pd2::appearance::Current = &wake;
+	check("the restored Wake shows the kept choice again",
+	      upgraded->ReadPortal(host)->selected == PortalChoice::Wake && upgraded->WritePortal(host, PortalChoice::Blue));
+	pd2::appearance::Current = &signedOut;
 	upgraded.reset();
 
 	check("version three fixture retains a committed LAN event",
