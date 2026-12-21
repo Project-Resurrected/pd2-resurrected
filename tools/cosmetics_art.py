@@ -406,7 +406,8 @@ RETIRED = {("portal", "2")}  # the Angelic Portal (#3537): its stored value read
 
 def package_art(table_rows: list[dict[str, str]]) -> set[str]:
     """The data/-relative picker art main() renders for these rows, locked twins and legacy stills included."""
-    names = {"cosmetics_tab", "cosmetics_backdrop", "cosmetics_track"}
+    names = {"cosmetics_backdrop"}
+    hd_only = {"cosmetics_tab", "cosmetics_track"}
     legacy_only = {"cosmetics_card", "cosmetics_toggle"}
     stock = set()
     for row in table_rows:
@@ -418,7 +419,7 @@ def package_art(table_rows: list[dict[str, str]]) -> set[str]:
         names.add(f"cosmetics_preview_{row['Preview']}")
         if row["Requirement"]:
             names.add(f"cosmetics_preview_{row['Preview']}_locked")
-    return ({f"{PANEL}/{n}.sprite" for n in names} | {f"{LEGACY}/pd2r/{n}.dc6" for n in names | legacy_only}
+    return ({f"{PANEL}/{n}.sprite" for n in names | hd_only} | {f"{LEGACY}/pd2r/{n}.dc6" for n in names | legacy_only}
             | {f"{LEGACY}/chronicle/rewardanims/{n}.dc6" for n in stock})
 
 

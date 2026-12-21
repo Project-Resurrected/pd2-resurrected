@@ -560,6 +560,17 @@ class PackageCheck(unittest.TestCase):
     def problems(self):
         return cosmetics_art.package_problems(self.data, self.source)
 
+    def test_fixed_picker_assets_match_each_renderer(self):
+        # Check the fixed controls independently of the generated package fixture.
+        self.assertEqual(cosmetics_art.package_art([]), {
+            f"{cosmetics_art.PANEL}/cosmetics_tab.sprite",
+            f"{cosmetics_art.PANEL}/cosmetics_track.sprite",
+            f"{cosmetics_art.PANEL}/cosmetics_backdrop.sprite",
+            f"{cosmetics_art.LEGACY}/pd2r/cosmetics_backdrop.dc6",
+            f"{cosmetics_art.LEGACY}/pd2r/cosmetics_card.dc6",
+            f"{cosmetics_art.LEGACY}/pd2r/cosmetics_toggle.dc6",
+        })
+
     def test_shipped_patterns_match_the_tracked_source(self):
         for pattern in cosmetics_art.SHIPPED:
             self.assertTrue(list(cosmetics_art.DATA.glob(pattern)), pattern)
