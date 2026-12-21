@@ -25,10 +25,10 @@ TARGET = "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings.
 OUTPUTS = {
     # 3.3.93847: the same graph; each script pair lists its kinds in the other order, and both get the same body
     "1da66e780251884d2280e14b246f7a89df2879ba4a6483964dbf1aadc7bf3d64":
-        "c6fb8dc7e5f79e1001043a0ba947a7240639941926c32e35dbf6d730886ee13a",
+        "5e5e6d23c1191fd2cbabca7c4fc67c7b95808a57e02afcec3deeaf613ce2a6d6",
     # 3.4.95032
     "8f79dca13d0a8c8bad2065a57ec8b0a4d9561f2936eb752b05df9a77ba25891a":
-        "db6f1be2a91525aa442dcebfde9152946a7ee28cc91264435e734083afcd46d8",
+        "5ee86190d30b0a59481bfb88d25fe271ec396cc5669b1dbae8b9d1956dc89558",
 }
 
 LAYER = "Sparks Static"
@@ -128,6 +128,10 @@ float winding = 0.59 * (4.0 * (v - u) * sin(phase + 1.2) - 8.5 * envelope * cos(
 float3 tangent2 = tangent + normal * float3(stream * (winding + 0.48 * u));
 float3 flow = float3(side * (tangent2.x + 0.94 * stream) + self._7 * p.z, tangent2.y + slope,
                      -tangent.z - 4.25 * u * wave - (0.16 + 0.34 * u) * drag - 0.68 * stream - self._7 * p.x);
+// Scale the finished curve about its own shoulder and shrink both billboard dimensions equally.
+float wingScale = 0.88;
+float3 shoulder = float3(side * a.x, a.y, -a.z);
+p = shoulder + (p - shoulder) * float3(wingScale);
 float3 right = float3(face.z, 0.0, -face.x);
 float3 w = here + right * float3(p.x) + float3(0.0, p.y, 0.0) + face * float3(p.z);
 float3 axis = right * float3(flow.x) + float3(0.0, flow.y, 0.0) + face * float3(flow.z);
@@ -137,10 +141,10 @@ float taper = (0.22 + 0.95 * envelope) * saturate(6.0 * v);
 float light = (0.4 + 1.45 * pulse) * (0.88 + 0.12 * u);
 float seen = dot(face, face) > 0.5 ? 1.0 : 0.0;
 self._E = w;
-self._F = (0.135 + 0.145 * (1.0 - core)) * (0.44 + (1.02 - 0.16 * rib) * taper) * (1.0 - 0.58 * stream) * self._C.z * t2 * seen;
+self._F = (0.135 + 0.145 * (1.0 - core)) * (0.44 + (1.02 - 0.16 * rib) * taper) * (1.0 - 0.58 * stream) * self._C.z * t2 * wingScale * seen;
 float extent = sqrt(dot(flow, flow) + 0.0001);
 float streak = clamp(0.042 * extent, 0.52, 1.15) + 0.26 * stream;
-self._10 = axis * float3(streak * t2 / extent);
+self._10 = axis * float3(streak * t2 * wingScale / extent);
 self._11 = (0.31 + 1.55 * core) * light * taper * self._9 * (1.0 - 0.55 * stream) * seen;
 self._12 = effect.isRenderingEnabled();
 self.kill(!effect.isRunning());

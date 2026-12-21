@@ -309,7 +309,7 @@ class AngelicWings(unittest.TestCase):
             self.assertTrue(12.0 < shown[:, 1].max() < 16.0, "crest above the head")
             across = shown[:, 2 - behind]
             self.assertGreater(min((across < -1).sum(), (across > 1).sum()), count // 4, "both wings")
-            self.assertGreater(across.max() - across.min(), 12.0, "a silhouette about twice the body's height")
+            self.assertTrue(16.0 < np.ptp(across) < 18.5, "settled span at 88% shoulder-relative scale")
             if behind == 0:  # running sweeps the ribbons back; at rest they spread again
                 self.assertGreater(np.median(-running[:, 0]), np.median(back) + 0.1)
         # A reversal has zero cross product. A normalized linear blend can stick facing the old way forever.
@@ -347,6 +347,14 @@ class AngelicWings(unittest.TestCase):
             reach.append(y[crest & (u > 0.85)].mean() - y[crest & (u < 0.1)].mean())
         np.testing.assert_array_equal(np.argmax(brightness, axis=0), [0, 1, 2])
         self.assertGreater(np.ptp(reach), 0.25)
+
+        # Random samples rarely hit the endpoint. Evaluate the compiled curve at u=0 on both shoulders.
+        layer.streams["B"][:layer.n, 2] = 0.0
+        tile.step(1 / 30)
+        x, y, z = np.asarray(layer.streams["E"][:layer.n]).T
+        np.testing.assert_allclose((z - x) / np.sqrt(2), side * 0.58, atol=1e-5)
+        np.testing.assert_allclose((x + z) / np.sqrt(2), 0.86, atol=1e-5)
+        np.testing.assert_allclose(y, 5.52 - 0.06 * ribbon, atol=1e-5)
 
 
 class Art(unittest.TestCase):
