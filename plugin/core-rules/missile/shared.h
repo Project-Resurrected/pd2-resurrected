@@ -21,6 +21,7 @@ using d2r::Unit;
 extern std::atomic<uint32_t> g_returnSpawns;
 extern std::atomic<uint32_t> g_returnsCaught;
 extern std::atomic<uint32_t> g_bounces;
+extern std::atomic<uint32_t> g_bounceSends;
 extern std::atomic<uint32_t> g_firstHits;
 extern std::atomic<uint32_t> g_chainFalloffs;
 extern std::atomic<uint32_t> g_spreadHits;

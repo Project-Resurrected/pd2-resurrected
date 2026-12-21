@@ -167,7 +167,8 @@ class CommittedMissileModels(unittest.TestCase):
                 for row, donor in expected.items():
                     self.assertIn(row, self.names)
                     self.assertNotIn(self.models[donor], ("", "null"), donor)
-                    self.assertEqual(self.models[row], self.models[donor], row)
+                    # Double Throw and Split Throw draw these with the donor's model plus a wind streak (rmd_<model>_streak)
+                    self.assertIn(self.models[row], (self.models[donor], f"rmd_{self.models[donor]}_streak"), row)
 
 
 if __name__ == "__main__":
