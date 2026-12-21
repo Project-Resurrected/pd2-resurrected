@@ -265,7 +265,15 @@ class AngelicWings(unittest.TestCase):
         from assetkit.fx import cbvm, gamekinds, graph
         from assetkit.fx.lang.isa import C, reg_cls, reg_idx
 
-        renderers = [r for layer in graph.load(data).layers for r in layer.renderers if r.enabled]
+        effect = graph.load(data)
+        # A disabled light renderer can still allocate world lights on spawn or after a teleport.
+        for platform in effect.platforms:
+            graph_variant = graph.load(data, platform=platform)
+            for layer in graph_variant.layers:
+                if any(r.kind == "light" for r in layer.renderers):
+                    self.assertFalse(layer.inputs, platform)
+                    self.assertFalse(any(layer.slot in e.targets for e in graph_variant.events), platform)
+        renderers = [r for layer in effect.layers for r in layer.renderers if r.enabled]
         self.assertEqual([(r.index, r.kind, r.inputs["input0"]) for r in renderers],
                          [(angelic_wings.RENDERER, "billboard", "E")])
         renderer, = renderers
@@ -358,13 +366,28 @@ class AngelicWings(unittest.TestCase):
         count, shown = walk((0, 0, 0), 6.0)
         self.assertGreater(len(shown), count * 0.95)
         self.assertTrue((shown[:, 2] < -0.3).all(), "both wings settle after a 180 degree turn")
+        # Walk toward the camera, then measure the actual start of every ribbon against the torso.
+        walk((4, 0, 4), 0.5)
+        layer = next(x for x in run.layers if x.slot.name == angelic_wings.LAYER)
+        layer.streams["B"][:layer.n, 2] = 0.0
+        count, roots = walk((0, 0, 0), 0.5)
+        self.assertGreater(len(roots), count * 0.95)
+        x, y, z = roots.T
+        depth = -(x + z) / np.sqrt(2)
+        self.assertTrue((abs(x - z) / np.sqrt(2) < 0.45).all(), "roots inside shoulder width")
+        self.assertTrue((depth > 0.3).all(), "behind the torso")
+        self.assertTrue((y * np.cos(np.pi / 6) + depth * 0.5 < 4.6).all(), "below head at 30 degrees")
+        self.assertFalse(run.state().lights)
         run.stop()  # the state is cleared: none of the never-ageing particles may stay
         run.step(1 / 30)
         self.assertEqual(next(x for x in run.layers if x.slot.name == angelic_wings.LAYER).n, 0)
+        self.assertFalse([k for k, v in run.stats["calls"].items() if "Light" in k and v])
         # the tile preview's copy: visible at rest, both wings spread towards the game camera (azimuth 45)
         tile = sim.Sim(preview, seed=1)
         tile.ctx.transform = np.eye(4, dtype=np.float32)
         tile.step(2.0)
+        self.assertFalse(tile.state().lights)
+        self.assertFalse([k for k, v in tile.stats["calls"].items() if "Light" in k and v])
         layer = next(x for x in tile.layers if x.slot.name == angelic_wings.LAYER)
         points = np.asarray(layer.streams["E"][:layer.n])
         self.assertGreater(layer.n, 2000)
@@ -393,9 +416,9 @@ class AngelicWings(unittest.TestCase):
         layer.streams["B"][:layer.n, 2] = 0.0
         tile.step(1 / 30)
         x, y, z = np.asarray(layer.streams["E"][:layer.n]).T
-        np.testing.assert_allclose((z - x) / np.sqrt(2), side * 0.58, atol=1e-5)
-        np.testing.assert_allclose((x + z) / np.sqrt(2), 0.86, atol=1e-5)
-        np.testing.assert_allclose(y, 5.52 - 0.06 * ribbon, atol=1e-5)
+        np.testing.assert_allclose((z - x) / np.sqrt(2), side * 0.36, atol=1e-5)
+        np.testing.assert_allclose((x + z) / np.sqrt(2), 0.56, atol=1e-5)
+        np.testing.assert_allclose(y, 4.80 - 0.06 * ribbon, atol=1e-5)
 
 
 class Art(unittest.TestCase):

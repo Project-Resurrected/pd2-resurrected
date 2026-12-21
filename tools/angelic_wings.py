@@ -25,10 +25,10 @@ TARGET = "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings_
 OUTPUTS = {
     # 3.3.93847: the same graph; each script pair lists its kinds in the other order, and both get the same body
     "1da66e780251884d2280e14b246f7a89df2879ba4a6483964dbf1aadc7bf3d64":
-        "611ffd7f0ae55887cd5181c2b5e7c46cdf268257e7b0a235ce945bc2a2bcbb2a",
+        "6184d80632be95149c9a5b6f6418bb4ac8ae5dadd66d2892a2cfa3d8a01553a8",
     # 3.4.95032
     "8f79dca13d0a8c8bad2065a57ec8b0a4d9561f2936eb752b05df9a77ba25891a":
-        "f09e5c3155350aaf7f8b8ec1f829c58687f1775636f7467f038005c9714ebcbb",
+        "d8e250bbe83df83de295372e8dfff377ac291e39988899cb01881a47daae6cc8",
 }
 
 LAYER = "Sparks Static"
@@ -105,7 +105,8 @@ self._D = float3(drag, target.x, target.z);
 
 // Cubic guide curves in the shoulder plane. The crest turns up again at its end.
 // The second sweeps widest. The lower two roll under it at successively shorter reaches.
-float3 a = float3(0.58, 5.52 - 0.06 * rib, 0.86);
+// Keep the roots inside the upper back. Depth also lifts them on screen when facing the camera.
+float3 a = float3(0.36, 4.80 - 0.06 * rib, 0.56);
 float3 b = rib < 0.5 ? float3(1.8, 15.6, 0.7) : rib < 1.5 ? float3(2.45, 13.1, 0.8) : rib < 2.5 ? float3(3.2, 11.5, 0.8) : float3(3.8, 9.25, 1.6);
 float3 c = rib < 0.5 ? float3(5.1, 8.4, 2.4) : rib < 1.5 ? float3(6.1, 9.0, 2.7) : rib < 2.5 ? float3(5.4, 8.0, 3.2) : float3(3.3, 5.6, 3.7);
 float3 d = rib < 0.5 ? float3(7.85, 14.3, 2.7) : rib < 1.5 ? float3(9.0, 11.6, 4.4) : rib < 2.5 ? float3(8.25, 6.45, 4.8) : float3(5.55, 2.9, 4.2);
@@ -231,7 +232,17 @@ def _wings(b: bytes, face: str | None = None) -> bytes:
         dict(op="prop", renderer=RENDERER, name="GradientRemap", value=False),
     ]
     pf = graph.PFile.read(graph.apply_edits(b, ops))
-    for layer in graph.load(pf.data()).layers:
+    # Light allocates two world lights from its spawn script even with both renderers disabled.
+    # Disconnect both ends of the initial and teleport routes. Platforms share the event objects
+    # but have separate layer slots. Keep slot indices stable for every other event.
+    for platform, _ in graph.platforms(pf):
+        effect = graph.load(b"", pf=pf, platform=platform)
+        light, = (layer for layer in effect.layers if layer.name == "Light")
+        for index in light.inputs:
+            event = effect.events[index]
+            pf.obj(event.obj).set_arr(2, (slot for slot in event.targets if slot != light.slot))
+        pf.obj(light.slot_obj).set(1, None)
+    for layer in graph.load(b"", pf=pf).layers:
         if layer.name != LAYER:
             continue
         for field in layer.fields:

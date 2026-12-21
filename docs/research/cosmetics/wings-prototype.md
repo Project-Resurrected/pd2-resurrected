@@ -105,6 +105,17 @@ and marks stream 7 read/write. It transforms the complete point into the billboa
 The tests inspect both serialized variants and simulate the moving effect from a nonzero world position.
 The new particle filename makes a cached copy of the old payload insufficient for the development install.
 
-These checks cannot establish which difference produced the ground streaks. Verify a fresh equip and a reload
-with Wings already selected. After the first step, check both shoulders through turns and at rest, with and
-without Backlight. Removing Wings should leave Backlight unchanged.
+The next game check showed ribbons, but a bright gold reflection extended from the feet across stairs and onto
+lower ground. It persisted with Wings alone and disappeared with Backlight alone. The graph still spawned the
+Chronicle Light layer. Its scripts allocated two world lights with ranges of 40 and 20 despite both renderers
+being disabled. The generator now disconnects the initial and teleport events from that layer on every platform.
+The runtime and picker simulations check for zero light calls. Ribbon brightness still comes from the billboards.
+
+The front view also showed a gap above the shoulders. The roots now sit 0.36 units to either side and 0.56 behind
+the torso at heights of 4.62 to 4.80. The curve still scales to 65% about each root. The simulation checks the
+front projection at 30 degrees and samples the picker endpoints separately.
+
+Verify the installed particle hash against the generator output before testing. The filename has stayed the same
+since the bytecode fix. Compare Wings alone, Backlight alone and both together on reflective stairs. Check the
+lower ground beyond the wall for a beam on equip, reload, movement and teleport. Inspect the roots from both
+sides through turns and at rest. Removing Wings should leave Backlight unchanged.
