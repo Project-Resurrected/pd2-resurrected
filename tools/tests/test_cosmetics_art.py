@@ -527,6 +527,109 @@ class AngelicWings(unittest.TestCase):
         np.testing.assert_allclose(y, 4.80 - 0.06 * ribbon, atol=1e-5)
 
 
+class PackageCheck(unittest.TestCase):
+    """cosmetics_art.package_problems on a package data folder (#3543): synthetic files, the real options table."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.source, self.data = Path(folder.name) / "source", Path(folder.name) / "data"
+        table_rel = cosmetics_art.TABLE.relative_to(cosmetics_art.DATA).as_posix()
+        files = {p.replace("*", "x"): b"tracked " + p.encode() for p in cosmetics_art.SHIPPED}
+        files[table_rel] = cosmetics_art.TABLE.read_bytes()
+        for rel, content in files.items():
+            (self.source / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.source / rel).write_bytes(content)
+        for rel in files:
+            self.put(rel, (self.source / rel).read_bytes())
+        for rel in cosmetics_art.package_art(cosmetics_art.rows()) | {
+                g.TARGET.removeprefix("data/") for g in cosmetics_art.GENERATED.values()}:
+            self.put(rel, b"art")
+        tables = {}
+        for name, column, key, index in cosmetics_art.INDEXED:
+            lines = tables.setdefault(name, [f"{column}\t*ID"] + [f"filler{i}\t{i}" for i in range(1200)])
+            lines[1 + (index if index is not None else 1199)] = f"{key}\t{index if index is not None else 1199}"
+        for bank in ("global/excel", "global/excel/base"):
+            for name, lines in tables.items():
+                self.put(f"{bank}/{name}.txt", ("\n".join(lines) + "\n").encode())
+
+    def put(self, rel, content):
+        (self.data / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.data / rel).write_bytes(content)
+
+    def problems(self):
+        return cosmetics_art.package_problems(self.data, self.source)
+
+    def test_shipped_patterns_match_the_tracked_source(self):
+        for pattern in cosmetics_art.SHIPPED:
+            self.assertTrue(list(cosmetics_art.DATA.glob(pattern)), pattern)
+        art = cosmetics_art.package_art(cosmetics_art.rows())
+        for rel in (f"{cosmetics_art.PANEL}/cosmetics_preview_portal_wake.sprite",
+                    f"{cosmetics_art.PANEL}/cosmetics_preview_portal_wake_locked.sprite",
+                    f"{cosmetics_art.PANEL}/cosmetics_preview_back_wings_locked.sprite",
+                    f"{cosmetics_art.PANEL}/cosmetics_preview_chronicle_footsteps_a_locked.sprite",
+                    f"{cosmetics_art.LEGACY}/chronicle/rewardanims/chroniclereward_footsteps_w.dc6",
+                    f"{cosmetics_art.LEGACY}/pd2r/cosmetics_preview_footsteps_angelic_locked.dc6"):
+            self.assertIn(rel, art)
+        self.assertNotIn(f"{cosmetics_art.PANEL}/cosmetics_preview_portal_default_locked.sprite", art)
+
+    def test_indexes_match_the_plugin(self):
+        source = "".join((ROOT / "plugin" / h).read_text() for h in ("common/cosmetic_aura.h", "core-rules/cosmetics/chronicle.h"))
+        values = {int(v) for v in re.findall(r"(?:GenesisState|AngelicState|WingsState|GenesisPrint|AngelicPrint) = (\d+);", source)}
+        self.assertEqual(values, {i for *_, i in cosmetics_art.INDEXED if i is not None})
+        store = (ROOT / "plugin/common/player_store.h").read_text()
+        self.assertEqual(cosmetics_art.RETIRED, {("portal", re.search(r"Retired = (\d+)", store)[1])})
+
+    def test_complete_package_passes(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_missing_shadowed_or_empty_assets_fail(self):
+        badge = f"{cosmetics_art.PANEL}/member_x.sprite"
+        (self.data / badge).unlink()
+        self.put("hd/vfx/textures/archangels_wake/x.texture", b"stale generated/data copy")
+        self.put(f"{cosmetics_art.PANEL}/cosmetics_preview_back_wings_locked.sprite", b"")
+        (self.data / angelic_wings.TARGET.removeprefix("data/")).unlink()
+        self.assertEqual(self.problems(), [
+            f"missing or different from the source: {badge}",
+            "missing or different from the source: hd/vfx/textures/archangels_wake/x.texture",
+            f"missing or empty: {cosmetics_art.PANEL}/cosmetics_preview_back_wings_locked.sprite",
+            f"missing or empty: {angelic_wings.TARGET.removeprefix('data/')}"])
+
+    def test_conflicting_ids_retired_choice_and_stale_art_fail(self):
+        table = self.data / cosmetics_art.TABLE.relative_to(cosmetics_art.DATA)
+        text = table.read_text()
+        text += "portal\t5\tCopy\t\tx\tportal_wake\t\t\t\t\nportal\t2\tAngelic Portal\t\tx\tportal_angelic\t\t\t\t\n"
+        table.write_bytes(text.encode())
+        self.source.joinpath(table.relative_to(self.data)).write_bytes(text.encode())  # a source that also has them
+        self.put(f"{cosmetics_art.PANEL}/cosmetics_preview_portal_old.sprite", b"art")
+        states = self.data / "global/excel/base/states.txt"
+        states.write_text(states.read_text() + "angelicwings\t1300\n")
+        missiles = self.data / "global/excel/missiles.txt"
+        missiles.write_text(missiles.read_text().replace("angelicfootprint\t1129", "filler1129\t1129"))
+        problems = self.problems()
+        for expected in ("duplicate choice ('portal', '5')", "duplicate preview portal_wake",
+                         "retired choice offered again: ('portal', '2')",
+                         f"stale picker art without a row: {cosmetics_art.PANEL}/cosmetics_preview_portal_old.sprite",
+                         "global/excel/base/states.txt: angelicwings is not the one row 293",
+                         "global/excel/missiles.txt: angelicfootprint is not the one row 1129"):
+            self.assertIn(expected, problems)
+
+    def test_precheck_checks_each_mode_folder(self):
+        import release_precheck
+        root = self.source.parent / "root"
+        (root / "files").mkdir(parents=True)
+        self.source.rename(root / "files/data")
+        standard, league = root / "stage/PD2Resurrected/PD2Resurrected.mpq", root / "stage/PD2RLeague/PD2RLeague.mpq"
+        standard.mkdir(parents=True)
+        self.data.rename(standard / "data")
+        import shutil
+        shutil.copytree(standard / "data", league / "data")
+        args = ["--root", str(root), "--cosmetics", str(standard.parent), "--cosmetics", str(league.parent)]
+        self.assertEqual(release_precheck.main(args), 0)
+        (league / "data" / f"{cosmetics_art.PANEL}/member_x.sprite").write_bytes(b"other")
+        self.assertEqual(release_precheck.main(args), 1)
+
+
 class Art(unittest.TestCase):
     def test_wake_picker_has_clearance_without_changing_other_previews(self):
         rows = {r["Preview"]: r for r in cosmetics_art.rows()}

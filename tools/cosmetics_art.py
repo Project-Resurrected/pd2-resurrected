@@ -389,6 +389,84 @@ def verify_generated_art(data: Path) -> None:
             raise FileNotFoundError(f"Missing or empty generated cosmetic asset: {path}")
 
 
+# Tracked cosmetic files (data/-relative globs over files/data) that a package carries byte for byte: one missing, or
+# shadowed by a stale generated/data copy, fails the package check (#3543). Each pattern must match in the source.
+SHIPPED = ("global/excel/d2rloader/core-rules/cosmetics.txt", "global/ui/layouts/hudmessagepanelhd.json",
+           "global/ui/layouts/core-rules/CosmeticsPanelhd.json", "global/ui/layouts/controller/core-rules/CosmeticsPanelhd.json",
+           "global/ui/layouts/playerinventory*layout*.json", f"{PANEL}/member_*.sprite",
+           "hd/overlays/common/angelic_wings.json", "hd/missiles/missiles.json", "hd/missiles/*_footprint.json",
+           "hd/objects/vfx_only/town_portal.json", "hd/objects/vfx_only/portal_permanent.json",
+           "hd/vfx/particles/objects/vfx_only/town_portal/*.particles", "hd/vfx/textures/archangels_wake/*.texture")
+# Display-only rows the plugin finds by index (cosmetic_aura.h, chronicle.h): table, name column, name, *ID (None: by name)
+INDEXED = (("states", "state", "genesisfootsteps", 291), ("states", "state", "angelicfootsteps", 292),
+           ("states", "state", "angelicwings", 293), ("missiles", "Missile", "genesisfootprint", 1128),
+           ("missiles", "Missile", "angelicfootprint", 1129), ("overlay", "overlay", "angelic_wings", None))
+RETIRED = {("portal", "2")}  # the Angelic Portal (#3537): its stored value reads as the default, never offered again
+
+
+def package_art(table_rows: list[dict[str, str]]) -> set[str]:
+    """The data/-relative picker art main() renders for these rows, locked twins and legacy stills included."""
+    names = {"cosmetics_tab", "cosmetics_backdrop", "cosmetics_track"}
+    legacy_only = {"cosmetics_card", "cosmetics_toggle"}
+    stock = set()
+    for row in table_rows:
+        if row["Effect"].startswith("data:"):  # D2R's own reward: only our grey still, per class when the name ends in _
+            for letter in CLASSES if row["Preview"].endswith("_") else [""]:
+                names.add(f"cosmetics_preview_{row['Preview']}{letter}_locked")
+                stock.add(f"chroniclereward_{(row['Preview'] + letter)[len('chronicle_'):]}")
+            continue
+        names.add(f"cosmetics_preview_{row['Preview']}")
+        if row["Requirement"]:
+            names.add(f"cosmetics_preview_{row['Preview']}_locked")
+    return ({f"{PANEL}/{n}.sprite" for n in names} | {f"{LEGACY}/pd2r/{n}.dc6" for n in names | legacy_only}
+            | {f"{LEGACY}/chronicle/rewardanims/{n}.dc6" for n in stock})
+
+
+def package_problems(data: Path, source: Path = DATA) -> list[str]:
+    """Why the data folder of a built or staged package (out/data, or <mod>.mpq/data) lacks or conflicts with the
+    cosmetics of source (files/data, after cosmetics_art.py rendered into it). Empty when it is complete."""
+    problems = []
+    for pattern in SHIPPED:
+        matched = sorted(source.glob(pattern))
+        if not matched:
+            problems.append(f"source has no {pattern}")
+        for path in matched:
+            rel = path.relative_to(source).as_posix()
+            if not (data / rel).is_file() or (data / rel).read_bytes() != path.read_bytes():
+                problems.append(f"missing or different from the source: {rel}")
+    table = data / TABLE.relative_to(DATA)
+    if not table.is_file():
+        return problems + [f"no {TABLE.name}"]
+    table_rows = rows(table)
+    choices = [(r["Category"], r["Choice"]) for r in table_rows]
+    previews = [r["Preview"] for r in table_rows if r["Preview"] != "none"]
+    problems += [f"duplicate choice {c}" for c in sorted({c for c in choices if choices.count(c) > 1})]
+    problems += [f"duplicate preview {p}" for p in sorted({p for p in previews if previews.count(p) > 1})]
+    problems += [f"retired choice offered again: {c}" for c in sorted(RETIRED & set(choices))]
+    generated = {g.TARGET.removeprefix("data/") for g in GENERATED.values()}
+    expected = package_art(table_rows)
+    for rel in sorted(generated | expected):
+        if not (data / rel).is_file() or not (data / rel).stat().st_size:
+            problems.append(f"missing or empty: {rel}")
+    for pattern in (f"{PANEL}/cosmetics_preview_*.sprite", f"{LEGACY}/pd2r/cosmetics_preview_*.dc6"):
+        problems += [f"stale picker art without a row: {p.relative_to(data).as_posix()}" for p in sorted(data.glob(pattern))
+                     if p.relative_to(data).as_posix() not in expected]
+    for bank in ("global/excel", "global/excel/base"):  # base: the Classic/LoD bank (mirror_base_bank.py)
+        for name, column, key, index in INDEXED:
+            path = data / bank / f"{name}.txt"
+            if not path.is_file():
+                problems.append(f"no {bank}/{name}.txt")
+                continue
+            with path.open(encoding="latin-1", newline="") as f:
+                found = [(i, r) for i, r in enumerate(csv.DictReader(f, delimiter="\t"))
+                         if r[column] == key or (index is not None and r.get("*ID") == str(index))]
+            if index is None and len(found) != 1:
+                problems.append(f"{bank}/{name}.txt: {key} on {len(found)} rows, not 1")
+            elif index is not None and [(i, r[column], r["*ID"]) for i, r in found] != [(index, key, str(index))]:
+                problems.append(f"{bank}/{name}.txt: {key} is not the one row {index}")
+    return problems
+
+
 def legacy(data: Path, art: dict, slot: bytes, pals: list[bytes]) -> int:
     """The legacy view's DC6 files from the HD art: each sprite's middle frame, sized for the legacy inventory."""
     from modkit import dc6, images

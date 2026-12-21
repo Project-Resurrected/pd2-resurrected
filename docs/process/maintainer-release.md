@@ -88,6 +88,7 @@ section and the deviation list, and `SHA256SUMS`. It needs 7-Zip, and a `### <ve
 ```bash
 python tools/prepare_release.py [--no-packs]   # dist/release-stage.toml (and the changelog seed)
 python tools/release_precheck.py --config dist/release-stage.toml   # retired converter output; packs before launcher 0.2.0
+python tools/release_precheck.py --cosmetics out/data   # cosmetics (#3543): or each staged mod folder, Standard and League
 # --game: D2RLoader.exe there must be [d2rloader] version, its bytes are pinned in the manifest (#3119)
 python <toolkit>/release/stage.py --config dist/release-stage.toml --game DIR --previous-manifest <last release's release-manifest.json URL> [--dry-run]
 python <toolkit>/release/release_validate.py dist   # packs only: the launcher's validate-release (RESURRECTED_VALIDATE_RELEASE) on the whole set; github_release.py --assets runs it again at publish
