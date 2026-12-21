@@ -39,7 +39,8 @@ auto IsCosmeticDisplay(const char* text, uint32_t size) noexcept -> bool;
 auto GuestPortal(d2r::Game* game, d2r::Unit* unit, uint32_t clientId) noexcept -> int;
 void SetGuestPortal(const Ticket& ticket, int choice) noexcept;
 // The guest's aura; genesis, angelic and wings only with a held, verified presentation listing that look (#3540).
-auto GuestAura(d2r::Unit* unit, bool& genesis, bool& angelic, bool& wings) noexcept -> int;
+auto GuestAura(d2r::Game* game, d2r::Unit* unit, uint32_t clientId,
+               bool& genesis, bool& angelic, bool& wings) noexcept -> int;
 void SetGuestAura(const Ticket& ticket, int choice, int footsteps, int back) noexcept;
 // Verified presentation (#3540): the companion's game token for this game, and a guest's signed presentation, which
 // waits for its peer to bind to an admitted slot (presentation::link::Session holds both).

@@ -808,14 +808,21 @@ auto IsCosmeticDisplay(const char* text, uint32_t size) noexcept -> bool {
 	       std::strncmp(text, "aura-display ", 13) == 0;
 }
 
-auto GuestPortal(Game* game, Unit* unit, uint32_t clientId) noexcept -> int {
-	std::lock_guard lock(g_lock);
-	if (!unit || !clientId || !g_required || g_game != game || g_providerAmbiguous) return -1;
+// The caller holds g_lock while using the entry. A recycled unit pointer alone cannot identify a guest.
+static auto BoundGuest(Game* game, Unit* unit, uint32_t clientId) noexcept -> const Admission* {
+	if (!game || !unit || !clientId || !g_required || g_game != game || g_providerAmbiguous) return nullptr;
 	for (const auto& entry : g_admissions)
 		if (!entry.retired && entry.client == clientId && entry.provider == g_provider && entry.unit == unit &&
 		    entry.unitId == At<uint32_t>(unit, d2r::rva::UnitIdField))
-			return presentation::link::Session().Portal(entry.grant.token, entry.unitId, entry.portal, std::time(nullptr));
-	return -1;
+			return &entry;
+	return nullptr;
+}
+
+auto GuestPortal(Game* game, Unit* unit, uint32_t clientId) noexcept -> int {
+	std::lock_guard lock(g_lock);
+	const auto* entry = BoundGuest(game, unit, clientId);
+	if (!entry) return -1;
+	return presentation::link::Session().Portal(entry->grant.token, entry->unitId, entry->portal, std::time(nullptr));
 }
 
 void SetGuestPortal(const Ticket& ticket, int choice) noexcept {
@@ -828,18 +835,17 @@ void SetGuestPortal(const Ticket& ticket, int choice) noexcept {
 }
 
 // Read every sample, so a lapsed presentation turns the look off and a refreshed one on without another display.
-auto GuestAura(Unit* unit, bool& genesis, bool& angelic, bool& wings) noexcept -> int {
-	const int64_t now = std::time(nullptr);
+auto GuestAura(Game* game, Unit* unit, uint32_t clientId, bool& genesis, bool& angelic, bool& wings) noexcept -> int {
 	std::lock_guard lock(g_lock);
-	for (const auto& entry : g_admissions)
-		if (!entry.retired && entry.unit == unit && entry.unitId == At<uint32_t>(unit, d2r::rva::UnitIdField)) {
-			const bool shown = presentation::link::Session().Shows(entry.grant.token, entry.footsteps, now);
-			genesis = shown && entry.footsteps == persistence::FootstepsChoice::Genesis;
-			angelic = shown && entry.footsteps == persistence::FootstepsChoice::Angelic;
-			wings = presentation::link::Session().Wings(entry.grant.token, entry.unitId, entry.back, now);
-			return entry.aura;
-		}
-	return -1;
+	const auto* entry = BoundGuest(game, unit, clientId);
+	if (!entry) return -1;
+	const int64_t now = std::time(nullptr);
+	auto& session = presentation::link::Session();
+	const bool shown = session.Shows(entry->grant.token, entry->footsteps, now);
+	genesis = shown && entry->footsteps == persistence::FootstepsChoice::Genesis;
+	angelic = shown && entry->footsteps == persistence::FootstepsChoice::Angelic;
+	wings = session.Wings(entry->grant.token, entry->unitId, entry->back, now);
+	return entry->aura;
 }
 
 void SetGuestAura(const Ticket& ticket, int choice, int footsteps, int back) noexcept {

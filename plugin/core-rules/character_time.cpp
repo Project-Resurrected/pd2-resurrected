@@ -165,8 +165,9 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 		bool genesis = false, angelic = false, wings = false;
 		int portalChoice = -1;
 		if (write.guest) {
-			selected = lan::GuestAura(unit, genesis, angelic, wings);
-			portalChoice = lan::GuestPortal(game, unit, d2r::At<uint32_t>(client, 0));
+			const auto clientId = d2r::At<uint32_t>(client, 0);
+			selected = lan::GuestAura(game, unit, clientId, genesis, angelic, wings);
+			portalChoice = lan::GuestPortal(game, unit, clientId);
 		} else {
 			std::lock_guard lock(g_lock);
 			if (g_local.session == write.session) {
