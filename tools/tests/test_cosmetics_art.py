@@ -201,6 +201,23 @@ class GeneratedArt(unittest.TestCase):
 
 
 class Art(unittest.TestCase):
+    def test_wake_picker_has_clearance_without_changing_other_previews(self):
+        rows = {r["Preview"]: r for r in cosmetics_art.rows()}
+        with tempfile.TemporaryDirectory() as tmp:
+            for preview, expected in (("portal_wake", "896x800"), ("portal_invader", "700x800")):
+                with patch.object(subprocess, "run", side_effect=subprocess.CalledProcessError(1, "fx")) as render:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        cosmetics_art.render(rows[preview], ROOT, ROOT, Path(tmp))
+                args = render.call_args.args[0]
+                self.assertEqual(args[args.index("--size") + 1], expected)
+                self.assertEqual(args[args.index("--frames") + 1], "60")
+        # The leftmost motes extend past the old 350 px half-width.
+        effect = np.zeros((*cosmetics_art.WAKE_RENDER[::-1], 3))
+        cx = effect.shape[1] // 2
+        effect[400, [cx - 359, cx + 347]] = 255
+        tile = cosmetics_art.frame_effect(effect)
+        self.assertEqual(tile.shape, (296, 210, 4))
+
     def test_inset_frame_keeps_the_border_and_opens_the_centre(self):
         panel = np.full((300, 200, 4), 255.0)
         panel[10:-10, 10:-10, :3] = 5  # a light border round a dark inside

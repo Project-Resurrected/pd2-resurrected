@@ -24,6 +24,12 @@ constexpr auto OpenerVariant(bool hasState, int stat) noexcept -> int {
 	return hasState && (stat == Gold || stat == Invader || stat == Wake) ? stat : 0;
 }
 
+// At opening the host checks Wake again before recording or relaying it.
+// Other variants retain their existing state and bounds checks.
+constexpr auto OpeningVariant(bool hasState, int stat, bool wakeAllowed) noexcept -> int {
+	return stat == Wake && !wakeAllowed ? 0 : OpenerVariant(hasState, stat);
+}
+
 constexpr int Capacity = 16;
 
 struct Entry {

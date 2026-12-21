@@ -29,6 +29,7 @@
 #include <windows.h>
 
 #include <D2RLPlugin/threads.h>
+#include <D2RLPlugin/plugin_communication.h>
 
 #include <array>
 #include <atomic>
@@ -71,6 +72,16 @@ struct Engine {
 } g_engine {};
 
 const D2RL::PluginContext* g_context = nullptr;
+
+auto WakeAllowed(d2r::Game* game, d2r::Unit* unit) noexcept -> bool {
+	const D2RL::PluginCommunicationService* comms = nullptr;
+	if (!g_context || g_context->QueryService(&comms) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasPluginCommunicationServiceField(comms, D2RL::PluginCommunicationServiceRequiredSize)) return false;
+	D2RL::PluginCommunication::ServiceLease<pd2::portal::WakeService> wake;
+	D2RL::PluginCommunication::Acquire(g_context, comms, "core-rules", pd2::portal::WakeServiceName, 1,
+	                                   sizeof(pd2::portal::WakeService), &wake);
+	return wake && wake->allowed && wake->allowed(game, unit);
+}
 const D2RL::ThreadService* g_threads = nullptr;
 Lates g_lates;                          // under g_lock
 void* g_registry = nullptr;             // under g_lock: the registry the setup used
@@ -331,7 +342,7 @@ void Opening(void* game, void* player, int32_t level) noexcept {
 		void* list = d2r::Engine<void* (*)(d2r::Unit*, int) noexcept>(d2r::sig::UnitStateList)(unit, State);
 		const int stat = list ? d2r::Engine<int (*)(uint32_t, void*, int, int) noexcept>(d2r::sig::ListStatValue)(
 		                            d2r::DataFlag(static_cast<d2r::Game*>(game)), list, Stat, 0) : 0;
-		variant = OpenerVariant(list != nullptr, stat);
+		variant = OpeningVariant(list != nullptr, stat, stat == Wake && WakeAllowed(static_cast<d2r::Game*>(game), unit));
 	}
 	Looks copy;
 	{

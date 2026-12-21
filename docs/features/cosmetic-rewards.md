@@ -22,8 +22,12 @@ arch's head and sweep once in front, and light pools on the ground. Highlights g
 breathe and sway out of step and motes rise, on one 12 second loop. Each character equips it under
 Inventory > Cosmetics > Town Portal. It is portal choice 5 and rendering variant 4, after Black Invader (3); the retired
 choice and variant 2 are never reused. Without ownership a stored Wake shows the Default portal and stays stored until
-the player picks another one. In multiplayer the guest sends the choice with its aura, as Black Invader, and the host
-shows it. A map entrance opened by its owner takes the look too. `tools/archangels_wake.py` builds the effect, its
+the player picks another one. The host checks its local account grant at every player sample. A guest sends choice 5
+with its aura. That request only shows Wake while the host holds a [verified presentation](#verified-presentation)
+listing `archangels_wake` for that admission and player unit. Expiry or withdrawal restores blue for new town portals.
+Renewal restores the selection without another equip. A map entrance takes the opener's current look after a fresh
+Wake check at opening time. If that check fails the entrance stays stock red. Existing portals keep their opening look.
+`tools/archangels_wake.py` builds the effect, its
 masks and both portal variant lists.
 
 ## Uber boss rewards
@@ -102,3 +106,96 @@ Code: `plugin/common/account_appearance.h` (`Parse`, `Load`, `Owns`). A new look
 to its category's `Allows` in `plugin/common/player_store.h`, gated by `appearance::Owns(<id>, now)` as Genesis is.
 Titles and badges are parsed (`Account::Shown`) for the name display; nothing draws them yet. The plugin log's
 Cosmetics tab line ends with `account looks: none`, `legacy Genesis`, `current` or `stale`.
+
+## Verified presentation
+
+In a hosted game a guest's account looks reach the host, and so every peer, only through a presentation the account
+service signed for that game, that join and that character (#3540). Earned and ordinary choices (backlights, boss
+auras, portals) travel as before. Offline and single-player games keep the launcher handoff above.
+
+Each launch may have a companion, started by the launcher, that holds the account session. The game never sees
+account credentials. It talks to the companion over one named pipe whose name the launcher passes in
+`PD2R_PRESENTATION_PIPE` (`pd2r-presentation-` plus 16 to 64 of `[A-Za-z0-9_-]`). Without the variable, or with no
+companion answering, account looks stay off for guests and gameplay is unaffected.
+
+Pipe protocol, version 1. The companion is the server: local clients of the same Windows user only, message mode.
+core-rules opens one connection per request, writes one UTF-8 JSON request (at most 256 bytes), reads one reply
+(at most 1024 bytes; a larger one fails), then closes. Each read and write waits at most 2 seconds. All calls run
+on one worker thread with a queue of four requests, so the game, UI and frame threads never wait on the pipe.
+
+| Request | When | Reply |
+| --- | --- | --- |
+| `{"op":"game_open","version":1}` | the host's game starts | `{"game":"<token>","expires_at":<s>}` |
+| `{"op":"game_close","version":1,"game":"<token>"}` | the host's game ends | ignored |
+| `{"op":"presentation","version":1,"game":"<token>","character":"<name>"}` | a guest learns the game token | a presentation |
+| the same plus `"player":"<token>"` | refresh, at three quarters of its lifetime | a presentation with that player token |
+| `{"op":"account","version":1}` | at three quarters of the account window (every 5 minutes without one) | the `PD2R_ACCOUNT_APPEARANCE` body |
+
+Tokens are opaque, 16 to 64 of `[A-Za-z0-9_-]`, and carry no account or character id. A game token holds at most
+24 hours. Any other reply, such as `{"error":"..."}`, counts as none: the guest retries after 30 seconds.
+
+The guest numbers each join: entering a game, leaving it, or a new character starts a new one, and a reply for an
+earlier join is dropped, so a late reply can never bring back a join token already spent. A refresh must have a later
+`issued_at` than the presentation it replaces, and the next one is never asked sooner than 30 seconds later.
+
+The `account` reply bridges the launcher's running-account refresh ([resurrected-launcher#399](https://github.com/synpoox/resurrected-launcher/issues/399),
+[#400](https://github.com/synpoox/resurrected-launcher/issues/400)). Only a body with a valid version 1 block, or
+exactly `null` (signed out, owns nothing), replaces this process's account snapshot. Anything else counts as a failed
+call, including `{"error":"..."}`, malformed JSON and a body whose block is missing or invalid but whose legacy
+`genesis_footsteps` is `true`: the legacy grant comes only from the launch handoff. A failed call keeps the snapshot,
+which still lapses at its own `valid_until`, and retries after 30 seconds. Readers copy the snapshot under a shared
+lock, so a renewal never changes one in use. Without a companion the launch handoff is the only snapshot, as before. On the host
+and in single-player, the local character's account looks follow the snapshot on every sample, so they stop at
+`valid_until` and return, with the stored choice untouched, when a renewed snapshot grants them again; a new
+snapshot also reads the stored choices again, off the game thread.
+
+A presentation:
+
+```json
+{"version":1,"binding":{"game":"<game token>","player":"<join token>"},"character":"Example",
+ "issued_at":1797789600,"expires_at":1797790200,"looks":["genesis_footsteps","angelic_wings"],
+ "title":"genesis_founder","badge":"member_2","proof":"<key_id>.<signature>"}
+```
+
+- Each member appears exactly once, nothing else, with no escapes. `title` and `badge` are an id or `null`.
+  At most 16 look ids, unique, each `[a-z][a-z0-9_]{0,31}`; ids this build does not know are kept out of display.
+- `proof` is the key id, a dot and an Ed25519 signature (unpadded base64url, 64 bytes) over the ASCII
+  `pd2r-presentation-v1 <mode> <key_id>`, a line feed, and the presentation without `proof` as compact JSON with
+  sorted keys. The game rebuilds that text from the parsed fields.
+- `mode` is `live` or `test`. Each build pins its own public keys and mode (`presentation::Pinned`); a key or mode
+  from a peer or the environment is never trusted. Release builds trust live keys only, pinned in source by review,
+  and no live key is pinned yet, so until it is no presentation verifies.
+- A disposable test build may pin test public keys instead:
+  `-DPD2R_TEST_PRESENTATION_KEYS="<id>=<key>;..."` (id 1 to 32 of `[A-Za-z0-9_-]`, key 32 bytes as 43 unpadded
+  base64url characters). Any other value stops configuration. That build trusts test mode only, warns in its log,
+  and its DLL carries a mark `plugin_repro_check` refuses, so it never ships. No private key is ever needed or kept.
+- It holds while `issued_at <= now < expires_at`, for at most 600 seconds.
+
+Network (core-rules channel 1): the host sends its game token to each guest that names its player (message 9) and
+again when it changes. A guest sends its presentation to the host (message 10, at most 1024 bytes, one a second per
+peer). The host keeps it until that peer is bound to an admitted slot (authenticated admission, see
+[player persistence](../player-persistence.md)), then accepts it only when:
+
+- the proof holds under the pinned roots, its game token is this game's and the game holds;
+- its character matches the name the game gives that slot, so another player's name is refused;
+- it holds now and lasts at most 600 seconds;
+- its join token is new to this game, or is the one this slot already holds with a later `issued_at`. The first
+  accepted join token binds to that slot and stays spent until the game ends: a replay, another slot, or the same
+  character after leaving and rejoining is refused, and a rejoin needs a fresh token.
+
+The host shows a guest's requested account look only while an accepted presentation that lists it holds; it checks
+every sample, so expiry turns the look off and a refresh back on. The guest's display message names the look it
+wants (`P=5` requests Archangel's Wake, `aura-display A P 0 1` Genesis, `... 0 2` Angelic Footprints). Without proof the rest of that display
+still applies. The host relays each accepted presentation to its peers (message 11: unit id, serial, expiry, look
+bits, title, badge), which keep it per player for the name display (#3542). A slot that leaves is withdrawn with the
+same message and expiry 0. A joining peer gets the token and every held record. Serials grow within a game: a
+client keeps the newest per unit id and ignores a stale or repeated one, and keeps a withdrawal even for a unit it
+never saw, so an older record arriving late stays hidden. A newer slot on a reused unit id replaces the old record.
+The client holds 16 units; evicting one raises a serial floor below which unknown units are refused. A new game
+clears them.
+
+Code: `plugin/core-rules/cosmetics/presentation.h` (`Verify`, `Host`), `presentation_link.cpp` (companion pipe, guest,
+host session, relays, account refresh), `presentation_glue.cpp` (this process's instances),
+`plugin/core-rules/lan_identity.cpp` (binding to the slot). Monocypher 4.0.2 checks the signatures.
+`plugin/tests/presentation_flow_check.cpp` runs those parts over real local pipes against a simulated service with a
+throwaway test key: simulated, not a game; the slot binding to game memory needs an in-game LAN check.

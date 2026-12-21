@@ -142,6 +142,31 @@ class ArchangelsWake(unittest.TestCase):
                     np.testing.assert_allclose((centre + radius)[:-1], (centre - radius)[1:],
                                                atol=2e-5, err_msg=name)
 
+    def test_join_and_close_lifecycle(self):
+        from assetkit.fx.sim import Sim
+
+        data = wake.OUTPUT.read_bytes()
+        effect = wake.eclipse.graph.load(data)
+        effect.data = data
+        for state in (1, 2):
+            sim = Sim(effect, attrs={"ObjectState": [state, 0., 0., 0.]})
+            sim.step(.1)
+            live = [layer for name, layer in sim.state().layers.items() if name.startswith("Wake ")]
+            self.assertEqual(len(live), len(list(wake.layers())))
+            self.assertTrue(all(layer.count == 1 for layer in live))
+            # A late join must skip the opening ramp and see the full-size arch.
+            frame = next(v for k, v in sim.state().layers.items() if k.endswith(" frame"))
+            size = next(iter(frame.renderer_inputs.values()))["Size"].item()
+            full = wake.SCENE[1] * wake.S * wake.eclipse.PORTAL_SCALE
+            if state == 2:
+                self.assertAlmostEqual(size / full, 1., delta=.01)
+            else:
+                self.assertLess(size / full, .25)
+            sim.attrs_in["ObjectState"] = [3, 0., 0., 0.]
+            sim.step(.5)
+            self.assertFalse(any(v.count for k, v in sim.state().layers.items() if k.startswith("Wake ")))
+            self.assertFalse(sim.stats["errors"])
+
     def test_flex_pins_roots_and_carries_bends_through_the_tips(self):
         for group in wake.SILK:
             path = wake.joints(group)

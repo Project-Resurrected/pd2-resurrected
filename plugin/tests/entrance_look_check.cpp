@@ -25,6 +25,10 @@ static_assert(OpenerVariant(true, pd2::portal::Variant(PortalChoice::Invader, Va
 static_assert(Wake == pd2::portal::WakeVariant && OpenerVariant(true, Wake) == Wake && OpenerVariant(false, Wake) == 0);
 static_assert(OpenerVariant(true, pd2::portal::Variant(PortalChoice::Wake, Variants)) == Wake);
 
+static_assert(OpeningVariant(true, Wake, false) == 0 && OpeningVariant(true, Wake, true) == Wake);
+static_assert(OpeningVariant(false, Wake, true) == 0 && OpeningVariant(true, Gold, false) == Gold);
+static_assert(OpeningVariant(true, Invader, false) == Invader && OpeningVariant(true, Retired, true) == 0);
+
 constexpr int32_t Map = 177, Other = 150;
 
 constexpr auto Host() -> bool {

@@ -8,6 +8,7 @@
 
 #include "lan_identity.h"
 #include "cosmetics/choices.h"
+#include "cosmetics/presentation_glue.h"
 #include "mod_resources.h"
 #include "combat_stats.h"
 #include "chat_commands.h"
@@ -22,6 +23,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <mutex>
 #include <thread>
@@ -69,9 +71,10 @@ struct Admission {
 	Unit* unit {};
 	uint32_t unitId {};
 	net::PeerHandle peer {};
+	net::ChannelHandle channel {};
 	D2RL::PlayerHandle peerPlayer = D2RL::InvalidPlayerHandle;
 	int aura = -1;
-	bool genesis = false;
+	int footsteps = -1;  // the requested account footsteps look; shown only as the presentation session allows
 	int portal = -1;
 };
 struct Request {
@@ -140,6 +143,7 @@ void Expire() noexcept {
 // A consumed grant remains available to the synchronous native parser. A concurrent
 // retirement invalidates its future commands and takes effect once that parse returns.
 void Retire(Admission& entry) noexcept {
+	presentation::link::Session().Leave(entry.grant.token);  // its join token stays spent
 	if (entry.consumed && !entry.unit) entry.retired = true;
 	else entry = {};
 }
@@ -429,6 +433,59 @@ void ResolvePeer(const D2RL::PluginContext* context, void* token) noexcept {
 	if (ticket != Empty) QueueBoundHostChat(context, client, unit, ticket, identity, copy.text, copy.size);
 }
 
+// Game thread: check each waiting presentation against the slot its peer is bound to, with the name the game gives that
+// slot. An unbound peer's offer waits; OnNative runs this again once the peer binds.
+void ResolveOffers(const D2RL::PluginContext* context, void* = nullptr) noexcept {
+	auto& session = presentation::link::Session();
+	Game* game;
+	std::array<net::PeerHandle, 16> peers {};
+	std::array<net::ChannelHandle, 16> channels {};
+	size_t count = 0;
+	{
+		std::lock_guard lock(g_lock);
+		game = g_game;
+		for (const auto& entry : g_admissions)
+			if (!entry.retired && entry.unit && entry.peer != net::InvalidPeerHandle && session.Waiting(entry.peer)) {
+				channels[count] = entry.channel;
+				peers[count++] = entry.peer;
+			}
+	}
+	if (!game || !count || d2r::FindHostGame().game != game) return;
+	const auto getUnit = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(d2r::sig::ClientUnit);
+	for (size_t k = 0; k < count; ++k) {
+		D2RL::PlayerHandle player {};
+		if (g_network->getPeerPlayer(context, channels[k], peers[k], &player) != net::Result::Success ||
+		    player == D2RL::InvalidPlayerHandle) continue;
+		Admission bound {};
+		{
+			std::lock_guard lock(g_lock);
+			for (const auto& entry : g_admissions)
+				if (!entry.retired && entry.unit && entry.peer == peers[k] && entry.peerPlayer == player) bound = entry;
+		}
+		if (bound.grant.token == Empty) continue;
+		void* client = nullptr;
+		auto* record = At<void*>(game, d2r::rva::GameClients);
+		for (unsigned i = 0; record && i < 16; ++i, record = At<void*>(record, d2r::rva::ClientNext)) {
+			if (At<uint32_t>(record, 0) == bound.client) {
+				client = record;
+				break;
+			}
+		}
+		if (!client || getUnit(client, 0) != bound.unit || At<uint32_t>(bound.unit, d2r::rva::UnitIdField) != bound.unitId) continue;
+		char name[16] {};
+		std::memcpy(name, static_cast<const char*>(client) + d2r::rva::ClientName, sizeof(name) - 1);
+		// Retire may have run meanwhile: accept only for an admission still bound to this peer and slot, under the
+		// same lock Retire takes before it withdraws the slot.
+		std::lock_guard lock(g_lock);
+		if (g_game != game) return;
+		const bool live = std::any_of(g_admissions.begin(), g_admissions.end(), [&](const Admission& entry) {
+			return !entry.retired && entry.grant.token == bound.grant.token && entry.unit == bound.unit &&
+			       entry.unitId == bound.unitId && entry.peer == peers[k] && entry.peerPlayer == player;
+		});
+		if (live) session.Resolve(peers[k], bound.grant.token, bound.unitId, name, std::time(nullptr), presentation::Pinned);
+	}
+}
+
 auto OnNative(const D2RL::PluginContext* context, const net::ClientCommandRequest* request, void*) noexcept
     -> net::ClientCommandOutcome {
 	constexpr auto Pass = net::ClientCommandOutcome::PassThrough;
@@ -478,6 +535,7 @@ auto OnNative(const D2RL::PluginContext* context, const net::ClientCommandReques
 			if (!entry.retired && entry.client == request->clientId && entry.unit == player && entry.unitId == unit) {
 				if (entry.peer != net::InvalidPeerHandle && entry.peer != matched.peer) return Pass;
 				entry.peer = matched.peer;
+				entry.channel = matched.channel;
 				entry.peerPlayer = request->player;
 				ticket = entry.grant.token;
 				IdentityOf(entry, identity);
@@ -511,12 +569,14 @@ auto OnNative(const D2RL::PluginContext* context, const net::ClientCommandReques
 	} else {
 		QueueBoundHostChat(context, request->clientId, unit, ticket, identity, matched.text, matched.size);
 	}
+	if (presentation::link::Session().Waiting(matched.peer)) ResolveOffers(context);
 	return Pass;
 }
 
 }  // namespace
 
 void Start(const D2RL::PluginContext* context) noexcept {
+	presentation::link::Start();  // guests too: they ask their companion for a presentation
 	const bool knownImage = build_guard::ImageStamp(static_cast<uintptr_t>(context->exeBase)) == image_gate::GameStamp &&
 	                        d2r::BoundCoreStamp().value_or(0) == image_gate::CacheCoreStamp;
 	if (knownImage) BCryptOpenAlgorithmProvider(&g_sha, BCRYPT_SHA256_ALGORITHM, nullptr, 0);
@@ -569,6 +629,7 @@ void Start(const D2RL::PluginContext* context) noexcept {
 }
 
 void Stop() noexcept {
+	presentation::link::Stop();
 	g_required = false;
 	g_requested = false;
 	if (g_stop) SetEvent(g_stop);
@@ -587,17 +648,23 @@ void Stop() noexcept {
 }
 
 void GameLeft() noexcept {
-	std::lock_guard lock(g_lock);
-	g_game = nullptr;
-	g_progressHost = nullptr;
-	g_progressHostIdentity = {};
-	g_progressSession = {};
-	g_hadGuest = false;
-	++g_epoch;
-	g_provider = nullptr;
-	g_providerAmbiguous = false;
-	g_admissions = {};
-	g_requests = {};
+	char token[presentation::MaxToken + 1] {};
+	bool hosted;
+	{
+		std::lock_guard lock(g_lock);
+		hosted = presentation::link::Session().End(token);
+		g_game = nullptr;
+		g_progressHost = nullptr;
+		g_progressHostIdentity = {};
+		g_progressSession = {};
+		g_hadGuest = false;
+		++g_epoch;
+		g_provider = nullptr;
+		g_providerAmbiguous = false;
+		g_admissions = {};
+		g_requests = {};
+	}
+	if (hosted) presentation::link::CloseGame(token);
 }
 
 auto Snapshot(void* client, Digest& digest, persistence::ProgressMode& mode) noexcept -> bool {
@@ -640,7 +707,11 @@ auto AfterSave(Game* game, void* client, Unit* player, const Ticket& ticket, Hom
 	if (!g_required) return false;
 	std::lock_guard lock(g_lock);
 	if (At<uint32_t>(client, 0) == 0) {
-		if (player) g_game = game;
+		if (player && g_game != game) {
+			g_game = game;
+			presentation::link::Session().Begin(g_epoch);
+			presentation::link::OpenGame(g_epoch);  // only queues: the companion answers on its own thread
+		}
 		return false;
 	}
 	if (g_game != game || ticket == Empty) return false;
@@ -731,14 +802,17 @@ auto TicketActive(const Ticket& ticket) noexcept -> bool {
 // Cosmetic display only. A guest's profile remains on that guest, as for /accountstats.
 auto IsCosmeticDisplay(const char* text, uint32_t size) noexcept -> bool {
 	return (size == sizeof("aura-display 0") || size == sizeof("aura-display 0 0 0") ||
-	        playtime::CosmeticChoices::GenesisDisplay(text, size)) &&
+	        playtime::CosmeticChoices::DisplayedFootsteps(text, size) > 0) &&
 	       std::strncmp(text, "aura-display ", 13) == 0;
 }
 
-auto GuestPortal(Unit* unit) noexcept -> int {
+auto GuestPortal(Game* game, Unit* unit, uint32_t clientId) noexcept -> int {
 	std::lock_guard lock(g_lock);
+	if (!unit || !clientId || !g_required || g_game != game || g_providerAmbiguous) return -1;
 	for (const auto& entry : g_admissions)
-		if (!entry.retired && entry.unit == unit) return entry.portal;
+		if (!entry.retired && entry.client == clientId && entry.provider == g_provider && entry.unit == unit &&
+		    entry.unitId == At<uint32_t>(unit, d2r::rva::UnitIdField))
+			return presentation::link::Session().Portal(entry.grant.token, entry.unitId, entry.portal, std::time(nullptr));
 	return -1;
 }
 
@@ -751,23 +825,41 @@ void SetGuestPortal(const Ticket& ticket, int choice) noexcept {
 	}
 }
 
-auto GuestAura(Unit* unit, bool& genesis) noexcept -> int {
+// Read every sample, so a lapsed presentation turns the look off and a refreshed one on without another display.
+auto GuestAura(Unit* unit, bool& genesis, bool& angelic) noexcept -> int {
+	const int64_t now = std::time(nullptr);
 	std::lock_guard lock(g_lock);
 	for (const auto& entry : g_admissions)
 		if (!entry.retired && entry.unit == unit) {
-			genesis = entry.genesis;
+			const bool shown = presentation::link::Session().Shows(entry.grant.token, entry.footsteps, now);
+			genesis = shown && entry.footsteps == persistence::FootstepsChoice::Genesis;
+			angelic = shown && entry.footsteps == persistence::FootstepsChoice::Angelic;
 			return entry.aura;
 		}
 	return -1;
 }
 
-void SetGuestAura(const Ticket& ticket, int choice, bool genesis) noexcept {
+void SetGuestAura(const Ticket& ticket, int choice, int footsteps) noexcept {
 	std::lock_guard lock(g_lock);
 	for (auto& entry : g_admissions)
 		if (!entry.retired && entry.grant.token == ticket) {
 			entry.aura = choice;
-			entry.genesis = genesis;
+			entry.footsteps = footsteps;
 		}
+}
+
+void OpenPresentation(uint64_t epoch, std::string_view game, int64_t expires) noexcept {
+	std::lock_guard lock(g_lock);
+	if (g_required && g_game && epoch == g_epoch) presentation::link::Session().Opened(epoch, game, expires, std::time(nullptr));
+}
+
+void OfferPresentation(const D2RL::PluginContext* context, uint64_t, uint64_t peer, const char* text, uint32_t size) noexcept {
+	if (!g_required || peer == net::InvalidPeerHandle || !text) return;
+	{
+		std::lock_guard lock(g_lock);
+		if (!g_game || !presentation::link::Session().Offer(peer, {text, size}, GetTickCount64())) return;
+	}
+	g_threads->runOnGameThread(context, ResolveOffers, nullptr);
 }
 
 auto StillBound(Game* game, void* client, Unit* player, const Ticket& ticket) noexcept -> bool {
@@ -820,6 +912,7 @@ void PeerLeft(uint64_t peer) noexcept {
 	for (auto& entry : g_requests) {
 		if (entry.peer == peer) entry = {};
 	}
+	presentation::link::Session().PeerLeft(peer);
 }
 
 }  // namespace pd2::lan

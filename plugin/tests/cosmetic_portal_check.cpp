@@ -37,23 +37,41 @@ int main() {
 	choices.Update(std::nullopt, PortalChoice{PortalChoice::Invader, true}, FootstepsChoice{});
 	if (choices.Display(display) != sizeof("aura-display 6 4 0") || std::string_view(display) != "aura-display 6 4 0") return 7;
 	choices.Update(std::nullopt, std::nullopt, FootstepsChoice{FootstepsChoice::Genesis, true, true});
-	if (choices.Display(display) != sizeof(display) || !choices.GenesisDisplay(display, sizeof(display)) ||
+	if (choices.Display(display) != sizeof(display) ||
+	    choices.DisplayedFootsteps(display, sizeof(display)) != FootstepsChoice::Genesis ||
 	    std::string_view(display) != "aura-display 6 4 0 1") return 10;
-	display[19] = '2';
-	if (choices.GenesisDisplay(display, sizeof(display))) return 11;
+	display[19] = '3';
+	if (choices.DisplayedFootsteps(display, sizeof(display)) != 0) return 11;
 	choices.Update(std::nullopt, std::nullopt, FootstepsChoice{});
-	if (choices.GenesisDisplay(display, choices.Display(display))) return 12;
+	if (choices.DisplayedFootsteps(display, choices.Display(display)) != -1) return 12;
 	using pd2::playtime::AcceptGuestPortal;
 	const int guest = display[15] - '0';
 	if (!AcceptGuestPortal(guest, true) || AcceptGuestPortal(guest, false) ||
 	    Variant(guest, VariantCount) != InvaderVariant || AcceptGuestPortal(6, true)) return 8;
-	// the guest owns its account looks: the host shows its Wake in either mode
+	// Wake is a request in either mode. Only a verified presentation can authorize it.
 	if (!AcceptGuestPortal(PortalChoice::Wake, true) || !AcceptGuestPortal(PortalChoice::Wake, false) ||
 	    PortalChoice{.invader = true}.Allows(PortalChoice::Wake) || !PortalChoice{.wake = true}.Allows(PortalChoice::Wake))
 		return 14;
 	choices.Update(std::nullopt, PortalChoice{PortalChoice::Wake, false, true}, FootstepsChoice{});
 	if (choices.Display(display) != sizeof("aura-display 6 5 0") || std::string_view(display) != "aura-display 6 5 0" ||
 	    Variant(display[15] - '0', VariantCount) != WakeVariant) return 15;
+	// A fresh local sample checks both expiry windows even without another store read.
+	namespace appearance = pd2::appearance;
+	appearance::Unpublish();
+	if (choices.LocalPortal(100) != PortalChoice::Blue) return 16;
+	auto owned = appearance::Parse(R"({"genesis_footsteps":false,"appearance":{"version":1,"revision":1,"issued_at":100,"valid_until":300,"looks":[{"id":"archangels_wake","until":200}],"title":null,"badge":null}})");
+	appearance::Publish(owned);
+	if (choices.LocalPortal(99) != PortalChoice::Blue || choices.LocalPortal(199) != PortalChoice::Wake ||
+	    choices.LocalPortal(200) != PortalChoice::Blue) return 17;
+	owned.valid = 150;
+	appearance::Publish(owned);
+	if (choices.LocalPortal(150) != PortalChoice::Blue) return 18;
+	appearance::Publish({});
+	choices.Update(std::nullopt, PortalChoice{.selected = PortalChoice::Blue, .dormantWake = true}, std::nullopt);
+	if (choices.LocalPortal(110) != PortalChoice::Blue || choices.portal != PortalChoice::Wake) return 19;
+	appearance::Publish(owned);
+	if (choices.LocalPortal(110) != PortalChoice::Wake) return 20;
+	appearance::Unpublish();
 	for (int c : {PortalChoice::Follow, PortalChoice::Chronicle, PortalChoice::Blue})
 		if (!AcceptGuestPortal(c, true) || !AcceptGuestPortal(c, false)) return 9;
 	// #3537: a guest's stale retired Angelic display is refused in both modes, and no grant reopens it

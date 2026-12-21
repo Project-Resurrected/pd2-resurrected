@@ -22,6 +22,8 @@ It does **not** cover, and grants no rights to:
   are the sounds shipped with PD2 Resurrected 0.8.1-alpha. The project distributes them by permission
   as separate assets. The former plugin archive carried the files and does not establish their ownership.
 - **SQLite** 3.54.1, which is [in the public domain](https://sqlite.org/copyright.html), is statically linked into core-rules.
+- **Monocypher** 4.0.2 by Loup Vaillant and contributors, used under its [CC0 option](https://monocypher.org/), is statically linked
+  into core-rules to check signed player presentations.
 - **StormLib** by Ladislav Zezula is statically linked into core-rules, core-events, core-ui and d2rl-buffhud. Its MIT notice is below.
 - **D2RLoader** and its PluginSDK (MIT, D2RLoader contributors), which plugins here are built with.
 - **MXL2012-D2R** tools ([Nugwa628/mxl2012-d2r](https://github.com/Nugwa628/mxl2012-d2r), MIT, Copyright (c) 2026

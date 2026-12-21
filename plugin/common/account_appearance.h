@@ -8,14 +8,17 @@
 #include <cstdint>
 #include <iterator>
 #include <limits>
+#include <mutex>
+#include <shared_mutex>
 #include <string_view>
 
 namespace pd2::appearance {
 
 constexpr std::string_view GenesisFootsteps = "genesis_footsteps";
+constexpr std::string_view ArchangelsWake = "archangels_wake";
 constexpr std::string_view AngelicFootprints = "angelic_footprints";
 // The looks this build can show. Other well-formed ids in a handoff are ignored.
-constexpr std::string_view Looks[] = {GenesisFootsteps, AngelicFootprints, "angelic_wings", "archangels_wake"};
+constexpr std::string_view Looks[] = {GenesisFootsteps, AngelicFootprints, "angelic_wings", ArchangelsWake};
 constexpr int64_t Permanent = std::numeric_limits<int64_t>::max();  // `"until": null`
 constexpr int64_t Missing = std::numeric_limits<int64_t>::min();     // not owned
 constexpr size_t MaxIdSize = 32;
@@ -298,11 +301,49 @@ inline auto Load(const std::string_view* body, bool legacyFlag) noexcept -> Acco
 	return account;
 }
 
-// The account this process reads; null until the handoff is read (owns nothing).
-inline std::atomic<const Account*> Current {nullptr};
+// The account this process reads (#3536, #3540). Readers copy the small snapshot under a shared lock and use their
+// copy, so a publication never changes an account a reader holds. No allocation or I/O happens under the lock.
+// Revision counts publications, so a cached choice can be read again when rights change.
+inline std::atomic<uint64_t> Revision {0};
+namespace detail {
+struct Snapshot {
+	std::shared_mutex lock;
+	Account account;
+	bool loaded = false;  // false until the launch handoff is read: owns nothing
+};
+inline auto Shared() noexcept -> Snapshot& {
+	static Snapshot snapshot;
+	return snapshot;
+}
+}  // namespace detail
+inline void Publish(const Account& account) noexcept {
+	auto& shared = detail::Shared();
+	{
+		std::unique_lock lock(shared.lock);
+		shared.account = account;
+		shared.loaded = true;
+	}
+	Revision.fetch_add(1);
+}
+inline void Unpublish() noexcept {  // back to "not read yet"
+	auto& shared = detail::Shared();
+	{
+		std::unique_lock lock(shared.lock);
+		shared.account = {};
+		shared.loaded = false;
+	}
+	Revision.fetch_add(1);
+}
+// false (and out owns nothing) until a snapshot is published
+inline auto Read(Account& out) noexcept -> bool {
+	auto& shared = detail::Shared();
+	std::shared_lock lock(shared.lock);
+	out = shared.account;
+	return shared.loaded;
+}
 inline auto Owns(std::string_view look, int64_t now) noexcept -> bool {
-	const Account* account = Current.load();
-	return account && account->Owns(look, now);
+	Account account;
+	return Read(account) && account.Owns(look, now);
 }
 
 }  // namespace pd2::appearance

@@ -65,6 +65,8 @@ struct PortalChoice {
 	int selected = Follow;  // Follow: never chosen, or /portal default; the Chronicle sync resolves it to Chronicle or Blue
 	bool invader = false;
 	bool wake = false;
+	bool dormantWake = false;  // stored Wake while the picker shows Blue
+	auto Preference() const noexcept -> int { return dormantWake ? Wake : selected; }
 	auto Allows(int choice) const noexcept -> bool {
 		return choice == Follow || choice == Chronicle || choice == Blue || (choice == Invader && invader) ||
 		       (choice == Wake && wake);

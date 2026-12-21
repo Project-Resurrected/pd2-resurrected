@@ -369,12 +369,15 @@ public:
 		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character)) return std::nullopt;
 		const int step = sqlite3_step(stmt.get());
 		PortalChoice portal {.invader = (ChallengeGrants & InvaderGrant) != 0,
-		                     .wake = appearance::Owns("archangels_wake", std::time(nullptr))};
+		                     .wake = appearance::Owns(appearance::ArchangelsWake, std::time(nullptr))};
 		if (step == SQLITE_DONE) return portal;
 		if (step != SQLITE_ROW) return std::nullopt;
 		const int stored = sqlite3_column_int(stmt.get(), 0);
 		if (portal.Allows(stored)) portal.selected = stored;
-		else if (stored == PortalChoice::Wake) portal.selected = PortalChoice::Blue;
+		else if (stored == PortalChoice::Wake) {
+			portal.selected = PortalChoice::Blue;
+			portal.dormantWake = true;
+		}
 		return portal;
 	}
 
