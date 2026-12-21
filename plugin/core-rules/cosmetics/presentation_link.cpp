@@ -398,7 +398,9 @@ void Relays::Apply(const Relay& relay) noexcept {
 }
 
 auto Relays::Find(uint32_t unitId, int64_t now, Relay& out) noexcept -> bool {
-	std::lock_guard lock(lock_);
+	// Chat runs inside a network wrapper, which must never wait for a relay update.
+	std::unique_lock lock(lock_, std::try_to_lock);
+	if (!lock) return false;
 	for (const auto& r : table_) {
 		if (unitId && r.unitId == unitId && now < r.expires) {
 			out = r;
@@ -422,7 +424,7 @@ auto Relays::ForChat(uint32_t sender, uint32_t local, int64_t now) noexcept -> C
 	};
 	if (sender == local) {
 		appearance::Account account;
-		if (!appearance::Read(account)) return {};
+		if (!appearance::TryRead(account)) return {};
 		return prefix(account.Shown(account.title, now), account.Shown(account.badge, now));
 	}
 	Relay relay {};

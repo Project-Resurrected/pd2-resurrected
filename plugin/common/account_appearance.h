@@ -342,6 +342,14 @@ inline auto Read(Account& out) noexcept -> bool {
 	out = shared.account;
 	return shared.loaded;
 }
+// Network callbacks must leave the line plain rather than wait for the account refresh.
+inline auto TryRead(Account& out) noexcept -> bool {
+	auto& shared = detail::Shared();
+	std::shared_lock lock(shared.lock, std::try_to_lock);
+	if (!lock || !shared.loaded) return false;
+	out = shared.account;
+	return true;
+}
 inline auto Owns(std::string_view look, int64_t now) noexcept -> bool {
 	Account account;
 	return Read(account) && account.Owns(look, now);

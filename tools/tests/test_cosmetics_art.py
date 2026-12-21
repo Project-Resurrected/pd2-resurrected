@@ -109,6 +109,35 @@ class OptionsTable(unittest.TestCase):
 
 
 class ChatBadges(unittest.TestCase):
+    def test_chat_row_keeps_stock_text_and_hides_the_prefix(self):
+        layout = json.loads((cosmetics_art.DATA / "global/ui/layouts/hudmessagepanelhd.json").read_text())
+
+        def child(parent, name):
+            item, = [c for c in parent["children"] if c["name"] == name]
+            return item
+
+        chat = child(layout, "GlobalChatListContainer")
+        self.assertEqual(chat["fields"]["chatDataSource"], "ChatNotificationMessages")
+        row = child(chat, "ChatEntryTemplate")
+        stock = child(row, "MessageText")
+        self.assertEqual(stock["type"], "TextBoxWithLinksWidget")
+        self.assertTrue(stock["fields"]["fitToParent"])
+        group = child(row, "PD2RChatPrefix")
+        self.assertFalse(group["fields"]["visible"])
+        body = child(group, "PrefixBody")
+        self.assertEqual(child(body, "MessageText"), stock)
+        title = child(group, "PrefixTitle")["fields"]
+        self.assertFalse(title["visible"])
+        self.assertEqual(title["text"], "[Genesis Founder]")
+        rect = body["fields"]["rect"]
+        self.assertEqual(title["rect"]["x"] + title["rect"]["width"], rect["x"])
+        self.assertEqual(rect["x"] + rect["width"], row["fields"]["rect"]["width"])
+        for i in (1, 2, 3):
+            badge = child(group, f"Badge{i}")["fields"]
+            self.assertFalse(badge["visible"])
+            self.assertEqual(badge["filename"], f"PANEL\\pd2r\\member_{i}")
+            self.assertEqual(badge["rect"]["scale"] * 128, 40)
+
     def test_full_canvases_and_low_texture_twins(self):
         from modkit import images
 

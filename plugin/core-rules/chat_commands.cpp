@@ -3,6 +3,7 @@
 #include "combat_stats.h"
 #include "cosmetic_aura.h"
 #include "cosmetics/choices.h"
+#include "cosmetics/chat_rows.h"
 
 #include "character_time.h"
 #include "character_time_reply.h"
@@ -510,6 +511,7 @@ void OnSession(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*
 		++g_generation;
 		g_pendingCount = g_completedCount = g_statRequestCount = g_statReplyCount = 0;
 		g_localUnit = ready ? event->playerId : InvalidUnit;
+		pd2::chat::Reset(g_localUnit);
 		// Recreate Game on 1.4.0-beta sends the old GameLeft *after* the replacement SaveRead.
 		// Its old clock has already been settled and BeforeSave has reset the LAN admissions.
 		const bool lateLeave = !ready && g_recreating;
@@ -693,6 +695,7 @@ void RememberLocalHome(Game* game, Unit* player, const store::HomeIdentity* iden
 	if (g_localGame && g_localUnit != InvalidUnit) {
 		g_recreating = true;
 		g_localUnit = InvalidUnit;
+		pd2::chat::Reset(InvalidUnit);
 		++g_generation;
 		g_pendingCount = g_completedCount = g_statRequestCount = g_statReplyCount = 0;
 		characterTime::GameLeft();
@@ -758,6 +761,7 @@ auto EquipCosmetic(Cosmetic category, int choice) noexcept -> bool {
 }
 
 void StopChatCommands() noexcept {
+	pd2::chat::Reset(InvalidUnit);
 	SetNoExpCommandAvailable(false);
 	g_cosmeticCommands = false;
 	{

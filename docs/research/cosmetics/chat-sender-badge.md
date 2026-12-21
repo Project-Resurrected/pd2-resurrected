@@ -3,7 +3,7 @@
 Research for [#3535](https://github.com/synpoox/pd2-resurrected/issues/3535), part of the account cosmetics epic
 ([#3533](https://github.com/synpoox/pd2-resurrected/issues/3533)). The question: where can a badge or title be drawn beside
 the sender of a native in-game chat line? The answer: a layout can put an image at the start of **every** chat line, but
-it cannot show one only for a chosen sender. A badge for one player needs native code. Nothing here was shipped.
+it cannot show one only for a chosen sender. The [native implementation](#binding-a-row-to-a-player) follows below.
 
 ## How D2R draws an in-game chat line
 
@@ -52,9 +52,8 @@ name: the name's width is only known inside the text box.
 - **Per-sender badges need native code.** No layout field and no SDK service reaches a chat line's widget. The
   PluginSDK has `ChatCommandService` (commands and local replies), an overlay that draws lines, rectangles and text but
   no images, and network observers that cannot change a stock packet.
-- **Route (not built):** hook where `ChatListWidget` fills a copy of `ChatEntryTemplate` from a `ChatData` entry. Show
-  or hide a `SenderBadge` child for that entry's sender. Resolve the hook by a byte signature, never a fixed address.
-  The entry fields that carry the sender still need to be found first.
+- **Route:** keep the stock text box and add a hidden group to the row template. Only the native row callback
+  can turn on that group's children for one entry.
 - **Identity stays separate.** The badge says only which cosmetic the sender has equipped. It must never say whether a
   LAN character was verified ([`lan_identity`](../../../plugin/core-rules/lan_identity.h)), and it must not be read as
   proof of who the sender is.
@@ -64,7 +63,7 @@ name: the name's width is only known inside the text box.
 Static follow-up for #3542 on the same image. The row callback at `0x84e3e0` receives the list, the recycled
 row and the index in RCX, RDX and R8D. It calls `0x84d0b0` to select the entry for that data source, then
 `0x856220` to find `MessageText` under that row. Its first five pushes and the frame setup through the stack
-allocation form a unique 23-byte sequence in the analysed code section. No hook is installed.
+allocation form a unique 23-byte sequence in the analysed code section.
 
 The entry constructor copies the already formatted line and four optional reporting values. The labels in
 `0x8617d0` identify them as account, character, chat epoch and reporting ID. No evidence ties any of those
@@ -78,9 +77,25 @@ line and the local player's unit ID. It selects the title `genesis_founder` and 
 size. Capture the result with the entry at insertion. Looking up an old line by unit ID during scrolling
 could give it a later player's prefix.
 
-Still needed before enabling drawing is a verified link from the player chat event to that entry and a way
-to set and clear its row children. Check a titled player's line with its badge, then another player's line
-and a system reply. Scroll until the same row is reused and confirm the prefix stays with its original line.
+The [chatrows part](../../../plugin/core-rules/cosmetics/chat_rows.cpp) wraps server command `0x26` through
+the SDK. D2RCore 1.4.0-beta builds the type 1 packet from the sending player unit. Its client parser reads
+two terminated strings after the header. The unit ID at byte 4 selects the prefix only for player units.
+The wrapper scopes that result to the synchronous call to the next handler. Only the first push from the
+direct player path (return site `0x479254` in that Core image, channel 4) qualifies. Nested commands and
+pushes get their own scope. The SDK receives the original command and its outcome passes through.
+
+The push at `0x8617d0` forwards the same source string object to the entry constructor at `0x85c920`,
+including through `0x85b2f0` for the HUD copies. Every construction clears the old association for its
+destination. A bounded table keeps only entry addresses as opaque keys and the selected literals for the
+current session. Reusing a unit ID cannot change the prefix on an old message. The part resolves the three
+hooks and its helpers by signature. The signatures were checked on images `69a774a9` and `6ab3782c`.
+
+In the [HD layout](../../../files/data/global/ui/layouts/hudmessagepanelhd.json) every fill first hides
+and disables the extra group and uses the native text box. For a short, unlinked line with room, the same
+native fill runs on the group's inset body. Both have a direct child called `MessageText`. The callback
+uses its row argument only to find that child and adjust its parent's width. A mismatch in measured width,
+entry, revision or game keeps the stock line visible. The independent height pass at `0x84cd30` still
+measures the original template. The feature leaves wrapped lines, links and other chat lists alone.
 
 ## Prior art
 
@@ -91,7 +106,7 @@ native chat line can carry one. Nothing was taken from it.
 
 ## Game check
 
-Not run. Slot 5's `PD2Resurrected.mpq` is a packed release archive. StormLib opens it as malformed and read-only (MPQ flags
-`0x5`), so the layout above could not be added in place. Loose files do not load beside a packed archive
-([manual install](../../manual-install.md)). A slot with a folder MPQ can run it with one chat line in a town. The
-expected result: the badge shows left of the name on every line.
+Native rendering still needs a game check. Send one short line from a player with both a title and a badge.
+Confirm both appear before that sender without clipping. Follow with a plain player's line, a system reply,
+a wrapped line and an item link. Confirm the link still works. Scroll through enough messages to reuse the
+row, then rejoin and check that no old prefix remains.

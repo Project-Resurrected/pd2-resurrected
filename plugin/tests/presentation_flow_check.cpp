@@ -6,6 +6,7 @@
 #include <windows.h>
 
 #include "cosmetics/presentation_link.h"
+#include "cosmetics/chat_rows.h"
 #include "cosmetics/choices.h"
 #include "cosmetics/portal.h"
 #include "maps/entrance_look.h"
@@ -637,6 +638,75 @@ void Chat() {
 	check("an absent snapshot never falls back to a relay for this unit", plain(peers.ForChat(local, local, 110)));
 }
 
+void ChatRows() {
+	using namespace pd2::chat;
+	// The name and a name-looking message do not supply the ID. The wire form is shorter than
+	// the expanded structure even for a normal player message.
+	uint8_t packet[] {0x26, 1, 0, 0, 8, 1, 0, 0, 0, 4, 'A', 0, 'B', ':', ' ', 'x', 0};
+	check("packed player line uses the header", Sender(packet) == 264);
+	for (size_t n = 0; n < sizeof(packet); ++n) check("truncated chat", !Sender({packet, n}));
+	for (uint8_t type : std::array<uint8_t, 3> {4, 5, 0xd2}) {
+		packet[1] = type;
+		check("system, overhead or console", !Sender(packet));
+	}
+	packet[1] = 1;
+	packet[3] = 1;
+	check("non-player", !Sender(packet));
+	packet[3] = 0;
+	packet[10] = 0;
+	check("missing sender", !Sender(packet));
+	packet[10] = 'A';
+	packet[12] = 0;
+	check("empty or embedded terminator", !Sender(packet));
+	packet[12] = 'B';
+	packet[4] = packet[5] = 0;
+	check("zero id", !Sender(packet));
+
+	Rows rows;
+	rows.Reset(7);
+	Scope scope;
+	int slots[70] {}, source {}, unrelated {};
+	const Line line {rows.Session(), {"[Genesis Founder] ", "PANEL\\pd2r\\member_2"}};
+	const auto empty = [](Line l) { return !Select(l.prefix).Inset(); };
+	scope.Dispatch(line, [&] {
+		scope.Push(true, &source, [&] {
+			check("different native source", empty(scope.Copy(&unrelated)));
+			rows.Assign(&slots[0], scope.Copy(&source));
+			scope.Push(false, &source, [&] {
+				check("nested local push stays plain", empty(scope.Copy(&source)));
+				return 0;
+			});
+			scope.Dispatch({}, [&] { check("nested command masks the push", empty(scope.Copy(&source))); });
+			rows.Assign(&slots[1], scope.Copy(&source));
+			return 0;
+		});
+		scope.Push(true, &source, [&] {
+			check("second push cannot reuse sender", empty(scope.Copy(&source)));
+			return 0;
+		});
+	});
+	check("no pending sender", empty(scope.Copy(&source)) && empty(scope.command));
+	scope.Dispatch(line, [&] {
+		scope.Push(false, &source, [&] {
+			check("wrong caller stays plain", empty(scope.Copy(&source)));
+			return 0;
+		});
+		check("unrelated first push discarded the candidate", empty(scope.command));
+	});
+	const auto both = Select(rows.Lookup(&slots[1]).prefix);
+	check("both HUD copies", both.title && both.badge == 2 && Select(rows.Lookup(&slots[0]).prefix).badge == 2);
+	check("one line with room", both.Fits(808, 50) && !both.Fits(809, 50) && !both.Fits(500, 100));
+	check("unknown controls stay hidden", !Select({"unknown", "PANEL\\pd2r\\member_20"}).Inset());
+	rows.Assign(&slots[0], {});
+	check("recycled slot cleared", empty(rows.Lookup(&slots[0])) && !empty(rows.Lookup(&slots[1])));
+	rows.Reset(UINT32_MAX);
+	rows.Reset(7);
+	rows.Assign(&slots[2], line);
+	check("same id in another game and a late constructor", empty(rows.Lookup(&slots[1])) && empty(rows.Lookup(&slots[2])));
+	for (int& slot : slots) rows.Assign(&slot, {rows.Session(), line.prefix});
+	check("bounded eviction stays plain", empty(rows.Lookup(&slots[0])) && !empty(rows.Lookup(&slots[69])));
+}
+
 // Relays out of order, through the production table.
 void RelayOrder() {
 	Relays relays;
@@ -683,6 +753,7 @@ int main() {
 	Account();
 	Snapshots();
 	Chat();
+	ChatRows();
 	RelayOrder();
 	if (failures) return 1;
 	std::printf("presentation_flow_check: ok\n");

@@ -1,1 +1,1 @@
-- Prepared chat titles and badge icons for player messages.
+- Short HD chat messages can show the sender’s title and badge together.
