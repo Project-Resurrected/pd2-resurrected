@@ -70,8 +70,7 @@ struct PortalChoice {
 	}
 };
 
-// Launcher grant for this process only. A stored preference never grants access.
-inline std::atomic<bool> GenesisFootsteps {false};
+// Genesis is the account look genesis_footsteps (account_appearance.h). A stored preference never grants access.
 struct FootstepsChoice {
 	static constexpr int None = 1, Chronicle = 2, Genesis = 3;
 	int selected = None;

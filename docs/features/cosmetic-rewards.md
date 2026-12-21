@@ -41,3 +41,32 @@ Choose None, Chronicle Footsteps or Genesis Footsteps under Inventory > Cosmetic
 Chronicle still requires the Sets category. In multiplayer, the guest sends only the selected look alongside
 its aura and portal. The host mirrors it with PD2R state 291. Each client draws a short-lived visual
 (PD2R missile 1128) at moving players' positions. A late joiner can read the current state without replaying steps.
+
+## Account appearance handoff
+
+Account looks are owned by the account; what a character wears is that character's preference (#3536).
+The launcher hands core-rules the signed-in account's response once per launch, and the game reads it at start:
+
+- `PD2R_ACCOUNT_APPEARANCE`: the account response body, verbatim JSON. Absent, empty or `null` means signed out.
+- `PD2R_GENESIS_FOOTSTEPS=1`: the existing flag, still read. It grants Genesis Footsteps alone.
+
+The body is the legacy `{"genesis_footsteps":true}` or version 1:
+
+```json
+{"genesis_footsteps":true,"appearance":{"version":1,"revision":12,"issued_at":1797789600,"valid_until":1797790500,
+ "looks":[{"id":"genesis_footsteps","until":null},{"id":"angelic_wings","until":null}],
+ "title":{"id":"genesis_founder","until":null},"badge":{"id":"member_2","until":1800381600}}}
+```
+
+- Times are Unix seconds. The block counts only when the game starts within `[issued_at, valid_until)` and its
+  `version` is 1; otherwise only the legacy flag counts. Each `until` is exclusive, `null` is permanent, and it is
+  checked whenever a choice is read or equipped, so a look can expire during a session.
+- Unknown members and look ids are ignored. A body that is not valid JSON, or has a known member of the wrong type,
+  owns nothing, the legacy flag included.
+- Ownership never writes a choice. A saved look the account does not own now (signed out, offline, expired or
+  lost) displays as the category's default and stays stored, so it returns when the account owns it again.
+  Only owned looks can be equipped.
+
+Code: `plugin/common/account_appearance.h` (`Parse`, `Owns`). A new look adds its choice to its category's
+`Allows` in `plugin/common/player_store.h`, gated by `appearance::Owns(<id>, now)` as Genesis is. Titles and
+badges are parsed (`Account::title`, `Account::badge`) for the name display; nothing draws them yet.

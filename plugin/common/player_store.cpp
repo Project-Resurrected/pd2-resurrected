@@ -1,9 +1,11 @@
 #include "player_store.h"
+#include "account_appearance.h"
 #include "player_identity_sql.h"
 
 #include <sqlite3.h>
 
 #include <cstring>
+#include <ctime>
 #include <iterator>
 #include <utility>
 #include <string>
@@ -378,7 +380,7 @@ public:
 		auto stmt = Prepare(db_.get(), "SELECT choice FROM cosmetic_footsteps WHERE account_id=?1 AND character_id=?2");
 		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character)) return std::nullopt;
 		const int step = sqlite3_step(stmt.get());
-		FootstepsChoice footsteps {.genesis = GenesisFootsteps.load()};
+		FootstepsChoice footsteps {.genesis = appearance::Owns(appearance::GenesisFootsteps, std::time(nullptr))};
 		if (step == SQLITE_DONE) return footsteps;
 		if (step != SQLITE_ROW) return std::nullopt;
 		footsteps.stored = true;
@@ -387,7 +389,7 @@ public:
 	}
 
 	auto WriteFootsteps(CharacterKey key, int choice) noexcept -> bool override {
-		if (!FootstepsChoice {.genesis = GenesisFootsteps.load()}.Allows(choice)) return false;
+		if (!FootstepsChoice {.genesis = appearance::Owns(appearance::GenesisFootsteps, std::time(nullptr))}.Allows(choice)) return false;
 		Transaction transaction(db_.get());
 		if (!transaction || !Current(db_.get())) return false;
 		auto stmt = Prepare(db_.get(), "INSERT INTO cosmetic_footsteps VALUES(?1,?2,?3) "

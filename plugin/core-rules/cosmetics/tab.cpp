@@ -34,6 +34,7 @@
 #include "mod_resources.h"
 #include "part_registry.h"
 #include "../player_persistence.h"
+#include "account_appearance.h"
 
 #include <D2RLPlugin/custom_tables.h>
 #include <D2RLPlugin/lifecycle.h>
@@ -48,6 +49,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <mutex>
 #include <span>
@@ -690,10 +692,23 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 	return D2RL::SharedEvents::UiMessageAction::Consume;
 }
 
+// The launcher's account appearance handoff (docs/features/cosmetic-rewards.md), read once per process. The
+// legacy PD2R_GENESIS_FOOTSTEPS=1 flag still grants Genesis. No handoff owns nothing and leaves every choice stored.
+auto LoadAppearance() noexcept -> size_t {
+	static char body[32768];
+	static appearance::Account account;
+	const DWORD n = GetEnvironmentVariableA("PD2R_ACCOUNT_APPEARANCE", body, sizeof(body));
+	account = appearance::Parse(n < sizeof(body) ? std::string_view(body, n) : std::string_view(), std::time(nullptr));
+	wchar_t grant[2] {};
+	if (GetEnvironmentVariableW(L"PD2R_GENESIS_FOOTSTEPS", grant, 2) == 1 && grant[0] == L'1')
+		account.Add(appearance::GenesisFootsteps, appearance::Permanent);
+	appearance::Current = &account;
+	return account.lookCount;
+}
+
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
 	g_context = context;
-	wchar_t grant[2] {};
-	persistence::GenesisFootsteps = GetEnvironmentVariableW(L"PD2R_GENESIS_FOOTSTEPS", grant, 2) == 1 && grant[0] == L'1';
+	const size_t looks = LoadAppearance();
 	g_art = ArtInstalled(context);
 	if (!g_art) plog::Warn("cosmetics tab: off, its art is not installed (run tools/cosmetics_art.py, then install)");
 	const D2RL::SharedEventService* events = nullptr;
@@ -753,8 +768,8 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	char chronicle[96] = "Chronicle rewards on";
 	chronicle::Resolve(context->exeBase, chronicle, sizeof(chronicle));
 	const char* pad = g_art ? RegisterPadTab(context) : "controller tab off: no art";
-	std::snprintf(report, size, "ok (%s; %s; %s)", CosmeticCommandsAvailable() ? "saving on" : "saving OFF, tab hidden",
-	              chronicle, pad);
+	std::snprintf(report, size, "ok (%s; %s; %s; %zu account looks)",
+	              CosmeticCommandsAvailable() ? "saving on" : "saving OFF, tab hidden", chronicle, pad, looks);
 }
 
 parts::PartReg g_part(165, "cosmetictab", Install);  // after "chat": it runs /portal and /aura
