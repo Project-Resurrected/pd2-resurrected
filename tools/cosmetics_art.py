@@ -419,7 +419,9 @@ def package_art(table_rows: list[dict[str, str]]) -> set[str]:
         names.add(f"cosmetics_preview_{row['Preview']}")
         if row["Requirement"]:
             names.add(f"cosmetics_preview_{row['Preview']}_locked")
-    return ({f"{PANEL}/{n}.sprite" for n in names | hd_only} | {f"{LEGACY}/pd2r/{n}.dc6" for n in names | legacy_only}
+    # modkit.images.write_sprite emits both texture qualities for each HD control and preview.
+    return ({f"{PANEL}/{n}{suffix}.sprite" for n in names | hd_only for suffix in ("", ".lowend")}
+            | {f"{LEGACY}/pd2r/{n}.dc6" for n in names | legacy_only}
             | {f"{LEGACY}/chronicle/rewardanims/{n}.dc6" for n in stock})
 
 

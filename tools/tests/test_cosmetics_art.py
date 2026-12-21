@@ -564,8 +564,11 @@ class PackageCheck(unittest.TestCase):
         # Check the fixed controls independently of the generated package fixture.
         self.assertEqual(cosmetics_art.package_art([]), {
             f"{cosmetics_art.PANEL}/cosmetics_tab.sprite",
+            f"{cosmetics_art.PANEL}/cosmetics_tab.lowend.sprite",
             f"{cosmetics_art.PANEL}/cosmetics_track.sprite",
+            f"{cosmetics_art.PANEL}/cosmetics_track.lowend.sprite",
             f"{cosmetics_art.PANEL}/cosmetics_backdrop.sprite",
+            f"{cosmetics_art.PANEL}/cosmetics_backdrop.lowend.sprite",
             f"{cosmetics_art.LEGACY}/pd2r/cosmetics_backdrop.dc6",
             f"{cosmetics_art.LEGACY}/pd2r/cosmetics_card.dc6",
             f"{cosmetics_art.LEGACY}/pd2r/cosmetics_toggle.dc6",
@@ -593,6 +596,17 @@ class PackageCheck(unittest.TestCase):
 
     def test_complete_package_passes(self):
         self.assertEqual(self.problems(), [])
+
+    def test_low_texture_preview_is_required_only_for_a_current_row(self):
+        preview = f"{cosmetics_art.PANEL}/cosmetics_preview_back_wings_locked.lowend.sprite"
+        stale = f"{cosmetics_art.PANEL}/cosmetics_preview_portal_old.lowend.sprite"
+        self.put(preview, b"low texture")
+        self.assertEqual(self.problems(), [])
+        (self.data / preview).unlink()
+        self.put(stale, b"old")
+        self.assertEqual(self.problems(), [
+            f"missing or empty: {preview}",
+            f"stale picker art without a row: {stale}"])
 
     def test_missing_shadowed_or_empty_assets_fail(self):
         badge = f"{cosmetics_art.PANEL}/member_x.sprite"
