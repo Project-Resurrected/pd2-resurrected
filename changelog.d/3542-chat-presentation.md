@@ -1,1 +1,1 @@
-Prepared chat titles and badge icons for player messages.
+- Prepared chat titles and badge icons for player messages.
