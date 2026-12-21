@@ -832,11 +832,11 @@ auto GuestAura(Unit* unit, bool& genesis, bool& angelic, bool& wings) noexcept -
 	const int64_t now = std::time(nullptr);
 	std::lock_guard lock(g_lock);
 	for (const auto& entry : g_admissions)
-		if (!entry.retired && entry.unit == unit) {
+		if (!entry.retired && entry.unit == unit && entry.unitId == At<uint32_t>(unit, d2r::rva::UnitIdField)) {
 			const bool shown = presentation::link::Session().Shows(entry.grant.token, entry.footsteps, now);
 			genesis = shown && entry.footsteps == persistence::FootstepsChoice::Genesis;
 			angelic = shown && entry.footsteps == persistence::FootstepsChoice::Angelic;
-			wings = presentation::link::Session().Wings(entry.grant.token, entry.back, now);
+			wings = presentation::link::Session().Wings(entry.grant.token, entry.unitId, entry.back, now);
 			return entry.aura;
 		}
 	return -1;

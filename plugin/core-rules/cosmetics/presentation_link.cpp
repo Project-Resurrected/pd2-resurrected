@@ -326,22 +326,24 @@ auto HostSession::Shows(const Slot& slot, int footsteps, int64_t now) noexcept -
 	return presentation::Shows(s_.host, slot, footsteps, now);
 }
 
-auto HostSession::Wings(const Slot& slot, int back, int64_t now) noexcept -> bool {
-	if (back != persistence::BackChoice::Wings) return false;
+auto HostSession::AllowsLook(const Slot& slot, uint32_t unitId, std::string_view look, int64_t now) noexcept -> bool {
+	if (!unitId) return false;
 	std::lock_guard lock(lock_);
-	return s_.host.Allows(slot, appearance::AngelicWings, now);
+	// Resolve replaces the record on unit-id reuse. Neither the old admission nor
+	// a new holder of the same unit id inherits the other's presentation.
+	for (const auto& r : s_.records)
+		if (r.relay.unitId == unitId && r.slot == slot) return s_.host.Allows(slot, look, now);
+	return false;
+}
+
+auto HostSession::Wings(const Slot& slot, uint32_t unitId, int back, int64_t now) noexcept -> bool {
+	return back == persistence::BackChoice::Wings && AllowsLook(slot, unitId, appearance::AngelicWings, now);
 }
 
 auto HostSession::Portal(const Slot& slot, uint32_t unitId, int choice, int64_t now) noexcept -> int {
 	using persistence::PortalChoice;
 	if (choice != PortalChoice::Wake) return choice;
-	std::lock_guard lock(lock_);
-	// Resolve replaces the record on unit-id reuse. Neither the old admission nor
-	// a new holder of the same unit id inherits the other's presentation.
-	for (const auto& r : s_.records)
-		if (unitId && r.relay.unitId == unitId && r.slot == slot && s_.host.Allows(slot, appearance::ArchangelsWake, now))
-			return choice;
-	return PortalChoice::Blue;
+	return AllowsLook(slot, unitId, appearance::ArchangelsWake, now) ? choice : PortalChoice::Blue;
 }
 
 void HostSession::Queue(const Relay& relay) noexcept {

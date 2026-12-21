@@ -111,7 +111,7 @@ public:
 	void PeerLeft(Peer peer) noexcept;
 
 	auto Shows(const Slot& slot, int footsteps, int64_t now) noexcept -> bool;
-	auto Wings(const Slot& slot, int back, int64_t now) noexcept -> bool;  // a Back choice of Wings, verified
+	auto Wings(const Slot& slot, uint32_t unitId, int back, int64_t now) noexcept -> bool;  // a Back choice of Wings, verified
 	auto Portal(const Slot& slot, uint32_t unitId, int choice, int64_t now) noexcept -> int;
 	auto TakeRelays(Relay* out, size_t cap) noexcept -> size_t;          // new records and withdrawals, for every peer
 	auto Records(Relay* out, size_t cap, int64_t now) noexcept -> size_t;  // the held records, for a joining peer
@@ -136,6 +136,7 @@ private:
 		Relay out[MaxSlots * 2] {};
 		size_t outCount = 0;
 	};
+	auto AllowsLook(const Slot& slot, uint32_t unitId, std::string_view look, int64_t now) noexcept -> bool;
 	void Queue(const Relay& relay) noexcept;
 	void Reset(uint64_t epoch, bool started) noexcept;
 	std::mutex lock_;
