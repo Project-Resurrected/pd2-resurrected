@@ -306,10 +306,10 @@ class AngelicWings(unittest.TestCase):
             back = sign * shown[:, behind]
             self.assertTrue((back > 0.3).all(), "every point sits behind the walking unit")
             self.assertGreater(shown[:, 1].min(), 0.7, "off the ground")
-            self.assertTrue(12.0 < shown[:, 1].max() < 16.0, "crest above the head")
+            self.assertTrue(10.0 < shown[:, 1].max() < 12.5, "crest above the head")
             across = shown[:, 2 - behind]
             self.assertGreater(min((across < -1).sum(), (across > 1).sum()), count // 4, "both wings")
-            self.assertTrue(16.0 < np.ptp(across) < 18.5, "settled span at 88% shoulder-relative scale")
+            self.assertTrue(12.0 < np.ptp(across) < 14.0, "settled span at 65% shoulder-relative scale")
             if behind == 0:  # running sweeps the ribbons back; at rest they spread again
                 self.assertGreater(np.median(-running[:, 0]), np.median(back) + 0.1)
         # A reversal has zero cross product. A normalized linear blend can stick facing the old way forever.
@@ -329,7 +329,7 @@ class AngelicWings(unittest.TestCase):
         self.assertGreater(layer.n, 2000)
         self.assertGreater((np.asarray(layer.streams["11"][:layer.n]).reshape(layer.n, -1)[:, 0] > 0).mean(), 0.95)
         self.assertTrue(((points[:, 0] + points[:, 2]) / np.sqrt(2) > 0.3).all(), "behind a unit facing away")
-        self.assertTrue((points[:, 1] > 0.7).all() and (points[:, 1] < 16.0).all() and points[:, 1].max() > 12.0)
+        self.assertTrue((points[:, 1] > 0.7).all() and 10.0 < points[:, 1].max() < 12.5)
         # Let delayed spawns finish, then sample the same crest at three points in the next pulse.
         tile.step(1.65)
         # Light peaks at the root, middle and tip in order,

@@ -25,10 +25,10 @@ TARGET = "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings.
 OUTPUTS = {
     # 3.3.93847: the same graph; each script pair lists its kinds in the other order, and both get the same body
     "1da66e780251884d2280e14b246f7a89df2879ba4a6483964dbf1aadc7bf3d64":
-        "5e5e6d23c1191fd2cbabca7c4fc67c7b95808a57e02afcec3deeaf613ce2a6d6",
+        "26b73ede9b8de55a58da95ced00299df849999884f879d620f599edba943f83d",
     # 3.4.95032
     "8f79dca13d0a8c8bad2065a57ec8b0a4d9561f2936eb752b05df9a77ba25891a":
-        "5ee86190d30b0a59481bfb88d25fe271ec396cc5669b1dbae8b9d1956dc89558",
+        "7130dbfe672904d4366c35ae9629ca8965b6f3c0600d20f267095ff2f84ef388",
 }
 
 LAYER = "Sparks Static"
@@ -129,7 +129,7 @@ float3 tangent2 = tangent + normal * float3(stream * (winding + 0.48 * u));
 float3 flow = float3(side * (tangent2.x + 0.94 * stream) + self._7 * p.z, tangent2.y + slope,
                      -tangent.z - 4.25 * u * wave - (0.16 + 0.34 * u) * drag - 0.68 * stream - self._7 * p.x);
 // Scale the finished curve about its own shoulder and shrink both billboard dimensions equally.
-float wingScale = 0.88;
+float wingScale = 0.65;
 float3 shoulder = float3(side * a.x, a.y, -a.z);
 p = shoulder + (p - shoulder) * float3(wingScale);
 float3 right = float3(face.z, 0.0, -face.x);
