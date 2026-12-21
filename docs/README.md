@@ -183,6 +183,7 @@ Generic D2RLoader, D2R engine and agent-workflow knowledge lives in the d2rAI-to
 
 ## Research: other
 
+- [research/cosmetics/chat-sender-badge.md](research/cosmetics/chat-sender-badge.md) — Chat sender badge: where a badge can go on a native chat line (#3535)
 - [research/cosmetics/portal-vfx-variant.md](research/cosmetics/portal-vfx-variant.md) — Town portal VFX variant: how D2R picks blue or Chronicle gold
 - [research/monsters-remaining.md](research/monsters-remaining.md) — Monsters Remaining: what PD2 counts (#1656)
 - [research/saves/non-rotw-characters.md](research/saves/non-rotw-characters.md) — Classic and LoD characters (#1825)
