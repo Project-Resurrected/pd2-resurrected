@@ -18,6 +18,6 @@ void GuestGame(std::string_view game) noexcept;  // the host's token
 void GuestLeft() noexcept;
 auto TakePresentation(char* out, size_t cap) noexcept -> size_t;  // frame
 void Relayed(const Relay& relay) noexcept;
-auto Peer(uint32_t unitId, int64_t now, Relay& out) noexcept -> bool;  // for the name display (#3542)
+auto ForChat(uint32_t sender, uint32_t local, int64_t now) noexcept -> ChatPrefix;
 
 }  // namespace pd2::presentation::link

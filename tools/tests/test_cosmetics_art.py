@@ -108,6 +108,23 @@ class OptionsTable(unittest.TestCase):
             self.assertFalse(any(row[key] for key in ("pSrvDoFunc", "pSrvHitFunc", "pSrvDmgFunc", "CollideType", "Skill")))
 
 
+class ChatBadges(unittest.TestCase):
+    def test_full_canvases_and_low_texture_twins(self):
+        from modkit import images
+
+        panel = cosmetics_art.DATA / cosmetics_art.PANEL
+        # The apparent size is part of each badge. A tight crop would erase the differences.
+        for index, bounds in enumerate(((29, 28, 100, 100), (24, 14, 107, 115), (0, 1, 127, 128)), 1):
+            with self.subTest(index=index):
+                image, width, frames = images.read_sprite(panel / f"member_{index}.sprite")
+                self.assertEqual((*image[:2], width, frames), (128, 128, 128, 1))
+                alpha = np.frombuffer(image[2], dtype=np.uint8).reshape(128, 128, 4)[:, :, 3]
+                y, x = np.nonzero(alpha)
+                self.assertEqual((x.min(), y.min(), x.max() + 1, y.max() + 1), bounds)
+                self.assertEqual(images.read_sprite(panel / f"member_{index}.lowend.sprite"),
+                                 (images.scale(image, 64, 64), 64, 1))
+
+
 class GeneratedArt(unittest.TestCase):
     def test_angelic_is_its_own_display_only_trail(self):
         angelic = [r for r in table(cosmetics_art.TABLE) if r["Category"] == "footsteps"][3]

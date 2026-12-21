@@ -144,6 +144,13 @@ private:
 	State s_ {};
 };
 
+// Both views point to literals. Capture the prefix once for a new player line, never by re-resolving a recycled
+// row's old unit id. An empty prefix leaves the entire native line alone.
+struct ChatPrefix {
+	std::string_view title;
+	std::string_view badgeSprite;
+};
+
 // The relayed records a client keeps per player, for the name display (#3542). A record older than one already held
 // for that player (by serial) is ignored; a withdrawal hides it and stays, seen or not, so an older record for that
 // unit cannot return. The table holds MaxSlots units; an evicted unit's serial raises a floor below which unknown
@@ -152,6 +159,7 @@ class Relays {
 public:
 	void Apply(const Relay& relay) noexcept;
 	auto Find(uint32_t unitId, int64_t now, Relay& out) noexcept -> bool;
+	auto ForChat(uint32_t sender, uint32_t local, int64_t now) noexcept -> ChatPrefix;
 	void Clear() noexcept;
 
 private:

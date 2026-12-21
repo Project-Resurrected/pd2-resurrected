@@ -21,8 +21,9 @@ stamp `6ab3782c`). The text was not checked in a running game.
   `ChatDataSource`. `ChatData` (`D2UI\src\ChatData.cpp`) adds an entry in `0x8617d0` (`ChatEntryPushed`). Each entry
   is `0x2e8` bytes and is built by `0x85c920` from the line's text and type. The same function logs an account id and
   a character id for chat reporting. Whether an entry also keeps the sender's name on its own is not known yet.
-- The server sends a player line as packet `0x26`, with the name (`+10`, up to 60 bytes) and the text (`+0x47`) apart
-  (toolkit `knowledge/d2r-93847-addresses.md`, `SendChat`). The client joins them before the line reaches the widget.
+- The server's `SendChat` takes a packet `0x26` with the name (`+10`, up to 60 bytes) and text (`+0x47`) apart
+  (toolkit `knowledge/d2r-93847-addresses.md`). It packs the text directly after the terminated name on the wire.
+  This packet alone does not establish the sender of a particular chat row.
 - The chat strings contain no image markup. `pipeCharacterBehavior: handle` and the `ÿc` colour codes are the only text
   markup the chat box uses, so a glyph or image cannot be put inside the line's text.
 
@@ -57,6 +58,29 @@ name: the name's width is only known inside the text box.
 - **Identity stays separate.** The badge says only which cosmetic the sender has equipped. It must never say whether a
   LAN character was verified ([`lan_identity`](../../../plugin/core-rules/lan_identity.h)), and it must not be read as
   proof of who the sender is.
+
+## Binding a row to a player
+
+Static follow-up for #3542 on the same image. The row callback at `0x84e3e0` receives the list, the recycled
+row and the index in RCX, RDX and R8D. It calls `0x84d0b0` to select the entry for that data source, then
+`0x856220` to find `MessageText` under that row. Its first five pushes and the frame setup through the stack
+allocation form a unique 23-byte sequence in the analysed code section. No hook is installed.
+
+The entry constructor copies the already formatted line and four optional reporting values. The labels in
+`0x8617d0` identify them as account, character, chat epoch and reporting ID. No evidence ties any of those
+values to a game unit ID. The `0x26` callers include diagnostics and type 5 overhead text with an empty name.
+Matching the last packet, a reporting value or a name in the text could decorate another player's line.
+The SDK widget paths also have no selector for an individual recycled row.
+
+[`ForChat`](../../../plugin/core-rules/cosmetics/presentation_link.cpp) takes the player unit ID of a new
+line and the local player's unit ID. It selects the title `genesis_founder` and badges `member_1` through
+`member_3` independently. The badge sprites keep their 128 × 128 transparent canvases and share one display
+size. Capture the result with the entry at insertion. Looking up an old line by unit ID during scrolling
+could give it a later player's prefix.
+
+Still needed before enabling drawing is a verified link from the player chat event to that entry and a way
+to set and clear its row children. Check a titled player's line with its badge, then another player's line
+and a system reply. Scroll until the same row is reused and confirm the prefix stays with its original line.
 
 ## Prior art
 

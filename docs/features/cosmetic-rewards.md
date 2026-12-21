@@ -119,7 +119,9 @@ Rules:
 
 Code: `plugin/common/account_appearance.h` (`Parse`, `Load`, `Owns`). A new look adds its id to `Looks` and its choice
 to its category's `Allows` in `plugin/common/player_store.h`, gated by `appearance::Owns(<id>, now)` as Genesis is.
-Titles and badges are parsed (`Account::Shown`) for the name display; nothing draws them yet. The plugin log's
+Chat prefix selection uses `Account::Shown` for the local player and the host relay for peers. The native chat
+row still needs a [sender binding](../research/cosmetics/chat-sender-badge.md#binding-a-row-to-a-player), so
+the game does not draw the prefix yet. The plugin log's
 Cosmetics tab line ends with `account looks: none`, `legacy Genesis`, `current` or `stale`.
 
 ## Verified presentation

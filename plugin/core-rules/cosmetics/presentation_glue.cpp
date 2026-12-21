@@ -93,6 +93,8 @@ auto TakePresentation(char* out, size_t cap) noexcept -> size_t {
 }
 
 void Relayed(const Relay& relay) noexcept { g_relays.Apply(relay); }
-auto Peer(uint32_t unitId, int64_t now, Relay& out) noexcept -> bool { return g_relays.Find(unitId, now, out); }
+auto ForChat(uint32_t sender, uint32_t local, int64_t now) noexcept -> ChatPrefix {
+	return g_relays.ForChat(sender, local, now);
+}
 
 }  // namespace pd2::presentation::link

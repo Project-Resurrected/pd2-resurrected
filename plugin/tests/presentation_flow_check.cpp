@@ -77,7 +77,7 @@ struct Service {
 		return token;
 	}
 	auto Sign(const std::string& game, const std::string& player, const std::string& name, int64_t issued) -> std::string {
-		const std::string body = "{\"badge\":null,\"binding\":{\"game\":\"" + game + "\",\"player\":\"" + player +
+		const std::string body = "{\"badge\":\"member_2\",\"binding\":{\"game\":\"" + game + "\",\"player\":\"" + player +
 		                         "\"},\"character\":\"" + name + "\",\"expires_at\":" + std::to_string(issued + lifetime) +
 		                         ",\"issued_at\":" + std::to_string(issued) + ",\"looks\":[" + looks +
 		                         "],\"title\":\"genesis_founder\",\"version\":1}";
@@ -340,6 +340,9 @@ void Flow() {
 	check("B's client sees A's record", beta.relays.Find(alpha.unit, g_now, seen) && (seen.looks & AngelicBit) &&
 	                                    std::string_view(seen.title) == "genesis_founder");
 	check("B's client has nothing for B", !beta.relays.Find(beta.unit, g_now, seen));
+	const auto line = beta.relays.ForChat(alpha.unit, beta.unit, g_now);
+	check("A's signed title and badge together on B's client",
+	      line.title == "[Genesis Founder] " && line.badgeSprite == "PANEL\\pd2r\\member_2");
 
 	// same-name spoof: B's companion signs for "Alpha", but the game calls B's slot Beta
 	beta.name = "Alpha";
@@ -348,6 +351,8 @@ void Flow() {
 	check("A's replayed presentation from B refused", host.Deliver(beta, a1, "Alpha", {&alpha, &beta}, 3000) == Result::Reused);
 	check("one offer a second per peer", !host.session.Offer(beta.peer, a1, 3500));
 	check("spoof shows nothing", !host.session.Shows(beta.slot, FootstepsChoice::Angelic, g_now));
+	const auto refused = alpha.relays.ForChat(beta.unit, alpha.unit, g_now);
+	check("the spoof cannot put A's prefix on B", refused.title.empty() && refused.badgeSprite.empty());
 
 	// a late joiner gets the held records with the token
 	gamma.guest.Game(game);
@@ -597,6 +602,41 @@ auto R(uint32_t unit, uint64_t serial, int64_t expires) -> Relay {
 	return r;
 }
 
+void Chat() {
+	using namespace pd2::appearance;
+	const auto plain = [](ChatPrefix p) { return p.title.empty() && p.badgeSprite.empty(); };
+	Relays peers;
+	constexpr uint32_t local = 7, remote = 8;
+	const auto account = Parse(R"({"genesis_footsteps":false,"appearance":{"version":1,"revision":1,"issued_at":100,"valid_until":150,)"
+	                           R"("looks":[],"title":{"id":"genesis_founder","until":125},"badge":{"id":"member_1","until":null}}})");
+	Publish(account);
+	Relay record {remote, 1, 140, 0, "future_title", "member_3"};
+	peers.Apply(record);
+	const auto mine = peers.ForChat(local, local, 100);
+	check("local line uses both snapshot grants", mine.title == "[Genesis Founder] " && mine.badgeSprite == "PANEL\\pd2r\\member_1");
+	const auto later = peers.ForChat(local, local, 125);
+	check("local title lapses independently", later.title.empty() && later.badgeSprite == mine.badgeSprite);
+	check("snapshot window gates the whole prefix", plain(peers.ForChat(local, local, 99)) && plain(peers.ForChat(local, local, 150)));
+	const auto theirs = peers.ForChat(remote, local, 100);
+	check("unknown title stays hidden without borrowing the local one",
+	      theirs.title.empty() && theirs.badgeSprite == "PANEL\\pd2r\\member_3");
+	check("no prefix without a known player and local session",
+	      plain(peers.ForChat(0, local, 100)) && plain(peers.ForChat(UINT32_MAX, local, 100)) &&
+	      plain(peers.ForChat(9, local, 100)) && plain(peers.ForChat(remote, UINT32_MAX, 100)));
+	check("expired relay has no prefix", plain(peers.ForChat(remote, local, 140)));
+	record = {remote, 2, 140, 0, "genesis_founder", "member_30"};
+	peers.Apply(record);
+	const auto replaced = peers.ForChat(remote, local, 110);
+	check("unknown badge never becomes a path", replaced.title == mine.title && replaced.badgeSprite.empty());
+	peers.Apply(R(remote, 3, 0));
+	peers.Apply(record);
+	check("withdrawal suppresses even a delayed record", plain(peers.ForChat(remote, local, 110)));
+	Unpublish();
+	record.unitId = local;
+	peers.Apply(record);
+	check("an absent snapshot never falls back to a relay for this unit", plain(peers.ForChat(local, local, 110)));
+}
+
 // Relays out of order, through the production table.
 void RelayOrder() {
 	Relays relays;
@@ -642,6 +682,7 @@ int main() {
 	Flow();
 	Account();
 	Snapshots();
+	Chat();
 	RelayOrder();
 	if (failures) return 1;
 	std::printf("presentation_flow_check: ok\n");
