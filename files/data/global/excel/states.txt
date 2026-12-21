@@ -291,4 +291,3 @@ holygrail	288																																										holygrail_aura
 holygrail_top3	289																																										holygrail_aura	maxlevel_t8_aura																														
 phasing	290					1																																												phasing																								
 genesisfootsteps	291																																																																									0
-cosmeticwings	292																																										cosmetic_wings																															0

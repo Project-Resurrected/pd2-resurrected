@@ -37,9 +37,6 @@ unique row <n>, item level 87`, or `armageddon: console: <reason>`. Example: `co
 frame <f>, unit type <t> id <i> on unit id <u>: stack <n>, own <d>/256 per frame, ends frame <e>; target: <k> lists,
 <sum>/256 per frame`, and every list end logs `wounds trace: a list ended on unit id <u>, state kept|ended`. Answers `core-rules: wounds trace on|off`. Example: `core-rules wounds trace on`.
 
-`core-rules wings on|off` : dev test aid (#3534), off at start: shows or clears the Wings prototype (state 292
-`cosmeticwings`) on the local player, apart from any backlight. Answers `core-rules: wings on|off`. Example: `core-rules wings on`.
-
 ## core-ui
 
 `core-ui` : the same for the client plugin: version, image, mod, file, off-file words, parts, and the counters (stack
