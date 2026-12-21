@@ -305,6 +305,42 @@ class AngelicWings(unittest.TestCase):
                     self.assertNotIn((reg_cls(dst), reg_idx(dst)), [(reg_cls(r), reg_idx(r)) for r in inputs],
                                      cbvm.ins_text(ins, sc))
 
+    def check_wings_tight_turn(self, data):
+        from assetkit.fx import sim
+
+        run = sim.Sim(data, seed=1)
+        origin = run.ctx.transform[:3, 3]
+        origin[:] = [1400, 24, -900]
+        run.step(2.0)
+        layer = next(x for x in run.layers if x.slot.name == angelic_wings.LAYER)
+        # Sample every core and streamer at uniform intervals, with no random mantle width.
+        n = 129
+        side, rib, stream, u = np.meshgrid([-1, 1], range(4), [0, 1], np.linspace(0, 1, n), indexing="ij")
+        self.assertGreaterEqual(layer.n, u.size)
+        layer.streams["B"][:u.size] = np.stack([side, rib, u], axis=-1).reshape(-1, 3)
+        layer.streams["C"][:u.size, 0] = 0
+        layer.streams["C"][:u.size, 1] = stream.ravel()
+
+        def step(velocity):
+            origin[:] += np.asarray(velocity, np.float32) / 30
+            run.step(1 / 30)
+
+        # Change course, stop while the tips are still turning, then nearly reverse. Previously
+        # adjacent samples chose opposite directions and left detached sections for over a second.
+        for velocity, frames in [((0, 0, 12), 15), ((12, 0, 0), 24), ((0, 0, 0), 22)]:
+            for _ in range(frames):
+                step(velocity)
+        for frame in range(38):
+            step((-12, 0, -0.54) if frame < 24 else (0, 0, 0))
+            points = layer.streams["E"][:u.size].reshape(-1, n, 3)
+            chord = np.diff(points, axis=1)
+            lengths = np.linalg.norm(chord, axis=2)
+            self.assertLess(lengths.max(), 0.25, f"detached strand at frame {frame}")
+            # In the first quarter of each strand, neighbouring tangents should turn gently.
+            tangent = chord[:, :32] / lengths[:, :32, None]
+            alignment = (tangent[:, 1:] * tangent[:, :-1]).sum(axis=2)
+            self.assertGreater(alignment.min(), np.cos(np.deg2rad(8)), f"root kink at frame {frame}")
+
     @unittest.skipUnless(os.environ.get("PD2R_GAME"), MISSING_GAME)
     def test_wings_follow_the_walking_direction_and_keep_it_at_rest(self):
         import pd2_strings
@@ -326,6 +362,7 @@ class AngelicWings(unittest.TestCase):
         data = angelic_wings.generate(stock)
         self.check_wings_payload(data)
         self.check_wings_payload(preview)
+        self.check_wings_tight_turn(data)
         # A persisted Back choice can create the overlay before the first step at a nonzero map position.
         run, pos = sim.Sim(data, seed=1), np.array([1400, 24, -900], np.float32)
 

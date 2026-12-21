@@ -25,10 +25,10 @@ TARGET = "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings_
 OUTPUTS = {
     # 3.3.93847: the same graph; each script pair lists its kinds in the other order, and both get the same body
     "1da66e780251884d2280e14b246f7a89df2879ba4a6483964dbf1aadc7bf3d64":
-        "96d8fe63f6eb644cb9c58f380b5c78847cbb0061ffd71b0e32b76972f89bfe58",
+        "925cf4aa48fa56163ecd0c597ab060f94d13d10ff884a19258a4403aecad8cd2",
     # 3.4.95032
     "8f79dca13d0a8c8bad2065a57ec8b0a4d9561f2936eb752b05df9a77ba25891a":
-        "870309d8f65361677d23044392054c692284add62d97ef1748fa188f6bab8d89",
+        "5164bb386c2752c47a527b5135e045b0158046b8dd95eb78eedf90d9920e4c61",
 }
 
 LAYER = "Sparks Static"
@@ -57,10 +57,8 @@ self._7 = 0.0;
 self._8 = xform_l2w_f_masked(float3(0.0), 17);
 """
 
-# The stock camera-distance scale stays. _6 is the facing this particle shows (zero: no step seen yet), _8 the
-# effect's position a frame ago, _D.x its smoothed speed and _D.yz the last walking direction, which it keeps turning
-# to after a stop. The facing turns towards the walking direction at a rate
-# that falls along the ribbon, so the tips lag and settle after a turn; speed sweeps the ribbons back and down.
+# _6 holds the shoulder facing (zero before the first step), _7 the signed angle still to travel at the tip.
+# _8 tracks the last position. _D.x smooths speed and _D.yz holds the last walking direction through stops.
 # The ribbons breathe (lift and reach) and carry a wave and a pulse of light from root to tip, idle or moving.
 SEEN_FACE = "float3 target = moving ? float3(step.x / distance, 0.0, step.z / distance) : wanted;\n"
 EVOLVE_SOURCE = """
@@ -86,20 +84,24 @@ float3 held = float3(self._6.x, 0.0, self._6.z);
 float3 wanted = float3(self._D.y, 0.0, self._D.z);
 float3 target = moving ? float3(step.x / distance, 0.0, step.z / distance) : wanted;
 bool known = dot(held, held) > 0.25;
-// Turn through the signed angle. Normalized linear interpolation stalls on a direct reversal.
+// Choose the turn once at the shoulder. Near a reversal, independently chasing the target
+// from each point's delayed heading can send neighbouring points around opposite sides.
 float turn = acos(clamp(dot(held, target), -1.0, 1.0));
 float sense = held.z * target.x - held.x * target.z < 0.0 ? -1.0 : 1.0;
-float delay = 0.61 + 0.15 * stream;
-float lag = 0.055 + delay * along * along;
-float blend = min(dt / lag, 1.0);
-float angle = sense * turn * blend;
-// Differentiate the facing update along the span. Without the yaw derivative the streaks
-// point across the curve in a turn, especially on the outside wing.
-float twist = (1.0 - blend) * self._7 - angle * 2.0 * delay * along / lag;
-self._7 = known && turn > 0.005 && dt < lag ? twist : 0.0;
+float angle = known && turn > 0.005 ? sense * turn * min(dt / 0.10, 1.0) : 0.0;
 float3 rotated = held * float3(cos(angle)) + float3(held.z, 0.0, -held.x) * float3(sin(angle));
-float3 face = known && turn > 0.005 ? rotated / float3(sqrt(max(dot(rotated, rotated), 0.0001))) : target;
-self._6 = face;
+float3 root = known && turn > 0.005 ? rotated / float3(sqrt(max(dot(rotated, rotated), 0.0001))) : target;
+self._6 = root;
+// Carry the shoulder's rotation into a bounded bend. Ease it in with zero slope at the
+// anchor, then let the streamers settle a little later than the cores.
+float delay = 0.61 + 0.15 * stream;
+float lag = self._7 * (1.0 - min(dt / delay, 1.0)) + angle;
+self._7 = lag;
+// Approach a 1.2 radian limit smoothly so the tips never snap when a full reversal hits it.
+float bend = lag * 1.2 / sqrt(1.44 + lag * lag);
+float sweep = -bend * along * along * (3.0 - 2.0 * along);
+float twist = -bend * 6.0 * along * (1.0 - along);
+float3 face = root * float3(cos(sweep)) + float3(root.z, 0.0, -root.x) * float3(sin(sweep));
 float drag = self._D.x + (min(speed, 16.0) - self._D.x) * min(dt * 3.2, 1.0);
 self._D = float3(drag, target.x, target.z);
 
@@ -129,15 +131,15 @@ float slope = 0.68 * breath + 0.64 * wave - u * (1.29 * cos(1.5 * age - 1.9 * u 
 // Align elongated billboards with the bent strand, including the travelling wave's slope.
 float winding = 0.59 * (4.0 * (v - u) * sin(phase + 1.2) - 8.5 * envelope * cos(phase + 1.2));
 float3 tangent2 = tangent + normal * float3(stream * (winding + 0.48 * u));
-float3 flow = float3(side * (tangent2.x + 0.94 * stream) + self._7 * p.z, tangent2.y + slope,
-                     -tangent.z - 4.25 * u * wave - (0.16 + 0.34 * u) * drag - 0.68 * stream - self._7 * p.x);
-// Scale the finished curve about its own shoulder and shrink both billboard dimensions equally.
-float wingScale = 0.65;
+// Rotate each span about its shoulder. Differentiate the same sweep to keep the streaks tangent.
 float3 shoulder = float3(side * a.x, a.y, -a.z);
-p = shoulder + (p - shoulder) * float3(wingScale);
+float3 span = p - shoulder;
+float3 flow = float3(side * (tangent2.x + 0.94 * stream) + twist * span.z, tangent2.y + slope,
+                     -tangent.z - 4.25 * u * wave - (0.16 + 0.34 * u) * drag - 0.68 * stream - twist * span.x);
+float wingScale = 0.65;
 float3 right = float3(face.z, 0.0, -face.x);
-// Give the stock position input the completed offset through its own translation-only transform.
-float3 offsetWorld = right * float3(p.x) + float3(0.0, p.y, 0.0) + face * float3(p.z);
+float3 base = float3(root.z, 0.0, -root.x) * float3(shoulder.x) + float3(0.0, shoulder.y, 0.0) + root * float3(shoulder.z);
+float3 offsetWorld = base + (right * float3(span.x) + float3(0.0, span.y, 0.0) + face * float3(span.z)) * float3(wingScale);
 float3 axis = right * float3(flow.x) + float3(0.0, flow.y, 0.0) + face * float3(flow.z);
 float core = abs(across) < 0.061 ? 1.0 : 0.0;
 float pulse = pow(0.5 + 0.5 * cos(7.0 * u - 3.8 * age + 0.75 * rib + 0.33 * side), 7.0);
@@ -275,7 +277,7 @@ def _wings(b: bytes, face: str | None = None) -> bytes:
         # base already contains the unnamed entry before EffectID. Re-declaring it appends a second terminator.
         result = lang.compile(new.replace("extern none;", ""), base=sc)
         if n in EVOLVE:
-            # Stock only reads 7. Wings persist the change in yaw here from one frame to the next.
+            # Stock only reads 7. Wings carry the tip lag across frames here.
             result.ext_desc[result.ext("7")][4] = 3
         _native_registers(result)
         result.obj = sc.obj
