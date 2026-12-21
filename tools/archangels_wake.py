@@ -13,7 +13,9 @@ import solar_eclipse as eclipse
 
 ROOT = eclipse.ROOT
 DATA = eclipse.DATA
-OUTPUT = eclipse.PORTALS / "vfx_archangels_wake.particles"
+# Both object 59 and entrance 60 need a ready stream on the very first cast.
+# A new filename starts an asynchronous load even when listed as a dependency.
+OUTPUT = eclipse.RETAINED
 DEFINITIONS = (eclipse.DEFINITION, eclipse.DEFINITION.with_name("portal_permanent.json"))
 MASK = "data/hd/vfx/textures/archangels_wake/"
 VARIANT = 4
@@ -670,6 +672,7 @@ def bind(definition, effect):
     variants = next(c["vfx"] for c in root["components"] if c["type"] == "VfxVariantComponent")
     assert len(variants) == VARIANT, "variant 4 follows Black Invader (3)"
     path = OUTPUT.relative_to(ROOT / "files").as_posix()
+    assert all(v["filename"] != path for v in variants), "retained portal path already in use"
     variants.append(dict(variants[0], name=f"entity_root_VfxVariant_vfx_{VARIANT}", filename=path))
     dependencies = unit["dependencies"]
     dependencies["particles"].append({"path": path})

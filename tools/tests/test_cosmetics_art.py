@@ -47,7 +47,7 @@ class OptionsTable(unittest.TestCase):
         wake, = [r for r in rows if r["Category"] == "portal" and r["Choice"] == portal["Wake"]]
         self.assertEqual((wake["Name"], wake["Preview"], wake["Unit"], wake["Attr"]),
                          ("Archangel's Wake", "portal_wake", "data/hd/objects/vfx_only/town_portal.json", "ObjectState=1"))
-        self.assertTrue(wake["Effect"].endswith("/vfx_archangels_wake.particles"))
+        self.assertEqual(wake["Effect"], "data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal.particles")
         # #3537: the retired Angelic Portal has no row; its stored value is never offered again
         self.assertNotIn(portal["Retired"], [r["Choice"] for r in rows if r["Category"] == "portal"])
         reward, = [r for r in rows if r["Milestone"]]

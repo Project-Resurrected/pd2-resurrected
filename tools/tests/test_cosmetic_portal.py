@@ -22,11 +22,11 @@ BLUE = FOLDER + "vfx_town_portal_NewStuff.particles"
 GOLD = FOLDER + "vfx_town_portal_chronicle.particles"
 RED = FOLDER + "vfx_town_portal_NewStuff_NewRed.particles"
 PERMANENT = FOLDER + "vfx_town_portal_NewStuff_RedVersion.particles"
-ECLIPSE = FOLDER + "vfx_town_portal.particles"
+ECLIPSE = FOLDER + "vfx_solar_eclipse.particles"
 DEFINITION = ROOT / "files/data/hd/objects/vfx_only/town_portal.json"
 PERMANENT_DEFINITION = DEFINITION.with_name("portal_permanent.json")
 INVADER = FOLDER + "vfx_invader_portal_black.particles"
-WAKE = FOLDER + "vfx_archangels_wake.particles"
+WAKE = FOLDER + "vfx_town_portal.particles"
 # CASC data:data/hd/objects/vfx_only/portal_permanent.json on 3.4.95032, which is already compact JSON
 STOCK_PERMANENT_95032 = "303b5485e07c262a9d20a5e79e905358d10e8236f6b76acab416d462727c1178"
 
@@ -53,23 +53,39 @@ class CosmeticPortal(unittest.TestCase):
 
     def test_no_other_portal_claims_the_retained_path(self):
         with self.assertRaises(ValueError):
-            eclipse.check_consumer("other.json", ECLIPSE.upper().replace("/", "\\").encode())
+            eclipse.check_consumer("other.json", WAKE.upper().replace("/", "\\").encode())
         with self.assertRaises(ValueError):
             eclipse.check_consumer("child.particles", b"\x00vfx_town_portal.particles\x00")
         with self.assertRaises(ValueError):
-            eclipse.check_consumer("other.json", ECLIPSE.encode("utf-16le"))
+            eclipse.check_consumer("other.json", WAKE.encode("utf-16le"))
         found = []
         for path in (ROOT / "files/data/hd").rglob("*"):
             if path.suffix.lower() not in (".json", ".particles"):
                 continue
             relative = path.relative_to(ROOT / "files").as_posix()
-            if relative.lower() == ECLIPSE:
+            if relative.lower() == WAKE:
                 found.append(relative)
-            self.assertNotEqual(relative.lower(), FOLDER + "solar_eclipse.particles")
-            # #3523: a map entrance draws the opener's Angelic look from the same retained effect
+            self.assertNotIn(relative.lower(), (FOLDER + "solar_eclipse.particles",
+                                                 FOLDER + "vfx_archangels_wake.particles"))
+            # Both portals need the same startup-loaded handle on first translation.
             if path not in (DEFINITION, PERMANENT_DEFINITION):
                 eclipse.check_consumer(relative, path.read_bytes())
-        self.assertEqual(found, [ECLIPSE])
+        self.assertEqual(found, [WAKE])
+
+    def test_wake_uses_the_retained_particle_on_first_translation(self):
+        self.assertEqual(wake.OUTPUT, ROOT / "files" / WAKE)
+        self.assertEqual(eclipse.OUTPUT, ROOT / "files" / ECLIPSE)
+        for path in (DEFINITION, PERMANENT_DEFINITION):
+            unit = json.loads(path.read_bytes())
+            root = next(e for e in unit["entities"] if e["name"] == "entity_root")
+            streams, = [c["vfx"] for c in root["components"] if c["type"] == "VfxVariantComponent"]
+            self.assertEqual(streams[constant("WakeVariant")]["filename"], WAKE)
+            self.assertEqual(streams[constant("RetiredVariant")]["filename"], ECLIPSE)
+            # Only the Wake stream and its dependency can claim the retained path.
+            self.assertEqual([p["path"] for p in unit["dependencies"]["particles"]].count(WAKE), 1)
+            self.assertEqual(path.read_bytes().lower().count(b"vfx_town_portal.particles"), 2)
+            masks = {t["path"] for t in unit["dependencies"]["textures"] if t["path"].startswith(wake.MASK)}
+            self.assertEqual(masks, {wake.MASK + layer[0] + ".texture" for layer in wake.layers()})
 
     def test_other_portals_keep_their_stock_effects(self):
         objects = json.loads((DEFINITION.parent.parent / "objects.json").read_bytes())

@@ -22,7 +22,9 @@ DATA = ROOT / "files/data"
 PORTALS = DATA / "hd/vfx/particles/objects/vfx_only/town_portal"
 SOURCE = PORTALS / "vfx_invader_portal_black.particles"
 # D2Prism retains this exact path before first use. See the portal VFX research.
-OUTPUT = PORTALS / "vfx_town_portal.particles"
+RETAINED = PORTALS / "vfx_town_portal.particles"
+# Retired variant 2 keeps its artwork and index. The active Wake gets the retained path.
+OUTPUT = PORTALS / "vfx_solar_eclipse.particles"
 DEFINITION = DATA / "hd/objects/vfx_only/town_portal.json"
 STOCK_DEFINITION = "1d169b59fa2d5e7f70c34ce0a6874b19e18cf4609d0bbc80740af3d0c78fd8fe"
 STOCK_EFFECTS = {
@@ -376,7 +378,7 @@ def check_consumer(name, data):
     # Match the basename even in embedded subeffects, relative paths and JSON
     # with different slash escaping. The stock red and blue names have suffixes.
     lower = data.lower()
-    if OUTPUT.name.encode() in lower or OUTPUT.name.encode("utf-16le") in lower:
+    if RETAINED.name.encode() in lower or RETAINED.name.encode("utf-16le") in lower:
         raise ValueError(f"Unexpected consumer of the retained portal effect in {name}")
 
 
@@ -388,7 +390,7 @@ def stock_definition(game):
     storage = Storage(game)
     try:
         definition = storage.read("data:" + DEFINITION.relative_to(ROOT / "files").as_posix())
-        effect = storage.read("data:" + OUTPUT.relative_to(ROOT / "files").as_posix())
+        effect = storage.read("data:" + RETAINED.relative_to(ROOT / "files").as_posix())
         qualify(build, effect, definition)
         # Use this installation's own index. A cached list from another build
         # cannot detect a new consumer of the unsuffixed filename.
@@ -436,7 +438,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     stock = stock_definition(args.game)
     data = particles()
-    bound = bind(stock, data)
+    # Rebuilding the retired look must preserve the active fifth stream.
+    import archangels_wake as wake
+    bound = wake.bind(bind(stock, data), RETAINED.read_bytes())
     if args.verify:
         if OUTPUT.read_bytes() != data or DEFINITION.read_bytes() != bound:
             raise SystemExit("Regenerate the Angelic Portal effect and bindings")
