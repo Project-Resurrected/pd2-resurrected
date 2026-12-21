@@ -286,9 +286,7 @@ void RunWriter() noexcept {
 				const auto& work = *static_cast<const HomeWrite*>(request);
 				return work.clientId == 0 || lan::TicketActive(work.ticket);
 			};
-			const bool committed = write.portalNotice
-			    ? write.clientId == 0 && g_writer->MarkPortalNotified()
-			    : write.portal >= 0
+			const bool committed = write.portal >= 0
 			    ? write.clientId == 0 && g_writer->WritePortal(write.identity.View(), write.portal)
 			    : write.aura >= 0
 			    ? write.clientId == 0 && g_writer->WriteAura(write.identity.View(), write.aura)

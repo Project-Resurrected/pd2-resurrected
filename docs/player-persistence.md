@@ -19,16 +19,14 @@ original and backup intact and use the matching release. Never edit the version 
 
 **/portal** and **/aura** only report status and point to the tab (#3426); they equip nothing.
 
-Use **/portal** to check the Angelic Portal reward. At one million tracked monster kills across
-Hardcore and Softcore, the account unlocks it automatically. Retired and deleted saves still count,
-including older kills whose mode is unknown. Fortified non-boss map kills already count twice.
+The Angelic Portal is retired (#3537): one million monster kills no longer unlock it, and a character
+that had it equipped shows **Default** instead. Lifetime kill counts are unchanged. Its stored choice 2 and
+rendering variant 2 stay reserved and are never reused.
 
-Equip it in Inventory > Cosmetics. **Default** returns control to the game's blue or Chronicle gold
+Equip town portals in Inventory > Cosmetics. **Default** returns control to the game's blue or Chronicle gold
 setting. Changes affect future casts. Each character keeps its own choice across games, separately
 from its backlight. For LAN development, install the exact same data and
 plugin build on every machine, including late joiners. Two local builds can share a version string.
-A client with the old two-entry portal list can crash when it sees an Angelic Portal, even one
-that was open before it joined.
 
 ## Cosmetic auras
 

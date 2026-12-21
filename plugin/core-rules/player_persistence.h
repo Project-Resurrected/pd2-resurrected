@@ -32,7 +32,6 @@ struct HomeWrite {
 	int aura = -1;
 	int portal = -1;
 	int footsteps = -1;
-	bool portalNotice = false;
 };
 
 struct LanWrite {

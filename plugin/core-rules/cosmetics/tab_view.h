@@ -61,7 +61,6 @@ inline auto Grants(std::span<const Row> rows, const alpha::Milestones& unlocked)
 	for (const auto& r : rows) {
 		if (!*r.milestone || !unlocked.contains(std::string_view(r.milestone))) continue;
 		if (InCategory(r, 1) && r.choice < 32) grants |= (1u << r.choice) & persistence::AuraGrants;
-		else if (InCategory(r, 0) && r.choice == persistence::PortalChoice::Angelic) grants |= persistence::PortalGrant;
 		else if (InCategory(r, 0) && r.choice == persistence::PortalChoice::Invader) grants |= persistence::InvaderGrant;
 	}
 	return grants;

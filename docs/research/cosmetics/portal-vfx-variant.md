@@ -298,7 +298,7 @@ Before adoption, compare the same build with and without the override using disp
 ## Map entrances (#3523)
 
 A map entrance is red portal 60 in Harrogath to the map level just opened. Its look follows the opener's portal choice
-(`plugin/core-events/maps/entrance_look.cpp`). Chronicle gold (1), Angelic (2) and Black Invader (3) carry over.
+(`plugin/core-events/maps/entrance_look.cpp`). Chronicle gold (1) and Black Invader (3) carry over; the retired Angelic (2, #3537) does not.
 Blue, explicit or the default, and anything unknown stay stock red: D2R's sender reads both as stat 0.
 
 - Trace on 95032, loader 1.4.0, host view: the HD unit setup `0x778e00` ran for entrance unit 32 7 ms after the opening,

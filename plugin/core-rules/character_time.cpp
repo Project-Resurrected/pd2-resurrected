@@ -52,7 +52,6 @@ struct Local {
 std::mutex g_lock;
 Local g_local {};
 CosmeticChoices g_choices;
-bool g_portalNotice = false;
 uint64_t g_cosmeticRevision = 0;
 Clock::time_point g_nextCosmeticRead {};
 unsigned g_displayRetries = 0;
@@ -174,15 +173,7 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 			if (Save(actor, actor.lastSeen, true)) actor = {};
 		} else {
 			const auto index = static_cast<size_t>(current - live.begin());
-			if (portalOwners[index]) {
-				portal::Apply(game, portalOwners[index], portalChoices[index]);
-				if (!current->guest && g_portalNotice) {
-					NotifyPortalUnlock(nativeClients[index]);
-					store::HomeWrite notice {};
-					notice.portalNotice = true;
-					g_portalNotice = !store::QueueHomeWrite(notice);
-				}
-			}
+			if (portalOwners[index]) portal::Apply(game, portalOwners[index], portalChoices[index]);
 			actor.lastSeen = now;
 			Save(actor, now);
 			*current = {};
@@ -208,13 +199,13 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 	}
 }
 
-// Poll committed lifetime totals off the game thread until unlocked, including late guest relay credit.
+// Read the cosmetic choices off the game thread until a read succeeds, then replay a guest's display.
 void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 	uint64_t revision;
 	{
 		std::lock_guard lock(g_lock);
 		if (!g_ready || Clock::now() < g_nextCosmeticRead) return;
-		if (!g_choices.refresh && g_choices.unlocked && (g_local.game || !g_displayRetries)) return;
+		if (!g_choices.refresh && (g_local.game || !g_displayRetries)) return;
 		if (!g_local.identity.key[0] && !g_replica.key[0]) return;
 		g_nextCosmeticRead = Clock::now() + 5s;
 		revision = g_cosmeticRevision;
@@ -223,35 +214,23 @@ void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 	if (!identity.key[0]) return;
 	pd2::cosmetics::RefreshGrants();  // a challenge reward choice reads back only while its milestone grants it
 	const auto portal = store::ReadPortal(identity.View());
-	{
-		std::lock_guard lock(g_lock);
-		if (!g_choices.refresh && (!portal || !portal->unlocked) && (g_local.game || !g_displayRetries)) return;
-	}
 	const auto choice = store::ReadAura(identity.View());
 	const auto footsteps = store::ReadFootsteps(identity.View());
 	std::lock_guard lock(g_lock);
 	if (!g_ready || revision != g_cosmeticRevision) return;
 	auto next = g_choices;
 	next.Update(choice, portal, footsteps);
-	const bool notify = portal && portal->unlocked && !portal->notified;
 	if (!g_local.game) {
 		// RequestChat has one pending slot per peer. Send all selections atomically.
 		char display[sizeof(CosmeticChoices::Message)];
-		const auto size = next.Display(display, notify);
+		const auto size = next.Display(display);
 		if (!size) return;
 		const bool changed = next.aura != g_choices.aura || next.portal != g_choices.portal ||
-		                     next.unlocked != g_choices.unlocked || next.footsteps != g_choices.footsteps;
-		if ((changed || g_displayRetries || notify) && !QueueChatCommandToHost(context, display, size)) return;
+		                     next.footsteps != g_choices.footsteps;
+		if ((changed || g_displayRetries) && !QueueChatCommandToHost(context, display, size)) return;
 		// A host can miss the first display while binding the peer. Replay only these cosmetic choices.
 		if (changed) g_displayRetries = 2;
 		else if (g_displayRetries) --g_displayRetries;
-		if (notify && !g_displayRetries) {
-			store::HomeWrite notice {};
-			notice.portalNotice = true;
-			if (!store::QueueHomeWrite(notice)) g_displayRetries = 1;
-		}
-	} else if (portal) {
-		g_portalNotice = notify;
 	}
 	g_choices = next;
 }
@@ -346,7 +325,6 @@ void GameLeft() noexcept {
 	}
 	g_ready = false;
 	g_choices = {};
-	g_portalNotice = false;
 	g_displayRetries = 0;
 	g_nextCosmeticRead = {};
 	++g_cosmeticRevision;
@@ -489,7 +467,6 @@ void RememberLocal(d2r::Game* game, d2r::Unit* unit, const store::HomeIdentity& 
 	                    BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) return;
 	std::lock_guard lock(g_lock);
 	g_choices = {};
-	g_portalNotice = false;
 	g_displayRetries = 0;
 	g_nextCosmeticRead = {};
 	++g_cosmeticRevision;

@@ -11,13 +11,13 @@ using namespace entrance_look;
 using pd2::persistence::PortalChoice;
 
 static_assert(std::is_trivially_copyable_v<Looks> && sizeof(Looks) <= 224);  // one message, even for older loaders
-static_assert(Variants == pd2::portal::VariantCount && Invader == pd2::portal::InvaderVariant && Angelic == pd2::portal::Angelic);
+static_assert(Variants == pd2::portal::VariantCount && Invader == pd2::portal::InvaderVariant && Retired == pd2::portal::RetiredVariant);
 
-// the opener's stat 364: gold, Angelic and Black Invader carry over; blue, none and anything unknown stay stock red
+// the opener's stat 364: gold and Black Invader carry over; blue, none, the retired Angelic (#3537) and anything unknown stay stock red
 static_assert(OpenerVariant(true, Gold) == Gold && OpenerVariant(true, Invader) == Invader);
-static_assert(OpenerVariant(true, Angelic) == Angelic && OpenerVariant(true, 0) == 0);
+static_assert(OpenerVariant(true, Retired) == 0 && OpenerVariant(true, 0) == 0);
 static_assert(OpenerVariant(true, pd2::portal::Variant(PortalChoice::Blue, Variants)) == 0);
-static_assert(OpenerVariant(true, pd2::portal::Variant(PortalChoice::Angelic, Variants)) == Angelic);
+static_assert(pd2::portal::Variant(PortalChoice::Retired, Variants) == 0);
 static_assert(OpenerVariant(false, Invader) == 0 && OpenerVariant(true, Variants) == 0);
 static_assert(OpenerVariant(true, -1) == 0 && OpenerVariant(true, 255) == 0);
 static_assert(OpenerVariant(true, pd2::portal::Variant(PortalChoice::Invader, Variants)) == Invader);
@@ -40,9 +40,8 @@ constexpr auto Host() -> bool {
 	if (looks.count != 0 || looks.Lookup(Harrogath, Map) != 0) return false;
 	looks.Record(Map, Variants);
 	if (looks.count != 0) return false;
-	looks.Record(Map, Angelic);
-	if (looks.Lookup(Harrogath, Map) != Angelic) return false;
-	looks.Forget(Map);
+	looks.Record(Map, Retired);  // a stale retired look records nothing
+	if (looks.count != 0 || looks.Lookup(Harrogath, Map) != 0) return false;
 	for (int32_t level = 137; level < 137 + Capacity + 2; ++level) looks.Record(level, Gold);
 	return looks.count == Capacity && !looks.Lookup(Harrogath, 137) && !looks.Lookup(Harrogath, 138) &&
 	       looks.Lookup(Harrogath, 137 + Capacity + 1) == Gold;
@@ -120,9 +119,9 @@ constexpr auto Lifecycle() -> bool {
 	session(false);  // GameLeft of an earlier game
 	lates.Add({7, 32, Map, 10});  // the town's entrance, set up while joining
 	session(true);  // LocalPlayerReady
-	looks.Record(Map, Angelic);  // the host's records, sent on Hello
+	looks.Record(Map, Invader);  // the host's records, sent on Hello
 	int applied = 0;
-	lates.Take(looks, 20, [&](const Late& late, int variant) { applied += late.unit == 32 && variant == Angelic; return true; });
+	lates.Take(looks, 20, [&](const Late& late, int variant) { applied += late.unit == 32 && variant == Invader; return true; });
 	if (applied != 1) return false;
 	lates.Add({8, 33, Map, 30});  // re-entry before the game ends
 	session(false);  // GameLeft

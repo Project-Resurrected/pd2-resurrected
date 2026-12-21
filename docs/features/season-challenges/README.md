@@ -269,7 +269,7 @@ whose `Milestone` column holds the milestone id. Inventory > Cosmetics shows it 
   Inspecting a reward in Standard cannot grant or equip it.
 - The Alpha candidate has one reward, Black Invader Portal (`black-invader-portal`). Only `milestone-6` at six
   completed objectives grants it. Its stored portal choice is 4. It uses rendering variant 3, reusing the black
-  Invader effect. Saved choice 3 remains blue. Angelic keeps its own unlock and rendering variant 2.
+  Invader effect. Saved choice 3 remains blue. Choice and variant 2 belong to the retired Angelic Portal (#3537) and stay unused.
 - Guests send the selected appearance to the host through the existing cosmetics display message. An Alpha host
   displays the guest's selection without granting it to anyone. All peers need the shared release with this variant.
   Before promotion, bump the shared core-rules version with the release and verify that an older three-variant

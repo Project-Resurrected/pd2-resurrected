@@ -13,22 +13,22 @@
 namespace entrance_look {
 
 // portal_permanent.json's VfxVariantComponent, in town_portal.json's order: [0] stock red, [1] Chronicle gold,
-// [2] Angelic, [3] Black Invader.
+// [2] the retired Angelic Portal (#3537, never carried over), [3] Black Invader.
 constexpr int Variants = 4;
-constexpr int Gold = 1, Angelic = 2, Invader = 3;
+constexpr int Gold = 1, Retired = 2, Invader = 3;
 constexpr int32_t Harrogath = 109;
 
 // The opener's look as D2R's town portal sender reads it (stat 364 under state 220, else 0: blue). Anything else
 // stays stock red: an index at or past the list size crashes every client that draws the portal.
 constexpr auto OpenerVariant(bool hasState, int stat) noexcept -> int {
-	return hasState && stat > 0 && stat < Variants ? stat : 0;
+	return hasState && (stat == Gold || stat == Invader) ? stat : 0;
 }
 
 constexpr int Capacity = 16;
 
 struct Entry {
 	int32_t level;     // the map level the entrance leads to
-	uint32_t variant;  // Gold, Angelic or Invader
+	uint32_t variant;  // Gold or Invader
 };
 
 // The table and the host-to-guest payload: fixed size and trivially copyable.

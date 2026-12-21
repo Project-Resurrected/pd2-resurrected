@@ -7,7 +7,7 @@ namespace pd2::playtime {
 
 // The guest owns its cosmetic unlocks. The host accepts only known display choices for its own mode.
 inline auto AcceptGuestPortal(int choice, bool alpha) noexcept -> bool {
-	return persistence::PortalChoice{.unlocked = true, .invader = alpha}.Allows(choice);
+	return persistence::PortalChoice{.invader = alpha}.Allows(choice);
 }
 
 // Only a successful read can change a live selection. A missing row reads as the
@@ -16,7 +16,6 @@ struct CosmeticChoices {
 	int aura = -1;
 	bool auraStored = false;  // false: never chosen; the Chronicle sync records the first choice
 	int portal = -1;
-	bool unlocked = false;
 	int footsteps = -1;  // only the Genesis display bit travels to the host
 	bool footstepsStored = false;
 	bool refresh = true;
@@ -27,10 +26,7 @@ struct CosmeticChoices {
 			aura = marker->selected;
 			auraStored = marker->stored;
 		}
-		if (reward) {
-			portal = reward->selected;
-			unlocked = reward->unlocked;
-		}
+		if (reward) portal = reward->selected;
 		if (steps) {
 			footsteps = steps->selected;
 			footstepsStored = steps->stored;
@@ -44,7 +40,8 @@ struct CosmeticChoices {
 	static auto GenesisDisplay(const char* text, uint32_t size) noexcept -> bool {
 		return size == sizeof(Message) && text[18] == ' ' && text[19] == '1' && !text[20];
 	}
-	auto Display(char (&text)[sizeof(Message)], bool notify) const noexcept -> uint32_t {
+	// The fourth field was the retired Angelic unlock notice (#3537): always 0, the host ignores it.
+	auto Display(char (&text)[sizeof(Message)]) const noexcept -> uint32_t {
 		if (aura < 0) return 0;
 		std::memcpy(text, Message, sizeof(text));
 		text[13] = static_cast<char>('0' + aura);
@@ -53,7 +50,6 @@ struct CosmeticChoices {
 			return sizeof("aura-display 0");
 		}
 		text[15] = static_cast<char>('0' + portal);
-		text[17] = notify ? '1' : '0';
 		if (footsteps == persistence::FootstepsChoice::Genesis) return sizeof(text);
 		text[18] = '\0';  // the original full display also clears an earlier Genesis selection
 		return sizeof("aura-display 0 0 0");

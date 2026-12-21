@@ -73,7 +73,6 @@ struct Admission {
 	int aura = -1;
 	bool genesis = false;
 	int portal = -1;
-	bool portalNotified = false;
 };
 struct Request {
 	net::ChannelHandle channel;
@@ -743,16 +742,13 @@ auto GuestPortal(Unit* unit) noexcept -> int {
 	return -1;
 }
 
-auto SetGuestPortal(const Ticket& ticket, int choice, bool notify) noexcept -> bool {
+void SetGuestPortal(const Ticket& ticket, int choice) noexcept {
 	std::lock_guard lock(g_lock);
 	for (auto& entry : g_admissions) {
 		if (entry.retired || entry.grant.token != ticket) continue;
 		entry.portal = choice;
-		if (!notify || entry.portalNotified) return false;
-		entry.portalNotified = true;
-		return true;
+		return;
 	}
-	return false;
 }
 
 auto GuestAura(Unit* unit, bool& genesis) noexcept -> int {

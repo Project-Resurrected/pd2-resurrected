@@ -63,9 +63,9 @@ auto ChronicleSync() -> int {
 	Mirror locked;
 	Input l {.choice = 2, .stored = true, .native = 2, .off = 1, .unlocked = false, .setting = 0};
 	if (const auto s = Decide(locked, l, 0); s.send != -1 || s.setting != -1) return 111;
-	// Angelic: the host owns the portal state, so the client never removes it.
+	// Black Invader: the host owns the portal state, so the client never removes it.
 	Mirror portal;
-	Input p {.choice = 2, .stored = true, .native = 1, .off = 3, .hostOwned = true, .unlocked = true, .setting = 0, .stateOn = true};
+	Input p {.choice = 4, .stored = true, .native = 1, .off = 3, .hostOwned = true, .unlocked = true, .setting = 0, .stateOn = true};
 	if (const auto s = Decide(portal, p, 0); s.send != -1 || s.setting != -1) return 112;
 	// A refused first save: the stored choice wins once the wait ends.
 	Mirror refused;
@@ -84,18 +84,18 @@ auto ChallengeRewards() -> int {
 	using namespace pd2::persistence;
 	std::vector<Row> rows = {
 	    R("portal", 3, "Default", "", "portal_default"),
-	    R("portal", 2, "Angelic", "Requires 1,000,000 account monster kills", "portal_angelic"),
+	    R("portal", 1, "Chronicle Portal", "Chronicle: create all possible runewords", "portal_chronicle"),
 	    R("aura", 1, "None", "", "none", "No backlight"),
 	    R("aura", 6, "Rathma", "Requires a solo Tier 2 Rathma kill", "aura_rathma"),
 	    R("aura", 6, "Season Reward 3", "Milestone 3", "aura_rathma", "", "milestone-3"),
 	    R("aura", 65535, "Season Reward 6", "Milestone 6: reward not chosen yet", "milestone", "", "milestone-6"),
 	    R("aura", 8, "Season Reward 9", "Milestone 9", "aura_lucion", "", "milestone-9"),
 	    R("aura", 4, "Season Reward 12", "Milestone 12", "aura_dclone", "", "milestone-12"),
-	    R("portal", 2, "Season Reward 15", "Milestone 15", "portal_angelic", "", "first-clear"),
+	    R("portal", 2, "Season Reward 15", "Milestone 15", "portal_angelic", "", "first-clear"),  // the retired Angelic (#3537)
 	    R("footsteps", 1, "None", "", "none", "No footsteps"),
 	};
 	// Even when ordinary options with the same choices are owned and worn, reward rows stay locked.
-	Snapshot standard {true, AuraChoice {6, static_cast<int>(AuraGrants), true}, PortalChoice {2, true}, {}};
+	Snapshot standard {true, AuraChoice {6, static_cast<int>(AuraGrants), true}, PortalChoice {PortalChoice::Chronicle}, {}};
 	if (Count(rows, 1) != 6 || !Cell(rows, standard, 1, 1).equipped || !Cell(rows, standard, 0, 1).equipped ||
 	    std::string_view(Box(rows, standard, 1).tooltip) != "Backlight: Rathma") return 201;
 	for (size_t category : {0, 1}) {
@@ -116,17 +116,17 @@ auto ChallengeRewards() -> int {
 	    std::string_view(preview.art) != "PANEL\\pd2r\\cosmetics_preview_portal_invader_locked" ||
 	    std::string_view(preview.tooltip) != "Black Invader Portal\nAlpha League only\nComplete all six Season Challenges") return 211;
 	candidate.alpha = true;
-	if (!Cell(capstone, candidate, 0, 0).unlocked || candidate.portal.Allows(PortalChoice::Angelic)) return 210;
+	if (!Cell(capstone, candidate, 0, 0).unlocked || candidate.portal.Allows(PortalChoice::Retired)) return 210;
 	if (Grants(alpha, {}) != 0) return 203;
-	// Confirmed milestone-3, milestone-6 (a placeholder) and first-clear; milestone-9 and -12 still locked.
+	// Confirmed milestone-3, milestone-6 (a placeholder) and first-clear (the retired Angelic: no grant); -9 and -12 locked.
 	const uint32_t grants = Grants(alpha, {"milestone-3", "milestone-6", "first-clear"});
-	if (grants != ((1u << 6) | PortalGrant)) return 204;
+	if (grants != (1u << 6)) return 204;
 	// The store folds the grants into its unlocks (player_store.cpp), so the picker and the write agree.
 	Snapshot s {true, AuraChoice {AuraChoice::None, static_cast<int>(grants & AuraGrants), true},
-	            PortalChoice {PortalChoice::Blue, (grants & PortalGrant) != 0}, {}};
+	            PortalChoice {PortalChoice::Blue}, {}};
 	s.alpha = true;
 	if (!Cell(alpha, s, 1, 2).unlocked || Cell(alpha, s, 1, 3).unlocked || Cell(alpha, s, 1, 4).unlocked ||
-	    Cell(alpha, s, 1, 5).unlocked || !Cell(alpha, s, 0, 2).unlocked) return 205;
+	    Cell(alpha, s, 1, 5).unlocked || Cell(alpha, s, 0, 2).unlocked) return 205;
 	if (std::string_view(Cell(alpha, s, 1, 3).art) != "PANEL\\pd2r\\cosmetics_preview_milestone_locked" ||
 	    std::string_view(Cell(alpha, s, 1, 3).tooltip) != "Season Reward 6\nMilestone 6: reward not chosen yet") return 206;
 	// More milestones than the provisional four: each unlocked one grants.
@@ -143,7 +143,6 @@ int main() {
 	const std::vector<Row> rows = {
 	    R("portal", 3, "Default", "", "portal_default"),
 	    R("portal", 1, "Chronicle Portal", "Chronicle: create all possible runewords", "portal_chronicle"),
-	    R("portal", 2, "Angelic", "Requires 1,000,000 account monster kills", "portal_angelic"),
 	    R("aura", 1, "None", "", "none", "No backlight"),
 	    R("aura", 2, "Chronicle Backlight", "Chronicle: identify all Unique items", "aura_chronicle"),
 	    R("aura", 0, "Level 99", "Requires character level 99", "aura_default"),
@@ -156,7 +155,7 @@ int main() {
 	    R("footsteps", 3, "Genesis Footsteps", "Save a character in Genesis", "footsteps_silver"),
 	    R("footsteps", 4, "Angelic Footprints", "Account appearance reward", "footsteps_angelic"),
 	};
-	if (Count(rows, 0) != 3 || Count(rows, 1) != 7 || Count(rows, 2) != 4 || Option(rows, 1, 7) != nullptr) return 1;
+	if (Count(rows, 0) != 2 || Count(rows, 1) != 7 || Count(rows, 2) != 4 || Option(rows, 1, 7) != nullptr) return 1;
 	// No unlocks, level 99, a character never chosen: None is equipped; only the level-earned aura is open.
 	Snapshot bare {true, AuraChoice {}, PortalChoice {}, FootstepsChoice {}, {true, 99, false, false}, 'p'};
 	const auto none = Cell(rows, bare, 1, 0);
@@ -178,7 +177,7 @@ int main() {
 	// the backlight and portal show their effect alone, as the other options do
 	if (std::string_view(Cell(rows, bare, 1, 1).art) != "PANEL\\pd2r\\cosmetics_preview_aura_chronicle" ||
 	    std::string_view(Cell(rows, bare, 0, 1).art) != "PANEL\\pd2r\\cosmetics_preview_portal_chronicle") return 9;
-	if (Cell(rows, bare, 0, 2).unlocked) return 10;  // Angelic needs the kills
+	if (Option(rows, 0, 2)) return 10;  // the retired Angelic Portal (#3537) is no option
 	// Footsteps: None always, the Chronicle footsteps only with the Sets category complete, each class its own art.
 	if (!Cell(rows, bare, 2, 0).equipped || Cell(rows, bare, 2, 1).unlocked ||
 	    std::string_view(Cell(rows, bare, 2, 1).art) != "PANEL\\pd2r\\cosmetics_preview_chronicle_footsteps_p_locked" ||
@@ -200,9 +199,10 @@ int main() {
 	    std::string_view(Box(rows, bare, 2).art) != "PANEL\\Chronicle\\RewardAnims\\ChronicleReward_footsteps_p" ||
 	    Cell(rows, bare, 1, 1).equipped) return 21;  // one category's choice never touches another's
 
-	const auto earned = Snapshot {true, AuraChoice {6, (1 << 4) | (1 << 6) | (1 << 8), true}, PortalChoice {2, true, true}, {}};
-	if (!Cell(rows, earned, 0, 2).equipped ||
-	    std::string_view(Cell(rows, earned, 0, 2).art) != "PANEL\\pd2r\\cosmetics_preview_portal_angelic") return 11;
+	const auto earned = Snapshot {true, AuraChoice {6, (1 << 4) | (1 << 6) | (1 << 8), true}, PortalChoice {PortalChoice::Invader, true}, {}};
+	// an old table row for the retired Angelic Portal stays locked and unequipped, whatever else is unlocked
+	const Row angelic[] = {R("portal", 2, "Angelic", "Requires 1,000,000 account monster kills", "portal_angelic")};
+	if (Allows(earned, 0, angelic[0]) || Cell(angelic, earned, 0, 0).unlocked || Cell(angelic, earned, 0, 0).equipped) return 11;
 	if (!Cell(rows, earned, 1, 4).equipped || Cell(rows, earned, 1, 0).equipped) return 12;
 	if (std::string_view(Box(rows, earned, 1).tooltip) != "Backlight: Rathma") return 13;
 	// a choice the store never allows stays locked, however many unlock bits are set
