@@ -1,0 +1,98 @@
+// Verified presentation (#3540): this process's companion, guest, host session, relays and account refresh.
+#define NOMINMAX
+#include <windows.h>
+
+#include "presentation_glue.h"
+#include "../character_time.h"
+#include "../lan_identity.h"
+#include "log.h"
+
+#include <atomic>
+#include <cstring>
+#include <ctime>
+
+namespace pd2::presentation::link {
+namespace {
+
+Companion g_companion;
+Guest g_guest;
+HostSession g_session;
+Relays g_relays;
+AccountRefresh g_account;
+std::atomic<bool> g_hosting {false};  // this process hosts the game: its own client ignores the broadcast
+
+// The worker thread: replies and the account schedule.
+void Replied(const Request& request, std::string_view text, bool ok) noexcept {
+	const int64_t now = std::time(nullptr);
+	switch (request.op) {
+	case Op::GameOpen: {
+		std::string_view game;
+		int64_t expires = 0;
+		if (ok && GameReply(text, game, expires)) lan::OpenPresentation(request.tag, game, expires);
+		break;
+	}
+	case Op::Present: g_guest.Replied(request, text, ok, now, Pinned); break;
+	case Op::Account: g_account.Replied(text, ok, now); break;
+	case Op::GameClose: break;
+	}
+}
+
+void Tick(Companion& companion) noexcept {
+	const int64_t now = std::time(nullptr);
+	if (g_account.Due(now) && !companion.Ask({Op::Account, 0, {}, {}, {}})) g_account.Replied({}, false, now);
+}
+
+}  // namespace
+
+void Start() noexcept {
+#ifdef PD2R_PRESENTATION_TEST_TRUST
+	plog::Warn("presentation: %s build, test keys only: not for release", TestTrustMark);
+#endif
+	char name[96] {};
+	const DWORD n = GetEnvironmentVariableA("PD2R_PRESENTATION_PIPE", name, sizeof(name));
+	if (n == 0 || n >= sizeof(name)) return;  // no companion this launch: guests' account looks stay off
+	if (!g_companion.Start({name, n}, Replied, Tick)) plog::Warn("presentation: invalid companion pipe name; account looks stay off");
+}
+
+void Stop() noexcept { g_companion.Stop(); }
+
+auto Session() noexcept -> HostSession& { return g_session; }
+
+void OpenGame(uint64_t epoch) noexcept {
+	g_hosting = true;
+	g_relays.Clear();
+	g_companion.Ask({Op::GameOpen, epoch, {}, {}, {}});  // dropped (no companion, full queue): no token, looks stay off
+}
+
+void CloseGame(const char* token) noexcept {
+	g_hosting = false;
+	g_relays.Clear();
+	Request request {Op::GameClose, 0, {}, {}, {}};
+	const size_t n = strnlen(token, MaxToken + 1);
+	if (!ValidToken({token, n})) return;
+	std::memcpy(request.game, token, n);
+	g_companion.Ask(request);
+}
+
+void GuestGame(std::string_view game) noexcept {
+	if (g_hosting || !g_companion.Running()) return;
+	const uint64_t before = g_guest.Join();
+	g_guest.Game(game);
+	if (g_guest.Join() != before) g_relays.Clear();  // another game: its records go
+}
+
+void GuestLeft() noexcept {
+	g_guest.Left();
+	g_relays.Clear();
+}
+
+auto TakePresentation(char* out, size_t cap) noexcept -> size_t {
+	if (g_hosting) return 0;
+	const auto replica = playtime::ReadReplicaCharacter();
+	return g_guest.Take({replica.name, strnlen(replica.name, sizeof(replica.name))}, std::time(nullptr), g_companion, out, cap);
+}
+
+void Relayed(const Relay& relay) noexcept { g_relays.Apply(relay); }
+auto Peer(uint32_t unitId, int64_t now, Relay& out) noexcept -> bool { return g_relays.Find(unitId, now, out); }
+
+}  // namespace pd2::presentation::link

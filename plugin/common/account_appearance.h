@@ -298,8 +298,21 @@ inline auto Load(const std::string_view* body, bool legacyFlag) noexcept -> Acco
 	return account;
 }
 
-// The account this process reads; null until the handoff is read (owns nothing).
+// The account this process reads; null until the handoff is read (owns nothing). Revision counts publications, so a
+// cached choice can be read again when rights change (#3540).
 inline std::atomic<const Account*> Current {nullptr};
+inline std::atomic<uint64_t> Revision {0};
+// shortcut: readers use Current briefly; a slot is rewritten only after 8 more publications (the companion refresh
+// waits at least 30 s between them), so a reader would need to hold one for minutes. Upgrade to reference counts if
+// publications ever come faster.
+inline void Publish(const Account& account) noexcept {
+	static Account ring[8];
+	static std::atomic<unsigned> next {0};
+	Account* slot = &ring[next.fetch_add(1) % std::size(ring)];
+	*slot = account;
+	Current.store(slot);
+	Revision.fetch_add(1);
+}
 inline auto Owns(std::string_view look, int64_t now) noexcept -> bool {
 	const Account* account = Current.load();
 	return account && account->Owns(look, now);

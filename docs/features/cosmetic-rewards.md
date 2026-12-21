@@ -110,9 +110,22 @@ on one worker thread with a queue of four requests, so the game, UI and frame th
 | `{"op":"game_close","version":1,"game":"<token>"}` | the host's game ends | ignored |
 | `{"op":"presentation","version":1,"game":"<token>","character":"<name>"}` | a guest learns the game token | a presentation |
 | the same plus `"player":"<token>"` | refresh, at three quarters of its lifetime | a presentation with that player token |
+| `{"op":"account","version":1}` | at three quarters of the account window (every 5 minutes without one) | the `PD2R_ACCOUNT_APPEARANCE` body |
 
 Tokens are opaque, 16 to 64 of `[A-Za-z0-9_-]`, and carry no account or character id. A game token holds at most
 24 hours. Any other reply, such as `{"error":"..."}`, counts as none: the guest retries after 30 seconds.
+
+The guest numbers each join: entering a game, leaving it, or a new character starts a new one, and a reply for an
+earlier join is dropped, so a late reply can never bring back a join token already spent. A refresh must have a later
+`issued_at` than the presentation it replaces, and the next one is never asked sooner than 30 seconds later.
+
+The `account` reply bridges the launcher's running-account refresh ([resurrected-launcher#399](https://github.com/synpoox/resurrected-launcher/issues/399),
+[#400](https://github.com/synpoox/resurrected-launcher/issues/400)): it replaces this process's account snapshot under
+the same rules as the launch handoff, `null` (signed out) included. A failed call keeps the snapshot, which still
+lapses at its own `valid_until`. Without a companion the launch handoff is the only snapshot, as before. On the host
+and in single-player, the local character's account looks follow the snapshot on every sample, so they stop at
+`valid_until` and return, with the stored choice untouched, when a renewed snapshot grants them again; a new
+snapshot also reads the stored choices again, off the game thread.
 
 A presentation:
 
@@ -128,8 +141,12 @@ A presentation:
   `pd2r-presentation-v1 <mode> <key_id>`, a line feed, and the presentation without `proof` as compact JSON with
   sorted keys. The game rebuilds that text from the parsed fields.
 - `mode` is `live` or `test`. Each build pins its own public keys and mode (`presentation::Pinned`); a key or mode
-  from a peer is never trusted. Release builds trust live keys only, and no live key is pinned yet, so until it is no
-  presentation verifies. Test keys exist only in `plugin/tests/presentation_check.cpp`.
+  from a peer or the environment is never trusted. Release builds trust live keys only, pinned in source by review,
+  and no live key is pinned yet, so until it is no presentation verifies.
+- A disposable test build may pin test public keys instead:
+  `-DPD2R_TEST_PRESENTATION_KEYS="<id>=<key>;..."` (id 1 to 32 of `[A-Za-z0-9_-]`, key 32 bytes as 43 unpadded
+  base64url characters). Any other value stops configuration. That build trusts test mode only, warns in its log,
+  and its DLL carries a mark `plugin_repro_check` refuses, so it never ships. No private key is ever needed or kept.
 - It holds while `issued_at <= now < expires_at`, for at most 600 seconds.
 
 Network (core-rules channel 1): the host sends its game token to each guest that names its player (message 9) and
@@ -147,8 +164,14 @@ peer). The host keeps it until that peer is bound to an admitted slot (authentic
 The host shows a guest's requested account look only while an accepted presentation that lists it holds; it checks
 every sample, so expiry turns the look off and a refresh back on. The guest's display message names the look it
 wants (`aura-display A P 0 1` Genesis, `... 0 2` Angelic Footprints); without a proof the rest of that display
-still applies. The host relays each accepted presentation to its peers (message 11: unit id, expiry, look bits,
-title, badge), which keep it per player for the name display (#3542).
+still applies. The host relays each accepted presentation to its peers (message 11: unit id, serial, expiry, look
+bits, title, badge), which keep it per player for the name display (#3542). A slot that leaves is withdrawn with the
+same message and expiry 0. A joining peer gets the token and every held record. Serials grow within a game: a
+client keeps the newest per unit id and ignores a stale or repeated one; a newer slot on a reused unit id replaces
+the old record; a new game clears them.
 
-Code: `plugin/core-rules/cosmetics/presentation.h` (`Verify`, `Host`), `presentation_link.cpp` (pipe and guest),
+Code: `plugin/core-rules/cosmetics/presentation.h` (`Verify`, `Host`), `presentation_link.cpp` (companion pipe, guest,
+host session, relays, account refresh), `presentation_glue.cpp` (this process's instances),
 `plugin/core-rules/lan_identity.cpp` (binding to the slot). Monocypher 4.0.2 checks the signatures.
+`plugin/tests/presentation_flow_check.cpp` runs those parts over real local pipes against a simulated service with a
+throwaway test key: simulated, not a game; the slot binding to game memory needs an in-game LAN check.
