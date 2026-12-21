@@ -142,7 +142,9 @@ private:
 };
 
 // The relayed records a client keeps per player, for the name display (#3542). A record older than one already held
-// for that player (by serial) is ignored; a withdrawal removes it; a new game clears them all.
+// for that player (by serial) is ignored; a withdrawal hides it and stays, seen or not, so an older record for that
+// unit cannot return. The table holds MaxSlots units; an evicted unit's serial raises a floor below which unknown
+// units are refused. A new game clears them all.
 class Relays {
 public:
 	void Apply(const Relay& relay) noexcept;
@@ -152,6 +154,7 @@ public:
 private:
 	std::mutex lock_;
 	Relay table_[MaxSlots] {};
+	uint64_t floor_ = 0;  // the highest serial evicted this game
 };
 
 // The running account's looks: the companion's `account` reply replaces the launch handoff before it lapses.
@@ -159,6 +162,7 @@ class AccountRefresh {
 public:
 	auto Due(int64_t now) noexcept -> bool;  // false while one is in flight or not yet due
 	void Replied(std::string_view text, bool ok, int64_t now) noexcept;
+	static auto Accepts(std::string_view text, appearance::Account& out) noexcept -> bool;
 
 private:
 	std::mutex lock_;

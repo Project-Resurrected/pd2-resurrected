@@ -374,7 +374,7 @@ int main() {
 		a.looks[0] = pd2::appearance::Permanent;
 		return a;
 	}();
-	pd2::appearance::Current = &genesisOnly;
+	pd2::appearance::Publish(genesisOnly);
 	check("prepare a v11 Genesis choice", upgraded->WriteFootsteps(firstGuest, FootstepsChoice::Genesis));
 	upgraded.reset();
 	check("rebuild the v11 footsteps constraint",
@@ -389,7 +389,7 @@ int main() {
 	      upgraded && upgraded->ReadFootsteps(firstGuest)->selected == FootstepsChoice::Genesis &&
 	      upgraded->ReadFootsteps(nextGuest)->selected == FootstepsChoice::Chronicle &&
 	      upgraded->WriteFootsteps(firstGuest, FootstepsChoice::None));
-	pd2::appearance::Current = nullptr;
+	pd2::appearance::Unpublish();
 	check("the retired Angelic portal (#3537) cannot be equipped one kill early",
 	      upgraded && !upgraded->WritePortal(local, PortalChoice::Retired));
 	ChallengeGrants = InvaderGrant;
@@ -454,16 +454,16 @@ int main() {
 	owned.valid = pd2::appearance::Permanent;
 	owned.looks[0] = pd2::appearance::Permanent;
 	const pd2::appearance::Account signedOut;
-	pd2::appearance::Current = &owned;
+	pd2::appearance::Publish(owned);
 	check("Genesis is per character and available independently of Chronicle",
 	      upgraded->ReadFootsteps(host)->genesis && upgraded->WriteFootsteps(host, FootstepsChoice::Genesis) &&
 	      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Genesis && !upgraded->ReadFootsteps(local)->stored &&
 	      !upgraded->WriteFootsteps(host, 4));
-	pd2::appearance::Current = &signedOut;
+	pd2::appearance::Publish(signedOut);
 	check("another launch without the account grant sees None and cannot equip Genesis",
 	      !upgraded->WriteFootsteps(host, FootstepsChoice::Genesis) && upgraded->ReadFootsteps(host)->stored &&
 	      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None);
-	pd2::appearance::Current = &owned;
+	pd2::appearance::Publish(owned);
 	check("the preference survives an unentitled launch", upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Genesis);
 	pd2::appearance::Account expired;  // the look's own end has passed
 	expired.valid = pd2::appearance::Permanent;
@@ -471,33 +471,34 @@ int main() {
 	pd2::appearance::Account stale = owned;  // a permanent look in a handoff whose window has closed
 	stale.valid = 1;
 	for (const auto* lost : {&expired, &stale}) {
-		pd2::appearance::Current = lost;
+		pd2::appearance::Publish(*lost);
 		check("an expired or stale look reads None, keeps the stored choice and cannot be equipped",
 		      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None && upgraded->ReadFootsteps(host)->stored &&
 		      !upgraded->WriteFootsteps(host, FootstepsChoice::Genesis));
 	}
-	pd2::appearance::Current = &owned;
+	pd2::appearance::Publish(owned);
 	check("the restored look shows the kept choice again", upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Genesis);
 	pd2::appearance::Account angelic;  // angelic_footprints alone
 	angelic.valid = pd2::appearance::Permanent;
 	angelic.looks[1] = pd2::appearance::Permanent;
-	pd2::appearance::Current = &angelic;
+	pd2::appearance::Publish(angelic);
 	check("Angelic is owned on its own: it neither needs nor grants Genesis",
 	      upgraded->ReadFootsteps(host)->angelic && !upgraded->ReadFootsteps(host)->genesis &&
 	      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None && !upgraded->WriteFootsteps(host, FootstepsChoice::Genesis) &&
 	      upgraded->WriteFootsteps(host, FootstepsChoice::Angelic) &&
 	      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Angelic && !upgraded->WriteFootsteps(host, 5));
-	pd2::appearance::Current = &owned;
+	pd2::appearance::Publish(owned);
 	check("Genesis alone cannot show or equip Angelic", upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None &&
 	      upgraded->ReadFootsteps(host)->stored && !upgraded->WriteFootsteps(host, FootstepsChoice::Angelic));
 	angelic.looks[1] = 1;
-	pd2::appearance::Current = &angelic;
+	pd2::appearance::Publish(angelic);
 	check("a lapsed Angelic reads None and keeps the stored choice",
 	      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None && upgraded->ReadFootsteps(host)->stored &&
 	      !upgraded->WriteFootsteps(host, FootstepsChoice::Angelic));
 	angelic.looks[1] = pd2::appearance::Permanent;
+	pd2::appearance::Publish(angelic);  // a snapshot is a copy: a renewal is a new publication
 	check("the renewed Angelic shows again", upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Angelic);
-	pd2::appearance::Current = &signedOut;
+	pd2::appearance::Publish(signedOut);
 	check("footsteps: unchosen reads None unstored; None and Chronicle store per character; nothing else",
 	      upgraded->ReadFootsteps(unchosen)->selected == FootstepsChoice::None && !upgraded->ReadFootsteps(unchosen)->stored &&
 	      upgraded->WriteFootsteps(host, FootstepsChoice::Chronicle) && !upgraded->WriteFootsteps(host, 0) &&

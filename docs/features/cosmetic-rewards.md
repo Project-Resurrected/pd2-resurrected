@@ -120,9 +120,12 @@ earlier join is dropped, so a late reply can never bring back a join token alrea
 `issued_at` than the presentation it replaces, and the next one is never asked sooner than 30 seconds later.
 
 The `account` reply bridges the launcher's running-account refresh ([resurrected-launcher#399](https://github.com/synpoox/resurrected-launcher/issues/399),
-[#400](https://github.com/synpoox/resurrected-launcher/issues/400)): it replaces this process's account snapshot under
-the same rules as the launch handoff, `null` (signed out) included. A failed call keeps the snapshot, which still
-lapses at its own `valid_until`. Without a companion the launch handoff is the only snapshot, as before. On the host
+[#400](https://github.com/synpoox/resurrected-launcher/issues/400)). Only a body with a valid version 1 block, or
+exactly `null` (signed out, owns nothing), replaces this process's account snapshot. Anything else counts as a failed
+call, including `{"error":"..."}`, malformed JSON and a body whose block is missing or invalid but whose legacy
+`genesis_footsteps` is `true`: the legacy grant comes only from the launch handoff. A failed call keeps the snapshot,
+which still lapses at its own `valid_until`, and retries after 30 seconds. Readers copy the snapshot under a shared
+lock, so a renewal never changes one in use. Without a companion the launch handoff is the only snapshot, as before. On the host
 and in single-player, the local character's account looks follow the snapshot on every sample, so they stop at
 `valid_until` and return, with the stored choice untouched, when a renewed snapshot grants them again; a new
 snapshot also reads the stored choices again, off the game thread.
@@ -167,8 +170,10 @@ wants (`aura-display A P 0 1` Genesis, `... 0 2` Angelic Footprints); without a 
 still applies. The host relays each accepted presentation to its peers (message 11: unit id, serial, expiry, look
 bits, title, badge), which keep it per player for the name display (#3542). A slot that leaves is withdrawn with the
 same message and expiry 0. A joining peer gets the token and every held record. Serials grow within a game: a
-client keeps the newest per unit id and ignores a stale or repeated one; a newer slot on a reused unit id replaces
-the old record; a new game clears them.
+client keeps the newest per unit id and ignores a stale or repeated one, and keeps a withdrawal even for a unit it
+never saw, so an older record arriving late stays hidden. A newer slot on a reused unit id replaces the old record.
+The client holds 16 units; evicting one raises a serial floor below which unknown units are refused. A new game
+clears them.
 
 Code: `plugin/core-rules/cosmetics/presentation.h` (`Verify`, `Host`), `presentation_link.cpp` (companion pipe, guest,
 host session, relays, account refresh), `presentation_glue.cpp` (this process's instances),

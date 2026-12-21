@@ -115,7 +115,7 @@ auto Companion::Call(const char* request, unsigned long size, char* reply, unsig
 
 void Companion::Work() noexcept {
 	for (;;) {
-		Request job;
+		Request job {};
 		bool have = false;
 		{
 			std::unique_lock lock(lock_);
@@ -365,12 +365,16 @@ void Relays::Apply(const Relay& relay) noexcept {
 		}
 	}
 	if (!slot) {
-		if (!relay.expires) return;  // withdrawing what this client never had
+		// A unit this table no longer (or never) held: anything at or below an evicted serial may be older than what
+		// was evicted, so it is refused rather than risk bringing back a withdrawn record.
+		if (relay.serial <= floor_) return;
+		const auto rank = [](const Relay& r) { return !r.unitId ? 0 : !r.expires ? 1 : 2; };
 		slot = &table_[0];
-		for (auto& r : table_)
-			if (!r.unitId || r.expires < slot->expires) slot = &r;  // free, else withdrawn, else soonest to lapse
+		for (auto& r : table_)  // free, else the oldest withdrawal, else the oldest record
+			if (rank(r) < rank(*slot) || (rank(r) == rank(*slot) && r.serial < slot->serial)) slot = &r;
+		if (slot->unitId) floor_ = std::max(floor_, slot->serial);
 	}
-	*slot = relay;  // a withdrawal stays as a marker (expires 0) so an older record cannot return
+	*slot = relay;  // a withdrawal, seen or not, stays as a marker (expires 0) so an older record cannot return
 }
 
 auto Relays::Find(uint32_t unitId, int64_t now, Relay& out) noexcept -> bool {
@@ -384,32 +388,45 @@ auto Relays::Find(uint32_t unitId, int64_t now, Relay& out) noexcept -> bool {
 	return false;
 }
 
-void Relays::Clear() noexcept {
+void Relays::Clear() noexcept {  // a new game: serials start again
 	std::lock_guard lock(lock_);
 	for (auto& r : table_) r = {};
+	floor_ = 0;
 }
 
 // ---- AccountRefresh ----
 
 auto AccountRefresh::Next(int64_t now) const noexcept -> int64_t {
-	const appearance::Account* account = appearance::Current.load();
-	if (!account) return std::numeric_limits<int64_t>::max();
-	if (account->legacy || account->valid <= account->issued) return now + 300;  // signed out or legacy: poll slowly
-	return std::max(account->issued + (account->valid - account->issued) * 3 / 4, now + Guest::RetryAfter);
+	appearance::Account account;
+	if (!appearance::Read(account)) return std::numeric_limits<int64_t>::max();
+	if (account.legacy || account.valid <= account.issued) return now + 300;  // signed out or legacy: poll slowly
+	return std::max(account.issued + (account.valid - account.issued) * 3 / 4, now + Guest::RetryAfter);
 }
 
 auto AccountRefresh::Due(int64_t now) noexcept -> bool {
 	std::lock_guard lock(lock_);
-	if (inflight_ || !appearance::Current.load()) return false;  // before the launch handoff is read: nothing to renew
+	appearance::Account account;
+	if (inflight_ || !appearance::Read(account)) return false;  // before the launch handoff is read: nothing to renew
 	if (!next_) next_ = Next(now);
 	if (now < next_) return false;
 	inflight_ = true;
 	return true;
 }
 
-// A failed call keeps the current snapshot, which lapses by its own window. `null` (signed out) owns nothing.
+// Only a valid version 1 block or `null` (signed out, owns nothing) replaces the snapshot. Anything else, including a
+// body whose block is malformed or stale-shaped but whose legacy `genesis_footsteps` is true, counts as a failed call:
+// the legacy grant belongs to the launch handoff alone. A failed call keeps the snapshot, which lapses by its own window.
+auto AccountRefresh::Accepts(std::string_view text, appearance::Account& out) noexcept -> bool {
+	while (!text.empty() && (text.front() == ' ' || text.front() == '\n' || text.front() == '\r' || text.front() == '\t')) text.remove_prefix(1);
+	while (!text.empty() && (text.back() == ' ' || text.back() == '\n' || text.back() == '\r' || text.back() == '\t')) text.remove_suffix(1);
+	out = appearance::Parse(text);
+	return text == "null" || (!out.legacy && out.valid > out.issued);
+}
+
 void AccountRefresh::Replied(std::string_view text, bool ok, int64_t now) noexcept {
-	if (ok) appearance::Publish(appearance::Parse(text));
+	appearance::Account account;
+	ok = ok && Accepts(text, account);
+	if (ok) appearance::Publish(account);
 	std::lock_guard lock(lock_);
 	inflight_ = false;
 	next_ = ok ? Next(now) : now + Guest::RetryAfter;

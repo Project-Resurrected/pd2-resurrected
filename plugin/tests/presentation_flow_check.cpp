@@ -446,11 +446,118 @@ void Account() {
 	companion.Ask({Op::Account, 0, {}, {}, {}});
 	Await([&] { return replies == 2; });
 	check("signed out clears the looks", !pd2::appearance::Owns(pd2::appearance::AngelicFootprints, g_now));
-	const auto* kept = pd2::appearance::Current.load();
+	// an error object from the companion, over the pipe, during an active window: the snapshot stays, retry in 30 s
+	pd2::appearance::Publish(pd2::appearance::Parse(body(g_now)));
+	{
+		std::lock_guard l(g_service.lock);
+		g_service.account = R"({"error":"unavailable"})";
+	}
+	const uint64_t active = pd2::appearance::Revision;
+	g_now += 675;
+	check("due in the active window", refresh.Due(g_now));
+	companion.Ask({Op::Account, 0, {}, {}, {}});
+	Await([&] { return replies == 3; });
+	check("an error reply keeps the active snapshot", pd2::appearance::Revision == active &&
+	                                                pd2::appearance::Owns(pd2::appearance::AngelicFootprints, g_now));
+	check("and retries after 30 s, not 5 minutes", !refresh.Due(g_now + Guest::RetryAfter - 1) && refresh.Due(g_now + Guest::RetryAfter));
+	refresh.Replied({}, false, g_now);
+	pd2::appearance::Publish(pd2::appearance::Parse("null"));
+	const uint64_t kept = pd2::appearance::Revision;
 	refresh.Replied({}, false, g_now + 300);  // a failed call
-	check("a failed call keeps the snapshot", pd2::appearance::Current.load() == kept && !refresh.Due(g_now + 301) &&
+	check("a failed call keeps the snapshot", pd2::appearance::Revision == kept && !refresh.Due(g_now + 301) &&
 	                                          refresh.Due(g_now + 300 + Guest::RetryAfter));
+
+	// a refresh never takes the legacy grant: a malformed or incomplete block with "genesis_footsteps": true fails
+	pd2::appearance::Publish(pd2::appearance::Parse(body(g_now)));
+	for (const char* bad : {R"({"error":"unavailable"})", R"({"genesis_footsteps":true})", R"({"genesis_footsteps":true,"appearance":{"version":1}})",
+	                        R"({"genesis_footsteps":true,"appearance":null})", "", "nul", R"({"appearance":{}})"}) {
+		const uint64_t before = pd2::appearance::Revision;
+		refresh.Due(g_now + 100000);
+		refresh.Replied(bad, true, g_now);
+		check("a malformed refresh changes nothing", pd2::appearance::Revision == before &&
+		                                             !pd2::appearance::Owns(pd2::appearance::GenesisFootsteps, g_now + 100000));
+	}
+	pd2::appearance::Account legacy;
+	check("legacy stays a launch-only grant", pd2::appearance::Parse(R"({"genesis_footsteps":true})").legacy &&
+	                                          !AccountRefresh::Accepts(R"({"genesis_footsteps":true})", legacy) &&
+	                                          AccountRefresh::Accepts(" null\n", legacy) && AccountRefresh::Accepts(body(g_now), legacy));
 	g_now = now;
+}
+
+// Many publications while readers copy: every copy is one whole snapshot, never a mix.
+void Snapshots() {
+	std::atomic<bool> done {false};
+	std::atomic<int> torn {0}, reads {0};
+	const auto make = [](int64_t k) {
+		pd2::appearance::Account a;
+		a.issued = k;
+		a.valid = k + 900;
+		for (auto& look : a.looks) look = k + 1000;
+		a.title.until = k + 2000;
+		return a;
+	};
+	pd2::appearance::Publish(make(0));
+	std::thread readers[3];
+	for (auto& reader : readers)
+		reader = std::thread([&] {
+			while (!done) {
+				pd2::appearance::Account a;
+				if (pd2::appearance::Read(a)) {
+					bool same = a.valid == a.issued + 900 && a.title.until == a.issued + 2000;
+					for (const auto look : a.looks) same = same && look == a.issued + 1000;
+					if (!same) ++torn;
+					++reads;
+				}
+				pd2::appearance::Owns(pd2::appearance::AngelicFootprints, 5);
+			}
+		});
+	for (int64_t k = 1; k <= 200000; ++k) pd2::appearance::Publish(make(k));
+	done = true;
+	for (auto& reader : readers) reader.join();
+	check("200000 publications under readers: no torn snapshot", torn == 0 && reads > 0);
+	pd2::appearance::Account last;
+	check("the last publication is current", pd2::appearance::Read(last) && last.issued == 200000);
+	pd2::appearance::Unpublish();
+	check("unpublished owns nothing", !pd2::appearance::Read(last) && !pd2::appearance::Owns(pd2::appearance::AngelicFootprints, 5));
+}
+
+auto R(uint32_t unit, uint64_t serial, int64_t expires) -> Relay {
+	Relay r {};
+	r.unitId = unit;
+	r.serial = serial;
+	r.expires = expires;
+	return r;
+}
+
+// Relays out of order, through the production table.
+void RelayOrder() {
+	Relays relays;
+	Relay seen;
+	const int64_t later = g_now + 600;
+	relays.Apply(R(7, 2, 0));      // a withdrawal for a unit never seen
+	relays.Apply(R(7, 1, later));  // its older record, delayed
+	check("an unseen withdrawal still blocks the older record", !relays.Find(7, g_now, seen));
+	relays.Apply(R(7, 3, later));
+	check("a newer record shows", relays.Find(7, g_now, seen) && seen.serial == 3);
+	relays.Apply(R(7, 4, 0));
+	relays.Apply(R(7, 3, later));
+	check("a withdrawn record cannot return by repeat", !relays.Find(7, g_now, seen));
+	relays.Apply(R(8, 10, later));
+	relays.Apply(R(8, 12, later + 1));  // the unit id reused by a newer slot
+	relays.Apply(R(8, 10, later));
+	check("a reused unit keeps the newer slot's record", relays.Find(8, g_now, seen) && seen.serial == 12);
+	// the table is bounded: evictions raise a floor, so an evicted unit's older record still cannot return
+	for (uint32_t u = 100; u < 100 + MaxSlots; ++u) relays.Apply(R(u, 20 + u, later));
+	relays.Apply(R(7, 1, later));
+	relays.Apply(R(8, 11, later));
+	check("evicted units' older records stay out", !relays.Find(7, g_now, seen) && !relays.Find(8, g_now, seen));
+	check("newer units still show", relays.Find(100 + MaxSlots - 1, g_now, seen));
+	relays.Apply(R(500, 1000, later));
+	check("a new unit after evictions shows", relays.Find(500, g_now, seen));
+	relays.Clear();  // a new game
+	relays.Apply(R(7, 1, later));
+	check("a new game starts its serials again", relays.Find(7, g_now, seen) && seen.serial == 1);
+	check("expired records do not show", !relays.Find(7, later, seen));
 }
 
 }  // namespace
@@ -465,6 +572,8 @@ int main() {
 	);
 	Flow();
 	Account();
+	Snapshots();
+	RelayOrder();
 	if (failures) return 1;
 	std::printf("presentation_flow_check: ok\n");
 	return 0;
