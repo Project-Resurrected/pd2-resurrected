@@ -292,3 +292,4 @@ holygrail_top3	289																																										holygrail_aura	maxle
 phasing	290					1																																												phasing																								
 genesisfootsteps	291																																																																									0
 angelicfootsteps	292																																																																									0
+angelicwings	293																																										angelic_wings																															0

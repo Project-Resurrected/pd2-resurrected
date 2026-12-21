@@ -9,6 +9,7 @@ namespace pd2::aura {
 constexpr int MaxLevelState = 256;
 constexpr int GenesisState = 291;  // PD2R display only, synchronized with nearby and newly joined players
 constexpr int AngelicState = 292;  // PD2R display only, as GenesisState
+constexpr int WingsState = 293;    // PD2R display only: overlay angelic_wings, on its own beside every backlight
 struct Boss { int choice; int state; const char* name; };
 constexpr Boss Bosses[] = {{4, 255, "dclone"}, {6, 264, "rathma"}, {8, 285, "lucion"}};
 
@@ -16,7 +17,7 @@ constexpr Boss Bosses[] = {{4, 255, "dclone"}, {6, 264, "rathma"}, {8, 285, "luc
 // not pick. MaxLevel (0) shows the level 99 aura at level 99; a boss choice its marker; None and Chronicle (D2R's own
 // state 218, sent by the client) show neither. No SDK service sets a bare state. As in D2R's 0x56bfe0 the graphics bit
 // signals a change, including removal. Never clear a gameplay state or the entire graphics mask.
-inline void Apply(d2r::Game* game, d2r::Unit* player, int choice, bool genesis, bool angelic = false) noexcept {
+inline void Apply(d2r::Game* game, d2r::Unit* player, int choice, bool genesis, bool angelic = false, bool wings = false) noexcept {
 	using namespace d2r::rva;
 	if (choice < 0) return;
 	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(d2r::DataFlag(game));
@@ -29,6 +30,7 @@ inline void Apply(d2r::Game* game, d2r::Unit* player, int choice, bool genesis, 
 	};
 	if (d2r::At<uint64_t>(tables, TablesStateCount) > GenesisState) set(GenesisState, genesis);
 	if (d2r::At<uint64_t>(tables, TablesStateCount) > AngelicState) set(AngelicState, angelic);
+	if (d2r::At<uint64_t>(tables, TablesStateCount) > WingsState) set(WingsState, wings);
 	for (auto boss : Bosses) set(boss.state, choice == boss.choice);
 	set(MaxLevelState, choice == 0 && d2r::Engine<int (*)(d2r::Unit*, int, int) noexcept>(d2r::sig::UnitStat)(player, 12, 0) >= 99);
 }

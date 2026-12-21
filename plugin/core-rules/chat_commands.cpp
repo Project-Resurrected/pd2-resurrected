@@ -475,7 +475,7 @@ void ReadStatRequests(const D2RL::PluginContext* context) noexcept {
 }
 
 void OnWritten(const store::HomeWrite& write, bool committed) noexcept {
-	if (write.aura >= 0 || write.portal >= 0 || write.footsteps >= 0) {
+	if (write.aura >= 0 || write.portal >= 0 || write.footsteps >= 0 || write.back >= 0) {
 		if (committed) characterTime::RefreshCosmetics();
 		else plog::Warn("Could not save cosmetic choice");
 		if (!write.gameKey) return;  // replica, no local server
@@ -750,7 +750,8 @@ auto EquipCosmetic(Cosmetic category, int choice) noexcept -> bool {
 	if (!g_cosmeticCommands) return false;
 	store::HomeWrite write {};
 	write.identity = characterTime::CosmeticIdentity();
-	(category == Cosmetic::Portal ? write.portal : category == Cosmetic::Aura ? write.aura : write.footsteps) = choice;
+	(category == Cosmetic::Portal ? write.portal : category == Cosmetic::Aura ? write.aura
+	 : category == Cosmetic::Footsteps ? write.footsteps : write.back) = choice;
 	return write.identity.key[0] && store::QueueHomeWrite(write);
 }
 

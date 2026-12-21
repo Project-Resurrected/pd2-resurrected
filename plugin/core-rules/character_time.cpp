@@ -142,7 +142,7 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 			continue;
 		}
 		int selected = -1;
-		bool genesis = false, angelic = false;  // a guest's Angelic choice does not reach the host yet
+		bool genesis = false, angelic = false, wings = false;  // a guest's Angelic and Back choices do not reach the host yet
 		int portalChoice = -1;
 		if (write.guest) {
 			selected = lan::GuestAura(unit, genesis);
@@ -153,11 +153,12 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 				selected = g_choices.aura;
 				genesis = g_choices.footsteps == store::FootstepsChoice::Genesis;
 				angelic = g_choices.footsteps == store::FootstepsChoice::Angelic;
+				wings = g_choices.back == store::BackChoice::Wings;
 				portalChoice = g_choices.portal;
 			}
 		}
 		if (d2r::At<int>(client, d2r::rva::ClientState) == d2r::rva::ClientInGame) {
-			if (selected >= 0) aura::Apply(game, unit, selected, genesis, angelic);
+			if (selected >= 0) aura::Apply(game, unit, selected, genesis, angelic, wings);
 			portalOwners[count] = unit;
 			portalChoices[count] = portalChoice;
 		}
@@ -216,10 +217,11 @@ void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 	const auto portal = store::ReadPortal(identity.View());
 	const auto choice = store::ReadAura(identity.View());
 	const auto footsteps = store::ReadFootsteps(identity.View());
+	const auto back = store::ReadBack(identity.View());
 	std::lock_guard lock(g_lock);
 	if (!g_ready || revision != g_cosmeticRevision) return;
 	auto next = g_choices;
-	next.Update(choice, portal, footsteps);
+	next.Update(choice, portal, footsteps, back);
 	if (!g_local.game) {
 		// RequestChat has one pending slot per peer. Send all selections atomically.
 		char display[sizeof(CosmeticChoices::Message)];

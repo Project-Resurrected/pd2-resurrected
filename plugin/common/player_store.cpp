@@ -64,6 +64,10 @@ constexpr const char* Migrations[] = {
     "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
     "INSERT INTO cosmetic_footsteps_v12 SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
     "ALTER TABLE cosmetic_footsteps_v12 RENAME TO cosmetic_footsteps;",
+    // Back: None (1) or Angelic Wings (2), its own category beside the backlight
+    "CREATE TABLE cosmetic_back (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (1,2)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;",
 };
 constexpr int SchemaVersion = static_cast<int>(std::size(Migrations));
 
@@ -72,6 +76,10 @@ auto OwnedFootsteps() noexcept -> FootstepsChoice {
 	const auto now = std::time(nullptr);
 	return {.genesis = appearance::Owns(appearance::GenesisFootsteps, now),
 	        .angelic = appearance::Owns(appearance::AngelicFootprints, now)};
+}
+
+auto OwnedBack() noexcept -> BackChoice {
+	return {.wings = appearance::Owns(appearance::AngelicWings, std::time(nullptr))};
 }
 
 using Db = std::unique_ptr<sqlite3, decltype(&sqlite3_close)>;
@@ -398,6 +406,28 @@ public:
 		Transaction transaction(db_.get());
 		if (!transaction || !Current(db_.get())) return false;
 		auto stmt = Prepare(db_.get(), "INSERT INTO cosmetic_footsteps VALUES(?1,?2,?3) "
+		    "ON CONFLICT(account_id,character_id) DO UPDATE SET choice=excluded.choice");
+		return stmt && Bind(stmt.get(), 1, key.account) && Bind(stmt.get(), 2, key.character) &&
+		       sqlite3_bind_int(stmt.get(), 3, choice) == SQLITE_OK && sqlite3_step(stmt.get()) == SQLITE_DONE &&
+		       transaction.Commit();
+	}
+
+	auto ReadBack(CharacterKey key) noexcept -> std::optional<BackChoice> override {
+		auto stmt = Prepare(db_.get(), "SELECT choice FROM cosmetic_back WHERE account_id=?1 AND character_id=?2");
+		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character)) return std::nullopt;
+		const int step = sqlite3_step(stmt.get());
+		BackChoice back = OwnedBack();
+		if (step == SQLITE_DONE) return back;
+		if (step != SQLITE_ROW) return std::nullopt;
+		if (back.Allows(sqlite3_column_int(stmt.get(), 0))) back.selected = sqlite3_column_int(stmt.get(), 0);
+		return back;
+	}
+
+	auto WriteBack(CharacterKey key, int choice) noexcept -> bool override {
+		if (!OwnedBack().Allows(choice)) return false;
+		Transaction transaction(db_.get());
+		if (!transaction || !Current(db_.get())) return false;
+		auto stmt = Prepare(db_.get(), "INSERT INTO cosmetic_back VALUES(?1,?2,?3) "
 		    "ON CONFLICT(account_id,character_id) DO UPDATE SET choice=excluded.choice");
 		return stmt && Bind(stmt.get(), 1, key.account) && Bind(stmt.get(), 2, key.character) &&
 		       sqlite3_bind_int(stmt.get(), 3, choice) == SQLITE_OK && sqlite3_step(stmt.get()) == SQLITE_DONE &&

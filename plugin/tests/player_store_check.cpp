@@ -282,7 +282,7 @@ int main() {
 	      reopened->ReadLanTotal(local, clock) == 20 && reopened->ReadTimes(local)->createdUnixSeconds == 1000);
 	reopened.reset();
 	check("future version is preserved", execute("PRAGMA user_version=999") && !OpenPlayerStore(path) &&
-	      !BackupPlayerStore(path) && execute("PRAGMA user_version=12"));
+	      !BackupPlayerStore(path) && execute("PRAGMA user_version=13"));
 	const auto unrelated = root / "unrelated.sqlite3";
 	{
 		std::ofstream file(unrelated, std::ios::binary);
@@ -294,7 +294,7 @@ int main() {
 	check("restored backup recovers the preference", restored && restored->ReadHome(local) == 5);
 	restored.reset();
 	check("version five history includes solo, incomplete and unrelated guest records",
-	      execute("DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; PRAGMA user_version=5;"
+	      execute("DROP TABLE cosmetic_back; DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; PRAGMA user_version=5;"
 	              "INSERT INTO lan_progress VALUES('local','retro',zeroblob(16),3,2,NULL),"
 	              "('local','retro',zeroblob(16),4,1,NULL),('local','retro',zeroblob(16),5,1,NULL),"
 	              "('local','other',zeroblob(16),6,1,NULL),('local','retro',randomblob(16),6,1,NULL),"
@@ -332,7 +332,7 @@ int main() {
 	      upgraded->ReadAura(local)->selected == 0 && upgraded->ReadHome(local) == 5 &&
 	      upgraded->ReadLanTotal({"local","retro"}, LanCounter::DiabloClone) == 2);
 	check("simulate a v6 profile with 999,999 kills, including a deleted file and retired HC character",
-	      execute("DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; PRAGMA user_version=6;"
+	      execute("DROP TABLE cosmetic_back; DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; PRAGMA user_version=6;"
 	              "UPDATE identity_character SET locator=NULL;"
 	              "INSERT INTO lan_progress VALUES('local','deleted',zeroblob(16),1,999972,NULL);"));
 	upgraded.reset();
@@ -342,7 +342,7 @@ int main() {
 	      upgraded->WritePortal(host, PortalChoice::Chronicle));
 	upgraded.reset();
 	check("rebuild the v9 portal constraint and preserve previous choices",
-	      execute("CREATE TABLE portal_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	      execute("DROP TABLE cosmetic_back; CREATE TABLE portal_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
 	              "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3)),"
 	              "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
 	              "INSERT INTO portal_old SELECT * FROM cosmetic_portal; DROP TABLE cosmetic_portal;"
@@ -357,7 +357,7 @@ int main() {
 	      upgraded->WriteFootsteps(nextGuest, FootstepsChoice::Chronicle));
 	upgraded.reset();
 	check("rebuild the v10 footsteps constraint",
-	      execute("CREATE TABLE steps_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	      execute("DROP TABLE cosmetic_back; CREATE TABLE steps_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
 	              "choice INTEGER NOT NULL CHECK(choice IN (1,2)),"
 	              "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
 	              "INSERT INTO steps_old SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
@@ -378,7 +378,7 @@ int main() {
 	check("prepare a v11 Genesis choice", upgraded->WriteFootsteps(firstGuest, FootstepsChoice::Genesis));
 	upgraded.reset();
 	check("rebuild the v11 footsteps constraint",
-	      execute("CREATE TABLE steps_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	      execute("DROP TABLE cosmetic_back; CREATE TABLE steps_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
 	              "choice INTEGER NOT NULL CHECK(choice IN (1,2,3)),"
 	              "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
 	              "INSERT INTO steps_old SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
@@ -497,6 +497,32 @@ int main() {
 	      !upgraded->WriteFootsteps(host, FootstepsChoice::Angelic));
 	angelic.looks[1] = pd2::appearance::Permanent;
 	check("the renewed Angelic shows again", upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Angelic);
+	upgraded.reset();
+	check("a v12 profile has no Back table", execute("DROP TABLE cosmetic_back; PRAGMA user_version=12;") && !ReadPlayerStore(path));
+	upgraded = OpenPlayerStore(path);
+	check("v12 choices survive the Back upgrade, which starts at None",
+	      upgraded && upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Angelic &&
+	      upgraded->ReadBack(host)->selected == BackChoice::None && !upgraded->ReadBack(host)->wings);
+	check("Angelic Footprints does not grant Wings", !upgraded->WriteBack(host, BackChoice::Wings));
+	pd2::appearance::Account wings;  // angelic_wings alone
+	wings.valid = pd2::appearance::Permanent;
+	wings.looks[2] = pd2::appearance::Permanent;
+	pd2::appearance::Current = &wings;
+	check("Wings equips on its own and leaves the backlight intact",
+	      upgraded->ReadBack(host)->wings && !upgraded->ReadFootsteps(host)->angelic &&
+	      upgraded->WriteBack(host, BackChoice::Wings) && upgraded->ReadBack(host)->selected == BackChoice::Wings &&
+	      upgraded->ReadAura(host)->selected == 8 && upgraded->ReadBack(local)->selected == BackChoice::None &&
+	      !upgraded->WriteBack(host, 0) && !upgraded->WriteBack(host, 3));
+	wings.looks[2] = 1;
+	check("lapsed Wings reads None and keeps the stored choice",
+	      upgraded->ReadBack(host)->selected == BackChoice::None && !upgraded->WriteBack(host, BackChoice::Wings) &&
+	      upgraded->ReadAura(host)->selected == 8);
+	wings.looks[2] = pd2::appearance::Permanent;
+	upgraded.reset();
+	upgraded = OpenPlayerStore(path);
+	check("the renewed Wings shows again after reopening", upgraded && upgraded->ReadBack(host)->selected == BackChoice::Wings &&
+	      upgraded->WriteBack(host, BackChoice::None) && upgraded->ReadBack(host)->selected == BackChoice::None);
+	pd2::appearance::Current = &angelic;
 	pd2::appearance::Current = &signedOut;
 	check("footsteps: unchosen reads None unstored; None and Chronicle store per character; nothing else",
 	      upgraded->ReadFootsteps(unchosen)->selected == FootstepsChoice::None && !upgraded->ReadFootsteps(unchosen)->stored &&
@@ -508,7 +534,7 @@ int main() {
 	upgraded.reset();
 
 	check("version three fixture retains a committed LAN event",
-	      execute("DELETE FROM lan_progress WHERE profile_id='local'; DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; DROP TABLE progress_mode; DROP TABLE character_time; PRAGMA user_version=3;"));
+	      execute("DELETE FROM lan_progress WHERE profile_id='local'; DROP TABLE cosmetic_back; DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; DROP TABLE progress_mode; DROP TABLE character_time; PRAGMA user_version=3;"));
 	auto migratedV3 = OpenPlayerStore(path);
 	check("version four migration retains committed LAN progress",
 	      migratedV3 && migratedV3->ReadLanTotal(firstGuest, counter) == 4 &&
@@ -516,7 +542,7 @@ int main() {
 	      migratedV3->ReadAccountTotals(ProgressMode::Hardcore)->combat[1] == 12);
 	migratedV3.reset();
 	check("version two fixture retains an enrolled character and its preference",
-	      execute("DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; DROP TABLE progress_mode; DROP TABLE character_time; DROP TABLE lan_progress; DROP TABLE lan_event; PRAGMA user_version=2;"));
+	      execute("DROP TABLE cosmetic_back; DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; DROP TABLE progress_mode; DROP TABLE character_time; DROP TABLE lan_progress; DROP TABLE lan_event; PRAGMA user_version=2;"));
 	auto migrated = OpenPlayerStore(path);
 	check("version two migration keeps the identity and backs up the old schema",
 	      migrated && migrated->ResolveIdentity("Example", "known", &digest, owner, id) == ManagedIdentity::Verified &&

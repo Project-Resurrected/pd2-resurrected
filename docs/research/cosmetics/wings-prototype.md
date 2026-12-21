@@ -55,3 +55,12 @@ Two overlay definitions were tried:
 
 Either path needs its own display-only state, chosen when the work lands. The movement check must prove orientation
 before the item ships.
+
+## What #3539 builds
+
+Both candidates together: an original particle effect shaped as two feathered wings (`tools/angelic_wings.py`), placed
+in its own local frame (+z is the face, so the wings sit at -z, 4.4 to 7.2 units up), on overlay `angelic_wings`, whose
+entity attaches to the `root` bone with an `EntityAttachmentDefinitionComponent`. `root` is one of five bones every
+class skeleton shares. Particles convert local to world with translation and rotation, so they turn with the frame in
+the CPU simulation. Display state 293 `angelicwings` carries the overlay. Whether the overlay honours the attachment in
+game is the open question for the movement check; if it does not, the wings face one way and the check fails.

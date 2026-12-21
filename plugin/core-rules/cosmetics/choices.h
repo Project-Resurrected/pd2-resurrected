@@ -18,10 +18,11 @@ struct CosmeticChoices {
 	int portal = -1;
 	int footsteps = -1;  // only the Genesis display bit travels to the host
 	bool footstepsStored = false;
+	int back = -1;  // local display only, as Angelic Footprints: a guest's Back choice does not reach the host yet
 	bool refresh = true;
 
 	void Update(std::optional<persistence::AuraChoice> marker, std::optional<persistence::PortalChoice> reward,
-	            std::optional<persistence::FootstepsChoice> steps) noexcept {
+	            std::optional<persistence::FootstepsChoice> steps, std::optional<persistence::BackChoice> worn = persistence::BackChoice{}) noexcept {
 		if (marker) {
 			aura = marker->selected;
 			auraStored = marker->stored;
@@ -31,7 +32,8 @@ struct CosmeticChoices {
 			footsteps = steps->selected;
 			footstepsStored = steps->stored;
 		}
-		refresh = !marker || !reward || !steps;
+		if (worn) back = worn->selected;
+		refresh = !marker || !reward || !steps || !worn;
 	}
 
 	// The original short message updates the aura alone. An unknown portal must

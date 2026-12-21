@@ -157,11 +157,12 @@ class GeneratedArt(unittest.TestCase):
     def test_generated_art_requires_effects_and_both_previews(self):
         with tempfile.TemporaryDirectory() as folder:
             data = Path(folder)
-            paths = [data / angelic_wings.TARGET.removeprefix("data/")]
-            for preview, generator in (("silver", genesis_footsteps), ("angelic", angelic_footsteps)):
+            paths = []
+            for preview, generator in (("footsteps_silver", genesis_footsteps), ("footsteps_angelic", angelic_footsteps),
+                                       ("back_wings", angelic_wings)):
                 paths.append(data / generator.TARGET.removeprefix("data/"))
                 for suffix in ("", "_locked"):
-                    name = f"cosmetics_preview_footsteps_{preview}{suffix}"
+                    name = f"cosmetics_preview_{preview}{suffix}"
                     paths += [data / cosmetics_art.PANEL / f"{name}.sprite",
                               data / cosmetics_art.LEGACY / "pd2r" / f"{name}.dc6"]
             for path in paths:
@@ -218,6 +219,19 @@ class GeneratedArt(unittest.TestCase):
 
 
 class AngelicWings(unittest.TestCase):
+    def test_back_is_its_own_category_and_state(self):
+        back = [r for r in table(cosmetics_art.TABLE) if r["Category"] == "back"]
+        store = (ROOT / "plugin/common/player_store.h").read_text()
+        choice = dict(re.findall(r"(None|Wings) = (\d+)", store.split("struct BackChoice")[1].split("};")[0]))
+        self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in back], [(choice["None"], True), (choice["Wings"], False)])
+        self.assertEqual((back[1]["Preview"], back[1]["Effect"]), ("back_wings", angelic_wings.TARGET))
+        rows = table(ROOT / "files/data/global/excel/states.txt")
+        index = int(re.search(r"WingsState = (\d+);", (ROOT / "plugin/common/cosmetic_aura.h").read_text())[1])
+        # a new PD2R id: no other row claims its name or number, and it follows #3548's 292
+        self.assertEqual([i for i, r in enumerate(rows) if r["state"] == "angelicwings" or r["*ID"] == str(index)], [index])
+        self.assertEqual((rows[index]["*ID"], rows[index]["overlay1"]), ("293", "angelic_wings"))
+        self.assertEqual(len({r["*ID"] for r in rows}), len(rows))
+
     def test_overlay_row_and_bone_attached_definition(self):
         rows = table(ROOT / "files/data/global/excel/overlay.txt")
         wings = [r for r in rows if r["overlay"].lower() == "angelic_wings"]

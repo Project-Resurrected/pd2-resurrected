@@ -16,7 +16,7 @@ auto InstallChatCommands(const D2RL::PluginContext* context, char* report, size_
 auto LanChatHostAvailable() noexcept -> bool;
 auto CosmeticCommandsAvailable() noexcept -> bool;
 // The Cosmetics tab's categories, in its order (cosmetics/tab_view.h).
-enum class Cosmetic : int { Portal, Aura, Footsteps };
+enum class Cosmetic : int { Portal, Aura, Footsteps, Back };
 auto EquipCosmetic(Cosmetic category, int choice) noexcept -> bool;
 void StopChatCommands() noexcept;
 void NotifyGuestTimeBinding(void* nativeClient, bool verified) noexcept;

@@ -46,6 +46,17 @@ the output per game build. The host marks the wearer with PD2R state 292, and ea
 Only the host's own and single-player characters show it for now; a guest's choice reaches the host with #3540.
 If the look lapses, the saved choice shows as None and stays stored.
 
+## Angelic Wings
+
+An account that owns the `angelic_wings` look can pick Angelic Wings under Inventory > Cosmetics > Back, a category of
+its own: the chosen backlight, footsteps and portal stay as they are. White-gold feathers spread from the upper back.
+`tools/angelic_wings.py` derives the effect from the stock Chronicle backlight and checks the output per game build;
+its CPU simulation test proves the feathers sit behind the body and turn with the unit's frame. A plain overlay draws
+at world yaw 0, so overlay `angelic_wings` attaches its effect to the `root` bone, which carries the facing
+([prototype notes](../research/cosmetics/wings-prototype.md)). The host marks the wearer with PD2R state 293. HD only:
+the Legacy (G) view has no Back tile. Only the host's own and single-player characters show it for now, like Angelic
+Footprints. If the look lapses, the saved choice shows as None and stays stored.
+
 ## Account appearance handoff
 
 Account looks are owned by the account. What a character wears is that character's preference (#3536).

@@ -18,7 +18,7 @@ namespace pd2::cosmetics {
 
 // One table row, as the loader's custom table copies it (Ascii cells end in NUL).
 struct Row {
-	char category[16];     // "portal", "aura" or "footsteps": the stored choice it sets
+	char category[16];     // "portal", "aura", "footsteps" or "back": the stored choice it sets
 	uint32_t choice;       // the stored value; a value the store never allows stays locked
 	char name[40];
 	char note[64];         // what the preview cannot say; usually empty
@@ -32,13 +32,14 @@ struct Category {
 	const char* name;
 };
 // In Cosmetic's order (chat_commands.h).
-inline constexpr Category Categories[] = {{"portal", "Town Portal"}, {"aura", "Backlight"}, {"footsteps", "Footsteps"}};
+inline constexpr Category Categories[] = {{"portal", "Town Portal"}, {"aura", "Backlight"}, {"footsteps", "Footsteps"}, {"back", "Back"}};
 
 struct Snapshot {
 	bool valid = false;  // false: no bound character or a failed read; nothing can be equipped
 	persistence::AuraChoice aura;
 	persistence::PortalChoice portal;
 	persistence::FootstepsChoice footsteps;
+	persistence::BackChoice back;
 	chronicle::Progress progress;  // the UI thread's read of the local player: level and Chronicle completion
 	char classLetter = 0;
 	bool alpha = false;
@@ -80,7 +81,8 @@ inline auto Count(std::span<const Row> rows, size_t category) noexcept -> size_t
 }
 
 inline auto Selected(const Snapshot& s, size_t category) noexcept -> int {
-	return category == 0 ? s.portal.selected : category == 1 ? s.aura.selected : s.footsteps.selected;
+	return category == 0 ? s.portal.selected : category == 1 ? s.aura.selected : category == 2 ? s.footsteps.selected
+	                                                                          : s.back.selected;
 }
 
 inline auto Equipped(const Snapshot& s, size_t category, const Row& row) noexcept -> bool {
@@ -97,6 +99,7 @@ inline auto Allows(const Snapshot& s, size_t category, const Row& row) noexcept 
 	if (!s.valid) return false;
 	if (category == 0) return c == PortalChoice::Chronicle ? s.progress.portal : c != PortalChoice::Follow && s.portal.Allows(c);
 	if (category == 2) return c == persistence::FootstepsChoice::Chronicle ? s.progress.footsteps : s.footsteps.Allows(c);
+	if (category == 3) return s.back.Allows(c);
 	if (c == AuraChoice::Chronicle) return s.progress.backlight;
 	return c == AuraChoice::MaxLevel ? s.progress.level >= 99 : s.aura.Allows(c);
 }

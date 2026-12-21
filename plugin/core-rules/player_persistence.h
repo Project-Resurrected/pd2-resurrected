@@ -32,6 +32,7 @@ struct HomeWrite {
 	int aura = -1;
 	int portal = -1;
 	int footsteps = -1;
+	int back = -1;
 };
 
 struct LanWrite {
@@ -70,6 +71,7 @@ auto QueueLanWrites(std::span<const LanWrite> writes, bool finalTime = false) no
 auto ReadPortal(CharacterKey key) noexcept -> std::optional<PortalChoice>;
 auto ReadAura(CharacterKey key) noexcept -> std::optional<AuraChoice>;
 auto ReadFootsteps(CharacterKey key) noexcept -> std::optional<FootstepsChoice>;
+auto ReadBack(CharacterKey key) noexcept -> std::optional<BackChoice>;
 auto ReadCombatTotals(CharacterKey key) noexcept -> std::optional<CombatTotals>;
 auto ReadAccountTotals(ProgressMode mode, const ProgressSession& session = {}) noexcept -> std::optional<AccountTotals>;
 auto ReadLanTotal(CharacterKey key, LanCounter counter) noexcept -> std::optional<int64_t>;

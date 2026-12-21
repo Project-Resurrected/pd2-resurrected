@@ -140,6 +140,7 @@ int main() {
 	using pd2::persistence::AuraChoice;
 	using pd2::persistence::PortalChoice;
 	using pd2::persistence::FootstepsChoice;
+	using pd2::persistence::BackChoice;
 	const std::vector<Row> rows = {
 	    R("portal", 3, "Default", "", "portal_default"),
 	    R("portal", 1, "Chronicle Portal", "Chronicle: create all possible runewords", "portal_chronicle"),
@@ -154,10 +155,12 @@ int main() {
 	    R("footsteps", 2, "Chronicle Footsteps", "Chronicle: identify all Set items", "chronicle_footsteps_"),
 	    R("footsteps", 3, "Genesis Footsteps", "Save a character in Genesis", "footsteps_silver"),
 	    R("footsteps", 4, "Angelic Footprints", "Account appearance reward", "footsteps_angelic"),
+	    R("back", 1, "None", "", "none", "No wings"),
+	    R("back", 2, "Angelic Wings", "Account appearance reward", "back_wings"),
 	};
-	if (Count(rows, 0) != 2 || Count(rows, 1) != 7 || Count(rows, 2) != 4 || Option(rows, 1, 7) != nullptr) return 1;
+	if (Count(rows, 0) != 2 || Count(rows, 1) != 7 || Count(rows, 2) != 4 || Count(rows, 3) != 2 || Option(rows, 1, 7) != nullptr) return 1;
 	// No unlocks, level 99, a character never chosen: None is equipped; only the level-earned aura is open.
-	Snapshot bare {true, AuraChoice {}, PortalChoice {}, FootstepsChoice {}, {true, 99, false, false}, 'p'};
+	Snapshot bare {true, AuraChoice {}, PortalChoice {}, FootstepsChoice {}, BackChoice {}, {true, 99, false, false}, 'p'};
 	const auto none = Cell(rows, bare, 1, 0);
 	if (!none.unlocked || !none.equipped || std::string_view(none.tooltip) != "None\nNo backlight" ||
 	    std::string_view(none.art) != "PANEL\\pd2r\\cosmetics_preview_none") return 2;
@@ -198,6 +201,17 @@ int main() {
 	if (!Cell(rows, bare, 2, 1).unlocked || !Cell(rows, bare, 2, 1).equipped || Cell(rows, bare, 2, 0).equipped ||
 	    std::string_view(Box(rows, bare, 2).art) != "PANEL\\Chronicle\\RewardAnims\\ChronicleReward_footsteps_p" ||
 	    Cell(rows, bare, 1, 1).equipped) return 21;  // one category's choice never touches another's
+	// Back (#3539): None by default; Wings only while the account owns angelic_wings, beside the chosen backlight
+	if (!Cell(rows, bare, 3, 0).equipped || Cell(rows, bare, 3, 1).unlocked ||
+	    std::string_view(Cell(rows, bare, 3, 1).art) != "PANEL\\pd2r\\cosmetics_preview_back_wings_locked" ||
+	    std::string_view(Box(rows, bare, 3).tooltip) != "Back: None") return 29;
+	bare.aura = AuraChoice {AuraChoice::Chronicle, 0, true};
+	bare.back = {BackChoice::Wings, true};
+	if (!Cell(rows, bare, 3, 1).unlocked || !Cell(rows, bare, 3, 1).equipped || !Cell(rows, bare, 1, 1).equipped ||
+	    std::string_view(Box(rows, bare, 3).tooltip) != "Back: Angelic Wings" ||
+	    std::string_view(Box(rows, bare, 1).tooltip) != "Backlight: Chronicle Backlight") return 30;
+	bare.back.wings = false;  // lapsed: the stored choice reads None in the store, and Wings locks again here
+	if (Cell(rows, bare, 3, 1).unlocked) return 31;
 
 	const auto earned = Snapshot {true, AuraChoice {6, (1 << 4) | (1 << 6) | (1 << 8), true}, PortalChoice {PortalChoice::Invader, true}, {}};
 	// an old table row for the retired Angelic Portal stays locked and unequipped, whatever else is unlocked
