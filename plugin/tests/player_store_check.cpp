@@ -54,6 +54,24 @@ int main() {
 		sqlite3_close(db);
 		return ok;
 	};
+	// The canonical schema 13 cosmetic tables, rebuilt from cosmetic_choice to simulate older profiles.
+	const auto toV13 = [&](const char* more = "") {
+		return execute(
+		    "CREATE TABLE cosmetic_aura (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+		    "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,4,6,8)),"
+		    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+		    "CREATE TABLE cosmetic_portal_wake (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+		    "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3,4,5)),"
+		    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+		    "ALTER TABLE cosmetic_portal_wake RENAME TO cosmetic_portal;"
+		    "CREATE TABLE cosmetic_footsteps (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+		    "choice INTEGER NOT NULL CHECK(choice IN (1,2,3,4)),"
+		    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+		    "INSERT INTO cosmetic_aura SELECT account_id,character_id,choice FROM cosmetic_choice WHERE category='aura';"
+		    "INSERT INTO cosmetic_portal SELECT account_id,character_id,choice FROM cosmetic_choice WHERE category='portal';"
+		    "INSERT INTO cosmetic_footsteps SELECT account_id,character_id,choice FROM cosmetic_choice WHERE category='footsteps';"
+		    "DROP TABLE cosmetic_choice; PRAGMA user_version=13;") && execute(more);
+	};
 	using pd2::playtime::GuestTimeReply;
 	using pd2::playtime::ParseGuestTimeReply;
 	const auto elapsedReply = ParseGuestTimeReply("0 30");
@@ -295,7 +313,7 @@ int main() {
 	check("restored backup recovers the preference", restored && restored->ReadHome(local) == 5);
 	restored.reset();
 	check("version five history includes solo, incomplete and unrelated guest records",
-	      execute("DROP TABLE cosmetic_back; DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; PRAGMA user_version=5;"
+	      toV13("DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; PRAGMA user_version=5;"
 	              "INSERT INTO lan_progress VALUES('local','retro',zeroblob(16),3,2,NULL),"
 	              "('local','retro',zeroblob(16),4,1,NULL),('local','retro',zeroblob(16),5,1,NULL),"
 	              "('local','other',zeroblob(16),6,1,NULL),('local','retro',randomblob(16),6,1,NULL),"
@@ -333,7 +351,7 @@ int main() {
 	      upgraded->ReadAura(local)->selected == 0 && upgraded->ReadHome(local) == 5 &&
 	      upgraded->ReadLanTotal({"local","retro"}, LanCounter::DiabloClone) == 2);
 	check("simulate a v6 profile with 999,999 kills, including a deleted file and retired HC character",
-	      execute("DROP TABLE cosmetic_back; DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; PRAGMA user_version=6;"
+	      toV13("DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; PRAGMA user_version=6;"
 	              "UPDATE identity_character SET locator=NULL;"
 	              "INSERT INTO lan_progress VALUES('local','deleted',zeroblob(16),1,999972,NULL);"));
 	upgraded.reset();
@@ -343,7 +361,7 @@ int main() {
 	      upgraded->WritePortal(host, PortalChoice::Chronicle));
 	upgraded.reset();
 	check("rebuild the v9 portal constraint and preserve previous choices",
-	      execute("DROP TABLE cosmetic_back; CREATE TABLE portal_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	      toV13("CREATE TABLE portal_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
 	              "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3)),"
 	              "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
 	              "INSERT INTO portal_old SELECT * FROM cosmetic_portal; DROP TABLE cosmetic_portal;"
@@ -358,7 +376,7 @@ int main() {
 	      upgraded->WriteFootsteps(nextGuest, FootstepsChoice::Chronicle));
 	upgraded.reset();
 	check("rebuild the v10 footsteps constraint",
-	      execute("DROP TABLE cosmetic_back; CREATE TABLE steps_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	      toV13("CREATE TABLE steps_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
 	              "choice INTEGER NOT NULL CHECK(choice IN (1,2)),"
 	              "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
 	              "INSERT INTO steps_old SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
@@ -379,7 +397,7 @@ int main() {
 	check("prepare a v11 Genesis choice", upgraded->WriteFootsteps(firstGuest, FootstepsChoice::Genesis));
 	upgraded.reset();
 	check("rebuild the v11 footsteps constraint",
-	      execute("DROP TABLE cosmetic_back; CREATE TABLE steps_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	      toV13("CREATE TABLE steps_old (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
 	              "choice INTEGER NOT NULL CHECK(choice IN (1,2,3)),"
 	              "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
 	              "INSERT INTO steps_old SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
@@ -418,7 +436,7 @@ int main() {
 	      !upgraded->WritePortal(host, PortalChoice::Retired) && !upgraded->WritePortal(local, PortalChoice::Retired) &&
 	      upgraded->ReadPortal(local)->selected == 0 && upgraded->ReadPortal(host)->selected == 0);
 	check("an old save's stored Angelic choice and notice stay in the store",
-	      execute("INSERT OR REPLACE INTO cosmetic_portal VALUES('local','save-b',2);"
+	      execute("INSERT OR REPLACE INTO cosmetic_choice VALUES('local','save-b','portal',2);"
 	              "INSERT OR IGNORE INTO cosmetic_notice VALUES('angelic')"));
 	ChallengeGrants = InvaderGrant;
 	check("a stored Angelic choice reads as the default, even with the capstone grant",
@@ -507,11 +525,11 @@ int main() {
 	    "INSERT INTO portal_v12 SELECT * FROM cosmetic_portal; DROP TABLE cosmetic_portal;"
 	    "ALTER TABLE portal_v12 RENAME TO cosmetic_portal;";
 	check("a v13 missing both Wake and Back cannot advance",
-	      execute(oldPortal) && execute("DROP TABLE cosmetic_back; PRAGMA user_version=13;") &&
+	      toV13(oldPortal) &&
 	      !OpenPlayerStore(path) && !ReadPlayerStore(path) && !execute("UPDATE cosmetic_portal SET choice=5"));
 	check("a v12 profile has no Back table or Wake", execute("PRAGMA user_version=12;") && !ReadPlayerStore(path));
 	upgraded = OpenPlayerStore(path);
-	check("v12 choices survive the Back upgrade, which starts at None",
+	check("v12 choices survive the shared-table upgrade; Back starts at None",
 	      upgraded && upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Angelic &&
 	      upgraded->ReadBack(host)->selected == BackChoice::None && !upgraded->ReadBack(host)->wings);
 	check("Angelic Footprints does not grant Wings", !upgraded->WriteBack(host, BackChoice::Wings));
@@ -548,11 +566,15 @@ int main() {
 	      upgraded->WritePortal(host, PortalChoice::Blue) && upgraded->WriteBack(host, BackChoice::Wings));
 	upgraded.reset();
 	check("an unrecognized v13 with both changes is left untouched",
-	      execute("PRAGMA user_version=13") && !OpenPlayerStore(path) && !ReadPlayerStore(path));
+	      execute("CREATE TABLE cosmetic_back (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	              "choice INTEGER NOT NULL CHECK(choice IN (1,2)),"
+	              "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+	              "INSERT INTO cosmetic_back SELECT account_id,character_id,choice FROM cosmetic_choice WHERE category='back';") &&
+	      toV13() && !OpenPlayerStore(path) && !ReadPlayerStore(path));
 	check("preview v13 has Back and the old portal constraint",
 	      execute(oldPortal) && !execute("UPDATE cosmetic_portal SET choice=5") && !ReadPlayerStore(path));
 	upgraded = OpenPlayerStore(path);
-	check("preview v13 gains Wake support without losing Blue or Wings",
+	check("preview v13 keeps Blue, Wings and the backlight in the shared table",
 	      upgraded && upgraded->ReadPortal(host)->selected == PortalChoice::Blue &&
 	      upgraded->ReadBack(host)->selected == BackChoice::Wings && upgraded->ReadAura(host)->selected == 8);
 	pd2::appearance::Publish(signedOut);
@@ -570,9 +592,9 @@ int main() {
 	pd2::appearance::Publish(signedOut);
 	upgraded.reset();
 	check("canonical v13 already has a saved Wake and no Back table",
-	      execute("DROP TABLE cosmetic_back; PRAGMA user_version=13;") && !ReadPlayerStore(path));
+	      toV13() && !ReadPlayerStore(path));
 	upgraded = OpenPlayerStore(path);
-	check("canonical v13 adds Back without clearing a dormant Wake",
+	check("canonical v13 moves to the shared table without clearing a dormant Wake",
 	      upgraded && upgraded->ReadBack(host)->selected == BackChoice::None &&
 	      upgraded->ReadPortal(host)->Preference() == PortalChoice::Wake);
 	check("a lost Wake reads Blue, keeps its row and cannot be equipped",
@@ -587,9 +609,56 @@ int main() {
 	      upgraded->ReadPortal(host)->selected == PortalChoice::Wake && upgraded->WritePortal(host, PortalChoice::Blue));
 	pd2::appearance::Publish(signedOut);
 	upgraded.reset();
+	const auto scalar = [&](const char* sql) {
+		sqlite3* db = nullptr;
+		sqlite3_stmt* stmt = nullptr;
+		int value = -1;
+		if (sqlite3_open(path.string().c_str(), &db) == SQLITE_OK &&
+		    sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) == SQLITE_OK && sqlite3_step(stmt) == SQLITE_ROW)
+			value = sqlite3_column_int(stmt, 0);
+		sqlite3_finalize(stmt);
+		sqlite3_close(db);
+		return value;
+	};
+	check("the shared table bounds every row without a per-look list",
+	      !execute("INSERT INTO cosmetic_choice VALUES('local','x','portal',256)") &&
+	      !execute("INSERT INTO cosmetic_choice VALUES('local','x','portal',-1)") &&
+	      !execute("INSERT INTO cosmetic_choice VALUES('local','x','',1)") &&
+	      !execute("INSERT INTO cosmetic_choice VALUES('local','x','abcdefghijklmnopqrstuvwxyz0123456',1)") &&
+	      !execute("INSERT INTO cosmetic_choice VALUES('local','x','portal','blue')"));
+	// A later build adds a category and new choices at this same schema; this build must open it and grant none of them.
+	check("a new category and future choices need no migration",
+	      execute("INSERT INTO cosmetic_choice VALUES('local','save-b','halo',7);"
+	              "INSERT OR REPLACE INTO cosmetic_choice VALUES('local','save-b','portal',9),"
+	              "('local','save-b','back',200),('local','save-b','footsteps',250),('local','save-b','aura',255)"));
+	pd2::appearance::Account everything;
+	everything.valid = pd2::appearance::Permanent;
+	for (auto& look : everything.looks) look = pd2::appearance::Permanent;
+	pd2::appearance::Publish(everything);
+	ChallengeGrants = ~0u;
+	upgraded = OpenPlayerStore(path);
+	check("unknown choices read as defaults even with every grant, and cannot be written",
+	      upgraded && upgraded->ReadPortal(another)->selected == PortalChoice::Follow &&
+	      upgraded->ReadPortal(another)->Preference() == PortalChoice::Follow &&
+	      upgraded->ReadBack(another)->selected == BackChoice::None &&
+	      upgraded->ReadFootsteps(another)->selected == FootstepsChoice::None && upgraded->ReadFootsteps(another)->stored &&
+	      upgraded->ReadAura(another)->selected == AuraChoice::None && upgraded->ReadAura(another)->stored &&
+	      !upgraded->WritePortal(another, 9) && !upgraded->WriteBack(another, 200) &&
+	      !upgraded->WriteFootsteps(another, 250) && !upgraded->WriteAura(another, 255));
+	check("writing a known choice leaves the unknown category and other rows untouched",
+	      upgraded->WriteBack(another, BackChoice::Wings) && upgraded->ReadBack(another)->selected == BackChoice::Wings);
+	upgraded.reset();
+	pd2::appearance::Publish(signedOut);
+	ChallengeGrants = 0;
+	check("future rows survive reopening at the same schema",
+	      scalar("PRAGMA user_version") == 14 &&
+	      scalar("SELECT choice FROM cosmetic_choice WHERE character_id='save-b' AND category='halo'") == 7 &&
+	      scalar("SELECT choice FROM cosmetic_choice WHERE character_id='save-b' AND category='portal'") == 9 &&
+	      scalar("SELECT choice FROM cosmetic_choice WHERE character_id='save-b' AND category='footsteps'") == 250 &&
+	      execute("DELETE FROM cosmetic_choice WHERE character_id='save-b'"));
 
 	check("version three fixture retains a committed LAN event",
-	      execute("DELETE FROM lan_progress WHERE profile_id='local'; DROP TABLE cosmetic_back; DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; DROP TABLE progress_mode; DROP TABLE character_time; PRAGMA user_version=3;"));
+	      toV13("DELETE FROM lan_progress WHERE profile_id='local'; DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; DROP TABLE progress_mode; DROP TABLE character_time; PRAGMA user_version=3;"));
 	auto migratedV3 = OpenPlayerStore(path);
 	check("version four migration retains committed LAN progress",
 	      migratedV3 && migratedV3->ReadLanTotal(firstGuest, counter) == 4 &&
@@ -597,7 +666,7 @@ int main() {
 	      migratedV3->ReadAccountTotals(ProgressMode::Hardcore)->combat[1] == 12);
 	migratedV3.reset();
 	check("version two fixture retains an enrolled character and its preference",
-	      execute("DROP TABLE cosmetic_back; DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; DROP TABLE progress_mode; DROP TABLE character_time; DROP TABLE lan_progress; DROP TABLE lan_event; PRAGMA user_version=2;"));
+	      toV13("DROP TABLE cosmetic_footsteps; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_notice; DROP TABLE cosmetic_aura; DROP TABLE progress_mode; DROP TABLE character_time; DROP TABLE lan_progress; DROP TABLE lan_event; PRAGMA user_version=2;"));
 	auto migrated = OpenPlayerStore(path);
 	check("version two migration keeps the identity and backs up the old schema",
 	      migrated && migrated->ResolveIdentity("Example", "known", &digest, owner, id) == ManagedIdentity::Verified &&

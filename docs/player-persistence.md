@@ -13,9 +13,14 @@ Schema 11 preserves both earlier footsteps choices and adds Genesis Footsteps as
 the account unlock for this session ([handoff](features/cosmetic-rewards.md#account-appearance-handoff)). Without it, a saved Genesis choice displays as None and stays stored until
 the player chooses another option. Schema 12 adds Angelic Footprints as choice 4, owned the same way
 (`angelic_footprints`). Schema 13 keeps all earlier portal choices and adds Archangel's Wake as choice 5.
-A saved Wake the account no longer owns displays as Default and stays stored. Schema 14 adds `cosmetic_back`
-for None or Angelic Wings. Profiles from the earlier schema 13 preview with Back and the old portal choices
-gain Wake support while keeping both preferences. Unrecognized combinations are left untouched.
+A saved Wake the account no longer owns displays as Default and stays stored. Schema 14 moves every category
+into one `cosmetic_choice` table keyed by account, character and category (`aura`, `portal`, `footsteps`, `back`)
+with a choice from 0 to 255. Each row copies unchanged, including defaults and dormant or retired choices. The store
+code decides what each choice means and what the account may equip, so a new look or category needs no migration.
+Category names and choice numbers are stable: never rename or reuse one. A choice this build does not know reads as
+the category default, cannot be written and keeps its row. Back holds None (1) or Angelic Wings (2). Profiles from the
+schema 13 Wings preview, which had a `cosmetic_back` table and the schema 12 portal constraint, move both into the
+shared table. Unrecognized schema 13 combinations are left untouched.
 The identity tool only opens the current schema. If it refuses an older profile, close the tool, preserve a copy of the
 profile and saves, then start the updated mod once in that same profile and exit before retrying. Core-rules
 backs up the previous database before upgrading it. If the upgrade fails or the profile is newer, keep the

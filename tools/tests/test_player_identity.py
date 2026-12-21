@@ -29,10 +29,8 @@ def seed(root):
         db.executescript(
             f"PRAGMA application_id={identity.APP_ID}; PRAGMA user_version={identity.SCHEMA};"
             + "CREATE TABLE account(id TEXT PRIMARY KEY);"
-            "CREATE TABLE cosmetic_portal(account_id TEXT, character_id TEXT, choice INTEGER, PRIMARY KEY(account_id,character_id));"
-            "CREATE TABLE cosmetic_aura(account_id TEXT, character_id TEXT, choice INTEGER, PRIMARY KEY(account_id,character_id));"
-            "CREATE TABLE cosmetic_footsteps(account_id TEXT, character_id TEXT, choice INTEGER, PRIMARY KEY(account_id,character_id));"
-            "CREATE TABLE cosmetic_back(account_id TEXT, character_id TEXT, choice INTEGER, PRIMARY KEY(account_id,character_id));"
+            "CREATE TABLE cosmetic_choice(account_id TEXT, character_id TEXT, category TEXT, choice INTEGER,"
+            " PRIMARY KEY(account_id,character_id,category));"
             "CREATE TABLE character(account_id TEXT, id TEXT, home_act INTEGER, PRIMARY KEY(account_id,id));"
             + (Path(__file__).resolve().parents[2] / "plugin/common/player_identity.sql").read_text()
             + (Path(__file__).resolve().parents[2] / "plugin/common/lan_progress.sql").read_text()
@@ -92,7 +90,7 @@ class IdentityChecks(unittest.TestCase):
     def test_invader_choice_survives_enrollment_restore_and_reopen(self):
         with identity.database(self.root) as db:
             key = identity.file_key(self.root, "First")
-            db.execute("INSERT INTO cosmetic_portal VALUES('local',?,4)", (key,))
+            db.execute("INSERT INTO cosmetic_choice VALUES('local',?,'portal',4)", (key,))
             owner, original = identity.enroll(db, self.root, "First")
             revision = identity.character(db, original)["current_revision"]
             self.put("First", pair(2))
@@ -100,24 +98,21 @@ class IdentityChecks(unittest.TestCase):
             identity.manage(db, self.root, "restore", original, restore_revision=revision)
         with identity.database(self.root, read_only=True) as db:
             self.assertEqual(identity.members(self.root, "First"), pair(1))
-            self.assertEqual(tuple(db.execute("SELECT * FROM cosmetic_portal").fetchone()), (owner, original, 4))
+            self.assertEqual(tuple(db.execute("SELECT * FROM cosmetic_choice").fetchone()), (owner, original, "portal", 4))
 
     def test_enrollment_moves_only_the_verified_save_history(self):
         key = identity.file_key(self.root, "First")
         with identity.database(self.root) as db:
-            db.execute("INSERT INTO cosmetic_portal VALUES('local',?,2)", (key,))
-            db.execute("INSERT INTO cosmetic_aura VALUES('local',?,6)", (key,))
-            db.execute("INSERT INTO cosmetic_footsteps VALUES('local',?,2)", (key,))
-            db.execute("INSERT INTO cosmetic_back VALUES('local',?,2)", (key,))
+            # every category moves with the save, including one a later build adds without a migration
+            choices = [("portal", 2), ("aura", 6), ("footsteps", 2), ("back", 2), ("halo", 7)]
+            db.executemany("INSERT INTO cosmetic_choice VALUES('local',?,?,?)", [(key, *c) for c in choices])
+            db.execute("INSERT INTO cosmetic_choice VALUES('local','different-save','back',2)")
             db.execute("INSERT INTO character_time VALUES('local',?,123)", (key,))
             db.execute("INSERT INTO character_time VALUES('local','different-save',789)")
             db.execute("INSERT INTO lan_progress VALUES('local',?,zeroblob(16),100,12,NULL)", (key,))
             owner, character = identity.enroll(db, self.root, "First")
-            self.assertEqual(db.execute("SELECT * FROM cosmetic_portal").fetchone()[:], (owner, character, 2))
-            self.assertEqual(db.execute("SELECT * FROM cosmetic_aura").fetchone()[:], (owner, character, 6))
-            self.assertEqual(db.execute("SELECT * FROM cosmetic_footsteps").fetchone()[:], (owner, character, 2))
-            # the chosen Back moves with the save, never stranded on the local key (#3539)
-            self.assertEqual([tuple(r) for r in db.execute("SELECT * FROM cosmetic_back")], [(owner, character, 2)])
+            self.assertEqual(sorted(tuple(r) for r in db.execute("SELECT * FROM cosmetic_choice")),
+                             sorted([(owner, character, *c) for c in choices] + [("local", "different-save", "back", 2)]))
             self.assertEqual(db.execute("SELECT created_unix_seconds FROM character_time "
                                         "WHERE account_id=? AND character_id=?", (owner, character)).fetchone()[0], 123)
             self.assertEqual(db.execute("SELECT amount FROM lan_progress WHERE profile_id=? AND character_id=?",
