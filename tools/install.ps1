@@ -245,6 +245,7 @@ if ($Data) {
         $requiredArt = @(
             "hd\global\ui\panel\pd2r\cosmetics_backdrop.sprite"
             "hd\vfx\particles\character\common\FX_Genesis_Footprint.particles"
+            "hd\vfx\particles\overlays\common\angelic_wings\vfx_angelic_wings.particles"
             "hd\global\ui\panel\pd2r\cosmetics_preview_footsteps_silver.sprite"
             "hd\global\ui\panel\pd2r\cosmetics_preview_footsteps_silver_locked.sprite"
             "global\ui\panel\pd2r\cosmetics_preview_footsteps_silver.dc6"

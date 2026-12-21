@@ -37,6 +37,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import angelic_footsteps  # noqa: E402
+import angelic_wings  # noqa: E402
 import genesis_footsteps  # noqa: E402
 import pd2_strings  # noqa: E402
 import pd2_table  # noqa: E402
@@ -319,6 +320,7 @@ def main() -> None:
     try:
         for generator in FOOTPRINTS.values():
             generator.build(storage, a.out)
+        angelic_wings.build(storage, a.out)
         panel = sprite(storage.read(CHRONICLE))
         bar = sprite(storage.read(SCROLLBAR))
         slot = storage.read(SLOT)
@@ -372,7 +374,7 @@ def main() -> None:
 
 
 def verify_generated_art(data: Path) -> None:
-    required = []
+    required = [data / angelic_wings.TARGET.removeprefix("data/")]
     for preview, generator in FOOTPRINTS.items():
         required.append(data / generator.TARGET.removeprefix("data/"))
         for suffix in ("", "_locked"):

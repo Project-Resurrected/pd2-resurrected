@@ -3,6 +3,7 @@ the local-only art, and the art tool's pure steps (tools/cosmetics_art.py)."""
 import csv
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -16,6 +17,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import angelic_footsteps  # noqa: E402
+import angelic_wings  # noqa: E402
 import cosmetics_art  # noqa: E402
 import genesis_footsteps  # noqa: E402
 
@@ -155,7 +157,7 @@ class GeneratedArt(unittest.TestCase):
     def test_generated_art_requires_effects_and_both_previews(self):
         with tempfile.TemporaryDirectory() as folder:
             data = Path(folder)
-            paths = []
+            paths = [data / angelic_wings.TARGET.removeprefix("data/")]
             for preview, generator in (("silver", genesis_footsteps), ("angelic", angelic_footsteps)):
                 paths.append(data / generator.TARGET.removeprefix("data/"))
                 for suffix in ("", "_locked"):
@@ -173,10 +175,29 @@ class GeneratedArt(unittest.TestCase):
                         cosmetics_art.verify_generated_art(data)
                     path.write_bytes(b"asset")
 
+    def test_wings_reject_unrecognized_source_or_modified_output(self):
+        storage = Mock()
+        storage.read.return_value = b"unrecognized"
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            with self.assertRaisesRegex(ValueError, "Unreviewed Chronicle backlight"):
+                angelic_wings.build(storage, data)
+            outputs = {hashlib.sha256(b"stock").hexdigest(): hashlib.sha256(b"reviewed").hexdigest()}
+            with patch.object(angelic_wings, "OUTPUTS", outputs), patch.object(angelic_wings, "_wings") as render:
+                storage.read.return_value = b"stock"
+                render.return_value = b"changed"
+                with self.assertRaisesRegex(ValueError, "Unexpected Angelic Wings"):
+                    angelic_wings.build(storage, data)
+                self.assertEqual(list(data.iterdir()), [])
+                render.return_value = b"reviewed"
+                angelic_wings.build(storage, data)
+                self.assertEqual((data / angelic_wings.TARGET.removeprefix("data/")).read_bytes(), b"reviewed")
+
     def test_dev_install_refreshes_pre_silver_previews(self):
         installer = (ROOT / "tools/install.ps1").read_text()
         required = installer.split("$requiredArt = @(", 1)[1].split(")", 1)[0]
         self.assertNotIn("footsteps_genesis", required)
+        self.assertIn(angelic_wings.TARGET.removeprefix("data/").replace("/", "\\"), required)
         for ext in ("sprite", "dc6"):
             for suffix in ("", "_locked"):
                 for preview in ("silver", "angelic"):
@@ -186,13 +207,68 @@ class GeneratedArt(unittest.TestCase):
     def test_derived_art_is_gitignored(self):
         # derived from Blizzard art: rendered for the release package, never committed
         names = [f"files/data/{cosmetics_art.PANEL}/cosmetics_{n}.sprite" for n in ("backdrop", "tab", "preview_aura_rathma")]
-        names += ["files/" + genesis_footsteps.TARGET, "files/" + angelic_footsteps.TARGET, "files/data/global/ui/panel/pd2r/cosmetics_card.dc6",
+        names += ["files/" + genesis_footsteps.TARGET, "files/" + angelic_footsteps.TARGET, "files/" + angelic_wings.TARGET,
+                  "files/data/global/ui/panel/pd2r/cosmetics_card.dc6",
                   "files/data/global/ui/panel/chronicle/rewardanims/chroniclereward_footsteps_a.dc6"]
         out = subprocess.run(["git", "check-ignore", *names], cwd=ROOT, capture_output=True, text=True).stdout.split()
         self.assertEqual(sorted(out), sorted(names))
 
     def test_the_release_renders_it(self):
         self.assertIn("tools/cosmetics_art.py", (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))
+
+
+class AngelicWings(unittest.TestCase):
+    def test_overlay_row_and_bone_attached_definition(self):
+        rows = table(ROOT / "files/data/global/excel/overlay.txt")
+        wings = [r for r in rows if r["overlay"].lower() == "angelic_wings"]
+        self.assertEqual(len(wings), 1)
+        self.assertEqual((wings[0]["Filename"], wings[0]["Character"]), ("null", "common"))
+        unit = json.loads((ROOT / "files/data/hd/overlays/common/angelic_wings.json").read_text("utf-8"))
+        self.assertEqual((unit["type"], unit["name"]), ("OverlayDefinition", "angelic_wings"))
+        self.assertEqual(unit["dependencies"]["particles"], [{"path": angelic_wings.TARGET}])
+        components = {c["type"]: c for e in unit["entities"] for c in e["components"]}
+        self.assertEqual(components["VfxDefinitionComponent"]["filename"], angelic_wings.TARGET)
+        # an overlay alone draws at world yaw 0; the bone carries the unit's facing (docs/research/cosmetics/wings-prototype.md)
+        self.assertEqual(components["EntityAttachmentDefinitionComponent"]["targetbone"], "root")
+        self.assertFalse(components["TransformDefinitionComponent"]["inheritOnlyPosition"])
+
+    @unittest.skipUnless(os.environ.get("PD2R_GAME"), "trusted-tier: set PD2R_GAME to a D2R 3.4 folder (read only)")
+    def test_wings_sit_on_the_back_and_turn_with_the_frame(self):
+        import pd2_strings
+        import pd2_table
+        pd2_strings.modkit()
+        toolkit = pd2_table.toolkit(ROOT)
+        sys.path.insert(0, str(toolkit))
+        os.environ.setdefault("MODKIT_CASCLIB", str(toolkit / "build/CascLib/Release/CascLib.dll"))
+        from assetkit.fx import sim
+        from modkit import casc
+        storage = casc.Storage(Path(os.environ["PD2R_GAME"]))
+        try:
+            data = angelic_wings.generate(storage.read("data:" + angelic_wings.SOURCE))
+        finally:
+            storage.close()
+
+        def points(yaw, move):
+            frame = np.eye(4, dtype=np.float32)
+            frame[0, 0] = frame[2, 2] = np.cos(yaw)
+            frame[0, 2], frame[2, 0] = np.sin(yaw), -np.sin(yaw)
+            frame[:3, 3] = move
+            run = sim.Sim(data, seed=1)
+            run.ctx.transform = np.eye(4, dtype=np.float32)
+            run.step(2.0)
+            run.ctx.transform = frame  # a turn and a step in one frame: no particle may lag behind
+            run.step(1 / 30)
+            layer = next(x for x in run.layers if x.slot.name == angelic_wings.LAYER)
+            return np.asarray(layer.streams["E"][:layer.n]), np.asarray(layer.streams["C"][:layer.n])
+
+        world, local = points(0.0, (0, 0, 0))
+        self.assertGreater(len(world), 150)
+        self.assertTrue((local[:, 2] < -0.3).all(), "every point sits behind the body (it faces +z)")
+        self.assertTrue((local[:, 1] > 4.4).all() and (local[:, 1] < 7.2).all(), "upper back, below the head's top")
+        self.assertGreater(min((local[:, 0] < -1).sum(), (local[:, 0] > 1).sum()), len(local) // 4)
+        world, local = points(np.pi / 2, (3, 0, 1))
+        turned = np.stack([local[:, 2], local[:, 1], -local[:, 0]], 1) + (3, 0, 1)
+        self.assertLess(np.abs(world - turned).max(), 0.15)
 
 
 class Art(unittest.TestCase):
