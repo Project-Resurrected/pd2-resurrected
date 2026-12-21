@@ -49,49 +49,89 @@ class ArchangelsWake(unittest.TestCase):
                          {wake.MASK + name + ".texture" for name in self.masks})
 
     def test_wings_frame_a_clear_violet_opening(self):
-        # The wings and frame never cover the doorway's interior, which the hollow darkens and the violet deep fills.
-        x, y = wake.grid(wake.SCENE)
-        inside = wake.door(x, y) < -40
-        for name in ("gauzeL", "gauzeR", "threadsL", "threadsR", "gold", "frame"):
-            self.assertLess(self.masks[name][inside].max(), .2, name)
-        left, right = x < wake.DOOR[0] - 150, x > wake.DOOR[1] + 150
-        for side in "LR":
-            near, far = (left, right) if side == "L" else (right, left)
-            for layer in ("gauze", "threads"):
-                self.assertGreater(self.masks[layer + side][near].max(), .5, layer + side)
-                self.assertLess(self.masks[layer + side][far].max(), .05, layer + side)
+        # Check in each mask's own coordinates, including the small tip cards.
+        for name, rgb, rect, *_ in wake.layers():
+            if name.startswith(("upper", "lower", "gold", "frame")):
+                x, y = wake.grid(rect)
+                image = self.masks[name]
+                self.assertGreater(image.max(), .2, name)
+                limit = .01 if name.startswith(("upper", "lower")) else .4
+                self.assertLess(image[wake.door(x, y) < -40].max(initial=0), limit, name)
+                if name.startswith(("upper", "lower")):
+                    wrong_side = x > wake.CX + 60 if "L" in name else x < wake.CX - 60
+                    self.assertLess(image[wrong_side].max(initial=0), .05, name)
+                    # A sub-quantization Gaussian tail is invisible in BC4.
+                    border = max(image[[0, -1], :].max(), image[:, [0, -1]].max())
+                    self.assertLess(border, (.5 / 255) ** 2, name)
+            red, green, blue = rgb
+            if name.startswith(("depths", "vortex", "stars")):
+                self.assertGreater(blue, 1.5 * red, name)
+            if name.startswith(("upper", "lower", "gold", "frame", "flow", "arcs", "pool", "stream")):
+                self.assertTrue(red >= green >= blue, name)
         x, y = wake.grid(wake.INNER)
         inside = wake.door(x, y) < -20
         self.assertGreater(self.masks["hollow"][inside].min(), .99)
-        self.assertGreater(np.mean([self.masks[f"depths{k}"][inside].mean() for k in range(3)]), .015)  # the deep is never empty
-        for name, (red, green, blue), *_ in wake.layers():
-            if name.startswith(("depths", "vortex")):
-                self.assertGreater(blue, 1.5 * red, name)  # violet
-            if name.startswith(("threads", "gold", "frame", "flow", "arcs", "pool")):
-                self.assertTrue(red >= green >= blue, name)  # white to gold
-            if name.startswith("gauze"):
-                self.assertGreater(blue, red, name)  # grey-lilac silk
+        self.assertGreater(np.mean([self.masks[f"depths{k}"][inside].mean() for k in range(3)]), .015)
 
-    def test_rings_are_broken_fragments(self):
-        # The rings are cut, not faded: along each ellipse whole spans are empty, and the back ring is cut again where the
-        # arch's strands pass in front of it.
-        for name, spec, card in (("arcs0", wake.BACK, wake.RING_BACK), ("arcs1", wake.FRONT, wake.RING_FRONT)):
-            (cx, cy), (ra, rb), tilt, _ = spec
-            a = np.radians(np.arange(0, 360, .5))
-            u, v = ra * np.cos(a), rb * np.sin(a)
-            px, py = cx + u * np.cos(tilt) - v * np.sin(tilt), cy + u * np.sin(tilt) + v * np.cos(tilt)
-            texel = 2 * card[1] / wake.N
-            col = np.clip(((px - wake.CX) / texel + wake.N / 2).astype(int), 0, wake.N - 1)
-            row = np.clip(((py - card[0]) / texel + wake.N / 2).astype(int), 0, wake.N - 1)
-            lit = (self.masks[name][row, col] > .2).mean()
-            self.assertGreater(lit, .08, name)
-            self.assertLess(lit, .5, name)
+    def test_halo_facets_and_negative_spaces(self):
+        # Fixed design coordinates, independent of the generating splines.
+        for key, rect, lit, gaps in (
+            ("arcs0", wake.RING_BACK, [(323, 321), (425, 249), (670, 189), (770, 192), (811, 224)],
+             [(370, 284), (639, 191), (696, 190), (829, 227), (634, 414)]),
+            ("arcs1", wake.RING_FRONT, [(343, 511), (445, 622), (621, 665), (808, 606), (916, 434)],
+             [(391, 590), (583, 664), (697, 654), (852, 569), (785, 329)]),
+        ):
+            x, y = wake.grid(rect)
+            for px, py in lit:
+                self.assertGreater(self.masks[key][np.hypot(x - px, y - py) < 4].max(), .04, (key, px, py))
+            for px, py in gaps:
+                self.assertLess(self.masks[key][np.hypot(x - px, y - py) < 3].max(), .01, (key, px, py))
+
+    def test_native_unfurl_and_idle_deformation(self):
+        from assetkit.fx.sim import Sim
+
+        # Single samples of age-driven scripts, without a graphics adapter.
+        effect = wake.eclipse.graph.load(wake.OUTPUT.read_bytes())
+        effect.data = wake.OUTPUT.read_bytes()
+        sim = Sim(effect, attrs={"ObjectState": [1, 0., 0., 0.]}, max_dt=15)
+
+        def pose(seconds):
+            sim.step(seconds - sim.t)
+            self.assertFalse(sim.stats["errors"])
+            result = {}
+            for key, layer in sim.state().layers.items():
+                if key.startswith("Wake "):
+                    inputs, = layer.renderer_inputs.values()
+                    result[key] = np.concatenate([inputs[k][0] for k in
+                                                  ("Position", "Size", "Rotation", "Exposure.ExposureMultiplier")])
+            self.assertEqual(len(result), len(list(wake.layers())))
+            return result
+
+        # The sustain event births the cards on the second update.
+        sim.step(.033)
+        early, middle, start, moving, end = map(pose, (.067, .5, 3., 3.75, 3. + wake.LOOP))
+        for key, values in start.items():
+            np.testing.assert_allclose(end[key], values, atol=5e-5, err_msg=key)
+            if key.endswith(" stream"):
+                self.assertGreater(middle[key][-1], .01)
+                self.assertLess(values[-1], .001)
+        for group in wake.SILK:
+            keys = [k for k in start if k.split()[-1].startswith(group)]
+            self.assertGreaterEqual(len(keys), 6)
+            self.assertLess(early[keys[0]][-1], .01)
+            self.assertGreater(middle[keys[0]][-1], .5)
+            self.assertLess(middle[keys[-1]][-1], .001)
+            # A rigid card would preserve every centre-to-centre distance.
+            def spacing(frame):
+                return np.linalg.norm(np.diff([frame[k][:3] for k in keys], axis=0), axis=1)
+            self.assertGreater(np.max(abs(spacing(start) - spacing(moving))), .05, group)
+            self.assertGreater(np.linalg.norm(start[keys[-1]][:3] - moving[keys[-1]][:3]), .05, group)
 
     def test_the_idle_portal_loops(self):
         # Every periodic term divides the loop, so the effect's own layers repeat every LOOP seconds.
         import re
         for spec in wake.layers():
-            for text in (str(v) for v in spec[2:7]):
+            for text in (str(v) for v in spec[3:]):
                 for rate in re.findall(r"t\*([0-9.]+)", text):
                     turns = float(rate) * wake.LOOP / (2 * np.pi)
                     self.assertAlmostEqual(turns, round(turns), 4, (spec[0], text))

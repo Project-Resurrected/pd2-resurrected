@@ -1,12 +1,8 @@
 """Build the Archangel's Wake portal (#3541) with the pinned AssetKit. Run from the repository root.
 
-A pointed arch of flame-like gold strands flares from bright roots and ends in a fine crown tuft. From its crown a
-long silk sweep per side cascades down, then rises in a serpentine S that curls back inward; a lower sweep runs out
-from under each root. The silk is grey-lilac gauze led by white threads with sparse gold strands. The deep violet
-doorway holds rising nebula filaments, stars and a dim floor eddy. Broken gold rings: fragments behind the arch's
-head, one sweep in front; light pools on the ground. Every shape is a bundle of curved strands drawn into BC4 masks, shown on camera-facing
-cards by the Angelic Portal's billboard builder (solar_eclipse.py). Highlight phases, breath, sway, drifting rings and
-rising motes animate on one 12 s loop. Variant 4 is appended to both portal definitions."""
+Each sweep is a series of overlapping billboard masks, posed along a spline by
+the native particle scripts. Angles, light and drift share a twelve second loop.
+"""
 import argparse
 import json
 import math
@@ -34,9 +30,9 @@ DOOR = (446.0, 802.0, 480.0, 270.0)  # left, right, spring line, head
 
 def grid(card):
     """Frame coordinates of each texel of a card's mask."""
-    cy, half = card
+    cy, half = card[:2]
     v, u = (np.indices((N, N), dtype=float) + .5) * (2 / N) - 1
-    return CX + u * half, cy + v * half
+    return (card[2] if len(card) == 3 else CX) + u * half, cy + v * half
 
 
 def height(card):
@@ -54,7 +50,7 @@ def fbm(rng, octaves=5, base=4):
     for o in range(octaves):
         cells = base * 2 ** o
         grid_ = rng.random((cells + 1, cells + 1)).astype(np.float32)
-        layer = np.asarray(Image.fromarray(grid_, mode="F").resize((N, N), Image.BICUBIC), float)
+        layer = np.asarray(Image.fromarray(grid_).resize((N, N), Image.BICUBIC), float)
         out += (layer - .5) * 2 * .55 ** o
     return out
 
@@ -120,11 +116,11 @@ class Strands:
                                * bright * .5)
 
     def draw(self, card, shade=lambda s: 1.0):
-        cy, half = card
+        cy, half = card[:2]
         image = np.zeros((N, N))
         texel = 2 * half / N
         for p, s, w in zip(self.points, self.along, self.weight):
-            px = (p[:, 0] - CX) / texel + N / 2 - .5
+            px = (p[:, 0] - (card[2] if len(card) == 3 else CX)) / texel + N / 2 - .5
             py = (p[:, 1] - cy) / texel + N / 2 - .5
             for dx, dy in ((0, 0), (0, 1), (1, 0), (1, 1)):
                 xx, yy = np.floor(px).astype(int) + dx, np.floor(py).astype(int) + dy
@@ -144,153 +140,264 @@ def taper(peak, start=.25, end=.06, at=.45):
                               end + (peak - end) * np.cos(np.pi / 2 * np.clip((s - at) / (1 - at), 0, 1)) ** 1.1)
 
 
-def merge(*parts):
-    out = Strands()
-    for part in parts:
-        out.points += part.points
-        out.along += part.along
-        out.weight += part.weight
-    return out
+# The two sheets on each side turn at different heights. Each knot carries the
+# half-width of the silk. Narrow waists are folds where it turns edge-on.
+SILK = {
+    "upperL": [(624, 173, 2), (596, 240, 16), (511, 303, 29), (448, 418, 35),
+               (381, 506, 23), (288, 537, 24), (226, 493,  40), (210, 408, 54),
+               (165, 321, 19), (129, 240, 13), (142, 164, 7), (190, 119, 3), (239, 127, 0)],
+    "upperR": [(620, 177, 1), (650, 240, 19), (744, 301, 26), (802, 417, 35),
+               (870, 500, 28), (945, 538, 38), (1000, 493, 44), (1039, 411, 52),
+               (1131, 353, 33), (1186, 290, 35), (1174, 193, 18), (1112, 127, 6), (1041, 111, 0)],
+    "lowerL": [(249, 841, 1), (339, 823, 19), (393, 751,  30), (373, 677, 39),
+               (291, 618, 26), (204, 535, 20), (113, 506, 38), ( 40, 548, 36),
+               (10, 627, 14), (29, 681, 6), (80, 691, 2), (105, 658, 0)],
+    "lowerR": [(987, 843, 1), (894, 817, 19), (842, 743,  30), (860, 670, 32),
+               (947, 620, 28), (1022, 560, 22), (1101, 535, 19), (1192, 578, 32),
+               (1243, 665, 16), (1241, 734, 8), (1206, 760, 3), (1170, 737, 0)],
+}
+# Secondary hems and the finer, freely curling gold drawn away from the crests.
+HEMS = {
+    "upperL": [(435, 455), (366, 506), (301, 481), (251, 379), (171, 329), (81, 285), (83, 229)],
+    "upperR": [(819, 451), (895, 509), (951, 478), (1017, 369), (1134, 292), (1166, 203), (1132, 142)],
+    "lowerL": [(435, 771), (358, 687), (281, 682), (199, 647), (142, 585), (72, 552), (12, 584)],
+    "lowerR": [(817, 786), (875, 694), (946, 656), (1007, 670), (1097, 612), (1209, 620), (1250, 669)],
+}
+FILIGREE = {
+    "upperL": [[(342, 450), (278, 416), (245, 280), (117, 193), (94, 131), (137, 74), (207, 54)],
+               [(248, 444), (135, 345), (40, 300), (14, 236), (43, 188), (130, 178), (222, 206)]],
+    "upperR": [[(893, 389), (932, 343), (981, 264), (1090, 218), (1154, 142), (1173, 69),
+                (1155, 32), (1114, 23), (1096, 60)],
+               [(962, 425), (1063, 335), (1198, 298), (1233, 233), (1187, 185), (1090, 112), (985, 104), (974, 144)]],
+    "lowerL": [[(378, 746), (316, 643), (186, 651), (57, 595), (4, 504), (21, 395), (112, 382), (213, 441)]],
+    "lowerR": [[(862, 761), (925, 665), (1011, 678), (1124, 593), (1217, 553), (1240, 488),
+                (1215, 442), (1176, 425)], [(1034, 510), (1116, 502), (1194, 520), (1239, 493), (1247, 551), (1163, 586)]],
+}
+# Trace the visible faces separately. The back crescent rises to the right and
+# ends in a short hooked return. The near lip crosses BELOW the arch shoulders.
+# Tuples give the thickness of the facet followed by points on its spine.
+CROWN = (
+    (7, (295, 363), (305, 344), (323, 321), (341, 304), (362, 288)),
+    (5, (384, 272), (425, 249), (477, 228), (529, 207), (569, 197)),
+    (8, (388, 285), (419, 264), (462, 245)),
+    (3, (455, 243), (497, 225), (544, 209), (608, 195)),
+    (3, (663, 190), (679, 188)),
+    (3, (710, 192), (740, 194), (771, 199), (793, 207)),
+    (6, (742, 188), (770, 192), (793, 199)),
+    (5, (808, 210), (811, 224), (805, 238), (796, 249)),
+    (2, (803, 217), (805, 230), (790, 248)),
+    (5, (397, 378), (422, 362), (457, 342)),
+)
+LIP = (
+    (3, (461, 419), (503, 379), (551, 354), (600, 340)),
+    (2, (614, 349), (625, 351)),
+    (2, (651, 356), (687, 367), (730, 389), (775, 425)),
+    (5, (817, 328), (851, 347), (880, 372), (896, 391)),
+    (7, (907, 405), (916, 434), (917, 462), (913, 484)),
+    (3, (909, 421), (913, 452), (904, 489), (887, 523), (857, 556)),
+    (5, (901, 506), (886, 534), (865, 562)),
+    (4, (849, 579), (808, 606), (759, 631), (707, 651)),
+    (2, (800, 604), (755, 626)),
+    (2, (687, 654), (674, 657)),
+    (1, (649, 661), (621, 665), (595, 665)),
+    (3, (567, 662), (535, 657), (487, 644)),
+    (4, (541, 654), (494, 645), (445, 622), (399, 595)),
+    (6, (386, 585), (353, 546), (343, 511), (344, 481)),
+    (2, (379, 570), (354, 531), (347, 497), (349, 455), (366, 415)),
+    (6, (348, 451), (358, 425), (377, 397)),
+)
+FLOW = 4
 
 
-def flip(points, squeeze=1.0, drop=0.0):
-    """The left side from the right: mirrored about the centre line, slightly narrower and lower, so the wings differ."""
-    return [(CX - (x - CX) * (squeeze if abs(x - CX) > 220 else 1.0), y + drop * max(0, abs(x - CX) - 220) / 400)
-            for x, y in points]
+def arch(rng):
+    fire = Strands()
+    for sign in (1, -1):
+        def reflect(path):
+            return [(CX + sign * (x - CX), y) for x, y in path]
+
+        pillar = [(799, 852), (789, 802), (799, 686), (795, 539), (777, 415),
+                  (735, 332), (677, 281), (629, 222), (624, 151)]
+        fire.bundle(rng, reflect(pillar), lambda s: 22 + 38 * np.exp(-s * 18) + 6 * np.sin(12 * s),
+                    172, braid=3.3, root=.014, tip=.15, bright=.68, wander=22, jag=.07)
+        for curve in ([(923, 856), (858, 839), (818, 816), (809, 750), (815, 601), (794, 475)],
+                      [(734, 844), (774, 838), (784, 778), (779, 716), (792, 605)],
+                      [(1005, 810), (947, 826), (882, 797), (851, 725), (896, 665)],
+                      [(800, 531), (821, 416), (784, 320), (705, 269), (645, 224), (633, 140)],
+                      [(767, 400), (723, 314), (665, 286), (624, 271), (593, 279)]):
+            fire.bundle(rng, reflect(curve), taper(15, 3, 9), 38, braid=1.7, root=.12, tip=.38,
+                        bright=.63, wander=15, jag=.24)
+    # Needle flames above the crown
+    for tip in ([(605, 232), (618, 203), (624, 169), (639, 139)],
+                [(635, 220), (616, 201), (599, 163)]):
+        trace(fire, tip, 2, 4)
+    return fire
 
 
-# Right half, drawn as the reference shows it; the left is flipped with a small asymmetry.
-PILLAR = [(868, 845), (838, 770), (826, 640), (820, 520), (806, 420), (770, 336), (712, 266), (656, 216), (628, 182),
-          (624, 150)]
-# Roots flare along the ground and lick up the outside of the pillar.
-ROOTS = ([(848, 846), (898, 836), (948, 842), (996, 858)], [(854, 842), (890, 804), (914, 750), (922, 680)],
-         [(844, 846), (808, 836), (782, 850)], [(858, 846), (914, 820), (964, 804), (1008, 808)],
-         [(850, 846), (878, 790), (884, 730), (876, 650)])
-# The long silk sweep: from the crown down the arch, a dip, then up and out in an S that curls back inward.
-SWEEP = [(632, 205), (700, 292), (800, 400), (862, 470), (906, 520), (940, 536), (976, 508), (1010, 438), (1082, 384), (1150, 336),
-         (1186, 272), (1180, 218), (1140, 160), (1074, 122), (1000, 105)]
-# The grounded lower sweep: from under the root out and up, to the edge, then curling under.
-LOWER = [(828, 790), (943, 631), (1073, 533), (1181, 521), (1238, 607), (1212, 683), (1143, 680)]
-# Fine gold curls off the sweeps' tips.
-CURLS = ([(1004, 108), (1066, 64), (1124, 30), (1162, 36), (1170, 70), (1146, 84)],
-         [(1150, 680), (1110, 700), (1090, 736), (1110, 758)],
-         [(1176, 230), (1214, 190), (1236, 214), (1222, 238)])
-# Rings: centre, semi-axes, tilt (radians) and the angle spans (degrees, y down) each keeps; the rest is cut away.
-BACK = ((624, 318), (318, 150), -.04, ((186, 238), (248, 292), (300, 346)))
-FRONT = ((628, 470), (318, 196), .06, ((150, 196), (14, 66), (76, 128), (334, 352)))
-FLOW = 4  # highlight phases travelling along every strand
-INNER_SPAN = 12  # the starry hollow reaches under the pillars' inner strands
+def trace(group, path, width, light, fade=True):
+    """A fine specular ridge with an irregular, translucent metal face."""
+    p, length = spline(path, 640)
+    s = np.linspace(0, 1, len(p))
+    dx, dy = np.gradient(p, axis=0).T
+    normal = np.stack([-dy, dx], axis=1) / np.hypot(dx, dy)[:, None]
+    edge = np.sin(np.pi * s) ** .7 if fade else .72 + .28 * np.sin(4 * s)
+    for offset in (-.5, -.15, .15, .5):
+        group.points.append(p + normal * (width * offset * edge)[:, None])
+        group.along.append(s)
+        glint = (.6 + .4 * np.sin(s * 17 + length)) ** 5
+        group.weight.append(light * edge * length / len(p) * (.78 if offset == -.5 else .13 + .54 * glint))
 
 
-def side(rng, flipped):
-    pick = (lambda p: flip(p, .95, 12)) if flipped else (lambda p: p)
-    frame, gauze, threads, gold = Strands(), Strands(), Strands(), Strands()
-    frame.bundle(rng, pick(PILLAR), lambda s: 18 + 46 * np.exp(-s * 9) + 10 * (1 - s), 170, braid=2.6, root=.01,
-                 tip=.16, bright=.5, wander=18, jag=.08)
-    frame.bundle(rng, pick(PILLAR)[5:], lambda s: 10 + 14 * s, 40, braid=1.4, root=.05, tip=.5, bright=.5, wander=12,
-                 jag=.35)  # the crown tuft
-    for root in ROOTS:
-        frame.bundle(rng, pick(root), lambda s: 8 + 10 * s, 34, braid=1.2, root=.02, tip=.6, bright=.8, wander=10, jag=.45)
-    for curve, peak, count, turn in ((SWEEP, 95, 320, .41), (LOWER, 75, 240, .79)):
-        # The silk gathers where it turns, so its strands round the bend instead of folding over each other.
-        width = lambda s, peak=peak, turn=turn: taper(peak, .15, .03, .55)(s) * (1 - .6 * bell(s - turn, .07))
-        gauze.bundle(rng, pick(curve), width, count, braid=1.3, root=.06, tip=.35, bright=.6, hot=0.0, wander=14)
-        threads.bundle(rng, pick(curve), width, count // 10, braid=1.1, root=.05, tip=.3, bright=.8, edge=.22, hot=.35)
-        gold.bundle(rng, pick(curve), width, 3, braid=1.7, root=.1, tip=.25, bright=.5, hot=1.0, wander=10)
-    for curve in CURLS:
-        gold.bundle(rng, pick(curve), lambda s: 1.5 + 0 * s, 2, braid=1.0, root=.1, tip=.45, bright=.45, hot=1.0)
-    return frame, gauze, threads, gold
+def halo(facets, card):
+    group = Strands()
+    for width, *path in facets:
+        trace(group, path, width, min(1, width * .28), False)
+    image = group.draw(card)
+    return sheen(image, 1.8) + .32 * eclipse.soften(image, 8)
 
 
-def ring(spec, card):
-    """Tapered, varying-width metallic fragments of one ellipse, a bright edge line on each."""
-    (cx, cy), (ra, rb), tilt, spans = spec
-    out = Strands()
-    for lo, hi in spans:
-        a = np.radians(np.linspace(lo, hi, 900))
-        u, v = ra * np.cos(a), rb * np.sin(a)
-        p = np.stack([cx + u * np.cos(tilt) - v * np.sin(tilt), cy + u * np.sin(tilt) + v * np.cos(tilt)], 1)
-        along = np.linspace(0, 1, len(a))
-        tangent = np.gradient(p, axis=0)
-        normal = np.stack([-tangent[:, 1], tangent[:, 0]], 1) / (np.hypot(*tangent.T)[:, None] + 1e-9)
-        width = 3.2 * np.sin(np.pi * along) ** .8 * (.55 + .45 * np.sin(along * 7 + lo))
-        step = np.hypot(*np.diff(p, axis=0).T).mean()
-        for lane in np.linspace(-1, 1, 7):
-            shine = 1.6 if lane > .6 else .55  # the lit edge
-            out.points.append(p + (lane * width)[:, None] * normal)
-            out.along.append(along)
-            out.weight.append(np.clip(np.sin(np.pi * along) * 3, 0, 1) * shine * step * .45)
-    image = out.draw(card)
-    return 1 - np.exp(-(1.2 * image + .5 * eclipse.soften(image, 2)))
+def stations(name):
+    # Windows overlap by half their support, so successive poses bend the
+    # ribbon continuously along its length. Each has a local pivot.
+    knots = SILK[name]
+    count = 8 if name.startswith("upper") else 6
+    path, length = spline([k[:2] for k in knots], count + 1)
+    for i, (x, y) in enumerate(path):
+        yield name + str(i), (y, length / count + 73, x), i / count, count
+
+
+def silk(rng, name):
+    knots = np.asarray(SILK[name])
+    s = np.cumsum(np.r_[0., np.hypot(*np.diff(knots[:, :2], axis=0).T)])
+
+    def width(u):
+        return np.interp(u, s / s[-1], knots[:, 2])
+
+    cloth = Strands()
+    path = knots[:, :2]
+    cloth.bundle(rng, path, width, 220, braid=1.35, root=.05, tip=.19, bright=.61, hot=.025)
+    # The reflective edge weaves from front to back across the silk.
+    p, _ = spline(path)
+    u = np.linspace(0, 1, len(p))
+    dx, dy = np.gradient(p, axis=0).T
+    normal = np.stack([-dy, dx], axis=1) / np.hypot(dx, dy)[:, None]
+    edge = np.cos(u * 10.5 + (.35 if name.endswith("R") else -.35))
+    for lane, strength in ((.83, .74), (-.94, .27)):
+        ridge = p + normal * (lane * width(u) * edge)[:, None]
+        cloth.bundle(rng, ridge[::16], lambda t: 1 + .26 * width(t), 38,
+                     braid=2.2, root=.08, tip=.15, bright=1.1 * strength, hot=.36)
+    for key, card, pos, count in stations(name):
+        def window(t):
+            return np.cos(np.clip((t - pos) * count, -1, 1) * np.pi / 2) ** 2
+
+        body = cloth.draw(card, window)
+        yield key, sheen(body, .83) + .12 * eclipse.soften(body, 11)
+
+
+def sparks(rng, card, positions):
+    """Pinpoints, a few diffraction stars and soft skirts, at subpixel coordinates."""
+    x, y = grid(card)
+    image = np.zeros_like(x)
+    for px, py, size in positions:
+        ix = int((px - (card[2] if len(card) == 3 else CX)) * N / (2 * card[1]) + N / 2)
+        iy = int((py - card[0]) * N / (2 * card[1]) + N / 2)
+        if not (0 <= ix < N and 0 <= iy < N):
+            continue
+        region = np.s_[max(0, iy - 24):iy + 25, max(0, ix - 24):ix + 25]
+        dx, dy = x[region] - px, y[region] - py
+        r = np.hypot(dx, dy)
+        point = bell(r, size) + .12 * bell(r, size * 3.4)
+        if size > 2.63:
+            point += .48 * (bell(dx, 1) + bell(dy, 1)) * bell(r, size * 4)
+        image[region] += point * rng.uniform(.6, 1.4)
+    return np.clip(image, 0, 1)
+
+
+def artwork():
+    rng = np.random.default_rng(3541)
+    x, y = grid(INNER)
+    outside = door(x, y)
+    inside = np.clip((12 - outside) / 21, 0, 1)
+    yield "hollow", np.clip(.5 - (outside - 8) / 14, 0, 1)
+    # Feathered, diagonal curtains of gas, with a dark channel through the centre.
+    warp = fbm(rng, 5, 4)
+    for k in range(3):
+        cloud = fbm(rng, 6, 5)
+        lean = (x - CX) * .65 + y + 31 * warp + 17 * cloud
+        filament = bell(np.sin(lean / 39 + k * 2.1), .24)
+        smoke = np.clip(.52 + .48 * cloud, 0, 1) ** 3
+        yield f"depths{k}", inside * smoke * (.18 + .83 * filament) * (.3 + .7 * bell(y - 781, 117))
+    yield "stars", inside * sparks(rng, INNER, [(rng.uniform(450, 798), rng.uniform(284, 840),
+                                                rng.uniform(.45, 1.6)) for _ in range(470)])
+    vx, vy = grid(VORTEX)
+    r = np.hypot(vx - CX, (vy - 771) * 2.2) / 170
+    a = np.arctan2((vy - 771) * 2.2, vx - CX)
+    churn = fbm(rng, 6, 6)
+    arms = bell(np.sin(2 * a + 9 * r + churn * 1.8), .55)
+    yield "vortex", arms * np.clip(.52 + .55 * churn, 0, 1) * bell(r, .76) * np.clip((1 - r) * 5, 0, 1)
+
+    fire = arch(rng)
+    base = fire.draw(SCENE)
+    yield "frame", sheen(base, .72)
+    for k in range(FLOW):
+        def band(s):
+            return bell(((s - k / FLOW) % 1) - .5, .17)
+        yield f"flow{k}", sheen(fire.draw(SCENE, band), .66)
+    sx, sy = grid(SCENE)
+    roots = sum(bell(np.hypot((sx - rx) / 2.6, sy - 838), 28) for rx in (448, 800))
+    yield "aura", 1 - np.exp(-.81 * eclipse.soften(base, 23) - roots)
+    yield "arcs0", halo(CROWN, RING_BACK)
+    yield "arcs1", halo(LIP, RING_FRONT)
+    for i, (facets, card) in enumerate(((CROWN, RING_BACK), (LIP, RING_FRONT))):
+        # Broken specular track. Phases are distances along the visible sweep.
+        for k in range(3):
+            group = Strands()
+            for j, (width, *path) in enumerate(facets):
+                trace(group, path, width * .45, 1)
+                for index in range(-4, 0):
+                    group.along[index] = (j + group.along[index]) / len(facets)
+            yield f"flash{i}{k}", sheen(group.draw(card, lambda u: bell((u - k / 3 + .5) % 1 - .5, .11)), 3)
+
+    dust = []
+    for name, knots in SILK.items():
+        yield from silk(rng, name)
+        gold = Strands()
+        for curve in FILIGREE[name]:
+            trace(gold, curve, 1.05, 1.25)
+        gold.bundle(rng, HEMS[name], taper(31, 2, .2), 55, braid=1.3, bright=.58, hot=.09, tip=.29)
+        path, _ = spline([k[:2] for k in knots])
+        gold.bundle(rng, path[::20], taper(72, 12, 1), 12, braid=1.55, hot=.32, bright=.82)
+        yield "gold" + name, sheen(gold.draw(SCENE), 1.12)
+        dust.extend([(*p, rng.uniform(.62, 1.93)) for p in path[rng.integers(len(path), size=130)]
+                     + rng.normal(0, 42, (130, 2))])
+    dust += [(rng.choice([rng.uniform(293, 445), rng.uniform(804, 953)]), rng.uniform(172, 863), rng.uniform(.65, 2.75)) for _ in range(120)]
+    yield "motes", sparks(rng, SCENE, dust) * np.clip((640 - abs(sx - CX)) / 30, 0, 1)
+    # A fan of tapered, beaded trails for the outward impulse.
+    jet = Strands()
+    heads = []
+    for _ in range(26):
+        x0, y0 = rng.uniform(-110, 70), rng.uniform(-114, 114)
+        end = x0 + rng.uniform(25, 114), y0 * 1.47
+        trace(jet, [(x0, y0), (x0 + 21, y0 * 1.27), end], rng.uniform(.4, 1.6), rng.uniform(.16, 1))
+        heads.append((*end, rng.uniform(.65, 2.6)))
+    yield "stream", sheen(jet.draw((0, 240, 0)), 1.14) + sparks(rng, (0, 240, 0), heads)
+
+    pool = np.zeros_like(sx)
+    stone = np.clip(.48 + .51 * fbm(rng, 6, 32), 0, 1)
+    for rx, gain in ((448, 1.), (800, 1.), (CX, .15)):
+        d = sy - GROUND
+        pool += gain * bell(np.hypot((sx - rx) / 3.0, d), 16)
+        pool += gain * .85 * bell(sx - rx, 43) * np.clip(d / 14, 0, 1) * np.exp(-np.maximum(d, 0) / 84) * stone ** 2
+    yield "pool", np.clip(pool, 0, 1)
 
 
 def masks():
-    rng = np.random.default_rng(3541)
-    right = side(rng, False)
-    left = side(rng, True)
-    frame = merge(right[0], left[0])
-    x, y = grid(INNER)
-    outside = door(x, y)
-    inside = np.clip(-(outside - INNER_SPAN) / 14, 0, 1)
-    yield "hollow", np.clip(.5 - (outside - INNER_SPAN) / 8, 0, 1)
-    rise = (GROUND - y) / 520
-    warp = fbm(rng, 4, 3)
-    for k in range(3):
-        # Nebula filaments rising on a diagonal, with wide dark gaps; three phases offset along the rise.
-        cloud = fbm(rng, 6, 3)
-        lean = (x - CX) * .55 + (GROUND - y) * .8
-        filaments = np.abs(np.sin(lean / 24 + 5.0 * warp + 2.6 * cloud + k * 2.1)) ** 14 * np.clip(.2 + fbm(rng, 3, 3), 0, 1)
-        smoke = np.clip(.3 + .7 * cloud, 0, 1) ** 3
-        yield f"depths{k}", (.25 * smoke + .75 * smoke * filaments + .5 * filaments * np.clip(cloud + .2, 0, 1) ** 2) * inside \
-            * (.35 + .65 * np.clip(1.2 - rise, 0, 1))
-    stars = np.zeros_like(x)
-    for _ in range(140):
-        sx, sy = rng.uniform(450, 795), rng.uniform(220, 845)
-        stars += bell(np.hypot(x - sx, y - sy), rng.uniform(.5, 1.2)) * rng.uniform(.1, .7)
-    yield "stars", stars * inside
-    # A dim, wispy eddy on the doorway floor.
-    vx, vy = grid(VORTEX)
-    r, a = np.hypot(vx - CX, vy - VORTEX[0]) / VORTEX[1], np.arctan2(vy - VORTEX[0], vx - CX)
-    churn = fbm(rng, 5, 4)
-    arms = bell(np.sin(2 * a + 5.0 * np.log(r + .08) + 2.2 * churn), .5)
-    yield "vortex", arms * np.clip(.4 + .6 * churn, 0, 1) * bell(r, .55) * np.clip((1 - r) * 5, 0, 1)
-    yield "frame", sheen(frame.draw(SCENE), .75)
-    for name, part in (("R", right), ("L", left)):
-        _, gauze, threads, _ = part
-        body = gauze.draw(SCENE)
-        # Gauze: the silk's soft body, its strands blurred together.
-        yield f"gauze{name}", 1 - np.exp(-.9 * (.6 * body + .4 * eclipse.soften(body, 3)))
-        yield f"threads{name}", sheen(threads.draw(SCENE), .9)
-    yield "gold", sheen(merge(right[3], left[3]).draw(SCENE), .8)
-    sx, sy = grid(SCENE)
-    wings = merge(right[1], left[1])
-    glow = eclipse.soften(wings.draw(SCENE) * .5 + 1.6 * frame.draw(SCENE), 22)
-    roots = sum(bell(np.hypot((sx - rx) / 2.6, sy - 836), 24) for rx in (CX + (CX - 818) * .95, 818))
-    yield "aura", np.clip(1 - np.exp(-.9 * glow), 0, 1) * .75 + .5 * roots
-    # Highlights travel from the roots toward the tips: phase k lights strands near s = (k / FLOW + n) / 2.
-    every = merge(frame, right[2], left[2])
-    for k in range(FLOW):
-        yield f"flow{k}", sheen(every.draw(SCENE, lambda s, k=k: bell(((s * 2 - k / FLOW) % 1) - .5, .16)), 1.0)
-    back = ring(BACK, RING_BACK)
-    bx, by = grid(RING_BACK)
-    # Behind the arch: cut where the frame's strands pass in front.
-    occluder = eclipse.soften(frame.draw(RING_BACK), 3)
-    yield "arcs0", back * np.exp(-6 * occluder)
-    yield "arcs1", ring(FRONT, RING_FRONT)
-    motes = np.zeros_like(sx)
-    for _ in range(46):
-        pick = rng.integers(len(wings.points))
-        p = wings.points[pick][rng.integers(len(wings.points[pick]))] + rng.normal(0, 16, 2)
-        motes += bell(np.hypot(sx - p[0], sy - p[1]), rng.uniform(.8, 1.6)) * rng.uniform(.2, .8)
-    yield "motes", np.clip(motes, 0, 1)
-    # Light on wet stone: two pools under the roots and broken reflections running toward the viewer.
-    pool = np.zeros_like(sx)
-    stone = np.clip(.5 + .5 * np.sin(sx / 9.0 + np.sin(sy / 13.0) * 2) * np.sin(sy / 7.0 + np.sin(sx / 17.0) * 2), 0, 1)
-    for rx, gain in ((CX + (CX - 818) * .95, 1.0), (818, 1.0), (CX, .12)):
-        d = sy - GROUND
-        pool += gain * bell(np.hypot((sx - rx) / 3.0, d), 16)
-        pool += gain * .7 * bell(sx - rx, 34) * np.clip(d / 14, 0, 1) * np.exp(-np.maximum(d, 0) / 60) * stone ** 2
-    yield "pool", np.clip(pool, 0, 1)
+    # The material samples the BC4 red channel as radiance. Shape the falloff
+    # before the shared writer's square root so thin curls keep a clean edge.
+    for name, mask in artwork():
+        power = 1.63 if name.startswith(("upper", "lower", "frame", "flow", "gold")) else 1.55
+        if name.startswith(("depths", "hollow", "vortex")):
+            power = 1
+        yield name, np.clip(mask, 0, 1) ** power
 
 
 def wave(period, phase=0.0):
@@ -303,47 +410,94 @@ def ease(period, phase=0.0):
 
 
 def layers():
-    # mask, RGB radiance, half extent, rotation, gain, centre height, rise (world units, loops on its own clock)
-    inner, scene, vortex = INNER[1] * S, SCENE[1] * S, VORTEX[1] * S
-    yield "hollow", (.008, .008, .026), f"{inner}", "0.0", "0.97", height(INNER), None
+    # Mask, radiance, design card, gain, rotation, travel x/y (up), scale and local script.
+    def card(name, rgb, rect, gain="1.0", angle="0.0", dx="0.0", dy="0.0", size="1.0", script=""):
+        return name, rgb, rect, gain, angle, dx, dy, size, script
+
+    yield card("hollow", (.018, .016, .048), INNER, ".99")
     for k in range(3):
-        # Each phase eases in and out a third of a cycle after the last: a slow, continuous rise.
-        yield (f"depths{k}", (.5, .46, 1.0), f"{inner}", "0.0", f"0.35+0.7*{ease(6, -2 * math.pi * k / 3)}",
-               height(INNER), f"0.25*frac(t/6.0+{k / 3:.4f})")
-    yield "stars", (.85, .84, 1.2), f"{inner}", "0.0", f"0.75+0.2*{wave(4)}", height(INNER), None
-    yield ("vortex", (.36, .32, .8), f"{vortex}*(1.0+0.04*{wave(6)})", f"-t*{2 * math.pi / LOOP:.6f}",
-           f"0.42+0.1*{wave(4)}", height(VORTEX), None)
-    yield "aura", (.42, .28, .1), f"{scene}", "0.0", f"0.55+0.05*{wave(6)}", height(SCENE), None
-    yield "frame", (1.45, 1.32, 1.05), f"{scene}*(1.0+0.004*{wave(6)})", "0.0", f"1.0+0.06*{wave(6)}", height(SCENE), None
-    for name, phase in (("R", 0.0), ("L", 1.3)):
-        # Breath and a slow sway about the scene centre; the two sides drift out of step.
-        sway = f"{'-' if name == 'L' else ''}0.010*{wave(6, phase)}"
-        size = f"{scene}*(1.0+0.008*{wave(6, phase)})"
-        yield f"gauze{name}", (.42, .40, .58), size, sway, f"0.9+0.06*{wave(4, phase)}", height(SCENE), None
-        yield f"threads{name}", (1.3, 1.27, 1.18), size, sway, f"0.95+0.05*{wave(4, phase + 1)}", height(SCENE), None
-    yield "gold", (1.35, 1.08, .6), f"{scene}*(1.0+0.008*{wave(6, .6)})", "0.0", f"0.85+0.15*{wave(3)}", height(SCENE), None
+        ph = -2 * math.pi * k / 3
+        yield card(f"depths{k}", (.46, .43, .81), INNER, f".24+.62*{ease(6, ph)}",
+                   dx=f"6.0*{wave(6, ph)}", dy=f"-12.0*{wave(6, ph)}")
+    for k in range(2):
+        life = f"frac(t/6.0+{.5 * k})"
+        yield card("stars", (.35, .32, .63), INNER, f".81*pow(sin(3.14159265*{life}),2.0)",
+                   dx=f"{9 - 18 * k}.0*{life}", dy=f"37.0*{life}")
+    yield card("vortex", (.48, .44, .8), VORTEX, f".51+.1*{wave(4)}", f".12*{wave(6)}",
+               dx=f"9.0*{wave(4)}", size=f"1.0+.07*{wave(3)}")
+    yield card("aura", (.46, .29, .145), SCENE, f".6+.05*{wave(6)}")
+    yield card("frame", (1.24, 1.01, .77), SCENE, size=f"1.0+.005*{wave(6)}")
     for k in range(FLOW):
-        # Phases overlap with eased gains, so a highlight glides along the strands instead of blinking.
-        yield (f"flow{k}", (1.5, 1.42, 1.2), f"{scene}", "0.0", f"0.35*pow({ease(3, -2 * math.pi * k / FLOW)}, 2.0)",
-               height(SCENE), None)
-    back, front = RING_BACK[1] * S, RING_FRONT[1] * S
-    yield ("arcs0", (1.55, 1.18, .6), f"{back}*(1.0+0.01*{wave(6)})", f"0.035*{wave(12)}", f"0.85+0.15*{wave(4)}",
-           height(RING_BACK), None)
-    yield ("arcs1", (1.7, 1.3, .66), f"{front}*(1.0+0.012*{wave(6, 2)})", f"-0.03*{wave(12, 1)}",
-           f"0.9+0.1*{wave(4, 1.5)}", height(RING_FRONT), None)
-    for mask, period, phase, turn in (("motes", 4, 0.0, 0.0), ("motes", 6, .5, math.pi), ("motes", 3, .25, 1.7)):
+        yield card(f"flow{k}", (1.23, 1.03, .78), SCENE,
+                   f".72*pow({ease(3, -2 * math.pi * k / FLOW)}, 3.0)", f".009*{wave(4, k)}")
+
+    for name in SILK:
+        upper = name.startswith("upper")
+        sign = 1 if name.endswith("R") else -1
+        lag = (.3 if sign < 0 else 0) + (0 if upper else 1.2)
+        for key, rect, u, _ in stations(name):
+            phase = lag - u * 7.3
+            delay = .05 + .51 * u + (.04 if sign < 0 else 0) + (0 if upper else .08)
+            # A travelling deformation, with a second shorter wave behind it.
+            # Reveal in arc-length order and let the tip overshoot, then settle.
+            motion = f"""
+float q = ObjectState == 2 ? 1.0 : saturate((t-{delay:.5f})*2.32);
+float unfurl = q*q*(3.0-2.0*q);
+float kick = sin(q*3.14159265);
+float bend = {wave(4, phase)}+0.32*{wave(2, phase * 1.62)};
+float curl = {wave(4, phase + 1.57)};
+float crest = pow({ease(3, lag - 2 * math.pi * u)}, 5.0);
+"""
+            travel = (.05 + .95 * u) if upper else (.03 + .97 * u)
+            yield card(key, (1.33, 1.22, 1.19), rect,
+                       "unfurl*(.86+.84*crest+1.28*kick)",
+                       f"{sign * travel:.6f}*(.051*curl-.21*(1.0-unfurl))",
+                       f"{sign * travel:.6f}*(10.0*curl-92.0*(1.0-unfurl))",
+                       f"{travel:.6f}*(19.0*bend+22.0*kick-56.0*(1.0-unfurl))",
+                       ".81+.19*unfurl+.05*kick", motion)
+        yield card("gold" + name, (.91, .64, .39), SCENE, f"wing*(.85+.27*{wave(3, lag)})",
+                   f"{sign * .037}*{wave(4, lag - 5.4)}", dy=f"11.0*{wave(3, lag)}",
+                   size=f".79+.21*wing+.022*{wave(6, lag)}")
+        for i in range(2):
+            # Delayed spray along each flight, with longer and shorter curved wakes.
+            delay = .18 + .15 * i + (.035 if sign < 0 else 0) + (.07 if not upper else 0)
+            motion = f"""
+float q = ObjectState == 2 ? 1.0 : saturate((t-{delay:.5f})*{1.09 + .25 * i:.4f});
+float flight = q*(2.0-q);
+float burst = sin(3.14159265*q);
+"""
+            yield card("stream", (1.72, 1.18, .6), (535 if upper else 804, 240),
+                       f"{1.73 - .45 * i}*burst*burst", f"{0.0 if sign > 0 else math.pi}+{sign}.0*(flight-{.29 + .54 * i + (0 if upper else .22)})",
+                       f"{sign}.0*(94.0+{441 - 62*i}.0*flight)",
+                       f"{367 if upper else 249}.0*flight+{71 - 103*i}.0*burst", ".45+.64*flight", motion)
+
+    for i, rect in enumerate((RING_BACK, RING_FRONT)):
+        angle = f"{.014 if i else -.019}*{wave(12, i * 2)}+{.19 if i else -.27}*(1.0-halo)"
+        size = f".73+.27*halo+.009*{wave(6, i * 2)}"
+        dy = f"6.0*{wave(6, i * 2)}"
+        script = f"""
+float h = ObjectState == 2 ? 1.0 : saturate((t-{.15 + .1 * i})*1.71);
+float halo = h*h*(3.0-2.0*h);
+"""
+        yield card(f"arcs{i}", (1.34, .98, .59), rect, "halo", angle, dy=dy, size=size, script=script)
+        for k in range(3):
+            pulse = ease(6, i - 2 * math.pi * k / 3)
+            yield card(f"flash{i}{k}", (1.38, 1.21, .93), rect, f"halo*pow({pulse}, 3.0)",
+                       angle, dy=dy, size=size, script=script)
+    for period, phase in ((4, .0), (6, .53), (3, .25)):
         life = f"frac(t/{period:.1f}+{phase})"
-        yield (mask, (1.4, 1.1, .6), f"{scene}", f"{turn:.5f}", f"0.6*sin(3.14159*{life})", height(SCENE),
-               f"0.6*{life}")
-    yield "pool", (1.6, 1.15, .52), f"{scene}", "0.0", f"0.82+0.1*{wave(3)}", height(SCENE), None
+        yield card("motes", (.82, .56, .32), SCENE, f"wing*1.27*pow(sin(3.14159265*{life}),2.0)",
+                   f".14*{wave(period, phase * 11)}", dx=f"27.0*{wave(period, phase * 13)}",
+                   dy=f"127.0*{life}-49.0", size=f"{1.0 - phase * .29}+.14*{life}")
+    yield card("pool", (1.53, 1.12, .57), SCENE, f".95+.15*{wave(3)}")
 
 
 def evolve(kind, spec):
-    name, (red, green, blue), size, rotation, gain, centre, rise = spec
-    if name.startswith(("gauze", "threads", "gold", "motes", "flow", "arcs")):
-        gain = f"({gain})*saturate((opening-0.25)*1.8)"  # the wings unfurl once the arch has opened
-    up = f"{centre:.5f}" + (f"+{rise}" if rise else "")
-    near = TOWARD.get(name, BASE_TOWARD)
+    name, (red, green, blue), rect, gain, rotation, dx, dy, size, motion = spec
+    near = TOWARD.get("arcs" + name[5] if name.startswith("flash") else name, BASE_TOWARD)
+    x = rect[2] - CX if len(rect) == 3 else 0
+    # Construct screen right from the forward and up axes. This also avoids
+    # the opposite view.axisSide convention in the offline camera.
     return f"""#kind {kind}
 {eclipse.EXTERNS}
 float t = effect.age();
@@ -351,9 +505,14 @@ float close = min(1.0, self._5 + ((ObjectState >= 3 || !effect.isRunning()) ? ef
 self._5 = close;
 float rise = ObjectState == 2 ? 1.0 : saturate(t * 1.78);
 float opening = rise*rise*(3.0-2.0*rise);
+float w = ObjectState == 2 ? 1.0 : saturate((t-0.32)*1.52);
+float wing = w*w*(3.0-2.0*w);
 float scale = {eclipse.PORTAL_SCALE}*(0.055+0.945*opening)*(1.0-close*close);
-self._9 = xform_l2w_f_masked(self._4, 17) + (view.axisUp(0)*({up}) - view.axisForward(0)*{near})*scale;
-self._A = ({size})*scale;
+{motion}
+float3 right = cross(view.axisForward(0), view.axisUp(0));
+float3 offset = right*({x:.6f}+({dx}))*{S} + view.axisUp(0)*({height(rect):.6f}+({dy})*{S});
+self._9 = xform_l2w_f_masked(self._4, 17) + (offset - view.axisForward(0)*{near})*scale;
+self._A = {rect[1]*S:.6f}*({size})*scale;
 self._B = {rotation};
 self._C = float4({red}, {green}, {blue}, 1.0);
 self._D = ({gain})*(1.0-saturate((close-0.86)*7.15));
@@ -416,9 +575,10 @@ if __name__ == "__main__":
         if OUTPUT.read_bytes() != data or [p.read_bytes() for p in DEFINITIONS] != bound:
             raise SystemExit("Regenerate the Archangel's Wake effect and bindings")
     else:
-        for old in (DATA / MASK.removeprefix("data/")).glob("*.texture"):
-            old.unlink()  # a mask a later layout dropped
         eclipse.write_masks(DATA, MASK, masks)
+        # Retire the five full-width wing masks replaced by the spline sections.
+        for name in ("gauzeL", "gauzeR", "threadsL", "threadsR", "gold"):
+            (DATA / MASK.removeprefix("data/") / (name + ".texture")).unlink(missing_ok=True)
         OUTPUT.write_bytes(data)
         for path, text in zip(DEFINITIONS, bound):
             path.write_bytes(text)
