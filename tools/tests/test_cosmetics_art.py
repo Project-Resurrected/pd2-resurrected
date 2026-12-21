@@ -243,7 +243,7 @@ class AngelicWings(unittest.TestCase):
         self.assertEqual((rows[index]["*ID"], rows[index]["overlay1"]), ("293", "angelic_wings"))
         self.assertEqual(len({r["*ID"] for r in rows}), len(rows))
 
-    def test_overlay_row_and_bone_attached_definition(self):
+    def test_overlay_row_and_world_space_definition(self):
         rows = table(ROOT / "files/data/global/excel/overlay.txt")
         wings = [r for r in rows if r["overlay"].lower() == "angelic_wings"]
         self.assertEqual(len(wings), 1)
@@ -272,6 +272,9 @@ class AngelicWings(unittest.TestCase):
         storage = casc.Storage(Path(os.environ["PD2R_GAME"]))
         try:
             stock = storage.read("data:" + angelic_wings.SOURCE)
+            with tempfile.TemporaryDirectory() as folder:
+                angelic_wings.preview(storage, Path(folder))
+                preview = (Path(folder) / angelic_wings.TARGET.removeprefix("data/")).read_bytes()
         finally:
             storage.close()
         data = angelic_wings.generate(stock)
@@ -302,17 +305,23 @@ class AngelicWings(unittest.TestCase):
             self.assertGreater(len(shown), count * 0.95)
             back = sign * shown[:, behind]
             self.assertTrue((back > 0.3).all(), "every point sits behind the walking unit")
-            self.assertTrue((shown[:, 1] > 0.7).all() and (shown[:, 1] < 10.5).all(), "off the ground, over the head")
+            self.assertGreater(shown[:, 1].min(), 0.7, "off the ground")
+            self.assertTrue(12.0 < shown[:, 1].max() < 16.0, "crest above the head")
             across = shown[:, 2 - behind]
             self.assertGreater(min((across < -1).sum(), (across > 1).sum()), count // 4, "both wings")
             self.assertGreater(across.max() - across.min(), 12.0, "a silhouette about twice the body's height")
             if behind == 0:  # running sweeps the ribbons back; at rest they spread again
                 self.assertGreater(np.median(-running[:, 0]), np.median(back) + 0.1)
+        # A reversal has zero cross product. A normalized linear blend can stick facing the old way forever.
+        walk((0, 0, 6), 0.5)
+        count, shown = walk((0, 0, 0), 6.0)
+        self.assertGreater(len(shown), count * 0.95)
+        self.assertTrue((shown[:, 2] < -0.3).all(), "both wings settle after a 180 degree turn")
         run.stop()  # the state is cleared: none of the never-ageing particles may stay
         run.step(1 / 30)
         self.assertEqual(next(x for x in run.layers if x.slot.name == angelic_wings.LAYER).n, 0)
         # the tile preview's copy: visible at rest, both wings spread towards the game camera (azimuth 45)
-        tile = sim.Sim(angelic_wings._wings(stock, angelic_wings.PREVIEW_FACE), seed=1)
+        tile = sim.Sim(preview, seed=1)
         tile.ctx.transform = np.eye(4, dtype=np.float32)
         tile.step(2.0)
         layer = next(x for x in tile.layers if x.slot.name == angelic_wings.LAYER)
@@ -320,7 +329,25 @@ class AngelicWings(unittest.TestCase):
         self.assertGreater(layer.n, 2000)
         self.assertGreater((np.asarray(layer.streams["11"][:layer.n]).reshape(layer.n, -1)[:, 0] > 0).mean(), 0.95)
         self.assertTrue(((points[:, 0] + points[:, 2]) / np.sqrt(2) > 0.3).all(), "behind a unit facing away")
-        self.assertTrue((points[:, 1] > 0.7).all() and (points[:, 1] < 10.5).all())
+        self.assertTrue((points[:, 1] > 0.7).all() and (points[:, 1] < 16.0).all() and points[:, 1].max() > 12.0)
+        # Let delayed spawns finish, then sample the same crest at three points in the next pulse.
+        tile.step(1.65)
+        # Light peaks at the root, middle and tip in order,
+        # while the tip moves relative to the root even though the preview transform never changes.
+        side, ribbon, u = np.asarray(layer.streams["B"][:layer.n]).T
+        crest = (side > 0) & (ribbon == 0)
+        bands = [crest & (abs(u - center) < 0.07) for center in (0.15, 0.42, 0.69)]
+        brightness, reach = [], []
+        for frame in range(3):
+            if frame:
+                tile.step(0.5)
+            alpha = np.asarray(layer.streams["11"][:layer.n]).reshape(layer.n, -1)[:, 0]
+            brightness.append([alpha[band].mean() for band in bands])
+            y = np.asarray(layer.streams["E"][:layer.n])[:, 1]
+            reach.append(y[crest & (u > 0.85)].mean() - y[crest & (u < 0.1)].mean())
+        np.testing.assert_array_equal(np.argmax(brightness, axis=0), [0, 1, 2])
+        self.assertGreater(np.ptp(reach), 0.25)
+
 
 class Art(unittest.TestCase):
     def test_inset_frame_keeps_the_border_and_opens_the_centre(self):

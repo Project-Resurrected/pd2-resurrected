@@ -1,10 +1,8 @@
 """Build the original Angelic Wings effect from the installed Chronicle backlight graph with AssetKit (#3539).
 
-Only the graph's plumbing is reused: one billboard layer, its emitter and its texture. Every other renderer is off. New
-spawn and evolve scripts make two wings of white-gold energy: four layered ribbons a side flow from the shoulder
-blades, arch out and droop, widest at mid length and tapering to the tip, with a bright core line, soft gold veils and
-thin streams that trail past the tips. They breathe, carry a wave and a pulse of light from root to tip, sweep back
-while the unit runs, and their tips lag a turn and settle after it.
+Only the graph's plumbing is reused: one billboard layer, its emitter and its texture. Every other renderer is off. Four
+cubic curves per shoulder carry white cores, warm veils and a thinner strand winding around each core. A travelling
+wave and a pulse of light run along the curves. They sweep back at a run and unfurl after a turn.
 
 An overlay draws at the unit's feet at world yaw 0, whatever the unit faces, and attaching it to a bone gave a broken
 frame in game (#3539 movement check: every point fell to the feet and the streaks crossed the screen). So the effect
@@ -27,10 +25,10 @@ TARGET = "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings.
 OUTPUTS = {
     # 3.3.93847: the same graph; each script pair lists its kinds in the other order, and both get the same body
     "1da66e780251884d2280e14b246f7a89df2879ba4a6483964dbf1aadc7bf3d64":
-        "bce2e4073795edd3f31be64b7439596bf3217142b35c40f4f7e1c5a4478c9566",
+        "c6fb8dc7e5f79e1001043a0ba947a7240639941926c32e35dbf6d730886ee13a",
     # 3.4.95032
     "8f79dca13d0a8c8bad2065a57ec8b0a4d9561f2936eb752b05df9a77ba25891a":
-        "97e1de3ad9a9345a43e01e4bfe68e81d3c22bae5a78fb9aa2416ed33fd920ecc",
+        "db6f1be2a91525aa442dcebfde9152946a7ee28cc91264435e734083afcd46d8",
 }
 
 LAYER = "Sparks Static"
@@ -38,20 +36,18 @@ RENDERER = 7  # that layer's billboard
 EMITTER = (616, 617)  # the EventMultiplier evolve pair that feeds the layer through its EventDelay
 SPAWN, EVOLVE = 753, (754, 755)
 RATE = "effect.dt * (effect.age() < 1.5 ? 1700.0 : 0.0)"  # about 2400 in the first 1.5 s, and no more: none dies
-WHITE_GOLD = (1.6, 1.3, 0.72, 1.0)  # gold alone; where ribbons overlap, the sum burns to white
+WHITE_GOLD = (1.8, 1.31, 0.65, 1.0)  # gold alone; where ribbons overlap, the sum burns to white
 
-# Local units: the player skeletons stand about 6.3 to the neck and face +z, so the back is -z. Each side carries five
-# ribbons fanned from its shoulder blade (0 high and long, 4 low and short); 78% of the particles fill the ribbon bodies
-# across their tapering width, the rest are thin streams that run on past the ribbon tips and droop. Spawn stores only
-# where a particle sits on its ribbon: _B (side, ribbon, along), _C (across, stream, phase); _9 its brightness.
+# Each span has a narrow spine, a translucent mantle and a second strand that winds around it.
+# _B stores side, span and distance parameter. _C stores width coordinate, strand and thickness variation.
 SPAWN_SOURCE = """
 float side = rand(0.0, 1.0) < 0.5 ? -1.0 : 1.0;
 float pick = rand(0.0, 1.0);
-float body = pick < 0.8 ? 1.0 : 0.0;
-float along = body > 0.5 ? pow(rand(0.0, 1.0), 0.85) : rand(0.6, 1.5);
+float stream = pick < 0.31 ? 1.0 : 0.0;
+float along = rand(0.0, 1.0);
 float spread = rand(-1.0, 1.0);
 self._B = float3(side, floor(rand(0.0, 4.0)), along);
-self._C = float3(pick < 0.26 ? spread * 0.07 : body > 0.5 ? spread : spread * 0.15, 1.0 - body, rand(0.0, 6.283185));
+self._C = float3(pick < 0.6 ? spread * 0.06 : spread, stream, rand(0.8, 1.2));
 self._D = float3(0.0);
 self.invLife = 0.0;
 self._9 = rand(0.7, 1.0);
@@ -65,7 +61,7 @@ self._8 = xform_l2w_f_masked(float3(0.0), 17);
 # effect's position a frame ago, _D.x its smoothed speed and _D.yz the last walking direction, which it keeps turning
 # to after a stop. The facing turns towards the walking direction at a rate
 # that falls along the ribbon, so the tips lag and settle after a turn; speed sweeps the ribbons back and down.
-# The ribbons breathe (fan angle, length) and carry a wave and a pulse of light from root to tip, idle or moving.
+# The ribbons breathe (lift and reach) and carry a wave and a pulse of light from root to tip, idle or moving.
 SEEN_FACE = "float3 target = moving ? float3(step.x / run, 0.0, step.z / run) : wanted;\n"
 EVOLVE_SOURCE = """
 float3 t0 = view.position(0) - effect.position();
@@ -88,37 +84,64 @@ float3 held = float3(self._6.x, 0.0, self._6.z);
 float3 wanted = float3(self._D.y, 0.0, self._D.z);
 float3 target = moving ? float3(step.x / run, 0.0, step.z / run) : wanted;
 bool known = dot(held, held) > 0.25;
-float3 turned = known ? held + (target - held) * float3(min((11.0 - 7.5 * min(along, 1.0) - 2.0 * stream) * dt, 1.0)) : target;
-float tn = sqrt(dot(turned, turned));
-float3 face = tn > 0.05 ? turned / float3(tn) : float3(target.z, 0.0, -target.x);
+// Turn through the signed angle. Normalized linear interpolation stalls on a direct reversal.
+float turn = acos(clamp(dot(held, target), -1.0, 1.0));
+float sense = held.z * target.x - held.x * target.z < 0.0 ? -1.0 : 1.0;
+float delay = 0.61 + 0.15 * stream;
+float lag = 0.055 + delay * along * along;
+float blend = min(dt / lag, 1.0);
+float angle = sense * turn * blend;
+// Differentiate the facing update along the span. Without the yaw derivative the streaks
+// point across the curve in a turn, especially on the outside wing.
+float twist = (1.0 - blend) * self._7 - angle * 2.0 * delay * along / lag;
+self._7 = known && turn > 0.005 && dt < lag ? twist : 0.0;
+float3 rotated = held * float3(cos(angle)) + float3(held.z, 0.0, -held.x) * float3(sin(angle));
+float3 face = known && turn > 0.005 ? rotated / float3(sqrt(max(dot(rotated, rotated), 0.0001))) : target;
 self._6 = face;
-float drag = self._D.x + (speed - self._D.x) * min(dt * 2.5, 1.0);
+float drag = self._D.x + (min(speed, 16.0) - self._D.x) * min(dt * 3.2, 1.0);
 self._D = float3(drag, target.x, target.z);
-float fan = 0.55 + 0.23 * rib + 0.08 * sin(age * 0.9 + rib * 0.7 + side * 0.6) + 0.02 * drag * along;
-float len = (5.4 - 0.75 * rib) * (1.0 + 0.05 * sin(age * 0.7 + rib + side));
-float3 dir = float3(side * sin(fan), cos(fan), 0.0);
-float3 bend = float3(side * cos(fan), -sin(fan), 0.0);
-float wave = 0.1 * len * along * sin(2.3 * age - 4.0 * along + rib * 1.3 + side * 0.8 + self._C.z * stream);
-float curl = (0.42 + 0.04 * rib) * len * along * along + wave;
-float width = ((3.4 - 0.45 * rib) * pow(min(along, 1.0), 0.75) * pow(max(1.0 - along, 0.0), 0.9) + 0.06) * (1.0 - 0.8 * stream);
-float twist = along * 0.7 + 0.3 * sin(age * 1.1 + rib + side);
-float droop = stream * 1.6 * pow(max(along - 0.5, 0.0), 2.0) + 0.012 * drag * along * along * len;
-float sweep = 0.45 + 2.4 * pow(along, 1.6) + 0.045 * drag * along * along * len;
-float3 p = float3(side * 0.3, 5.55 - 0.12 * rib, -0.42) + dir * float3(along * len) + bend * float3(curl + across * width * cos(twist)) + float3(0.0, -droop, across * width * sin(twist) * 0.6 - sweep);
-p = float3(p.x, max(p.y, 0.8), p.z);  // trailing streams never sink into the ground
-float3 flow = dir * float3(len) + bend * float3(2.0 * (0.42 + 0.04 * rib) * len * along) + float3(0.0, -stream * 3.2 * max(along - 0.5, 0.0), -3.8 * pow(max(along, 0.01), 0.6));
+
+// Cubic guide curves in the shoulder plane. The crest turns up again at its end.
+// The second sweeps widest. The lower two roll under it at successively shorter reaches.
+float3 a = float3(0.58, 5.52 - 0.06 * rib, 0.86);
+float3 b = rib < 0.5 ? float3(1.8, 15.6, 0.7) : rib < 1.5 ? float3(2.45, 13.1, 0.8) : rib < 2.5 ? float3(3.2, 11.5, 0.8) : float3(3.8, 9.25, 1.6);
+float3 c = rib < 0.5 ? float3(5.1, 8.4, 2.4) : rib < 1.5 ? float3(6.1, 9.0, 2.7) : rib < 2.5 ? float3(5.4, 8.0, 3.2) : float3(3.3, 5.6, 3.7);
+float3 d = rib < 0.5 ? float3(7.85, 14.3, 2.7) : rib < 1.5 ? float3(9.0, 11.6, 4.4) : rib < 2.5 ? float3(8.25, 6.45, 4.8) : float3(5.55, 2.9, 4.2);
+float u = along;
+float v = 1.0 - u;
+float3 guide = a * float3(v*v*v) + b * float3(3.0*v*v*u) + c * float3(3.0*v*u*u) + d * float3(u*u*u);
+float3 tangent = (b - a) * float3(3.0*v*v) + (c - b) * float3(6.0*v*u) + (d - c) * float3(3.0*u*u);
+float breath = sin(1.5 * age - 1.9 * u + 0.4 * side);
+float phase = 3.5 * age - 8.5 * u + 1.75 * rib + 0.45 * side;
+float wave = sin(phase);
+float envelope = 4.0 * u * v;
+float width = envelope * (0.34 - 0.036 * rib) * (1.0 + 0.35 * cos(phase));
+float offset = across * width + stream * (0.59 * envelope * sin(phase + 1.2) + 0.24 * u * u);
+float3 normal = float3(-tangent.y, tangent.x, 0.0) / float3(sqrt(tangent.x*tangent.x + tangent.y*tangent.y));
+float lift = u * (0.68 * breath + 0.64 * wave) - 0.12 * drag * u * u;
+float trail = (0.16 * u + 0.17 * u * u) * drag;
+float3 q = guide + normal * float3(offset) + float3(u * (0.34 * breath + 0.94 * stream), lift, trail + u * (0.5 * cos(phase) + 0.68 * stream));
+float3 p = float3(side * q.x, max(q.y, 0.8), -q.z);
+float slope = 0.68 * breath + 0.64 * wave - u * (1.29 * cos(1.5 * age - 1.9 * u + 0.4 * side) + 5.44 * cos(phase) + 0.24 * drag);
+// Align elongated billboards with the bent strand, including the travelling wave's slope.
+float winding = 0.59 * (4.0 * (v - u) * sin(phase + 1.2) - 8.5 * envelope * cos(phase + 1.2));
+float3 tangent2 = tangent + normal * float3(stream * (winding + 0.48 * u));
+float3 flow = float3(side * (tangent2.x + 0.94 * stream) + self._7 * p.z, tangent2.y + slope,
+                     -tangent.z - 4.25 * u * wave - (0.16 + 0.34 * u) * drag - 0.68 * stream - self._7 * p.x);
 float3 right = float3(face.z, 0.0, -face.x);
 float3 w = here + right * float3(p.x) + float3(0.0, p.y, 0.0) + face * float3(p.z);
 float3 axis = right * float3(flow.x) + float3(0.0, flow.y, 0.0) + face * float3(flow.z);
-float core = saturate(1.0 - abs(across) * 7.0);
-float veil = 1.0 - across * across * across * across;
-float light = 0.55 + 0.9 * pow(0.5 + 0.5 * sin(5.0 * along - 3.2 * age + rib * 0.9 + side), 6.0);
-float tip = stream > 0.5 ? saturate((1.55 - along) * 1.6) : saturate((1.0 - along) * 6.0);
+float core = abs(across) < 0.061 ? 1.0 : 0.0;
+float pulse = pow(0.5 + 0.5 * cos(7.0 * u - 3.8 * age + 0.75 * rib + 0.33 * side), 7.0);
+float taper = (0.22 + 0.95 * envelope) * saturate(6.0 * v);
+float light = (0.4 + 1.45 * pulse) * (0.88 + 0.12 * u);
 float seen = dot(face, face) > 0.5 ? 1.0 : 0.0;
 self._E = w;
-self._F = (0.07 + 0.32 * (1.0 - core)) * (1.0 - 0.4 * min(along, 1.0)) * (1.0 - 0.6 * stream) * t2 * seen;
-self._10 = axis * float3((0.16 + 0.06 * core + 0.4 * stream) * t2 / sqrt(dot(flow, flow) + 0.0001));
-self._11 = (0.3 * veil + 1.3 * core) * light * tip * self._9 * (1.0 - 0.3 * stream) * seen;
+self._F = (0.135 + 0.145 * (1.0 - core)) * (0.44 + (1.02 - 0.16 * rib) * taper) * (1.0 - 0.58 * stream) * self._C.z * t2 * seen;
+float extent = sqrt(dot(flow, flow) + 0.0001);
+float streak = clamp(0.042 * extent, 0.52, 1.15) + 0.26 * stream;
+self._10 = axis * float3(streak * t2 / extent);
+self._11 = (0.31 + 1.55 * core) * light * taper * self._9 * (1.0 - 0.55 * stream) * seen;
 self._12 = effect.isRenderingEnabled();
 self.kill(!effect.isRunning());
 """

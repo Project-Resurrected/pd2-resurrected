@@ -58,7 +58,7 @@ before the item ships.
 
 ## What #3539 builds
 
-An original particle effect shaped as two feathered wings (`tools/angelic_wings.py`) on overlay `angelic_wings`,
+An original particle effect shaped as two wings of light (`tools/angelic_wings.py`) on overlay `angelic_wings`,
 carried by display state 293 `angelicwings`.
 
 **Bone attachment failed in game.** The first build attached the overlay entity to the `root` bone with an
@@ -81,8 +81,13 @@ effect input carries the unit's facing, and the plugin has no proven facing read
 and 3.4: hidden before a step, behind after walking +x, swept back while running, tips lagging mid-turn to -z,
 settled behind after 40 s, a span over 12 units, nothing left once stopped.
 
-**Look (owner review).** The first art, a comb of thin spars, was rejected. The ribbons that replace it: four a side
-from the shoulder blades, fanned from high to low, arching out and drooping, widest at mid length and tapering to the
-tip. Each has a bright core line, a soft gold veil and thin streams trailing past the tip; the colour is gold where
-sparse and burns white where ribbons overlap. They breathe (fan and length), carry a wave and a pulse of light from
-root to tip, and sweep back at a run. A floor keeps the trailing streams 0.8 units off the ground.
+**Shape and motion.** Four cubic curves rise from each shoulder blade. The crest turns up, the second ribbon
+reaches widest and the two lower ribbons curl down. Each carries a white core, a gold veil and a narrower strand
+that winds around it. Breathing changes lift and reach. A wave bends each ribbon while a separate pulse of light
+travels outwards. The tips sweep back at a run and stay at least 0.8 units above the ground.
+
+Each particle turns through a fraction of the remaining angle to the last walking direction. That fraction falls
+towards the tip. The angular calculation lets even a direct reversal settle. The effect also tracks how the facing
+changes along the curve so elongated particles stay tangent to a bending ribbon through a turn. The picker uses the
+same motion with a fixed facing. Its simulation checks the generated preview file for a moving crest and a pulse
+that peaks at three successive points along it.
