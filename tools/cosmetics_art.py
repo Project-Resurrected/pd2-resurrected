@@ -321,6 +321,7 @@ def main() -> None:
     try:
         for generator in GENERATED.values():
             generator.build(storage, a.out)
+        angelic_wings.preview(storage, CACHE / "wings-preview")
         panel = sprite(storage.read(CHRONICLE))
         bar = sprite(storage.read(SCROLLBAR))
         slot = storage.read(SLOT)
@@ -357,7 +358,8 @@ def main() -> None:
                 art[name + "_locked"] = (strip([locked(nothing())]), PREVIEW[0], 1)
             continue
         footprint = row["Preview"] in FOOTPRINTS
-        frames = render(row, a.game, toolkit, data=a.out if row["Preview"] in GENERATED else DATA)
+        data = CACHE / "wings-preview" if row["Preview"] == "back_wings" else a.out if row["Preview"] in GENERATED else DATA
+        frames = render(row, a.game, toolkit, data=data)
         # A print is a short burst. Replay it twice, starting on a visible frame for the legacy still.
         animation = frames[:FRAMES // 2] * 2 if footprint else loop(frames)
         colour = strip(frame_effects(animation, dark=row["Preview"] in ("footsteps_silver", "portal_invader")))

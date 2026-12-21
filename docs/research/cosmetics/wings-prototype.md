@@ -58,9 +58,22 @@ before the item ships.
 
 ## What #3539 builds
 
-Both candidates together: an original particle effect shaped as two feathered wings (`tools/angelic_wings.py`), placed
-in its own local frame (+z is the face, so the wings sit at -z, 4.4 to 7.2 units up), on overlay `angelic_wings`, whose
-entity attaches to the `root` bone with an `EntityAttachmentDefinitionComponent`. `root` is one of five bones every
-class skeleton shares. Particles convert local to world with translation and rotation, so they turn with the frame in
-the CPU simulation. Display state 293 `angelicwings` carries the overlay. Whether the overlay honours the attachment in
-game is the open question for the movement check; if it does not, the wings face one way and the check fails.
+An original particle effect shaped as two feathered wings (`tools/angelic_wings.py`) on overlay `angelic_wings`,
+carried by display state 293 `angelicwings`.
+
+**Bone attachment failed in game.** The first build attached the overlay entity to the `root` bone with an
+`EntityAttachmentDefinitionComponent` and turned the particles with the effect's rotation (xform mask 19). In the
+movement check (offline, level 99 Warlock, Rogue Encampment) no wings showed on the back: the points fell to the feet
+and, after a turn, bright parallel streaks crossed the whole screen at shin height. That is a degenerate frame, not a
+turned one. No stock overlay uses `EntityAttachmentDefinitionComponent`: every stock use is a character's own entity or
+a missile (`bind_demon_channel`, `miasma_chains` on `R_Wrist`). The bind poses are clean (`root` identity, scale 1.15
+on four classes; `helmet` upright at 5.8 to 6.8), so the bone was not the fault; the overlay was.
+
+**Facing from movement.** The overlay now has no attachment: it sits at the unit's feet at world yaw 0, as every stock
+overlay. Each particle compares the effect's position (mask 17, translation only, as the stock sparks measure their
+speed) with the one it saw a frame earlier. While the unit moves, that direction is its facing, and the wings go behind
+it. At rest each particle keeps the last facing it saw. About 270 particles spawn in the first 1.5 s and never die, so
+a long rest loses nothing. A particle that has not seen a step yet stays invisible: equipping at rest shows the wings
+from the first step, never a guessed side. Turning on the spot without a step (a cast) does not turn them; no stock
+effect input carries the unit's facing, and the plugin has no proven facing read. The CPU simulation checks it on 3.3
+and 3.4: hidden before a step, behind while walking +x, kept for 3 s at rest, behind while walking -z, kept for 40 s.

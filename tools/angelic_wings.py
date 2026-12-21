@@ -1,10 +1,16 @@
 """Build the original Angelic Wings effect from the installed Chronicle backlight graph with AssetKit (#3539).
 
 Only the graph's plumbing is reused: one billboard layer, its emitter and its texture. Every other renderer is off. New
-spawn and evolve scripts place each particle on one of two swept wings (a leading edge and nine hanging feathers). Each
-frame the scripts carry it through the effect's translation and rotation (xform mask 19, not the stock 17, which is
-translation only), so the wings stay on the upper back (local -z: the player skeletons face +z) and turn with the
-facing of whatever frame the overlay entity is attached to.
+spawn and evolve scripts place each particle on one of two swept wings (a leading edge and nine hanging feathers).
+
+An overlay draws at the unit's feet at world yaw 0, whatever the unit faces, and attaching it to a bone gave a broken
+frame in game (#3539 movement check: every point fell to the feet and the streaks crossed the screen). So the effect
+works out the facing itself, as the stock sparks work out their speed: each frame a particle compares the effect's
+position (xform mask 17, translation only, as stock) with the last one it saw. While the unit moves, that direction
+is the facing (a walking unit faces where it goes) and the wings go behind it (local -z, the player skeletons face +z).
+A still unit keeps the last facing each particle saw. The particles never die, and none is added after the first
+1.5 s, so a long rest loses nothing; a teleport carries them along. A particle that has not yet seen a step stays
+invisible, so the wings show from the first step and stay, without guessing a facing.
 """
 
 import hashlib
@@ -15,16 +21,19 @@ TARGET = "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings.
 
 # Stock SHA-256 -> reviewed Angelic Wings SHA-256. Keep each source paired with its own verified output.
 OUTPUTS = {
+    # 3.3.93847: the same graph; each script pair lists its kinds in the other order, and both get the same body
+    "1da66e780251884d2280e14b246f7a89df2879ba4a6483964dbf1aadc7bf3d64":
+        "18485a9ca189454b54809392bac58d6b595ef8c7b2e26b14de8162d21c305310",
     # 3.4.95032
     "8f79dca13d0a8c8bad2065a57ec8b0a4d9561f2936eb752b05df9a77ba25891a":
-        "2d03c29a86a41ffde5b416cf15e79b69ed4fffba4c748e13ff78534e1cff1719",
+        "cfbba00a0f93c9b6e6f1c096e9cf106e0026d05041ba1d9ca109c465fb6c6913",
 }
 
 LAYER = "Sparks Static"
 RENDERER = 7  # that layer's billboard
 EMITTER = (616, 617)  # the EventMultiplier evolve pair that feeds the layer through its EventDelay
 SPAWN, EVOLVE = 753, (754, 755)
-RATE = "effect.dt * 220.0"  # about 260 particles alive at their 0.9-1.5 s lives
+RATE = "effect.dt * (effect.age() < 1.5 ? 180.0 : 0.0)"  # about 270 in the first 1.5 s, and no more: none dies
 WHITE_GOLD = (2.2, 1.85, 1.15, 1.0)
 
 # Local units: the player skeletons stand about 6.3 to the neck and face +z. Height is the graph's own attribute (5.36).
@@ -42,29 +51,40 @@ float3 dir = float3(side * sin(a), -cos(a), -0.18);
 self._C = lead + dir * float3((0.9 + 1.1 * u) * s);
 self._B = pick < 0.3 ? float3(side, 0.75, -0.2) : dir;
 self._D = float3(s, pick < 0.3 ? 1.0 : 0.0, u);
-self.invLife = rcp(rand(0.9, 1.5));
+self.invLife = 0.0;
 self._9 = rand(0.75, 1.0);
 self._A = rand(0.0, 6.283185);
-self._6 = 0.0;
+self._6 = float3(0.0);
 self._7 = 0.0;
-self._8 = float3(0.0);
+self._8 = xform_l2w_f_masked(float3(0.0), 17);
 """
 
-# The stock camera-distance scale stays. Position, streak axis (along the feather), width and alpha are recomputed
-# every frame from the local point. Unlike the stock sparks they keep drawing while the unit moves.
+# The stock camera-distance scale stays. _6 is the facing this particle last saw (zero: none yet), _8 the effect's
+# position a frame ago. Position, streak axis (along the feather), width and alpha follow from the local point.
+SEEN_FACE = "float3 face = moving ? float3(step.x / run, 0.0, step.z / run) : self._6;\n"
 EVOLVE_SOURCE = """
 float3 t0 = view.position(0) - effect.position();
 float t1 = saturate(sqrt(dot(t0, t0)) * 0.33333334 + -294.0);
 float t2 = min(t1 * t1 * (3.0 - t1 * 2.0), 1.0) * 0.5 + 1.0;
-float3 p = self._C + float3(0.0, 0.05 * sin(self.lifeRatio * 6.283185 + self._A), 0.0);
-float3 w = xform_l2w_f_masked(p, 19);
+float3 here = xform_l2w_f_masked(float3(0.0), 17);
+float3 step = here - self._8;
+self._8 = here;
+float run = sqrt(step.x * step.x + step.z * step.z);
+bool moving = effect.dt > 0.0 && run > effect.dt * 1.0 && run < 3.0;
+float3 face = moving ? float3(step.x / run, 0.0, step.z / run) : self._6;
+self._6 = face;
+float3 side = float3(face.z, 0.0, -face.x);
+float shimmer = sin(effect.age() * 5.0 + self._A);
+float3 p = self._C + float3(0.0, 0.05 * shimmer, 0.0);
+float3 w = here + side * float3(p.x) + float3(0.0, p.y, 0.0) + face * float3(p.z);
+float3 b = side * float3(self._B.x) + float3(0.0, self._B.y, 0.0) + face * float3(self._B.z);
 float edge = self._D.y;
+float seen = dot(face, face) > 0.5 ? 1.0 : 0.0;
 self._E = w;
-self._F = (0.05 + edge * 0.03) * (1.0 - self._D.x * 0.55) * t2 * self._9;
-self._10 = (xform_l2w_f_masked(p + self._B, 19) - w) * float3((0.22 + edge * 0.1) * t2);
-self._11 = sampler0.sample(self.lifeRatio) * (0.75 + edge * 0.25);
+self._F = (0.05 + edge * 0.03) * (1.0 - self._D.x * 0.55) * t2 * self._9 * seen;
+self._10 = b * float3((0.22 + edge * 0.1) * t2);
+self._11 = (0.8 + 0.2 * shimmer) * (0.75 + edge * 0.25) * seen;
 self._12 = effect.isRenderingEnabled();
-self.kill(_pksi_vvHasTeleported_SI());
 """
 
 
@@ -83,7 +103,7 @@ def _header(src: str) -> str:
     return "\n".join(line for line in src.splitlines() if line.startswith(("//", "#", "extern")))
 
 
-def _wings(b: bytes) -> bytes:
+def _wings(b: bytes, face: str | None = None) -> bytes:
     import struct
 
     from assetkit.fx import cbvm, graph, lang
@@ -117,7 +137,7 @@ def _wings(b: bytes) -> bytes:
         elif n == SPAWN:
             new = _header(src) + SPAWN_SOURCE
         elif n in EVOLVE:
-            new = _header(src) + EVOLVE_SOURCE
+            new = _header(src) + (EVOLVE_SOURCE if face is None else EVOLVE_SOURCE.replace(SEEN_FACE, f"float3 face = {face};\n"))
         else:
             continue
         result = lang.compile(new, base=sc)
@@ -135,3 +155,16 @@ def build(storage, data: Path) -> None:
     target.write_bytes(wings)
     if target.read_bytes() != wings:
         raise OSError("Could not verify Angelic Wings particle output")
+
+
+# The tile preview only: AssetKit cannot walk an overlay, so this copy faces away from the game camera (azimuth 45) and
+# shows both wings spread towards the viewer. It is rendered from the cache, never installed.
+PREVIEW_FACE = "float3(-0.70710677, 0.0, -0.70710677)"
+
+
+def preview(storage, data: Path) -> None:
+    b = storage.read("data:" + SOURCE)
+    generate(b)  # a reviewed source only
+    target = data / TARGET.removeprefix("data/")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(_wings(b, PREVIEW_FACE))

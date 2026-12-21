@@ -20,6 +20,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <mutex>
 #include <thread>
 
@@ -153,7 +154,7 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 				selected = g_choices.aura;
 				genesis = g_choices.footsteps == store::FootstepsChoice::Genesis;
 				angelic = g_choices.footsteps == store::FootstepsChoice::Angelic;
-				wings = g_choices.back == store::BackChoice::Wings;
+				wings = g_choices.Wings(std::time(nullptr));
 				portalChoice = g_choices.portal;
 			}
 		}

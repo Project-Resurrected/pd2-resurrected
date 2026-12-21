@@ -32,6 +32,7 @@ def seed(root):
             "CREATE TABLE cosmetic_portal(account_id TEXT, character_id TEXT, choice INTEGER, PRIMARY KEY(account_id,character_id));"
             "CREATE TABLE cosmetic_aura(account_id TEXT, character_id TEXT, choice INTEGER, PRIMARY KEY(account_id,character_id));"
             "CREATE TABLE cosmetic_footsteps(account_id TEXT, character_id TEXT, choice INTEGER, PRIMARY KEY(account_id,character_id));"
+            "CREATE TABLE cosmetic_back(account_id TEXT, character_id TEXT, choice INTEGER, PRIMARY KEY(account_id,character_id));"
             "CREATE TABLE character(account_id TEXT, id TEXT, home_act INTEGER, PRIMARY KEY(account_id,id));"
             + (Path(__file__).resolve().parents[2] / "plugin/common/player_identity.sql").read_text()
             + (Path(__file__).resolve().parents[2] / "plugin/common/lan_progress.sql").read_text()
@@ -107,6 +108,7 @@ class IdentityChecks(unittest.TestCase):
             db.execute("INSERT INTO cosmetic_portal VALUES('local',?,2)", (key,))
             db.execute("INSERT INTO cosmetic_aura VALUES('local',?,6)", (key,))
             db.execute("INSERT INTO cosmetic_footsteps VALUES('local',?,2)", (key,))
+            db.execute("INSERT INTO cosmetic_back VALUES('local',?,2)", (key,))
             db.execute("INSERT INTO character_time VALUES('local',?,123)", (key,))
             db.execute("INSERT INTO character_time VALUES('local','different-save',789)")
             db.execute("INSERT INTO lan_progress VALUES('local',?,zeroblob(16),100,12,NULL)", (key,))
@@ -114,6 +116,8 @@ class IdentityChecks(unittest.TestCase):
             self.assertEqual(db.execute("SELECT * FROM cosmetic_portal").fetchone()[:], (owner, character, 2))
             self.assertEqual(db.execute("SELECT * FROM cosmetic_aura").fetchone()[:], (owner, character, 6))
             self.assertEqual(db.execute("SELECT * FROM cosmetic_footsteps").fetchone()[:], (owner, character, 2))
+            # the chosen Back moves with the save, never stranded on the local key (#3539)
+            self.assertEqual([tuple(r) for r in db.execute("SELECT * FROM cosmetic_back")], [(owner, character, 2)])
             self.assertEqual(db.execute("SELECT created_unix_seconds FROM character_time "
                                         "WHERE account_id=? AND character_id=?", (owner, character)).fetchone()[0], 123)
             self.assertEqual(db.execute("SELECT amount FROM lan_progress WHERE profile_id=? AND character_id=?",

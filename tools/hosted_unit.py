@@ -7,6 +7,9 @@ from pathlib import Path
 MISSING_PD2 = "trusted-tier: no pd2-data: run tools/pd2_extract.py"
 MISSING_MXL = "trusted-tier: set PD2R_MXL to an MXL2012-D2R checkout"
 EXPECTED_SKIPS = {
+    # Simulates the effect built from the stock backlight, which only an installed game holds (#3539)
+    "test_cosmetics_art.AngelicWings.test_wings_follow_the_walking_direction_and_keep_it_at_rest":
+        "trusted-tier: set PD2R_GAME to a D2R 3.3 or 3.4 folder (read only)",
     "test_act5_monpreset.Act5MonPreset.test_reimport_reproduces_monpreset":
         "trusted-tier: needs pd2-data and D2R's stock tables",
     "test_monprop_skill_ids.MonpropSkillIds.test_par_names_match_pd2": MISSING_PD2,

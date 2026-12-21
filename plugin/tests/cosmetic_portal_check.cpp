@@ -48,6 +48,18 @@ int main() {
 	// #3537: a guest's stale retired Angelic display is refused in both modes, and no grant reopens it
 	if (AcceptGuestPortal(PortalChoice::Retired, true) || AcceptGuestPortal(PortalChoice::Retired, false) ||
 	    PortalChoice{.invader = true}.Allows(PortalChoice::Retired)) return 13;
+	// #3539: Wings show only while the look holds, checked per sample; a lapse keeps the choice for a renewal
+	pd2::appearance::Account account;
+	account.issued = 100, account.valid = 200;
+	account.looks[2] = 150;  // angelic_wings until 150
+	pd2::appearance::Current = &account;
+	choices.Update(std::nullopt, std::nullopt, std::nullopt, BackChoice{BackChoice::Wings, true});
+	if (!choices.Wings(149) || choices.Wings(150) || choices.Wings(99) || choices.back != BackChoice::Wings) return 14;
+	account.looks[2] = pd2::appearance::Permanent;  // renewed: back without a new choice; the v1 window still ends
+	if (!choices.Wings(150) || choices.Wings(200) || choices.aura != 6 || choices.portal != PortalChoice::Invader) return 15;
+	choices.Update(std::nullopt, std::nullopt, std::nullopt, BackChoice{});
+	if (choices.Wings(150)) return 16;  // None is never worn
+	pd2::appearance::Current = nullptr;
 	choices = {};
 	choices.Update(std::nullopt, PortalChoice{}, FootstepsChoice{});
 	if (choices.portal != PortalChoice::Follow || choices.Display(display) != 0) return 6;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "account_appearance.h"
 #include "player_store.h"
 #include <cstring>
 
@@ -34,6 +35,11 @@ struct CosmeticChoices {
 		}
 		if (worn) back = worn->selected;
 		refresh = !marker || !reward || !steps || !worn;
+	}
+	// A timed look or the v1 window can lapse mid-session: every sample checks the owned look in memory, so the
+	// wings go at once while the stored choice stays for a renewal.
+	auto Wings(int64_t now) const noexcept -> bool {
+		return back == persistence::BackChoice::Wings && appearance::Owns(appearance::AngelicWings, now);
 	}
 
 	// The original short message updates the aura alone. An unknown portal must

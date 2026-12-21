@@ -34,11 +34,6 @@
           "hardKillOnDestroy": false
         },
         {
-          "type": "EntityAttachmentDefinitionComponent",
-          "name": "component_attachment",
-          "targetbone": "root"
-        },
-        {
           "type": "TransformDefinitionComponent",
           "name": "component_transform",
           "position": {

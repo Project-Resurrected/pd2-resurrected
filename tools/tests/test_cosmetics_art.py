@@ -29,6 +29,9 @@ def table(path):
         return list(csv.DictReader(f, delimiter="\t"))
 
 
+MISSING_GAME = "trusted-tier: set PD2R_GAME to a D2R 3.3 or 3.4 folder (read only)"
+
+
 class OptionsTable(unittest.TestCase):
     def test_shipped_rows_are_the_real_choices(self):
         text = cosmetics_art.TABLE.read_bytes()
@@ -183,6 +186,8 @@ class GeneratedArt(unittest.TestCase):
             data = Path(folder)
             with self.assertRaisesRegex(ValueError, "Unreviewed Chronicle backlight"):
                 angelic_wings.build(storage, data)
+            with self.assertRaisesRegex(ValueError, "Unreviewed Chronicle backlight"):
+                angelic_wings.preview(storage, data)  # the tile preview needs a reviewed source too
             outputs = {hashlib.sha256(b"stock").hexdigest(): hashlib.sha256(b"reviewed").hexdigest()}
             with patch.object(angelic_wings, "OUTPUTS", outputs), patch.object(angelic_wings, "_wings") as render:
                 storage.read.return_value = b"stock"
@@ -192,6 +197,9 @@ class GeneratedArt(unittest.TestCase):
                 self.assertEqual(list(data.iterdir()), [])
                 render.return_value = b"reviewed"
                 angelic_wings.build(storage, data)
+                self.assertEqual((data / angelic_wings.TARGET.removeprefix("data/")).read_bytes(), b"reviewed")
+                angelic_wings.preview(storage, data / "preview")  # its own facing, never the installed file
+                self.assertEqual(render.call_args.args, (b"stock", angelic_wings.PREVIEW_FACE))
                 self.assertEqual((data / angelic_wings.TARGET.removeprefix("data/")).read_bytes(), b"reviewed")
 
     def test_dev_install_refreshes_pre_silver_previews(self):
@@ -242,12 +250,12 @@ class AngelicWings(unittest.TestCase):
         self.assertEqual(unit["dependencies"]["particles"], [{"path": angelic_wings.TARGET}])
         components = {c["type"]: c for e in unit["entities"] for c in e["components"]}
         self.assertEqual(components["VfxDefinitionComponent"]["filename"], angelic_wings.TARGET)
-        # an overlay alone draws at world yaw 0; the bone carries the unit's facing (docs/research/cosmetics/wings-prototype.md)
-        self.assertEqual(components["EntityAttachmentDefinitionComponent"]["targetbone"], "root")
+        # No overlay in the game attaches to a bone; the root-bone try drew a broken frame in game (#3539)
+        self.assertNotIn("EntityAttachmentDefinitionComponent", components)
         self.assertFalse(components["TransformDefinitionComponent"]["inheritOnlyPosition"])
 
-    @unittest.skipUnless(os.environ.get("PD2R_GAME"), "trusted-tier: set PD2R_GAME to a D2R 3.4 folder (read only)")
-    def test_wings_sit_on_the_back_and_turn_with_the_frame(self):
+    @unittest.skipUnless(os.environ.get("PD2R_GAME"), MISSING_GAME)
+    def test_wings_follow_the_walking_direction_and_keep_it_at_rest(self):
         import pd2_strings
         import pd2_table
         pd2_strings.modkit()
@@ -261,29 +269,33 @@ class AngelicWings(unittest.TestCase):
             data = angelic_wings.generate(storage.read("data:" + angelic_wings.SOURCE))
         finally:
             storage.close()
+        run, pos = sim.Sim(data, seed=1), np.zeros(3, np.float32)
 
-        def points(yaw, move):
-            frame = np.eye(4, dtype=np.float32)
-            frame[0, 0] = frame[2, 2] = np.cos(yaw)
-            frame[0, 2], frame[2, 0] = np.sin(yaw), -np.sin(yaw)
-            frame[:3, 3] = move
-            run = sim.Sim(data, seed=1)
-            run.ctx.transform = np.eye(4, dtype=np.float32)
-            run.step(2.0)
-            run.ctx.transform = frame  # a turn and a step in one frame: no particle may lag behind
-            run.step(1 / 30)
+        def walk(velocity, seconds, dt=1 / 30):
+            nonlocal pos
+            for _ in range(round(seconds / dt)):
+                pos = pos + np.float32(dt) * np.asarray(velocity, np.float32)
+                frame = np.eye(4, dtype=np.float32)
+                frame[:3, 3] = pos  # an overlay: the unit's position, never its facing
+                run.ctx.transform = frame
+                run.step(dt)
             layer = next(x for x in run.layers if x.slot.name == angelic_wings.LAYER)
-            return np.asarray(layer.streams["E"][:layer.n]), np.asarray(layer.streams["C"][:layer.n])
+            alpha = np.asarray(layer.streams["11"][:layer.n]).reshape(layer.n, -1)[:, 0]
+            shown = (alpha > 0) & (np.asarray(layer.streams["F"][:layer.n]).reshape(-1) > 0)
+            return layer.n, np.asarray(layer.streams["E"][:layer.n])[shown] - pos
 
-        world, local = points(0.0, (0, 0, 0))
-        self.assertGreater(len(world), 150)
-        self.assertTrue((local[:, 2] < -0.3).all(), "every point sits behind the body (it faces +z)")
-        self.assertTrue((local[:, 1] > 4.4).all() and (local[:, 1] < 7.2).all(), "upper back, below the head's top")
-        self.assertGreater(min((local[:, 0] < -1).sum(), (local[:, 0] > 1).sum()), len(local) // 4)
-        world, local = points(np.pi / 2, (3, 0, 1))
-        turned = np.stack([local[:, 2], local[:, 1], -local[:, 0]], 1) + (3, 0, 1)
-        self.assertLess(np.abs(world - turned).max(), 0.15)
-
+        count, shown = walk((0, 0, 0), 2.0)
+        self.assertGreater(count, 150)
+        self.assertEqual(len(shown), 0, "no facing seen yet: nothing guessed")
+        for velocity, rest, behind in (((6, 0, 0), 3.0, 0), ((0, 0, -6), 40.0, 2)):
+            for seconds in (0.5, rest):  # walking, then standing: the facing stays
+                count, shown = walk(velocity if seconds == 0.5 else (0, 0, 0), seconds)
+                self.assertEqual(len(shown), count)
+                back = -np.sign(sum(velocity)) * shown[:, behind]
+                self.assertTrue((back > 0.3).all(), "every point sits behind the walking unit")
+                self.assertTrue((shown[:, 1] > 4.4).all() and (shown[:, 1] < 7.2).all(), "upper back, below the head")
+                across = shown[:, 2 - behind]
+                self.assertGreater(min((across < -1).sum(), (across > 1).sum()), count // 4, "both wings")
 
 class Art(unittest.TestCase):
     def test_inset_frame_keeps_the_border_and_opens_the_centre(self):

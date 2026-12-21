@@ -187,6 +187,7 @@ def enroll(db, root, name):
                                               ("cosmetic_aura", "account_id", "character_id"),
                                               ("cosmetic_portal", "account_id", "character_id"),
                                               ("cosmetic_footsteps", "account_id", "character_id"),
+                                              ("cosmetic_back", "account_id", "character_id"),
                                               ("progress_mode", "profile_id", "character_id")):
             db.execute(f"UPDATE {table} SET {account}=?, {character_id}=? WHERE {account}='local' AND {character_id}=?",
                        (owner, identity, key))
