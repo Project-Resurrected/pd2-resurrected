@@ -31,7 +31,7 @@
           "type": "VfxDefinitionComponent",
           "name": "component_vfx",
           "filename": "data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings.particles",
-          "hardKillOnDestroy": false
+          "hardKillOnDestroy": true
         },
         {
           "type": "TransformDefinitionComponent",

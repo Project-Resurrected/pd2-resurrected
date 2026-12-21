@@ -199,6 +199,9 @@ class GeneratedArt(unittest.TestCase):
                 angelic_wings.build(storage, data)
                 self.assertEqual((data / angelic_wings.TARGET.removeprefix("data/")).read_bytes(), b"reviewed")
                 angelic_wings.preview(storage, data / "preview")  # its own facing, never the installed file
+                with patch.object(angelic_wings, "EVOLVE_SOURCE", "float3 face = self._6;\n"):
+                    with self.assertRaisesRegex(ValueError, "preview facing no longer matches"):
+                        angelic_wings._evolve(angelic_wings.PREVIEW_FACE)
                 self.assertEqual(render.call_args.args, (b"stock", angelic_wings.PREVIEW_FACE))
                 self.assertEqual((data / angelic_wings.TARGET.removeprefix("data/")).read_bytes(), b"reviewed")
 
@@ -250,6 +253,8 @@ class AngelicWings(unittest.TestCase):
         self.assertEqual(unit["dependencies"]["particles"], [{"path": angelic_wings.TARGET}])
         components = {c["type"]: c for e in unit["entities"] for c in e["components"]}
         self.assertEqual(components["VfxDefinitionComponent"]["filename"], angelic_wings.TARGET)
+        # its particles never age out: clearing state 293 or tearing the overlay down must remove them at once
+        self.assertIs(components["VfxDefinitionComponent"]["hardKillOnDestroy"], True)
         # No overlay in the game attaches to a bone; the root-bone try drew a broken frame in game (#3539)
         self.assertNotIn("EntityAttachmentDefinitionComponent", components)
         self.assertFalse(components["TransformDefinitionComponent"]["inheritOnlyPosition"])
@@ -266,9 +271,10 @@ class AngelicWings(unittest.TestCase):
         from modkit import casc
         storage = casc.Storage(Path(os.environ["PD2R_GAME"]))
         try:
-            data = angelic_wings.generate(storage.read("data:" + angelic_wings.SOURCE))
+            stock = storage.read("data:" + angelic_wings.SOURCE)
         finally:
             storage.close()
+        data = angelic_wings.generate(stock)
         run, pos = sim.Sim(data, seed=1), np.zeros(3, np.float32)
 
         def walk(velocity, seconds, dt=1 / 30):
@@ -285,17 +291,36 @@ class AngelicWings(unittest.TestCase):
             return layer.n, np.asarray(layer.streams["E"][:layer.n])[shown] - pos
 
         count, shown = walk((0, 0, 0), 2.0)
-        self.assertGreater(count, 150)
+        self.assertGreater(count, 2000)
         self.assertEqual(len(shown), 0, "no facing seen yet: nothing guessed")
         for velocity, rest, behind in (((6, 0, 0), 3.0, 0), ((0, 0, -6), 40.0, 2)):
-            for seconds in (0.5, rest):  # walking, then standing: the facing stays
-                count, shown = walk(velocity if seconds == 0.5 else (0, 0, 0), seconds)
-                self.assertEqual(len(shown), count)
-                back = -np.sign(sum(velocity)) * shown[:, behind]
-                self.assertTrue((back > 0.3).all(), "every point sits behind the walking unit")
-                self.assertTrue((shown[:, 1] > 4.4).all() and (shown[:, 1] < 7.2).all(), "upper back, below the head")
-                across = shown[:, 2 - behind]
-                self.assertGreater(min((across < -1).sum(), (across > 1).sum()), count // 4, "both wings")
+            sign = -np.sign(sum(velocity))
+            count, running = walk(velocity, 0.5)
+            if behind == 2:  # mid-turn from +x to -z: the roots have turned, the tips still follow through
+                self.assertTrue(0.05 < (sign * running[:, behind] <= 0.3).mean() < 0.9, "the tips lag the turn")
+            count, shown = walk((0, 0, 0), rest)  # standing: the turn settles and the facing stays
+            self.assertGreater(len(shown), count * 0.95)
+            back = sign * shown[:, behind]
+            self.assertTrue((back > 0.3).all(), "every point sits behind the walking unit")
+            self.assertTrue((shown[:, 1] > 0.7).all() and (shown[:, 1] < 10.5).all(), "off the ground, over the head")
+            across = shown[:, 2 - behind]
+            self.assertGreater(min((across < -1).sum(), (across > 1).sum()), count // 4, "both wings")
+            self.assertGreater(across.max() - across.min(), 12.0, "a silhouette about twice the body's height")
+            if behind == 0:  # running sweeps the ribbons back; at rest they spread again
+                self.assertGreater(np.median(-running[:, 0]), np.median(back) + 0.1)
+        run.stop()  # the state is cleared: none of the never-ageing particles may stay
+        run.step(1 / 30)
+        self.assertEqual(next(x for x in run.layers if x.slot.name == angelic_wings.LAYER).n, 0)
+        # the tile preview's copy: visible at rest, both wings spread towards the game camera (azimuth 45)
+        tile = sim.Sim(angelic_wings._wings(stock, angelic_wings.PREVIEW_FACE), seed=1)
+        tile.ctx.transform = np.eye(4, dtype=np.float32)
+        tile.step(2.0)
+        layer = next(x for x in tile.layers if x.slot.name == angelic_wings.LAYER)
+        points = np.asarray(layer.streams["E"][:layer.n])
+        self.assertGreater(layer.n, 2000)
+        self.assertGreater((np.asarray(layer.streams["11"][:layer.n]).reshape(layer.n, -1)[:, 0] > 0).mean(), 0.95)
+        self.assertTrue(((points[:, 0] + points[:, 2]) / np.sqrt(2) > 0.3).all(), "behind a unit facing away")
+        self.assertTrue((points[:, 1] > 0.7).all() and (points[:, 1] < 10.5).all())
 
 class Art(unittest.TestCase):
     def test_inset_frame_keeps_the_border_and_opens_the_centre(self):

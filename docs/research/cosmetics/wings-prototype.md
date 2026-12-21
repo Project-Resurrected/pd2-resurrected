@@ -72,8 +72,17 @@ on four classes; `helmet` upright at 5.8 to 6.8), so the bone was not the fault;
 **Facing from movement.** The overlay now has no attachment: it sits at the unit's feet at world yaw 0, as every stock
 overlay. Each particle compares the effect's position (mask 17, translation only, as the stock sparks measure their
 speed) with the one it saw a frame earlier. While the unit moves, that direction is its facing, and the wings go behind
-it. At rest each particle keeps the last facing it saw. About 270 particles spawn in the first 1.5 s and never die, so
-a long rest loses nothing. A particle that has not seen a step yet stays invisible: equipping at rest shows the wings
+it. Each particle turns towards the last walking direction at a rate that falls from root to tip, so the tips lag a
+turn and settle after it, also at rest. About 2,400 particles spawn in the first 1.5 s and never die, so a long rest
+loses nothing; clearing the state stops the effect and every particle goes (`hardKillOnDestroy`, and a kill when the
+effect stops running). A particle that has not seen a step yet stays invisible: equipping at rest shows the wings
 from the first step, never a guessed side. Turning on the spot without a step (a cast) does not turn them; no stock
 effect input carries the unit's facing, and the plugin has no proven facing read. The CPU simulation checks it on 3.3
-and 3.4: hidden before a step, behind while walking +x, kept for 3 s at rest, behind while walking -z, kept for 40 s.
+and 3.4: hidden before a step, behind after walking +x, swept back while running, tips lagging mid-turn to -z,
+settled behind after 40 s, a span over 12 units, nothing left once stopped.
+
+**Look (owner review).** The first art, a comb of thin spars, was rejected. The ribbons that replace it: four a side
+from the shoulder blades, fanned from high to low, arching out and drooping, widest at mid length and tapering to the
+tip. Each has a bright core line, a soft gold veil and thin streams trailing past the tip; the colour is gold where
+sparse and burns white where ribbons overlap. They breathe (fan and length), carry a wave and a pulse of light from
+root to tip, and sweep back at a run. A floor keeps the trailing streams 0.8 units off the ground.

@@ -49,10 +49,12 @@ If the look lapses, the saved choice shows as None and stays stored.
 ## Angelic Wings
 
 An account that owns the `angelic_wings` look can pick Angelic Wings under Inventory > Cosmetics > Back, a category of
-its own: the chosen backlight, footsteps and portal stay as they are. White-gold feathers spread from the upper back.
+its own: the chosen backlight, footsteps and portal stay as they are. Layered ribbons of white-gold energy flow from
+the shoulder blades, breathe and trail, sweep back at a run and lag a turn before they settle.
 `tools/angelic_wings.py` derives the effect from the stock Chronicle backlight (3.3 and 3.4) and checks the output per
 game build. An overlay draws at world yaw 0, so the effect takes its facing from the way the character walks: the
-wings show from the first step, stay behind the walking direction and keep it at rest. Turning on the spot without a
+wings show from the first step, stay behind the walking direction and keep it at rest. Clearing the state removes
+them at once. Turning on the spot without a
 step, as when casting, does not turn them ([prototype notes](../research/cosmetics/wings-prototype.md)). The host marks
 the wearer with PD2R state 293 and checks the owned look on every sample, so a lapse mid-session hides the wings at once.
 HD only: the Legacy (G) view has no Back tile. Only the host's own and single-player characters show it for now, like
