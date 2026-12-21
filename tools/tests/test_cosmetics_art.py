@@ -86,6 +86,17 @@ class OptionsTable(unittest.TestCase):
         self.assertEqual([c["filename"] for e in unit["entities"] for c in e["components"]
                           if c["type"] == "VfxDefinitionComponent"], [genesis["Effect"]])
 
+    def test_footprints_have_the_stationary_client_do(self):
+        # A blank pCltDoFunc calls the null slot 0 of the client do table when the print updates (#3538):
+        # both use 1 like the stationary client-only trails, still with no server do, hit, collision or skill.
+        rows = {r["Missile"]: r for r in table(ROOT / "files/data/global/excel/missiles.txt")}
+        trail = rows["bonespeartrail"]
+        self.assertEqual((trail["pCltDoFunc"], trail["pSrvDoFunc"], trail["Vel"]), ("1", "", ""))
+        for name in ("genesisfootprint", "angelicfootprint"):
+            row = rows[name]
+            self.assertEqual((row["pCltDoFunc"], row["pCltHitFunc"], row["Vel"], row["ClientSend"]), ("1", "", "", ""))
+            self.assertFalse(any(row[key] for key in ("pSrvDoFunc", "pSrvHitFunc", "pSrvDmgFunc", "CollideType", "Skill")))
+
 
 class GeneratedArt(unittest.TestCase):
     def test_angelic_is_its_own_display_only_trail(self):
