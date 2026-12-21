@@ -1,6 +1,7 @@
 #include "character_time.h"
 
 #include "host_game.h"
+#include "account_appearance.h"
 #include "cosmetic_aura.h"
 #include "cosmetics/choices.h"
 #include "cosmetics/tab.h"
@@ -56,6 +57,7 @@ CosmeticChoices g_choices;
 uint64_t g_cosmeticRevision = 0;
 Clock::time_point g_nextCosmeticRead {};
 unsigned g_displayRetries = 0;
+uint64_t g_rightsSeen = 0;  // appearance::Revision at the last cosmetic read: a new account snapshot reads again
 std::array<Actor, 16> g_actors {};
 std::array<Actor, 64> g_finalTime {};
 bool g_finalOverflow = false;
@@ -143,18 +145,22 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 			continue;
 		}
 		int selected = -1;
-		bool genesis = false, angelic = false, wings = false;  // a guest's Angelic and Back choices do not reach the host yet
+		bool genesis = false, angelic = false, wings = false;  // Back is local only
 		int portalChoice = -1;
 		if (write.guest) {
-			selected = lan::GuestAura(unit, genesis);
+			selected = lan::GuestAura(unit, genesis, angelic);
 			portalChoice = lan::GuestPortal(unit);
 		} else {
 			std::lock_guard lock(g_lock);
 			if (g_local.session == write.session) {
+				// The cached choice stays; whether an account look shows follows the account's rights now (#3540).
+				const auto now = std::time(nullptr);
 				selected = g_choices.aura;
-				genesis = g_choices.footsteps == store::FootstepsChoice::Genesis;
-				angelic = g_choices.footsteps == store::FootstepsChoice::Angelic;
-				wings = g_choices.Wings(std::time(nullptr));
+				genesis = g_choices.footsteps == store::FootstepsChoice::Genesis &&
+				          pd2::appearance::Owns(pd2::appearance::GenesisFootsteps, now);
+				angelic = g_choices.footsteps == store::FootstepsChoice::Angelic &&
+				          pd2::appearance::Owns(pd2::appearance::AngelicFootprints, now);
+				wings = g_choices.Wings(now);
 				portalChoice = g_choices.portal;
 			}
 		}
@@ -204,10 +210,11 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 // Read the cosmetic choices off the game thread until a read succeeds, then replay a guest's display.
 void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 	uint64_t revision;
+	const uint64_t rights = pd2::appearance::Revision.load();
 	{
 		std::lock_guard lock(g_lock);
 		if (!g_ready || Clock::now() < g_nextCosmeticRead) return;
-		if (!g_choices.refresh && (g_local.game || !g_displayRetries)) return;
+		if (!g_choices.refresh && rights == g_rightsSeen && (g_local.game || !g_displayRetries)) return;
 		if (!g_local.identity.key[0] && !g_replica.key[0]) return;
 		g_nextCosmeticRead = Clock::now() + 5s;
 		revision = g_cosmeticRevision;
@@ -236,6 +243,7 @@ void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 		else if (g_displayRetries) --g_displayRetries;
 	}
 	g_choices = next;
+	g_rightsSeen = rights;
 }
 
 void VerifyReplicaBinding() noexcept {

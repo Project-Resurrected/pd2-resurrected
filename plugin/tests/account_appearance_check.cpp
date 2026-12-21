@@ -175,8 +175,8 @@ int main() {
 
 	// the process-wide account: none read yet owns nothing
 	check("no account", !Owns(GenesisFootsteps, Issued));
-	Current = &v1;
+	Publish(v1);
 	check("current account", Owns("archangels_wake", Issued) && !Owns("archangels_wake", Valid));
-	Current = nullptr;
+	Unpublish();
 	return failures == 0 ? 0 : 1;
 }

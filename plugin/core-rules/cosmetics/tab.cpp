@@ -699,15 +699,14 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 // PD2R_GENESIS_FOOTSTEPS=1 flag counts only without PD2R_ACCOUNT_APPEARANCE. No grant leaves every choice stored.
 auto LoadAppearance() noexcept -> const char* {
 	static char body[32768];
-	static appearance::Account account;
 	SetLastError(ERROR_SUCCESS);
 	const DWORD n = GetEnvironmentVariableA("PD2R_ACCOUNT_APPEARANCE", body, sizeof(body));
 	const bool absent = n == 0 && GetLastError() == ERROR_ENVVAR_NOT_FOUND;
 	const std::string_view text = n < sizeof(body) ? std::string_view(body, n) : std::string_view();  // too long: none
 	wchar_t grant[2] {};
 	const bool legacy = GetEnvironmentVariableW(L"PD2R_GENESIS_FOOTSTEPS", grant, 2) == 1 && grant[0] == L'1';
-	account = appearance::Load(absent ? nullptr : &text, legacy);
-	appearance::Current = &account;
+	const auto account = appearance::Load(absent ? nullptr : &text, legacy);
+	appearance::Publish(account);
 	if (account.legacy) return "account looks: legacy Genesis";
 	if (account.valid == 0) return "account looks: none";
 	return account.Current(std::time(nullptr)) ? "account looks: current" : "account looks: stale";

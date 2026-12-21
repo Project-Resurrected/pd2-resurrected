@@ -33,12 +33,13 @@ int main() {
 	choices.Update(std::nullopt, PortalChoice{PortalChoice::Invader, true}, FootstepsChoice{});
 	if (choices.Display(display) != sizeof("aura-display 6 4 0") || std::string_view(display) != "aura-display 6 4 0") return 7;
 	choices.Update(std::nullopt, std::nullopt, FootstepsChoice{FootstepsChoice::Genesis, true, true});
-	if (choices.Display(display) != sizeof(display) || !choices.GenesisDisplay(display, sizeof(display)) ||
+	if (choices.Display(display) != sizeof(display) ||
+	    choices.DisplayedFootsteps(display, sizeof(display)) != FootstepsChoice::Genesis ||
 	    std::string_view(display) != "aura-display 6 4 0 1") return 10;
-	display[19] = '2';
-	if (choices.GenesisDisplay(display, sizeof(display))) return 11;
+	display[19] = '3';
+	if (choices.DisplayedFootsteps(display, sizeof(display)) != 0) return 11;
 	choices.Update(std::nullopt, std::nullopt, FootstepsChoice{});
-	if (choices.GenesisDisplay(display, choices.Display(display))) return 12;
+	if (choices.DisplayedFootsteps(display, choices.Display(display)) != -1) return 12;
 	using pd2::playtime::AcceptGuestPortal;
 	const int guest = display[15] - '0';
 	if (!AcceptGuestPortal(guest, true) || AcceptGuestPortal(guest, false) ||
@@ -52,14 +53,15 @@ int main() {
 	pd2::appearance::Account account;
 	account.issued = 100, account.valid = 200;
 	account.looks[2] = 150;  // angelic_wings until 150
-	pd2::appearance::Current = &account;
+	pd2::appearance::Publish(account);
 	choices.Update(std::nullopt, std::nullopt, std::nullopt, BackChoice{BackChoice::Wings, true});
 	if (!choices.Wings(149) || choices.Wings(150) || choices.Wings(99) || choices.back != BackChoice::Wings) return 14;
 	account.looks[2] = pd2::appearance::Permanent;  // renewed: back without a new choice; the v1 window still ends
+	pd2::appearance::Publish(account);
 	if (!choices.Wings(150) || choices.Wings(200) || choices.aura != 6 || choices.portal != PortalChoice::Invader) return 15;
 	choices.Update(std::nullopt, std::nullopt, std::nullopt, BackChoice{});
 	if (choices.Wings(150)) return 16;  // None is never worn
-	pd2::appearance::Current = nullptr;
+	pd2::appearance::Unpublish();
 	choices = {};
 	choices.Update(std::nullopt, PortalChoice{}, FootstepsChoice{});
 	if (choices.portal != PortalChoice::Follow || choices.Display(display) != 0) return 6;

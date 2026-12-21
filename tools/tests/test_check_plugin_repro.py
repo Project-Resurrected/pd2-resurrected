@@ -31,6 +31,9 @@ class CheckPluginRepro(unittest.TestCase):
     def test_reproducible_image_passes(self):
         self.assertEqual(repro.problems(image(16, rb"\core-rules\almanac.cpp"), [ROOT]), [])
 
+    def test_test_presentation_trust_fails(self):
+        self.assertEqual(repro.problems(image(16, b"..pd2r-presentation-test-trust.."), []), ["trusts test presentation keys"])
+
     def test_timestamped_image_fails(self):
         self.assertEqual(repro.problems(image(2), []), ["not linked with /Brepro"])
 
