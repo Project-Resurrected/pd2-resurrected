@@ -18,6 +18,7 @@ struct CosmeticChoices {
 	int aura = -1;
 	bool auraStored = false;  // false: never chosen; the Chronicle sync records the first choice
 	int portal = -1;
+	bool portalStored = false;
 	int footsteps = -1;  // only an account look (Genesis, Angelic) travels to the host
 	bool footstepsStored = false;
 	int back = -1;  // local display only, not part of the guest display message
@@ -29,7 +30,10 @@ struct CosmeticChoices {
 			aura = marker->selected;
 			auraStored = marker->stored;
 		}
-		if (reward) portal = reward->Preference();
+		if (reward) {
+			portal = reward->Preference();
+			portalStored = reward->stored;
+		}
 		if (steps) {
 			footsteps = steps->selected;
 			footstepsStored = steps->stored;

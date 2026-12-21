@@ -66,6 +66,7 @@ struct PortalChoice {
 	bool invader = false;
 	bool wake = false;
 	bool dormantWake = false;  // stored Wake while the picker shows Blue
+	bool stored = false;  // A non-Follow row survives Chronicle sync even if this build cannot display it.
 	auto Preference() const noexcept -> int { return dormantWake ? Wake : selected; }
 	auto Allows(int choice) const noexcept -> bool {
 		return choice == Follow || choice == Chronicle || choice == Blue || (choice == Invader && invader) ||

@@ -2,6 +2,8 @@
 #include "account_appearance.h"
 #include "character_time_reply.h"
 #include "combat_stats.h"
+#include "cosmetics/choices.h"
+#include "cosmetics/chronicle.h"
 
 #include <sqlite3.h>
 
@@ -645,6 +647,20 @@ int main() {
 	      upgraded->ReadAura(another)->selected == AuraChoice::None && upgraded->ReadAura(another)->stored &&
 	      !upgraded->WritePortal(another, 9) && !upgraded->WriteBack(another, 200) &&
 	      !upgraded->WriteFootsteps(another, 250) && !upgraded->WriteAura(another, 255));
+	// Exercise the first Chronicle tick, where treating an unknown row as absent would save Blue or Chronicle over it.
+	const auto adoption = [](std::optional<PortalChoice> portal, int setting) {
+		pd2::playtime::CosmeticChoices choices;
+		choices.Update(std::nullopt, portal, std::nullopt);
+		pd2::chronicle::Mirror mirror;
+		return pd2::chronicle::Decide(mirror, {.choice = choices.portal, .stored = choices.portalStored,
+		    .native = PortalChoice::Chronicle, .off = PortalChoice::Blue, .unlocked = true, .setting = setting}, 0).adopt;
+	};
+	check("Chronicle never adopts over an unknown portal choice",
+	      adoption(upgraded->ReadPortal(another), 0) == -1 && adoption(upgraded->ReadPortal(another), 1) == -1);
+	check("an absent row or explicit Follow still adopts the native portal",
+	      adoption(upgraded->ReadPortal({"local", "never-chosen"}), 0) == PortalChoice::Blue &&
+	      upgraded->WritePortal(local, PortalChoice::Follow) &&
+	      adoption(upgraded->ReadPortal(local), 1) == PortalChoice::Chronicle);
 	check("writing a known choice leaves the unknown category and other rows untouched",
 	      upgraded->WriteBack(another, BackChoice::Wings) && upgraded->ReadBack(another)->selected == BackChoice::Wings);
 	upgraded.reset();

@@ -164,7 +164,7 @@ void Tick() noexcept {
 	Run(g_backlight, Backlight, player,
 	    {.choice = c.aura, .stored = c.auraStored, .native = AuraChoice::Chronicle, .off = AuraChoice::None}, Cosmetic::Aura);
 	Run(g_portal, Portal, player,
-	    {.choice = c.portal, .stored = c.portal != PortalChoice::Follow, .native = PortalChoice::Chronicle,
+	    {.choice = c.portal, .stored = c.portalStored, .native = PortalChoice::Chronicle,
 	     .off = PortalChoice::Blue, .hostOwned = c.portal == PortalChoice::Invader || c.portal == PortalChoice::Wake}, Cosmetic::Portal);
 	Run(g_footsteps, Footsteps, player,
 	    {.choice = c.footsteps, .stored = c.footstepsStored, .native = FootstepsChoice::Chronicle,

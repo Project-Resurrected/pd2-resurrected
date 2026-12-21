@@ -387,6 +387,7 @@ public:
 		PortalChoice portal {.invader = (ChallengeGrants & InvaderGrant) != 0,
 		                     .wake = appearance::Owns(appearance::ArchangelsWake, std::time(nullptr))};
 		if (*stored == Unset) return portal;
+		portal.stored = *stored != PortalChoice::Follow;
 		if (portal.Allows(*stored)) portal.selected = *stored;
 		else if (*stored == PortalChoice::Wake) {
 			portal.selected = PortalChoice::Blue;
