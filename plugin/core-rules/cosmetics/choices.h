@@ -16,7 +16,7 @@ struct CosmeticChoices {
 	int aura = -1;
 	bool auraStored = false;  // false: never chosen; the Chronicle sync records the first choice
 	int portal = -1;
-	int footsteps = -1;  // only the Genesis display bit travels to the host
+	int footsteps = -1;  // only an account look (Genesis, Angelic) travels to the host
 	bool footstepsStored = false;
 	bool refresh = true;
 
@@ -36,9 +36,14 @@ struct CosmeticChoices {
 
 	// The original short message updates the aura alone. An unknown portal must
 	// never be sent as an explicit request to restore the native portal.
+	// The fifth field names an account footsteps look: 1 Genesis, 2 Angelic. The host shows it only with a verified
+	// presentation that lists the look (#3540); without one the rest of the display still applies.
 	static constexpr char Message[] = "aura-display 0 0 0 1";
-	static auto GenesisDisplay(const char* text, uint32_t size) noexcept -> bool {
-		return size == sizeof(Message) && text[18] == ' ' && text[19] == '1' && !text[20];
+	// Genesis or Angelic for a five-field display, 0 for an unknown code, -1 for the shorter forms.
+	static auto DisplayedFootsteps(const char* text, uint32_t size) noexcept -> int {
+		if (size != sizeof(Message)) return -1;
+		if (text[18] != ' ' || text[20]) return 0;
+		return text[19] == '1' ? persistence::FootstepsChoice::Genesis : text[19] == '2' ? persistence::FootstepsChoice::Angelic : 0;
 	}
 	// The fourth field was the retired Angelic unlock notice (#3537): always 0, the host ignores it.
 	auto Display(char (&text)[sizeof(Message)]) const noexcept -> uint32_t {
@@ -51,7 +56,8 @@ struct CosmeticChoices {
 		}
 		text[15] = static_cast<char>('0' + portal);
 		if (footsteps == persistence::FootstepsChoice::Genesis) return sizeof(text);
-		text[18] = '\0';  // the original full display also clears an earlier Genesis selection
+		if (footsteps == persistence::FootstepsChoice::Angelic) return text[19] = '2', sizeof(text);
+		text[18] = '\0';  // the original full display also clears an earlier account footsteps selection
 		return sizeof("aura-display 0 0 0");
 	}
 };

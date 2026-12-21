@@ -142,10 +142,10 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 			continue;
 		}
 		int selected = -1;
-		bool genesis = false, angelic = false;  // a guest's Angelic choice does not reach the host yet
+		bool genesis = false, angelic = false;
 		int portalChoice = -1;
 		if (write.guest) {
-			selected = lan::GuestAura(unit, genesis);
+			selected = lan::GuestAura(unit, genesis, angelic);
 			portalChoice = lan::GuestPortal(unit);
 		} else {
 			std::lock_guard lock(g_lock);

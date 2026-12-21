@@ -322,15 +322,16 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 			if (lan::IsCosmeticDisplay(command.text, command.size)) {
 				const int choice = command.text[13] - '0';
 				if (!store::AuraChoice{store::AuraChoice::None, 0x150}.Allows(choice)) continue;  // any known value
-				const bool genesis = characterTime::CosmeticChoices::GenesisDisplay(command.text, command.size);
-				if (genesis || command.size == sizeof("aura-display 0 0 0")) {
+				// An account footsteps look is only a request: GuestAura shows it with a verified presentation (#3540).
+				const int footsteps = characterTime::CosmeticChoices::DisplayedFootsteps(command.text, command.size);
+				if (footsteps > 0 || command.size == sizeof("aura-display 0 0 0")) {
 					const int portal = command.text[15] - '0';
 					if (command.text[14] != ' ' || command.text[16] != ' ' ||
 					    !characterTime::AcceptGuestPortal(portal, store::ChallengeFactsOn()) ||
 					    (command.text[17] != '0' && command.text[17] != '1')) continue;
 					lan::SetGuestPortal(command.ticket, portal);  // text[17]: the retired Angelic notice (#3537)
 				}
-				lan::SetGuestAura(command.ticket, choice, genesis);
+				lan::SetGuestAura(command.ticket, choice, footsteps);
 				continue;
 			}
 			using namespace pd2::combat;

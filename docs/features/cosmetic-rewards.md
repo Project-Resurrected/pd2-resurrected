@@ -87,3 +87,68 @@ Code: `plugin/common/account_appearance.h` (`Parse`, `Load`, `Owns`). A new look
 to its category's `Allows` in `plugin/common/player_store.h`, gated by `appearance::Owns(<id>, now)` as Genesis is.
 Titles and badges are parsed (`Account::Shown`) for the name display; nothing draws them yet. The plugin log's
 Cosmetics tab line ends with `account looks: none`, `legacy Genesis`, `current` or `stale`.
+
+## Verified presentation
+
+In a hosted game a guest's account looks reach the host, and so every peer, only through a presentation the account
+service signed for that game, that join and that character (#3540). Earned and ordinary choices (backlights, boss
+auras, portals) travel as before. Offline and single-player games keep the launcher handoff above.
+
+Each launch may have a companion, started by the launcher, that holds the account session. The game never sees
+account credentials. It talks to the companion over one named pipe whose name the launcher passes in
+`PD2R_PRESENTATION_PIPE` (`pd2r-presentation-` plus 16 to 64 of `[A-Za-z0-9_-]`). Without the variable, or with no
+companion answering, account looks stay off for guests and gameplay is unaffected.
+
+Pipe protocol, version 1. The companion is the server: local clients of the same Windows user only, message mode.
+core-rules opens one connection per request, writes one UTF-8 JSON request (at most 256 bytes), reads one reply
+(at most 1024 bytes; a larger one fails), then closes. Each read and write waits at most 2 seconds. All calls run
+on one worker thread with a queue of four requests, so the game, UI and frame threads never wait on the pipe.
+
+| Request | When | Reply |
+| --- | --- | --- |
+| `{"op":"game_open","version":1}` | the host's game starts | `{"game":"<token>","expires_at":<s>}` |
+| `{"op":"game_close","version":1,"game":"<token>"}` | the host's game ends | ignored |
+| `{"op":"presentation","version":1,"game":"<token>","character":"<name>"}` | a guest learns the game token | a presentation |
+| the same plus `"player":"<token>"` | refresh, at three quarters of its lifetime | a presentation with that player token |
+
+Tokens are opaque, 16 to 64 of `[A-Za-z0-9_-]`, and carry no account or character id. A game token holds at most
+24 hours. Any other reply, such as `{"error":"..."}`, counts as none: the guest retries after 30 seconds.
+
+A presentation:
+
+```json
+{"version":1,"binding":{"game":"<game token>","player":"<join token>"},"character":"Example",
+ "issued_at":1797789600,"expires_at":1797790200,"looks":["genesis_footsteps","angelic_wings"],
+ "title":"genesis_founder","badge":"member_2","proof":"<key_id>.<signature>"}
+```
+
+- Each member appears exactly once, nothing else, with no escapes. `title` and `badge` are an id or `null`.
+  At most 16 look ids, unique, each `[a-z][a-z0-9_]{0,31}`; ids this build does not know are kept out of display.
+- `proof` is the key id, a dot and an Ed25519 signature (unpadded base64url, 64 bytes) over the ASCII
+  `pd2r-presentation-v1 <mode> <key_id>`, a line feed, and the presentation without `proof` as compact JSON with
+  sorted keys. The game rebuilds that text from the parsed fields.
+- `mode` is `live` or `test`. Each build pins its own public keys and mode (`presentation::Pinned`); a key or mode
+  from a peer is never trusted. Release builds trust live keys only, and no live key is pinned yet, so until it is no
+  presentation verifies. Test keys exist only in `plugin/tests/presentation_check.cpp`.
+- It holds while `issued_at <= now < expires_at`, for at most 600 seconds.
+
+Network (core-rules channel 1): the host sends its game token to each guest that names its player (message 9) and
+again when it changes. A guest sends its presentation to the host (message 10, at most 1024 bytes, one a second per
+peer). The host keeps it until that peer is bound to an admitted slot (authenticated admission, see
+[player persistence](../player-persistence.md)), then accepts it only when:
+
+- the proof holds under the pinned roots, its game token is this game's and the game holds;
+- its character matches the name the game gives that slot, so another player's name is refused;
+- it holds now and lasts at most 600 seconds;
+- its join token is new to this game, or is the one this slot already holds with a later `issued_at`. The first
+  accepted join token binds to that slot and stays spent until the game ends: a replay, another slot, or the same
+  character after leaving and rejoining is refused, and a rejoin needs a fresh token.
+
+The host shows a guest's requested account look only while an accepted presentation that lists it holds; it checks
+every sample, so expiry turns the look off and a refresh back on. The guest's display message names the look it
+wants (`aura-display A P 0 1` Genesis, `... 0 2` Angelic Footprints); without a proof the rest of that display
+still applies. The host relays each accepted presentation to its peers (message 11: unit id, expiry, look bits,
+title, badge), which keep it per player for the name display (#3542).
+
+Code: `plugin/core-rules/cosmetics/presentation.h` (`Verify`, `Host`), `presentation_link.cpp` (pipe and guest),
+`plugin/core-rules/lan_identity.cpp` (binding to the slot). Monocypher 4.0.2 checks the signatures.

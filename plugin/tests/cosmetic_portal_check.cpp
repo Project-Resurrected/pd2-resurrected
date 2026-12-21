@@ -33,12 +33,13 @@ int main() {
 	choices.Update(std::nullopt, PortalChoice{PortalChoice::Invader, true}, FootstepsChoice{});
 	if (choices.Display(display) != sizeof("aura-display 6 4 0") || std::string_view(display) != "aura-display 6 4 0") return 7;
 	choices.Update(std::nullopt, std::nullopt, FootstepsChoice{FootstepsChoice::Genesis, true, true});
-	if (choices.Display(display) != sizeof(display) || !choices.GenesisDisplay(display, sizeof(display)) ||
+	if (choices.Display(display) != sizeof(display) ||
+	    choices.DisplayedFootsteps(display, sizeof(display)) != FootstepsChoice::Genesis ||
 	    std::string_view(display) != "aura-display 6 4 0 1") return 10;
-	display[19] = '2';
-	if (choices.GenesisDisplay(display, sizeof(display))) return 11;
+	display[19] = '3';
+	if (choices.DisplayedFootsteps(display, sizeof(display)) != 0) return 11;
 	choices.Update(std::nullopt, std::nullopt, FootstepsChoice{});
-	if (choices.GenesisDisplay(display, choices.Display(display))) return 12;
+	if (choices.DisplayedFootsteps(display, choices.Display(display)) != -1) return 12;
 	using pd2::playtime::AcceptGuestPortal;
 	const int guest = display[15] - '0';
 	if (!AcceptGuestPortal(guest, true) || AcceptGuestPortal(guest, false) ||
