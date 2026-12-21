@@ -52,12 +52,14 @@ class ArchangelsWake(unittest.TestCase):
         # The wings and frame never cover the doorway's interior, which the hollow darkens and the violet deep fills.
         x, y = wake.grid(wake.SCENE)
         inside = wake.door(x, y) < -40
-        for name in ("wingsL", "wingsR", "frame"):
+        for name in ("gauzeL", "gauzeR", "threadsL", "threadsR", "gold", "frame"):
             self.assertLess(self.masks[name][inside].max(), .2, name)
         left, right = x < wake.DOOR[0] - 150, x > wake.DOOR[1] + 150
-        self.assertGreater(self.masks["wingsL"][left].max(), .5)
-        self.assertGreater(self.masks["wingsR"][right].max(), .5)
-        self.assertLess(self.masks["wingsL"][right].max(), .05)
+        for side in "LR":
+            near, far = (left, right) if side == "L" else (right, left)
+            for layer in ("gauze", "threads"):
+                self.assertGreater(self.masks[layer + side][near].max(), .5, layer + side)
+                self.assertLess(self.masks[layer + side][far].max(), .05, layer + side)
         x, y = wake.grid(wake.INNER)
         inside = wake.door(x, y) < -20
         self.assertGreater(self.masks["hollow"][inside].min(), .99)
@@ -65,8 +67,25 @@ class ArchangelsWake(unittest.TestCase):
         for name, (red, green, blue), *_ in wake.layers():
             if name.startswith(("depths", "vortex")):
                 self.assertGreater(blue, 1.5 * red, name)  # violet
-            if name.startswith(("wings", "frame", "flow", "arcs", "flourish", "pool")):
+            if name.startswith(("threads", "gold", "frame", "flow", "arcs", "pool")):
                 self.assertTrue(red >= green >= blue, name)  # white to gold
+            if name.startswith("gauze"):
+                self.assertGreater(blue, red, name)  # grey-lilac silk
+
+    def test_rings_are_broken_fragments(self):
+        # The rings are cut, not faded: along each ellipse whole spans are empty, and the back ring is cut again where the
+        # arch's strands pass in front of it.
+        for name, spec, card in (("arcs0", wake.BACK, wake.RING_BACK), ("arcs1", wake.FRONT, wake.RING_FRONT)):
+            (cx, cy), (ra, rb), tilt, _ = spec
+            a = np.radians(np.arange(0, 360, .5))
+            u, v = ra * np.cos(a), rb * np.sin(a)
+            px, py = cx + u * np.cos(tilt) - v * np.sin(tilt), cy + u * np.sin(tilt) + v * np.cos(tilt)
+            texel = 2 * card[1] / wake.N
+            col = np.clip(((px - wake.CX) / texel + wake.N / 2).astype(int), 0, wake.N - 1)
+            row = np.clip(((py - card[0]) / texel + wake.N / 2).astype(int), 0, wake.N - 1)
+            lit = (self.masks[name][row, col] > .2).mean()
+            self.assertGreater(lit, .08, name)
+            self.assertLess(lit, .5, name)
 
     def test_the_idle_portal_loops(self):
         # Every periodic term divides the loop, so the effect's own layers repeat every LOOP seconds.

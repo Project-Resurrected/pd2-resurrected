@@ -101,5 +101,3 @@ files/data/hd/character/enemy/rathmabone/glow_s1_lod2.model :: ^L5L9L0L3L1L@L\.L
 
 # Spirit Shroud (#3481): one address-shaped match in raw RGBA pixels.
 files/data/hd/global/ui/items/armor/armor/pd2r_alt_spirit_shroud.sprite :: ^BDIMSUYEKNIHMN\x40INO\.GOP$
-# BC4 bytes in a generated Archangel's Wake mask (tools/archangels_wake.py) read as an address; no text in it.
-files/data/hd/vfx/textures/archangels_wake/depths1.texture :: \[email\]|@
