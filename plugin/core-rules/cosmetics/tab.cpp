@@ -692,23 +692,27 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 	return D2RL::SharedEvents::UiMessageAction::Consume;
 }
 
-// The launcher's account appearance handoff (docs/features/cosmetic-rewards.md), read once per process. The
-// legacy PD2R_GENESIS_FOOTSTEPS=1 flag still grants Genesis. No handoff owns nothing and leaves every choice stored.
-auto LoadAppearance() noexcept -> size_t {
+// The launcher's account appearance handoff (docs/features/cosmetic-rewards.md), read once per process. The legacy
+// PD2R_GENESIS_FOOTSTEPS=1 flag counts only without PD2R_ACCOUNT_APPEARANCE. No grant leaves every choice stored.
+auto LoadAppearance() noexcept -> const char* {
 	static char body[32768];
 	static appearance::Account account;
+	SetLastError(ERROR_SUCCESS);
 	const DWORD n = GetEnvironmentVariableA("PD2R_ACCOUNT_APPEARANCE", body, sizeof(body));
-	account = appearance::Parse(n < sizeof(body) ? std::string_view(body, n) : std::string_view(), std::time(nullptr));
+	const bool absent = n == 0 && GetLastError() == ERROR_ENVVAR_NOT_FOUND;
+	const std::string_view text = n < sizeof(body) ? std::string_view(body, n) : std::string_view();  // too long: none
 	wchar_t grant[2] {};
-	if (GetEnvironmentVariableW(L"PD2R_GENESIS_FOOTSTEPS", grant, 2) == 1 && grant[0] == L'1')
-		account.Add(appearance::GenesisFootsteps, appearance::Permanent);
+	const bool legacy = GetEnvironmentVariableW(L"PD2R_GENESIS_FOOTSTEPS", grant, 2) == 1 && grant[0] == L'1';
+	account = appearance::Load(absent ? nullptr : &text, legacy);
 	appearance::Current = &account;
-	return account.lookCount;
+	if (account.legacy) return "account looks: legacy Genesis";
+	if (account.valid == 0) return "account looks: none";
+	return account.Current(std::time(nullptr)) ? "account looks: current" : "account looks: stale";
 }
 
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
 	g_context = context;
-	const size_t looks = LoadAppearance();
+	const char* looks = LoadAppearance();
 	g_art = ArtInstalled(context);
 	if (!g_art) plog::Warn("cosmetics tab: off, its art is not installed (run tools/cosmetics_art.py, then install)");
 	const D2RL::SharedEventService* events = nullptr;
@@ -768,7 +772,7 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	char chronicle[96] = "Chronicle rewards on";
 	chronicle::Resolve(context->exeBase, chronicle, sizeof(chronicle));
 	const char* pad = g_art ? RegisterPadTab(context) : "controller tab off: no art";
-	std::snprintf(report, size, "ok (%s; %s; %s; %zu account looks)",
+	std::snprintf(report, size, "ok (%s; %s; %s; %s)",
 	              CosmeticCommandsAvailable() ? "saving on" : "saving OFF, tab hidden", chronicle, pad, looks);
 }
 

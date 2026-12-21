@@ -413,8 +413,9 @@ int main() {
 	      upgraded->ReadAura(host)->selected == AuraChoice::None && upgraded->ReadAura(host)->stored &&
 	      upgraded->WriteAura(host, AuraChoice::Chronicle) && upgraded->ReadAura(host)->selected == AuraChoice::Chronicle &&
 	      !upgraded->WriteAura(host, 3) && (upgraded->ReadAura(host)->unlocked & (1 << 8)) && upgraded->WriteAura(host, 8));
-	pd2::appearance::Account owned;
-	owned.Add(pd2::appearance::GenesisFootsteps, pd2::appearance::Permanent);
+	pd2::appearance::Account owned;  // a current v1 grant, permanent ownership
+	owned.valid = pd2::appearance::Permanent;
+	owned.looks[0] = pd2::appearance::Permanent;
 	const pd2::appearance::Account signedOut;
 	pd2::appearance::Current = &owned;
 	check("Genesis is per character and available independently of Chronicle",
@@ -427,12 +428,17 @@ int main() {
 	      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None);
 	pd2::appearance::Current = &owned;
 	check("the preference survives an unentitled launch", upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Genesis);
-	pd2::appearance::Account expired;
-	expired.Add(pd2::appearance::GenesisFootsteps, 1);
-	pd2::appearance::Current = &expired;
-	check("an expired look reads None, keeps the stored choice and cannot be equipped",
-	      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None && upgraded->ReadFootsteps(host)->stored &&
-	      !upgraded->WriteFootsteps(host, FootstepsChoice::Genesis));
+	pd2::appearance::Account expired;  // the look's own end has passed
+	expired.valid = pd2::appearance::Permanent;
+	expired.looks[0] = 1;
+	pd2::appearance::Account stale = owned;  // a permanent look in a handoff whose window has closed
+	stale.valid = 1;
+	for (const auto* lost : {&expired, &stale}) {
+		pd2::appearance::Current = lost;
+		check("an expired or stale look reads None, keeps the stored choice and cannot be equipped",
+		      upgraded->ReadFootsteps(host)->selected == FootstepsChoice::None && upgraded->ReadFootsteps(host)->stored &&
+		      !upgraded->WriteFootsteps(host, FootstepsChoice::Genesis));
+	}
 	pd2::appearance::Current = &owned;
 	check("the restored look shows the kept choice again", upgraded->ReadFootsteps(host)->selected == FootstepsChoice::Genesis);
 	pd2::appearance::Current = &signedOut;

@@ -1,64 +1,69 @@
-// core-rules: account appearance ownership (#3536), the looks, title and badge the signed-in account owns, read once at start
-// from the launcher handoff (docs/features/cosmetic-rewards.md). Character choices stay in the player store; ownership
-// only decides whether a stored choice may show or be equipped now, so losing it never rewrites a choice.
+// core-rules: account appearance ownership (#3536), the looks, title and badge the signed-in account owns, read once at
+// start from the launcher handoff (docs/features/cosmetic-rewards.md). Character choices stay in the player store;
+// ownership only decides whether a stored choice may show or be equipped now, so losing it never rewrites a choice.
 #pragma once
 
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <string_view>
 
 namespace pd2::appearance {
 
 constexpr std::string_view GenesisFootsteps = "genesis_footsteps";
-constexpr int64_t Permanent = std::numeric_limits<int64_t>::max();  // JSON `"until": null`
+// The looks this build can show. Other well-formed ids in a handoff are ignored.
+constexpr std::string_view Looks[] = {GenesisFootsteps, "angelic_footprints", "angelic_wings", "archangels_wake"};
+constexpr int64_t Permanent = std::numeric_limits<int64_t>::max();  // `"until": null`
+constexpr int64_t Missing = std::numeric_limits<int64_t>::min();     // not owned
+constexpr size_t MaxIdSize = 32;
+constexpr size_t MaxLooks = 256;  // more entries than this make the block invalid
+
+// [a-z][a-z0-9_]{0,31}
+constexpr auto ValidId(std::string_view id) noexcept -> bool {
+	if (id.empty() || id.size() > MaxIdSize || id[0] < 'a' || id[0] > 'z') return false;
+	for (const char c : id)
+		if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) return false;
+	return true;
+}
 
 struct Grant {
-	char id[48] {};  // empty: none
-	int64_t until = Permanent;  // Unix seconds, exclusive
-	auto Holds(std::string_view look, int64_t now) const noexcept -> bool {
-		return !look.empty() && look == id && now < until;
-	}
+	char id[MaxIdSize + 1] {};  // empty: none
+	int64_t until = Missing;    // exclusive
 };
 
 struct Account {
-	static constexpr size_t MaxLooks = 64;
-	Grant looks[MaxLooks];
-	size_t lookCount = 0;
+	bool legacy = false;  // legacy Genesis grant: permanent, no window
+	int64_t issued = 0, valid = 0;  // the v1 window [issued, valid); empty when there is no v1 block
+	int64_t looks[std::size(Looks)] {Missing, Missing, Missing, Missing};
 	Grant title, badge;
 
-	static auto Set(Grant& grant, std::string_view id, int64_t until) noexcept -> bool {
-		if (id.empty() || id.size() >= sizeof(grant.id)) return false;  // longer than any id this build knows
-		grant = {};
-		id.copy(grant.id, id.size());
-		grant.until = until;
-		return true;
-	}
-	void Add(std::string_view id, int64_t until) noexcept {
-		for (size_t i = 0; i < lookCount; ++i)
-			if (looks[i].Holds(id, std::numeric_limits<int64_t>::min())) {
-				if (until > looks[i].until) looks[i].until = until;
-				return;
-			}
-		if (lookCount < MaxLooks && Set(looks[lookCount], id, until)) ++lookCount;
-	}
+	auto Current(int64_t now) const noexcept -> bool { return issued <= now && now < valid; }
 	auto Owns(std::string_view look, int64_t now) const noexcept -> bool {
-		for (size_t i = 0; i < lookCount; ++i)
-			if (looks[i].Holds(look, now)) return true;
+		if (legacy) return look == GenesisFootsteps;
+		if (!Current(now)) return false;
+		for (size_t i = 0; i < std::size(Looks); ++i)
+			if (look == Looks[i]) return now < looks[i];
 		return false;
+	}
+	// The title or badge id while it holds, else empty.
+	auto Shown(const Grant& g, int64_t now) const noexcept -> std::string_view {
+		return !legacy && Current(now) && now < g.until ? std::string_view(g.id) : std::string_view();
 	}
 };
 
 namespace detail {
 
-// Just enough JSON for the handoff: strict syntax, unknown members skipped.
+// RFC 8259 syntax, strictly. Strings are validated but not decoded: a known key or id never needs an escape.
 struct Json {
 	std::string_view s;
 	size_t i = 0;
 
+	static constexpr auto Digit(char c) noexcept -> bool { return c >= '0' && c <= '9'; }
+	auto At(size_t j) const noexcept -> char { return j < s.size() ? s[j] : '\0'; }
 	void Ws() noexcept {
-		while (i < s.size() && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r')) ++i;
+		while (At(i) == ' ' || At(i) == '\t' || At(i) == '\n' || At(i) == '\r') ++i;
 	}
 	auto Eat(char c) noexcept -> bool {
 		Ws();
@@ -72,46 +77,71 @@ struct Json {
 		i += w.size();
 		return true;
 	}
-	// shortcut: a string with an escape reads as empty (no known key or id has one), escapes are not decoded.
-	auto String(std::string_view& out) noexcept -> bool {
+	// out is the raw text; escaped tells whether it holds an escape
+	auto String(std::string_view& out, bool& escaped) noexcept -> bool {
 		if (!Eat('"')) return false;
 		const size_t start = i;
-		bool escaped = false;
+		escaped = false;
 		for (; i < s.size() && s[i] != '"'; ++i) {
 			if (static_cast<unsigned char>(s[i]) < 0x20) return false;
-			if (s[i] == '\\') {
-				escaped = true;
-				if (++i >= s.size()) return false;
+			if (s[i] != '\\') continue;
+			escaped = true;
+			const char e = At(++i);
+			if (e == 'u') {
+				for (int n = 0; n < 4; ++n) {
+					const char h = At(++i);
+					if (!Digit(h) && !(h >= 'a' && h <= 'f') && !(h >= 'A' && h <= 'F')) return false;
+				}
+			} else if (std::string_view("\"\\/bfnrt").find(e) == std::string_view::npos || !e) {
+				return false;
 			}
 		}
 		if (i >= s.size()) return false;
-		out = escaped ? std::string_view {} : s.substr(start, i - start);
+		out = s.substr(start, i - start);
 		++i;
 		return true;
 	}
-	auto Integer(int64_t& out) noexcept -> bool {
+	auto Number() noexcept -> bool {
+		Ws();
+		if (At(i) == '-') ++i;
+		if (At(i) == '0') ++i;
+		else if (Digit(At(i))) while (Digit(At(i))) ++i;
+		else return false;
+		if (At(i) == '.') {
+			if (!Digit(At(++i))) return false;
+			while (Digit(At(i))) ++i;
+		}
+		if (At(i) == 'e' || At(i) == 'E') {
+			if (At(i + 1) == '+' || At(i + 1) == '-') ++i;
+			if (!Digit(At(++i))) return false;
+			while (Digit(At(i))) ++i;
+		}
+		return true;
+	}
+	// a nonnegative JSON integer: no sign, fraction, exponent or leading zero
+	auto Unsigned(int64_t& out) noexcept -> bool {
 		Ws();
 		size_t j = i;
-		const bool negative = j < s.size() && s[j] == '-';
-		if (negative) ++j;
-		if (j >= s.size() || s[j] < '0' || s[j] > '9') return false;
+		if (!Digit(At(j)) || (At(j) == '0' && Digit(At(j + 1)))) return false;
 		int64_t value = 0;
-		for (; j < s.size() && s[j] >= '0' && s[j] <= '9'; ++j) {
-			const int digit = s[j] - '0';
+		for (; Digit(At(j)); ++j) {
+			const int digit = At(j) - '0';
 			if (value > (std::numeric_limits<int64_t>::max() - digit) / 10) return false;
 			value = value * 10 + digit;
 		}
-		if (j < s.size() && (s[j] == '.' || s[j] == 'e' || s[j] == 'E')) return false;
+		if (At(j) == '.' || At(j) == 'e' || At(j) == 'E') return false;
 		i = j;
-		out = negative ? -value : value;
+		out = value;
 		return true;
 	}
+	// member(key, escaped) reads the value
 	template <class F> auto Members(F&& member) noexcept -> bool {
 		if (!Eat('{')) return false;
 		if (Eat('}')) return true;
 		do {
 			std::string_view key;
-			if (!String(key) || !Eat(':') || !member(key)) return false;
+			bool escaped = false;
+			if (!String(key, escaped) || !Eat(':') || !member(key, escaped)) return false;
 		} while (Eat(','));
 		return Eat('}');
 	}
@@ -123,90 +153,147 @@ struct Json {
 		} while (Eat(','));
 		return Eat(']');
 	}
-	auto Skip(int depth = 0) noexcept -> bool {
+	auto Value(int depth = 0) noexcept -> bool {
 		Ws();
-		if (i >= s.size() || depth > 16) return false;
+		if (depth > 32) return false;
 		std::string_view text;
-		switch (s[i]) {
-		case '"': return String(text);
-		case '{': return Members([&](std::string_view) { return Skip(depth + 1); });
-		case '[': return Elements([&] { return Skip(depth + 1); });
+		bool escaped = false;
+		switch (At(i)) {
+		case '"': return String(text, escaped);
+		case '{': return Members([&](std::string_view, bool) { return Value(depth + 1); });
+		case '[': return Elements([&] { return Value(depth + 1); });
 		case 't': return Word("true");
 		case 'f': return Word("false");
 		case 'n': return Word("null");
-		default: {
-			const size_t start = i;
-			while (i < s.size() && std::string_view("+-.eE0123456789").find(s[i]) != std::string_view::npos) ++i;
-			return i > start;
-		}
+		default: return Number();
 		}
 	}
 	auto End() noexcept -> bool {
 		Ws();
 		return i == s.size();
 	}
-	// {"id": "...", "until": null | seconds}; both members required
-	auto Entry(std::string_view& id, int64_t& until) noexcept -> bool {
-		bool hasId = false, hasUntil = false;
-		return Members([&](std::string_view key) {
-			if (key == "id") return hasId = String(id);
-			if (key == "until") return hasUntil = Word("null") ? (until = Permanent, true) : Integer(until);
-			return Skip();
-		}) && hasId && hasUntil;
+};
+
+// Each known member once, none escaped; others are skipped.
+template <size_t N> struct Seen {
+	const std::string_view (&keys)[N];
+	bool seen[N] {};
+	// -1: skip it; -2: invalid (escaped or repeated)
+	auto Find(std::string_view key, bool escaped) noexcept -> int {
+		if (escaped) return -2;
+		for (size_t n = 0; n < N; ++n)
+			if (key == keys[n]) return seen[n] ? -2 : (seen[n] = true, static_cast<int>(n));
+		return -1;
+	}
+	auto All() const noexcept -> bool {
+		for (const bool b : seen)
+			if (!b) return false;
+		return true;
 	}
 };
 
+// {"id": "<id>", "until": null | seconds}: both required, other members skipped
+inline auto Entry(Json& j, std::string_view& id, int64_t& until) noexcept -> bool {
+	static constexpr std::string_view Keys[] = {"id", "until"};
+	Seen<2> seen {Keys};
+	return j.Members([&](std::string_view key, bool escaped) {
+		bool idEscaped = false;
+		switch (seen.Find(key, escaped)) {
+		case 0: return j.String(id, idEscaped) && !idEscaped && ValidId(id);
+		case 1: return j.Word("null") ? (until = Permanent, true) : j.Unsigned(until);
+		case -1: return j.Value();
+		default: return false;
+		}
+	}) && seen.All();
+}
+
+// The v1 block; false leaves account untouched.
+inline auto Block(std::string_view text, bool genesisFlag, Account& account) noexcept -> bool {
+	static constexpr std::string_view Keys[] = {"version", "revision", "issued_at", "valid_until", "looks", "title", "badge"};
+	Seen<7> seen {Keys};
+	int64_t version = 0, revision = 0, issued = 0, valid = 0;  // revision: required, for the launcher
+	std::string_view ids[MaxLooks];
+	int64_t untils[MaxLooks];
+	size_t count = 0;
+	std::string_view titleId, badgeId;
+	int64_t titleUntil = Missing, badgeUntil = Missing;
+	Json block {text};
+	const auto optionalEntry = [&](std::string_view& id, int64_t& until) {
+		return block.Word("null") || Entry(block, id, until);
+	};
+	const bool ok = block.Members([&](std::string_view key, bool escaped) {
+		switch (seen.Find(key, escaped)) {
+		case 0: return block.Unsigned(version);
+		case 1: return block.Unsigned(revision);
+		case 2: return block.Unsigned(issued);
+		case 3: return block.Unsigned(valid);
+		case 4: return block.Elements([&] {
+			if (count == MaxLooks || !Entry(block, ids[count], untils[count])) return false;
+			for (size_t n = 0; n < count; ++n)
+				if (ids[n] == ids[count]) return false;
+			++count;
+			return true;
+		});
+		case 5: return optionalEntry(titleId, titleUntil);
+		case 6: return optionalEntry(badgeId, badgeUntil);
+		case -1: return block.Value();
+		default: return false;
+		}
+	}) && block.End() && seen.All();
+	if (!ok || version != 1 || valid <= issued) return false;
+	Account v1;
+	v1.issued = issued;
+	v1.valid = valid;
+	for (size_t n = 0; n < count; ++n)
+		for (size_t k = 0; k < std::size(Looks); ++k)
+			if (ids[n] == Looks[k]) v1.looks[k] = untils[n];
+	if (genesisFlag != (v1.looks[0] == Permanent)) return false;  // the legacy bool must agree with the look
+	const auto set = [](Grant& g, std::string_view id, int64_t until) {
+		if (id.empty()) return;
+		id.copy(g.id, id.size());
+		g.until = until;
+	};
+	set(v1.title, titleId, titleUntil);
+	set(v1.badge, badgeId, badgeUntil);
+	account = v1;
+	return true;
+}
+
 }  // namespace detail
 
-// The launcher handoff body. Absent, empty or `null` (signed out) and any malformed body own nothing. The legacy
-// `"genesis_footsteps": true` stays a permanent grant. The `appearance` block counts only as version 1 and only when
-// `now` lies in [issued_at, valid_until); its unknown ids cost a slot but match nothing.
-inline auto Parse(std::string_view body, int64_t now) noexcept -> Account {
-	struct Entry {
-		std::string_view id;
-		int64_t until;
-	};
-	Entry looks[Account::MaxLooks];
-	size_t lookCount = 0;
-	Entry title {}, badge {};
-	bool genesis = false, block = false;
-	int64_t version = 0, issued = 0, valid = 0;
+// The launcher handoff body: see docs/features/cosmetic-rewards.md. Malformed JSON, a non-object, `null` or an empty
+// body own nothing. A valid version 1 block owns its looks only inside its window (Account::Owns checks every read);
+// a stale one owns nothing at all. With no valid version 1 block, only `"genesis_footsteps": true` counts (legacy).
+inline auto Parse(std::string_view body) noexcept -> Account {
+	static constexpr std::string_view Keys[] = {"genesis_footsteps", "appearance"};
+	detail::Seen<2> seen {Keys};
 	detail::Json j {body};
-	const auto entry = [&](Entry& e) { return j.Word("null") || j.Entry(e.id, e.until); };
-	const auto readBlock = [&] {
-		if (j.Word("null")) return true;
-		block = true;
-		return j.Members([&](std::string_view key) {
-			if (key == "version") return j.Integer(version);
-			if (key == "issued_at") return j.Integer(issued);
-			if (key == "valid_until") return j.Integer(valid);
-			if (key == "title") return entry(title);
-			if (key == "badge") return entry(badge);
-			if (key == "looks") return j.Elements([&] {
-				Entry e {};
-				if (!j.Entry(e.id, e.until)) return false;
-				if (lookCount < Account::MaxLooks) looks[lookCount++] = e;
-				return true;
-			});
-			return j.Skip();
-		});
-	};
-	const bool ok = j.Members([&](std::string_view key) {
-		if (key == "genesis_footsteps") {
-			genesis = j.Word("true");
-			return genesis || j.Word("false");
-		}
-		if (key == "appearance") return readBlock();
-		return j.Skip();
+	int genesis = -1;  // -1: absent or not a bool
+	std::string_view block;
+	const bool ok = j.Members([&](std::string_view key, bool escaped) {
+		const int known = seen.Find(key, escaped);
+		if (known == -2) return false;
+		j.Ws();
+		const size_t start = j.i;
+		if (!j.Value()) return false;
+		const std::string_view value = body.substr(start, j.i - start);
+		if (known == 0) genesis = value == "true" ? 1 : value == "false" ? 0 : -1;
+		if (known == 1) block = value;
+		return true;
 	}) && j.End();
 	Account account;
 	if (!ok) return account;
-	if (genesis) account.Add(GenesisFootsteps, Permanent);
-	if (block && version == 1 && issued <= now && now < valid) {
-		for (size_t n = 0; n < lookCount; ++n) account.Add(looks[n].id, looks[n].until);
-		Account::Set(account.title, title.id, title.until);
-		Account::Set(account.badge, badge.id, badge.until);
-	}
+	if (!block.empty() && genesis >= 0 && detail::Block(block, genesis == 1, account)) return account;
+	account.legacy = genesis == 1;
+	return account;
+}
+
+// The handoff as the process received it: body is null when PD2R_ACCOUNT_APPEARANCE is absent. Only then does the
+// standalone legacy flag (PD2R_GENESIS_FOOTSTEPS=1) count; it never overrides a body, even null, empty or stale.
+inline auto Load(const std::string_view* body, bool legacyFlag) noexcept -> Account {
+	if (body) return Parse(*body);
+	Account account;
+	account.legacy = legacyFlag;
 	return account;
 }
 
