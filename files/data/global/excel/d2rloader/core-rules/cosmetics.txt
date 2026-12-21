@@ -1,7 +1,6 @@
 Category	Choice	Name	Note	Requirement	Preview	Effect	Unit	Attr	Milestone
 portal	3	Default			portal_default	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal_NewStuff.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1	
 portal	1	Chronicle Portal		Chronicle: create all possible runewords	portal_chronicle	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal_chronicle.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1	
-portal	2	Angelic		Requires 1,000,000 account monster kills	portal_angelic	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1	
 aura	1	None	No backlight		none				
 aura	2	Chronicle Backlight		Chronicle: identify all Unique items	aura_chronicle	data/hd/vfx/particles/overlays/common/chronicle/vfx_chronicle_backlight.particles			
 aura	0	Level 99		Requires character level 99	aura_default	data/hd/vfx/particles/overlays/paladin/maxlevel_aura/maxlevel_aura_green.particles			

@@ -13,6 +13,8 @@
 namespace fs = std::filesystem;
 using namespace pd2::persistence;
 
+constexpr int64_t PortalMillion = 1'000'000;  // the retired Angelic Portal's old unlock (#3537)
+
 static_assert(pd2::combat::TierOrDungeon(878) == LanCounter::MapBosses);        // IceBoss
 static_assert(pd2::combat::TierOrDungeon(764) == LanCounter::DungeonBosses);   // fingermageboss
 static_assert(pd2::combat::TierOrDungeon(1079) == LanCounter{});               // Zhar's miniboss
@@ -366,8 +368,8 @@ int main() {
 	      upgraded && upgraded->ReadFootsteps(firstGuest)->stored &&
 	      upgraded->ReadFootsteps(firstGuest)->selected == FootstepsChoice::None &&
 	      upgraded->ReadFootsteps(nextGuest)->selected == FootstepsChoice::Chronicle);
-	check("guests and other counters cannot unlock the portal one kill early",
-	      upgraded && !upgraded->ReadPortal(local)->unlocked && !upgraded->WritePortal(local, 2));
+	check("the retired Angelic portal (#3537) cannot be equipped one kill early",
+	      upgraded && !upgraded->WritePortal(local, PortalChoice::Retired));
 	ChallengeGrants = InvaderGrant;
 	check("confirmed capstone grants only Black Invader", !upgraded->WritePortal(local, 2) &&
 	      upgraded->WritePortal(local, PortalChoice::Invader) && upgraded->ReadPortal(local)->selected == PortalChoice::Invader);
@@ -380,16 +382,25 @@ int main() {
 	ChallengeGrants = InvaderGrant;
 	check("reconfirmation restores the saved choice", upgraded->ReadPortal(local)->selected == PortalChoice::Invader &&
 	      upgraded->WritePortal(local, 0));
-	ChallengeGrants = PortalGrant;
-	check("a challenge grant unlocks the Angelic portal",
-	      upgraded->ReadPortal(local)->unlocked && upgraded->WritePortal(local, 2) &&
-	      upgraded->ReadPortal(local)->selected == 2 && upgraded->WritePortal(local, 0));
+	ChallengeGrants = ~0u;
+	check("no challenge grant reopens the retired Angelic portal", !upgraded->WritePortal(local, PortalChoice::Retired));
 	ChallengeGrants = 0;
 	const LanEvent threshold[] = {{local, accountSession, counter, 123, 1, false, {}, ProgressMode::Softcore}};
-	check("exactly one million unlocks without changing either character's look",
+	const auto accountKills = [&] {  // the old unlock's sum: the local and enrolled profiles' monster kills
+		return *upgraded->ReadLanTotal({local.account, {}}, counter) + *upgraded->ReadLanTotal({host.account, {}}, counter);
+	};
+	check("one million kills count but no longer unlock the Angelic portal or change either character's look",
 	      upgraded->WriteLanEvents(threshold) == LanWriteResult::Committed &&
-	      upgraded->ReadPortal(host)->unlocked && upgraded->ReadPortal(local)->selected == 0 &&
-	      !upgraded->ReadPortal(host)->notified && upgraded->MarkPortalNotified());
+	      accountKills() == PortalMillion &&
+	      !upgraded->WritePortal(host, PortalChoice::Retired) && !upgraded->WritePortal(local, PortalChoice::Retired) &&
+	      upgraded->ReadPortal(local)->selected == 0 && upgraded->ReadPortal(host)->selected == 0);
+	check("an old save's stored Angelic choice and notice stay in the store",
+	      execute("INSERT OR REPLACE INTO cosmetic_portal VALUES('local','save-b',2);"
+	              "INSERT OR IGNORE INTO cosmetic_notice VALUES('angelic')"));
+	ChallengeGrants = InvaderGrant;
+	check("a stored Angelic choice reads as the default, even with the capstone grant",
+	      upgraded->ReadPortal(another)->selected == PortalChoice::Follow);
+	ChallengeGrants = 0;
 	const LanEvent fortified[] = {{local, accountSession, counter, 124, 2, false, {}, ProgressMode::Softcore}};
 	check("fortified credit stays weighted once; Chronicle and blue are stored preferences, unknown variants refused",
 	      upgraded->WriteLanEvents(fortified) == LanWriteResult::Committed &&
@@ -397,13 +408,17 @@ int main() {
 	      upgraded->ReadAccountTotals(ProgressMode::Softcore)->combat[1] == 18 &&
 	      !upgraded->WritePortal(local, -1) && upgraded->WritePortal(host, PortalChoice::Chronicle) &&
 	      upgraded->ReadPortal(host)->selected == PortalChoice::Chronicle && upgraded->WritePortal(host, PortalChoice::Blue) &&
-	      !upgraded->WritePortal(host, 4) && !upgraded->WritePortal(host, 255) && upgraded->WritePortal(host, 2));
+	      !upgraded->WritePortal(host, 4) && !upgraded->WritePortal(host, 255) && !upgraded->WritePortal(host, 2) &&
+	      upgraded->ReadPortal(host)->selected == PortalChoice::Blue);
+	const auto kills = accountKills();
 	upgraded.reset();
 	upgraded = OpenPlayerStore(path);
-	check("historical credit, notification and independent choices survive reopening",
-	      upgraded && upgraded->ReadPortal(local)->notified && upgraded->ReadPortal(local)->selected == 0 &&
-	      upgraded->ReadPortal(host)->selected == 2 && upgraded->ReadAura(host)->selected == 8 &&
-	      upgraded->WriteAura(host, 0) && upgraded->ReadPortal(host)->selected == 2 &&
+	check("historical credit, the old stored Angelic row and independent choices survive reopening",
+	      upgraded && kills > PortalMillion && accountKills() == kills &&
+	      upgraded->ReadPortal(another)->selected == 0 && !upgraded->WritePortal(another, 2) &&
+	      upgraded->ReadPortal(local)->selected == 0 &&
+	      upgraded->ReadPortal(host)->selected == PortalChoice::Blue && upgraded->ReadAura(host)->selected == 8 &&
+	      upgraded->WriteAura(host, 0) && upgraded->ReadPortal(host)->selected == PortalChoice::Blue &&
 	      upgraded->WritePortal(host, 0) && upgraded->ReadPortal(host)->selected == 0 &&
 	      execute("UPDATE identity_character SET locator='Example'"));
 	const CharacterKey unchosen {"local", "never"};

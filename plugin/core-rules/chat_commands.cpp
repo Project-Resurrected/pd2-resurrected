@@ -328,8 +328,7 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 					if (command.text[14] != ' ' || command.text[16] != ' ' ||
 					    !characterTime::AcceptGuestPortal(portal, store::ChallengeFactsOn()) ||
 					    (command.text[17] != '0' && command.text[17] != '1')) continue;
-					if (lan::SetGuestPortal(command.ticket, portal, command.text[17] == '1'))
-						NotifyPortalUnlock(client);
+					lan::SetGuestPortal(command.ticket, portal);  // text[17]: the retired Angelic notice (#3537)
 				}
 				lan::SetGuestAura(command.ticket, choice, genesis);
 				continue;
@@ -434,8 +433,6 @@ void QueryPortal(const char* args, store::HomeWrite write, Reply reply) noexcept
 	}
 	// informational only: Inventory > Cosmetics is the one place to equip (#3426)
 	(void)args;
-	reply(portal->selected == store::PortalChoice::Angelic ? "Angelic Portal: equipped" :
-	      portal->unlocked ? "Angelic Portal: unlocked" : "Angelic Portal: locked (1,000,000 account monster kills)");
 	reply("Equip town portals in Inventory > Cosmetics.");
 }
 
@@ -478,7 +475,6 @@ void ReadStatRequests(const D2RL::PluginContext* context) noexcept {
 }
 
 void OnWritten(const store::HomeWrite& write, bool committed) noexcept {
-	if (write.portalNotice) return;
 	if (write.aura >= 0 || write.portal >= 0 || write.footsteps >= 0) {
 		if (committed) characterTime::RefreshCosmetics();
 		else plog::Warn("Could not save cosmetic choice");
@@ -676,11 +672,6 @@ auto InstallHostDispatch(const D2RL::PluginContext* context) noexcept -> bool {
 
 sigscan::Entry* const ChatCommandUses[4] = {
     &d2r::sig::ClientUnit, &d2r::sig::SendChat, &d2r::sig::GameKey, &d2r::sig::GameById};
-
-void NotifyPortalUnlock(void* client) noexcept {
-	if (d2r::sig::SendChat.state == sigscan::State::Ok)
-		Say(client, "Angelic Portal unlocked! Equip it in Inventory > Cosmetics.");
-}
 
 void NotifyGuestTimeBinding(void* client, bool verified) noexcept {
 	if (d2r::sig::SendChat.state == sigscan::State::Ok) {

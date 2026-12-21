@@ -34,14 +34,16 @@ class OptionsTable(unittest.TestCase):
         self.assertEqual(list(rows[0]), COLUMNS)
         store = (ROOT / "plugin/common/player_store.h").read_text(encoding="utf-8")
         aura = dict(re.findall(r"(MaxLevel|None|Chronicle) = (\d+)", store.split("struct AuraChoice")[1].split("};")[0]))
-        portal = dict(re.findall(r"(Follow|Chronicle|Angelic|Blue|Invader) = (\d+)", store.split("struct PortalChoice")[1].split("};")[0]))
+        portal = dict(re.findall(r"(Follow|Chronicle|Retired|Blue|Invader) = (\d+)", store.split("struct PortalChoice")[1].split("};")[0]))
         bosses = re.findall(r"\{(\d+), \d+, \"(\w+)\"\}", (ROOT / "plugin/common/cosmetic_aura.h").read_text())
         # None first and never locked; then D2R's own reward, the level 99 aura and the three boss rewards. No filler.
         self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "aura" and not r["Milestone"]],
                          [(aura["None"], True), (aura["Chronicle"], False), (aura["MaxLevel"], False)] +
                          [(c, False) for c, _ in bosses])
         self.assertEqual([(r["Choice"], r["Requirement"] == "") for r in rows if r["Category"] == "portal" and not r["Milestone"]],
-                         [(portal["Blue"], True), (portal["Chronicle"], False), (portal["Angelic"], False)])
+                         [(portal["Blue"], True), (portal["Chronicle"], False)])
+        # #3537: the retired Angelic Portal has no row; its stored value is never offered again
+        self.assertNotIn(portal["Retired"], [r["Choice"] for r in rows if r["Category"] == "portal"])
         reward, = [r for r in rows if r["Milestone"]]
         self.assertEqual((reward["Milestone"], reward["Category"], reward["Choice"], reward["Preview"]),
                          ("milestone-6", "portal", portal["Invader"], "portal_invader"))

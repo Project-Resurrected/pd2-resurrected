@@ -19,7 +19,6 @@ auto CosmeticCommandsAvailable() noexcept -> bool;
 enum class Cosmetic : int { Portal, Aura, Footsteps };
 auto EquipCosmetic(Cosmetic category, int choice) noexcept -> bool;
 void StopChatCommands() noexcept;
-void NotifyPortalUnlock(void* client) noexcept;
 void NotifyGuestTimeBinding(void* nativeClient, bool verified) noexcept;
 extern sigscan::Entry* const ChatCommandUses[4];
 namespace pd2::persistence { struct HomeIdentity; }

@@ -35,7 +35,7 @@ struct Input {
 	bool stored;       // false: never chosen, so take what the profile shows now
 	int native;        // the choice that means this reward
 	int off;           // the choice a first sync or an unticked reward records
-	bool hostOwned;    // the host sets this state for the choice (Angelic), so the client never asks
+	bool hostOwned;    // the host sets this state for the choice (Black Invader), so the client never asks
 	bool unlocked;     // the Chronicle category is complete
 	int setting;       // the profile setting, 0 or 1
 	bool stateOn;      // the local player has the state

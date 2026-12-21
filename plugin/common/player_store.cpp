@@ -346,20 +346,12 @@ public:
 	}
 
 	auto ReadPortal(CharacterKey key) noexcept -> std::optional<PortalChoice> override {
-		// The two account reports share these durable, already weighted rows. No active-save
-		// join or mode filter: even a deleted pre-mode file still has its lifetime kills.
-		auto stmt = Prepare(db_.get(),
-		    "SELECT coalesce((SELECT choice FROM cosmetic_portal WHERE account_id=?1 AND character_id=?2),0),"
-		    "coalesce(sum(amount),0), EXISTS(SELECT 1 FROM cosmetic_notice WHERE reward='angelic') "
-		    "FROM lan_progress WHERE counter=?3 AND "
-		    "(profile_id='local' OR profile_id=(SELECT id FROM identity_profile WHERE slot=1))");
-		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character) ||
-		    sqlite3_bind_int(stmt.get(), 3, static_cast<int>(LanCounter::MonsterKills)) != SQLITE_OK ||
-		    sqlite3_step(stmt.get()) != SQLITE_ROW) return std::nullopt;
-		PortalChoice portal {};
-		portal.unlocked = sqlite3_column_int64(stmt.get(), 1) >= PortalChoice::Threshold || (ChallengeGrants & PortalGrant);
-		portal.invader = (ChallengeGrants & InvaderGrant) != 0;
-		portal.notified = sqlite3_column_int(stmt.get(), 2) != 0;
+		auto stmt = Prepare(db_.get(), "SELECT choice FROM cosmetic_portal WHERE account_id=?1 AND character_id=?2");
+		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character)) return std::nullopt;
+		const int step = sqlite3_step(stmt.get());
+		PortalChoice portal {.invader = (ChallengeGrants & InvaderGrant) != 0};
+		if (step == SQLITE_DONE) return portal;
+		if (step != SQLITE_ROW) return std::nullopt;
 		if (portal.Allows(sqlite3_column_int(stmt.get(), 0))) portal.selected = sqlite3_column_int(stmt.get(), 0);
 		return portal;
 	}
@@ -397,10 +389,6 @@ public:
 		return stmt && Bind(stmt.get(), 1, key.account) && Bind(stmt.get(), 2, key.character) &&
 		       sqlite3_bind_int(stmt.get(), 3, choice) == SQLITE_OK && sqlite3_step(stmt.get()) == SQLITE_DONE &&
 		       transaction.Commit();
-	}
-
-	auto MarkPortalNotified() noexcept -> bool override {
-		return Current(db_.get()) && Exec(db_.get(), "INSERT OR IGNORE INTO cosmetic_notice VALUES('angelic')");
 	}
 
 	auto ReadHome(CharacterKey key) noexcept -> std::optional<int> override {

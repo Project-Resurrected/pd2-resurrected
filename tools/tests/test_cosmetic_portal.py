@@ -98,7 +98,7 @@ class CosmeticPortal(unittest.TestCase):
         self.assertEqual(streams.index(INVADER), constant("InvaderVariant"))
         entrance = (ROOT / "plugin/core-events/maps/entrance_look.h").read_text(encoding="utf-8")
         self.assertIn(f"constexpr int Variants = {len(streams)};", entrance)
-        self.assertIn(f"constexpr int Gold = {streams.index(GOLD)}, Angelic = {streams.index(ECLIPSE)}, "
+        self.assertIn(f"constexpr int Gold = {streams.index(GOLD)}, Retired = {streams.index(ECLIPSE)}, "
                       f"Invader = {streams.index(INVADER)};", entrance)
         self.assertEqual([c["filename"] for c in root["components"] if c["type"] == "VfxDefinitionComponent"], [RED])
         self.assertEqual([d["path"] for d in definition["dependencies"]["particles"]], [RED, GOLD, ECLIPSE, INVADER])
