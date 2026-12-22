@@ -775,13 +775,6 @@ void RelayOrder() {
 }  // namespace
 
 int main() {
-	check("production trust is empty by default",
-#ifdef PD2R_PRESENTATION_TEST_TRUST
-	      true
-#else
-	      Pinned.count == 0 && Pinned.mode == "live"
-#endif
-	);
 	WakePortals();
 	Flow();
 	Account();

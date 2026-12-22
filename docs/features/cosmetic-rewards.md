@@ -181,8 +181,8 @@ A presentation:
   `pd2r-presentation-v1 <mode> <key_id>`, a line feed, and the presentation without `proof` as compact JSON with
   sorted keys. The game rebuilds that text from the parsed fields.
 - `mode` is `live` or `test`. Each build pins its own public keys and mode (`presentation::Pinned`); a key or mode
-  from a peer or the environment is never trusted. Release builds trust live keys only, pinned in source by review,
-  and no live key is pinned yet, so until it is no presentation verifies.
+  from a peer or the environment is never trusted. Release builds trust live keys only, pinned in source by review:
+  key id `live-1`.
 - A disposable test build may pin test public keys instead:
   `-DPD2R_TEST_PRESENTATION_KEYS="<id>=<key>;..."` (id 1 to 32 of `[A-Za-z0-9_-]`, key 32 bytes as 43 unpadded
   base64url characters). Any other value stops configuration. That build trusts test mode only, warns in its log,

@@ -36,16 +36,16 @@ struct Trust {
 	size_t count = 0;
 };
 
-// The roots this build trusts. Release: live mode; the live service's public key is pinned here, in review, once it is
-// published. Until then no presentation verifies and every guest's account looks stay off. A disposable test build may
-// pin test public keys instead (PD2R_TEST_PRESENTATION_KEYS in plugin/CMakeLists.txt): never both, never from a peer
-// or the environment. Its DLL carries TestTrustMark, which plugin_repro_check refuses, so it cannot ship.
+// The roots this build trusts. Release: live mode and the live service's public key, pinned here by review. A
+// disposable test build may pin test public keys instead (PD2R_TEST_PRESENTATION_KEYS in plugin/CMakeLists.txt): never
+// both, never from a peer or the environment. Its DLL carries TestTrustMark, which plugin_repro_check refuses, so it cannot ship.
 #ifdef PD2R_PRESENTATION_TEST_TRUST
 inline constexpr char TestTrustMark[] = "pd2r-presentation-test-trust";
 inline constexpr Key PinnedKeys[] = {PD2R_PRESENTATION_TEST_KEYS};
 inline constexpr Trust Pinned {"test", PinnedKeys, std::size(PinnedKeys)};
 #else
-inline constexpr Trust Pinned {"live", nullptr, 0};
+inline constexpr Key PinnedKeys[] = {{"live-1", "mFDgNE0iFc6oIVMIt697NJ7vnrHmzT1KSf89fmkK_kA"}};
+inline constexpr Trust Pinned {"live", PinnedKeys, std::size(PinnedKeys)};
 #endif
 
 // [A-Za-z0-9_-]{16,64}

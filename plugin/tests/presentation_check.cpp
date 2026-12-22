@@ -240,6 +240,11 @@ void DisplayCases() {
 }  // namespace
 
 int main() {
+#ifndef PD2R_PRESENTATION_TEST_TRUST
+	std::array<uint8_t, 32> pinned {};
+	check("release trust is exactly the live key", Pinned.mode == "live" && Pinned.count == 1 && Pinned.keys[0].id == "live-1" &&
+	      Pinned.keys[0].key == "mFDgNE0iFc6oIVMIt697NJ7vnrHmzT1KSf89fmkK_kA" && Base64Url(Pinned.keys[0].key, pinned));
+#endif
 	FixtureCases();
 	HostCases();
 	DisplayCases();
