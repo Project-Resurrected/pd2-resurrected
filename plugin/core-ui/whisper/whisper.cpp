@@ -5,6 +5,7 @@
 #include "whisper_link.h"
 
 #include "log.h"
+#include "off_switch.h"
 #include "part_registry.h"
 
 #include <D2RLPlugin/chat_commands.h>
@@ -71,7 +72,7 @@ void OnCommand(const D2RL::PluginContext* context, const char* args, void* reply
 	}
 	if (g_chat.Ready() && g_inGame) {
 		g_link.Say(reason);
-		if (Schedule()) return;
+		if (Schedule() || !g_link.Unsay(reason)) return;  // one way or the other, never both
 	}
 	g_commands->reply(context, reason.c_str());  // best effort: seen to succeed without showing
 }
@@ -146,6 +147,7 @@ parts::PartReg g_part(170, "whisper", Install);
 
 void Claim(const D2RL::PluginContext* context) noexcept {
 	g_context = context;
+	if (off_switch::Off("whisper")) g_link.Set(State::SwitchedOff);
 	if (context->QueryService(&g_commands) != D2RL::ServiceQueryResult::Success ||
 	    !D2RL::HasChatCommandServiceField(g_commands, D2RL::ChatCommandServiceRequiredSize)) {
 		plog::Warn("whisper: no chat command service: /w and /r are not claimed");

@@ -1,5 +1,5 @@
-// The client end of the launcher's per-launch local pipes: verified presentation (core-rules, #3540) and account
-// whispers (core-ui, #3567). Blocking, so only a plugin's own worker thread calls it, never the game or UI thread.
+// core-rules, core-ui: the client end of the launcher's per-launch local pipes, for verified presentation (#3540) and
+// account whispers (#3567). Blocking, so only a plugin's own worker thread calls it, never the game or UI thread.
 #pragma once
 
 #ifndef NOMINMAX

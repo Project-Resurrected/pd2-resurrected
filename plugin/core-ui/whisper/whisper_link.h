@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <deque>
+#include <iterator>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -26,7 +27,7 @@ constexpr uint32_t WhisperColour = 4, NoteColour = 8;
 
 // ---- text ----
 
-// [A-Za-z][A-Za-z0-9_-]{2,15}
+// A PD2R username: [A-Za-z][A-Za-z0-9_-]{2,15}
 constexpr auto ValidName(std::string_view s) noexcept -> bool {
 	const auto letter = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
 	if (s.size() < 3 || s.size() > 16 || !letter(s[0])) return false;
@@ -195,11 +196,12 @@ struct Shown {
 	std::string from;  // the sender of a received whisper: the reply target once it is on screen
 };
 
-enum class State : uint8_t { NoChat, NoPipe, Ready, Closed, SignedOut };
+enum class State : uint8_t { NoChat, SwitchedOff, NoPipe, Ready, Closed, SignedOut };
 
 inline auto Reason(State state) noexcept -> const char* {
 	switch (state) {
 	case State::NoChat: return "Account whispers do not work with this game version yet. Use the website instead.";
+	case State::SwitchedOff: return "Account whispers are switched off in the plugin settings (core-ui-off.txt).";
 	case State::NoPipe: return "Account whispers work in League, started from the launcher.";
 	case State::Closed: return "The launcher was closed. Start League from the launcher again to whisper.";
 	case State::SignedOut: return "You signed out of the launcher. Sign in and start League again to whisper.";
@@ -224,8 +226,9 @@ public:
 			if (text.empty()) return "Type /r and your message.";
 			if (to.empty()) return "No one has whispered you yet.";
 		} else {
-			if (!ParseWhisper(args, to, text)) return "Type /w, the player's account name and your message.";
-			if (!ValidName(to)) return "That is not an account name. Names have 3 to 16 letters, digits, _ or -.";
+			if (!ParseWhisper(args, to, text)) return "Type /w, then a PD2R username and your message. Example: /w Ashveil Is the ring still for sale?";
+			if (!ValidName(to))  // a long one is not repeated
+				return (to.size() <= 24 ? Plain(to) : "That") + " is not a PD2R username. They have 3 to 16 letters, digits, _ or -, and start with a letter.";
 		}
 		if (TooLong(text)) return "That whisper is too long. Use up to 500 characters.";
 		if (outbox_.size() >= MaxOutbox) return "Too many whispers are waiting. Not sent to " + std::string(to) + ".";
@@ -236,6 +239,15 @@ public:
 	void Say(std::string text) {
 		std::lock_guard lock(lock_);
 		SayLocked(std::move(text));
+	}
+
+	// Takes a reason back when it could not be scheduled; false when the UI thread already has it.
+	auto Unsay(std::string_view text) -> bool {
+		std::lock_guard lock(lock_);
+		const auto it = std::find_if(mail_.rbegin(), mail_.rend(), [&](const Shown& s) { return s.seq == 0 && s.lines.front() == text; });
+		if (it == mail_.rend()) return false;
+		mail_.erase(std::next(it).base());
+		return true;
 	}
 
 	// Worker thread: sends what was typed, then, in a game with nothing left to show, asks for new lines.

@@ -3,8 +3,8 @@
 // With D2R_DUMP_140 set to a memory dump of the 1.4.0 image, the lookup also runs on that.
 #define _CRT_SECURE_NO_WARNINGS
 #include "pipe_client.h"
-#include "whisper_chat.h"
-#include "whisper_link.h"
+#include "whisper/whisper_chat.h"
+#include "whisper/whisper_link.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -96,6 +96,8 @@ void Flow() {
 	{
 		Link off;
 		check("no chat, no pipe: a local reason, nothing queued", Has(off.Typed(false, "Bob hi", "id"), "game version"));
+		off.Set(State::SwitchedOff);
+		check("switched off says so", Has(off.Typed(false, "Bob hi", "id"), "switched off") && !Has(off.Typed(false, "Bob hi", "id"), "version"));
 		off.Set(State::NoPipe);
 		Launcher none;
 		check("Standard: the reason names League", Has(off.Typed(true, "hi", "id"), "League"));
@@ -107,7 +109,12 @@ void Flow() {
 	link.Set(State::Ready);
 	check("/r before any whisper", Has(link.Typed(true, "hi", "id"), "No one"));
 	check("usage lines", Has(link.Typed(false, "Bob", "id"), "Type /w") && Has(link.Typed(true, " ", "id"), "Type /r") &&
-	                         Has(link.Typed(false, "*Bob hi", "id"), "not an account name"));
+	                         link.Typed(false, "", "id") == "Type /w, then a PD2R username and your message. Example: /w Ashveil Is the ring still for sale?");
+	check("a malformed name is named", link.Typed(false, "Foo! hi", "id") == "Foo! is not a PD2R username. They have 3 to 16 letters, digits, _ or -, and start with a letter." &&
+	                                       link.Typed(false, "\xc3\xbf" "c1Foo hi", "id").starts_with("yc1Foo is not") && link.Typed(false, std::string(200, 'x') + " hi", "id").starts_with("That is not"));
+	link.Say("first");
+	link.Say("second");
+	check("an unscheduled reason is taken back once", link.Unsay("second") && !link.Unsay("second") && link.Take(shown) && shown.lines[0] == "first" && !link.Unsay("first"));
 	check("queued", link.Typed(false, R"(Bob a "b" \c)", "id-1").empty());
 	link.Step(false, pipe);  // no answer
 	link.Step(false, pipe);

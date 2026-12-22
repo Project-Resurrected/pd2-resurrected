@@ -1,7 +1,11 @@
 # Account whispers
 
-`/w Name message` sends a private message to another player's account, and `/r message` answers the last player whose
-whisper showed. `/pm` is the same as `/w`. The two players can be in different games (#3567).
+`/w Name message` sends a private message to another player, and `/r message` answers the last player whose whisper
+showed. `/pm` is the same as `/w`. The two players can be in different games (#3567).
+
+**`Name` is the PD2R username**: the name the player chose once on the website. It is not a character name, a Discord
+name or a Battle.net name. An account has one, the same across all its characters, modes and seasons, and upper or lower
+case does not matter. Example: `/w Ashveil Is the ring still for sale?`
 
 It works in League, started signed in from the launcher. The launcher does all network work
 ([resurrected-launcher#405](https://github.com/synpoox/resurrected-launcher/issues/405)); the game only talks to a local
@@ -10,10 +14,12 @@ pipe. It is part `whisper` of `core-ui`, which is client-only, so it never makes
 ## Commands
 
 - `/w`, `/pm` and `/r` are claimed at load in every mode, before the image gate and the off list. When a whisper cannot
-  be sent, the text is swallowed and one local line says why. It never goes out as ordinary game chat.
+  be sent, the text is swallowed and one local line says why. It never goes out as ordinary game chat. With `whisper`
+  in `core-ui-off.txt` that line says whispers are switched off.
 - D2R's own `/whisper` and `/reply` keep working. The game also lists `w` and `r` as their aliases, and a game alias
   beats a plugin command without an error, so `files/data/global/commands/whisper.json` and `reply.json` drop them.
-- Names are 3 to 16 letters, digits, `_` or `-`, and can be quoted. A message is up to 500 characters.
+- A PD2R username has 3 to 16 letters, digits, `_` or `-`, starts with a letter and can be quoted. A message is up to 500
+  characters. Every line a player reads says "PD2R username".
 - The reply target changes only when a whisper is on screen. It belongs to this launch and account.
 
 ## Lines
@@ -24,8 +30,8 @@ no part of a message can pose as another player's. Control characters become spa
 colour code, becomes `y`.
 
 The lines go through D2R's own local chat push on the UI thread, with no packet and no host. Both functions are found by
-signature (`plugin/core-ui/whisper_chat.h`). If either is missing, whispers are off: the log says so once at load, each
-attempt gets the SDK's `reply()` as best effort, and everything else works.
+signature (`plugin/core-ui/whisper/whisper_chat.h`). If either is missing, whispers are off: the log says so once at
+load, each attempt gets the SDK's `reply()` as best effort, and everything else works.
 
 ## Pipe
 

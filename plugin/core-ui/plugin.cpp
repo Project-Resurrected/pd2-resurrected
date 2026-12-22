@@ -14,7 +14,7 @@
 #include "off_switch.h"
 #include "pd2_engine.h"
 #include "stash_tabs.h"
-#include "whisper.h"
+#include "whisper/whisper.h"
 
 #include <cstdio>
 #include <cstring>
@@ -113,7 +113,7 @@ D2RL_PLUGIN_EXPORT auto D2RLoaderLoadPlugin(const D2RL::PluginContext* context) 
 	if (off_switch::Words()[0] != '\0') {
 		plog::Info("%s-off.txt leaves out: %s", PluginName, off_switch::Words());
 	}
-	pd2::whisper::Claim(context);  // outside the image gate and the off list, see whisper.h
+	pd2::whisper::Claim(context);  // outside the image gate and the off list, see whisper/whisper.h
 	size_t count = 0;
 	parts::Part* list = parts::Parts(&count);
 	if (parts::RegistryOverflowed()) {
