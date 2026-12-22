@@ -241,34 +241,9 @@ if ($Data) {
             py -3 -m modkit --game $Game install $Data
             if ($LASTEXITCODE -ne 0) { throw "modkit install failed ($LASTEXITCODE)" }
         }
-        # A cached backdrop alone does not guarantee the new effect or its picker art is installed.
-        $requiredArt = @(
-            "hd\global\ui\panel\pd2r\cosmetics_backdrop.sprite"
-            "hd\vfx\particles\character\common\FX_Genesis_Footprint.particles"
-            "hd\global\ui\panel\pd2r\cosmetics_preview_footsteps_silver.sprite"
-            "hd\global\ui\panel\pd2r\cosmetics_preview_footsteps_silver_locked.sprite"
-            "global\ui\panel\pd2r\cosmetics_preview_footsteps_silver.dc6"
-            "global\ui\panel\pd2r\cosmetics_preview_footsteps_silver_locked.dc6"
-            "hd\vfx\particles\character\common\FX_Angelic_Footprint.particles"
-            "hd\global\ui\panel\pd2r\cosmetics_preview_footsteps_angelic.sprite"
-            "hd\global\ui\panel\pd2r\cosmetics_preview_footsteps_angelic_locked.sprite"
-            "global\ui\panel\pd2r\cosmetics_preview_footsteps_angelic.dc6"
-            "global\ui\panel\pd2r\cosmetics_preview_footsteps_angelic_locked.dc6"
-            "hd\global\ui\panel\pd2r\cosmetics_preview_portal_wake.sprite"
-            "hd\global\ui\panel\pd2r\cosmetics_preview_portal_wake_locked.sprite"
-            "global\ui\panel\pd2r\cosmetics_preview_portal_wake.dc6"
-            "global\ui\panel\pd2r\cosmetics_preview_portal_wake_locked.dc6"
-            "hd\vfx\particles\overlays\common\angelic_wings\vfx_angelic_wings_ribbons.particles"
-            "hd\global\ui\panel\pd2r\cosmetics_preview_back_wings.sprite"
-            "hd\global\ui\panel\pd2r\cosmetics_preview_back_wings_locked.sprite"
-            "global\ui\panel\pd2r\cosmetics_preview_back_wings.dc6"
-            "global\ui\panel\pd2r\cosmetics_preview_back_wings_locked.dc6"
-        )
-        $missingArt = $requiredArt | Where-Object { -not (Get-Item -LiteralPath (Join-Path $modData $_) -ErrorAction SilentlyContinue).Length }
-        if ($missingArt) {
-            py -3 (Join-Path $Data "tools\cosmetics_art.py") --game $Game --out $modData --toolkit $Toolkit
-            if ($LASTEXITCODE -ne 0) { throw "cosmetics_art failed ($LASTEXITCODE): required Cosmetics assets could not be generated" }
-        }
+        # Finished Cosmetics art is shared by its inputs (#3499): an install copies it, and only new inputs render
+        py -3 (Join-Path $Data "tools\cosmetics_art.py") --game $Game --out $modData --toolkit $Toolkit
+        if ($LASTEXITCODE -ne 0) { throw "cosmetics_art failed ($LASTEXITCODE): required Cosmetics assets could not be generated" }
         if (Test-Path $maps25d) {
             # Link maps that are already built; building them is pd2_25d_install.py's job (#3054)
             py -3 (Join-Path $Data "tools\link_maps.py") $modData

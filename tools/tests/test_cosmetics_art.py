@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -267,16 +268,10 @@ class GeneratedArt(unittest.TestCase):
                 self.assertEqual(render.call_args.args, (b"stock", angelic_wings.PREVIEW_FACE))
                 self.assertEqual((data / angelic_wings.TARGET.removeprefix("data/")).read_bytes(), b"reviewed")
 
-    def test_dev_install_refreshes_pre_silver_previews(self):
+    def test_every_dev_install_takes_the_current_art(self):
         installer = (ROOT / "tools/install.ps1").read_text()
-        required = installer.split("$requiredArt = @(", 1)[1].split(")", 1)[0]
-        self.assertNotIn("footsteps_genesis", required)
-        self.assertIn(angelic_wings.TARGET.removeprefix("data/").replace("/", "\\"), required)
-        for ext in ("sprite", "dc6"):
-            for suffix in ("", "_locked"):
-                for preview in ("footsteps_silver", "footsteps_angelic", "portal_wake", "back_wings"):
-                    self.assertIn(f"cosmetics_preview_{preview}{suffix}.{ext}", required)
-        self.assertIn("FX_Angelic_Footprint.particles", required)
+        self.assertIn('"tools\\cosmetics_art.py") --game $Game --out $modData --toolkit $Toolkit', installer)
+        self.assertNotIn("$missingArt", installer)  # art already in the mod may be from older inputs
 
     def test_derived_art_is_gitignored(self):
         # derived from Blizzard art: rendered for the release package, never committed
@@ -289,6 +284,86 @@ class GeneratedArt(unittest.TestCase):
 
     def test_the_release_renders_it(self):
         self.assertIn("tools/cosmetics_art.py", (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))
+
+
+class SharedArt(unittest.TestCase):
+    """The finished art and the renders are shared by their inputs, never by a folder's path (#3499)."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.data = self.root / "data"
+        for rel in ("hd/vfx/a.particles", "hd/vfx/b.particles", "hd/vfx/t.texture"):
+            self.put(self.data / rel, rel.encode())
+        self.put(self.root / "kit/assetkit/fx/vm.py", b"code")
+        self.rendered = []
+        for patcher in (patch.object(cosmetics_art, "DATA", self.data),
+                        patch.object(cosmetics_art.subprocess, "run", self.run_assetkit)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def put(self, path, content):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+
+    def run_assetkit(self, args, **_):
+        self.rendered.append(args[4])
+        for i in range(cosmetics_art.FRAMES + cosmetics_art.BLEND):
+            Image.new("RGB", (4, 4)).save(Path(args[args.index("--out") + 1]) / f"x_t{i:03}.png")
+
+    def render(self, name="a", slot="one", build=b"3.4"):
+        self.put(self.root / slot / ".build.info", build)
+        row = {"Preview": name, "Effect": f"data/hd/vfx/{name}.particles"}
+        before = len(self.rendered)
+        kit = self.root / "kit"
+        cosmetics_art.render(row, self.root / slot, kit, self.root / "cache", data=self.data,
+                             code=cosmetics_art.renderer(self.root / slot, kit))
+        return len(self.rendered) > before
+
+    def test_another_path_reuses_and_a_changed_input_renders(self):
+        self.assertTrue(self.render())
+        self.assertFalse(self.render())
+        self.assertFalse(self.render(slot="another slot"))
+        self.assertTrue(self.render("b"))
+        self.put(self.data / "hd/vfx/b.particles", b"changed")
+        self.assertFalse(self.render())  # another effect's file is not its input
+        self.assertTrue(self.render("b"))
+        self.put(self.data / "hd/vfx/t.texture", b"changed")
+        self.assertTrue(self.render())
+        self.put(self.root / "kit/assetkit/fx/vm.py", b"changed")
+        self.assertTrue(self.render())
+        self.assertTrue(self.render(build=b"3.5"))
+        self.assertFalse(self.render(build=b"3.4"))
+
+    def test_generated_effects_are_not_inputs(self):
+        # the release writes them into files/data itself: its next run must find the same key
+        before = cosmetics_art.effect_files(self.data)
+        for generator in cosmetics_art.GENERATED.values():
+            self.put(self.data / generator.TARGET.removeprefix("data/"), b"generated")
+        self.assertEqual(cosmetics_art.effect_files(self.data), before)
+
+    def test_a_failed_run_leaves_nothing_behind(self):
+        cache = self.root / "cache"
+        def fail(folder):
+            (folder / "half").touch()
+            raise RuntimeError("stopped")
+        with self.assertRaises(RuntimeError):
+            cosmetics_art.cached("panel", "0" * 16, fail, cache)
+        self.assertEqual(list(cache.iterdir()), [])
+
+    def test_prune_keeps_the_last_used_of_each_name(self):
+        cache = self.root / "cache"
+        for age in range(5):
+            for name in ("panel", "portal_wake"):
+                self.put(cache / f"{name}-{age:016x}/done", b"")
+                os.utime(cache / f"{name}-{age:016x}/done", (1000 - age, 1000 - age))
+        cosmetics_art.cached("panel", f"{4:016x}", None, cache)  # reused, so the last used now
+        self.put(cache / "wings-preview/x", b"")
+        (cache / "tmp.running").mkdir()
+        cosmetics_art.prune(cache, keep=2)
+        self.assertEqual({p.name for p in cache.iterdir()}, {"wings-preview", "tmp.running"} | {
+            f"{n}-{a:016x}" for n, a in (("panel", 4), ("panel", 0), ("portal_wake", 0), ("portal_wake", 1))})
 
 
 class AngelicWings(unittest.TestCase):
@@ -662,7 +737,7 @@ class Art(unittest.TestCase):
             for preview, expected in (("portal_wake", "896x800"), ("portal_invader", "700x800")):
                 with patch.object(subprocess, "run", side_effect=subprocess.CalledProcessError(1, "fx")) as render:
                     with self.assertRaises(subprocess.CalledProcessError):
-                        cosmetics_art.render(rows[preview], ROOT, ROOT, Path(tmp))
+                        cosmetics_art.render(rows[preview], ROOT, ROOT, Path(tmp), code=b"")
                 args = render.call_args.args[0]
                 self.assertEqual(args[args.index("--size") + 1], expected)
                 self.assertEqual(args[args.index("--frames") + 1], "60")
