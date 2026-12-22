@@ -352,6 +352,19 @@ class SharedArt(unittest.TestCase):
             cosmetics_art.cached("panel", "0" * 16, fail, cache)
         self.assertEqual(list(cache.iterdir()), [])
 
+    def test_an_entry_half_removed_by_prune_is_made_again(self):
+        cache, key = self.root / "cache", "0" * 16
+        def make(folder):
+            (folder / "art").write_bytes(b"art")
+        cosmetics_art.cached("panel", key, make, cache)
+        with patch.object(cosmetics_art.shutil, "rmtree"):  # a file in use, or a killed run: nothing is removed
+            cosmetics_art.prune(cache, keep=0)
+        self.assertEqual((cosmetics_art.cached("panel", key, make, cache) / "art").read_bytes(), b"art")
+        for left in cache.glob("tmp.*"):
+            os.utime(left, (0, 0))
+        cosmetics_art.prune(cache)
+        self.assertEqual([p.name for p in cache.iterdir()], [f"panel-{key}"])
+
     def test_prune_keeps_the_last_used_of_each_name(self):
         cache = self.root / "cache"
         for age in range(5):

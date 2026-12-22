@@ -26,6 +26,7 @@ Pillow, the toolkit and its AssetKit renderer (a GPU). Run: py -3 tools/cosmetic
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import hashlib
 import os
@@ -224,9 +225,9 @@ def prune(cache: Path, keep: int = KEEP) -> None:
             names.setdefault(m[1], []).append((done.stat().st_mtime, done.parent))
     for entries in names.values():
         for _, old in sorted(entries, reverse=True)[keep:]:
-            (old / "done").unlink(missing_ok=True)  # first, so a half removed entry is never used
-            shutil.rmtree(old, ignore_errors=True)
-    for left in cache.glob("tmp.*"):  # a killed run's
+            with contextlib.suppress(OSError):  # in use
+                shutil.rmtree(old.rename(cache / f"tmp.{old.name}"), ignore_errors=True)  # never leave half an entry
+    for left in cache.glob("tmp.*"):  # a killed run's, or files that were in use
         if left.stat().st_mtime < time.time() - 86400:
             shutil.rmtree(left, ignore_errors=True)
 
@@ -391,7 +392,8 @@ def main() -> None:
     art = cached("panel", key, lambda folder: draw(folder, a.game, toolkit, a.table, code), CACHE)
     shutil.copytree(art, a.out, dirs_exist_ok=True, ignore=shutil.ignore_patterns("done"))
     verify_generated_art(a.out)
-    prune(CACHE)
+    with contextlib.suppress(OSError):  # another install may prune the same entries
+        prune(CACHE)
     print(f"cosmetics art: {art} -> {a.out}")
 
 
