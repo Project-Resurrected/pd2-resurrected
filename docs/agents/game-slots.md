@@ -11,6 +11,10 @@ tools (`game_slots.py`, `game_ctl.py`, `game_checks.py`; its [`testing/README.md
   registry, `~/.d2r-modkit/slots.toml` (machine config; `game_slots lock` refuses a slot another project owns, and an owned
   slot when no project is given). On this machine the registry gives it Slot2-Slot5. Always name the slot: a bare `lock`
   or `setup` must not pick one for you, and never `lock any`.
+- Start a slot only through its `C:\D2RTestSlots\Slot<N>` path. Slots 2, 3 and 5 are junctions to F:. Started from the real
+  `F:\D2RTestSlots\Slot<N>` path, the game stops at "You have not been online in the last 30 days … verify the product
+  license", while the same slot, mod and saves work through C: (seen on Slot3). Do not touch license settings: fix the path.
+  The launcher refuses a junction as the D2R folder, so a launcher test uses Slot4, which is really on C:.
 - Every toolkit command here sets `MODKIT_PROJECT=pd2-resurrected` (who is asking the registry) and
   `MODKIT_TESTING_CONFIG=C:\D2RTestSlots\modkit-testing-pd2.toml` (or `--config`). With no config the toolkit refuses to
   touch a slot instead of using its default config.
