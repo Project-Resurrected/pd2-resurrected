@@ -1,0 +1,6 @@
+{
+    "CommandName": "D2CommandsWhisper",
+    "Aliases": [ "whisper" ],
+    "Execute": "SendMessage",
+    "Description": "D2CommandMessageDescription"
+}

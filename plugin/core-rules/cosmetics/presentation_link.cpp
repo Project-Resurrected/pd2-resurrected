@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include "presentation_link.h"
+#include "pipe_client.h"
 
 #include <algorithm>
 #include <chrono>
@@ -13,7 +14,6 @@
 namespace pd2::presentation {
 namespace {
 
-constexpr DWORD Timeout = 2000;  // per read or write: a stuck companion delays only the worker
 constexpr std::string_view PipePrefix = "pd2r-presentation-";
 
 template <size_t N> void Copy(char (&out)[N], std::string_view s) noexcept {
@@ -45,9 +45,7 @@ auto GameReply(std::string_view text, std::string_view& game, int64_t& expires) 
 // ---- Companion ----
 
 auto Companion::Start(std::string_view pipeName, Reply reply, Tick tick) noexcept -> bool {
-	if (worker_ || !pipeName.starts_with(PipePrefix) || !ValidToken(pipeName.substr(PipePrefix.size()))) return false;
-	const int n = std::swprintf(path_, std::size(path_), L"\\\\.\\pipe\\%.*hs", static_cast<int>(pipeName.size()), pipeName.data());
-	if (n <= 0) return false;
+	if (worker_ || !pipe::Path(pipeName, PipePrefix, path_)) return false;
 	reply_ = std::move(reply);
 	tick_ = std::move(tick);
 	stop_ = false;
@@ -79,38 +77,6 @@ auto Companion::Ask(const Request& request) noexcept -> bool {
 	jobs_[count_++] = request;
 	wake_.notify_one();
 	return true;
-}
-
-// One request, one reply, then close. Identification-level impersonation only: the companion learns who calls.
-auto Companion::Call(const char* request, unsigned long size, char* reply, unsigned long cap) noexcept -> unsigned long {
-	HANDLE pipe = INVALID_HANDLE_VALUE;
-	for (int attempt = 0; attempt < 2 && pipe == INVALID_HANDLE_VALUE; ++attempt) {
-		pipe = CreateFileW(path_, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
-		                   FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
-		if (pipe == INVALID_HANDLE_VALUE && (GetLastError() != ERROR_PIPE_BUSY || !WaitNamedPipeW(path_, 500))) return 0;
-	}
-	if (pipe == INVALID_HANDLE_VALUE) return 0;
-	DWORD got = 0, sent = 0;
-	OVERLAPPED io {};
-	io.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-	DWORD mode = PIPE_READMODE_MESSAGE;
-	const auto finish = [&](BOOL started, DWORD& n) {
-		if (!started && GetLastError() != ERROR_IO_PENDING) return false;
-		if (WaitForSingleObject(io.hEvent, Timeout) != WAIT_OBJECT_0) {
-			CancelIoEx(pipe, &io);
-			GetOverlappedResult(pipe, &io, &n, TRUE);
-			return false;
-		}
-		return GetOverlappedResult(pipe, &io, &n, FALSE) != FALSE;  // ERROR_MORE_DATA (an oversized reply) fails here
-	};
-	if (io.hEvent && SetNamedPipeHandleState(pipe, &mode, nullptr, nullptr) &&
-	    finish(WriteFile(pipe, request, size, nullptr, &io), sent) && sent == size) {
-		ResetEvent(io.hEvent);
-		if (!finish(ReadFile(pipe, reply, cap, nullptr, &io), got)) got = 0;
-	}
-	if (io.hEvent) CloseHandle(io.hEvent);
-	CloseHandle(pipe);
-	return got;
 }
 
 void Companion::Work() noexcept {
@@ -145,7 +111,7 @@ void Companion::Work() noexcept {
 			break;
 		}
 		char reply[MaxText];
-		const DWORD got = n > 0 && n < static_cast<int>(sizeof(request)) ? Call(request, static_cast<DWORD>(n), reply, sizeof(reply)) : 0;
+		const DWORD got = n > 0 && n < static_cast<int>(sizeof(request)) ? pipe::Call(path_, request, static_cast<DWORD>(n), reply, sizeof(reply)) : 0;
 		if (reply_) reply_(job, {reply, got}, got > 0);
 	}
 }

@@ -1,0 +1,6 @@
+{
+    "CommandName": "D2CommandsReply",
+    "Aliases": [ "reply" ],
+    "Execute": "Reply",
+    "Description": "D2CommandsReplyDescription"
+}

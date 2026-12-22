@@ -54,7 +54,6 @@ public:
 
 private:
 	void Work() noexcept;
-	auto Call(const char* request, unsigned long size, char* reply, unsigned long cap) noexcept -> unsigned long;
 	std::mutex lock_;
 	std::condition_variable wake_;
 	Request jobs_[4] {};

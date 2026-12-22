@@ -1,0 +1,50 @@
+# Account whispers
+
+`/w Name message` sends a private message to another player's account, and `/r message` answers the last player whose
+whisper showed. `/pm` is the same as `/w`. The two players can be in different games (#3567).
+
+It works in League, started signed in from the launcher. The launcher does all network work
+([resurrected-launcher#405](https://github.com/synpoox/resurrected-launcher/issues/405)); the game only talks to a local
+pipe. It is part `whisper` of `core-ui`, which is client-only, so it never makes a host and a guest differ.
+
+## Commands
+
+- `/w`, `/pm` and `/r` are claimed at load in every mode, before the image gate and the off list. When a whisper cannot
+  be sent, the text is swallowed and one local line says why. It never goes out as ordinary game chat.
+- D2R's own `/whisper` and `/reply` keep working. The game also lists `w` and `r` as their aliases, and a game alias
+  beats a plugin command without an error, so `files/data/global/commands/whisper.json` and `reply.json` drop them.
+- Names are 3 to 16 letters, digits, `_` or `-`, and can be quoted. A message is up to 500 characters.
+- The reply target changes only when a whisper is on screen. It belongs to this launch and account.
+
+## Lines
+
+`From Name: ...` and `To Name: ...` are gold, and reasons are orange. System green is not used. The "To" line
+appears once the service has the message. Lines are cut at 280 bytes between characters, each with its own prefix, so
+no part of a message can pose as another player's. Control characters become spaces and `U+00FF`, which starts every D2R
+colour code, becomes `y`.
+
+The lines go through D2R's own local chat push on the UI thread, with no packet and no host. Both functions are found by
+signature (`plugin/core-ui/whisper_chat.h`). If either is missing, whispers are off: the log says so once at load, each
+attempt gets the SDK's `reply()` as best effort, and everything else works.
+
+## Pipe
+
+The launcher passes the name in `PD2R_CHAT_PIPE` (`pd2r-chat-` plus 16 to 64 of `[A-Za-z0-9_-]`). Version 1, message
+mode, one request and one reply per connection, UTF-8 JSON with ordinary escapes and exact members. A request is at most
+4 KB and a reply at most 16 KB.
+
+| Request | Reply |
+| --- | --- |
+| `{"op":"poll","version":1,"ack":<n>}` | `{"lines":[{"seq":<n>,"kind":"from"\|"to"\|"note","name":"<name>","text":"<text>"}]}`; a `note` has no name |
+| `{"op":"send","version":1,"id":"<id>","to":"<name>","text":"<text>"}` | `{"ok":true}` once queued, or `{"error":"busy"}` |
+
+- One worker thread makes every call (`plugin/common/pipe_client.h`, shared with the presentation pipe), so the game and
+  UI threads never wait. In a game it polls every half second, and only once the last lines are on screen; `ack` is the
+  newest `seq` shown. A line is repeated until then. Outside a game it polls nothing.
+- `id` is new for each whisper and the same on each retry, up to three. The launcher and the service never send one id
+  twice.
+- `{"error":"signed_out"}` or a pipe that no longer exists ends whispers for this launch: waiting lines, sends and the
+  reply target are cleared.
+
+Tests: `plugin/tests/whisper_check.cpp` (parsing, splitting, protocol, states, a real local pipe, and the lookup on a
+small image and, with `D2R_DUMP_140`, on a dump of the 1.4.0 image) and `tools/tests/test_whisper_commands.py`.

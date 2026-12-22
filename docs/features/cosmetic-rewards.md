@@ -215,7 +215,7 @@ never saw, so an older record arriving late stays hidden. A newer slot on a reus
 The client holds 16 units; evicting one raises a serial floor below which unknown units are refused. A new game
 clears them.
 
-Code: `plugin/core-rules/cosmetics/presentation.h` (`Verify`, `Host`), `presentation_link.cpp` (companion pipe, guest,
+Code: `plugin/core-rules/cosmetics/presentation.h` (`Verify`, `Host`), `presentation_link.cpp` (companion pipe over `plugin/common/pipe_client.h`, guest,
 host session, relays, account refresh), `presentation_glue.cpp` (this process's instances),
 `plugin/core-rules/lan_identity.cpp` (binding to the slot). Monocypher 4.0.2 checks the signatures.
 `plugin/tests/presentation_flow_check.cpp` runs those parts over real local pipes against a simulated service with a
