@@ -214,6 +214,7 @@ target_include_directories(player_store_check PRIVATE "${sqlite_SOURCE_DIR}")
 target_link_libraries(player_store_check PRIVATE player_store)
 target_link_libraries(presentation_check PRIVATE monocypher)
 target_link_libraries(presentation_flow_check PRIVATE monocypher)
+target_link_libraries(lan_identity_check PRIVATE monocypher bcrypt iphlpapi ws2_32 advapi32)
 target_compile_definitions(mod_resources_check PRIVATE UNICODE _UNICODE)
 target_link_libraries(mod_resources_check PRIVATE StormLib::storm)
 # Under build.ps1 -Tests, each native check source must have a matching CTest target.

@@ -1,0 +1,1 @@
+- TCP/IP players see each other move again, and a guest's looks, title and badge show once it walks.

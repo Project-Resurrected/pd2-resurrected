@@ -323,6 +323,18 @@ void FormatDuration(const char* label, int64_t seconds, bool age, char* text, si
 	std::snprintf(text, capacity, "%s%s", label, fields);
 }
 
+// The host keeps a binding request for eight seconds and answers it when this guest moves: repeat the one sent on joining,
+// so a guest that first looks around is still verified by its first move.
+void RepeatReplicaBinding(const D2RL::PluginContext* context) noexcept {
+	static Clock::time_point next {};
+	{
+		std::lock_guard lock(g_lock);
+		if (!g_ready || g_local.game || g_replicaBinding.nonce[0] || Clock::now() < next) return;
+		next = Clock::now() + 5s;
+	}
+	RequestReplicaBinding(context);
+}
+
 }  // namespace
 
 auto Start(const D2RL::PluginContext* context, const D2RL::ThreadService* threads, RunReads read) noexcept -> bool {
@@ -332,6 +344,7 @@ auto Start(const D2RL::PluginContext* context, const D2RL::ThreadService* thread
 				std::this_thread::sleep_for(250ms);
 				if (stop.stop_requested()) break;
 				DrainFinalTime();
+				RepeatReplicaBinding(context);
 				VerifyReplicaBinding();
 				LoadCosmetics(context);
 				pd2::cosmetics::PollTab();

@@ -131,6 +131,10 @@ void IdentityOf(const Admission& entry, HomeIdentity& identity) noexcept {
 	FormatUuid(entry.grant.character, identity.key);
 }
 
+auto IsBindRequest(const char* text) noexcept -> bool {
+	return std::strncmp(text, TimeBindPrefix, sizeof(TimeBindPrefix) - 1) == 0;
+}
+
 void Expire() noexcept {
 	const uint64_t now = GetTickCount64();
 	for (auto& entry : g_admissions) {
@@ -435,7 +439,7 @@ void ResolvePeer(const D2RL::PluginContext* context, void* token) noexcept {
 }
 
 // Game thread: check each waiting presentation against the slot its peer is bound to, with the name the game gives that
-// slot. An unbound peer's offer waits; OnNative runs this again once the peer binds.
+// slot. An unbound peer's offer waits; BindMover queues this again once the peer binds.
 void ResolveOffers(const D2RL::PluginContext* context, void* = nullptr) noexcept {
 	auto& session = presentation::link::Session();
 	Game* game;
@@ -487,11 +491,10 @@ void ResolveOffers(const D2RL::PluginContext* context, void* = nullptr) noexcept
 	}
 }
 
-auto OnNative(const D2RL::PluginContext* context, const net::ClientCommandRequest* request, void*) noexcept
-    -> net::ClientCommandOutcome {
-	constexpr auto Pass = net::ClientCommandOutcome::PassThrough;
+// A guest's first move names its native client and player: bind the peer whose request waits for that player.
+void BindMover(const D2RL::PluginContext* context, const net::ClientCommandRequest* request) noexcept {
 	if (!g_required || !request || request->structSize < net::ClientCommandRequestSize ||
-	    request->player == D2RL::InvalidPlayerHandle || request->clientId == 0 || request->clientId == InvalidClient) return Pass;
+	    request->player == D2RL::InvalidPlayerHandle || request->clientId == 0 || request->clientId == InvalidClient) return;
 
 	std::array<Request, 16> pending;
 	Game* game;
@@ -501,16 +504,16 @@ auto OnNative(const D2RL::PluginContext* context, const net::ClientCommandReques
 		pending = g_requests;
 		game = g_game;
 	}
-	if (!game) return Pass;
+	if (!game) return;
 	Request matched {};
 	for (const auto& candidate : pending) {
 		if (candidate.peer == net::InvalidPeerHandle) continue;
 		if (candidate.player == request->player) {
-			if (matched.peer != net::InvalidPeerHandle) return Pass;
+			if (matched.peer != net::InvalidPeerHandle) return;
 			matched = candidate;
 		}
 	}
-	if (matched.peer == net::InvalidPeerHandle || d2r::FindHostGame().game != game) return Pass;
+	if (matched.peer == net::InvalidPeerHandle || d2r::FindHostGame().game != game) return;
 
 	Unit* player = nullptr;
 	void* client = nullptr;
@@ -523,7 +526,7 @@ auto OnNative(const D2RL::PluginContext* context, const net::ClientCommandReques
 			break;
 		}
 	}
-	if (!client || !player) return Pass;
+	if (!client || !player) return;
 
 	const auto unit = At<uint32_t>(player, d2r::rva::UnitIdField);
 	Ticket ticket {};
@@ -531,10 +534,10 @@ auto OnNative(const D2RL::PluginContext* context, const net::ClientCommandReques
 	Digest digest {};
 	{
 		std::lock_guard lock(g_lock);
-		if (g_game != game || matched.deadline < GetTickCount64()) return Pass;
+		if (g_game != game || matched.deadline < GetTickCount64()) return;
 		for (auto& entry : g_admissions) {
 			if (!entry.retired && entry.client == request->clientId && entry.unit == player && entry.unitId == unit) {
-				if (entry.peer != net::InvalidPeerHandle && entry.peer != matched.peer) return Pass;
+				if (entry.peer != net::InvalidPeerHandle && entry.peer != matched.peer) return;
 				entry.peer = matched.peer;
 				entry.channel = matched.channel;
 				entry.peerPlayer = request->player;
@@ -544,7 +547,7 @@ auto OnNative(const D2RL::PluginContext* context, const net::ClientCommandReques
 				break;
 			}
 		}
-		if (ticket == Empty) return Pass;
+		if (ticket == Empty) return;
 		bool took = false;
 		for (auto& current : g_requests) {
 			if (current.peer == matched.peer && current.serial == matched.serial) {
@@ -553,7 +556,7 @@ auto OnNative(const D2RL::PluginContext* context, const net::ClientCommandReques
 				break;
 			}
 		}
-		if (!took) return Pass;
+		if (!took) return;
 	}
 	constexpr size_t prefixSize = sizeof(TimeBindPrefix) - 1;
 	TimeBinding binding {};
@@ -570,8 +573,16 @@ auto OnNative(const D2RL::PluginContext* context, const net::ClientCommandReques
 	} else {
 		QueueBoundHostChat(context, request->clientId, unit, ticket, identity, matched.text, matched.size);
 	}
-	if (presentation::link::Session().Waiting(matched.peer)) ResolveOffers(context);
-	return Pass;
+	// Queued, never run here: getPeerPlayer answers Busy while a client command is being dispatched.
+	if (presentation::link::Session().Waiting(matched.peer)) g_threads->runOnGameThread(context, ResolveOffers, nullptr);
+}
+
+auto OnNative(const D2RL::PluginContext* context, const net::ClientCommandRequest* request, void*) noexcept
+    -> net::ClientCommandOutcome {
+	BindMover(context, request);
+	// PassThrough only forwards the result: without callNext the SDK drops the move (#3434).
+	if (request) (void)request->callNext(request);
+	return net::ClientCommandOutcome::PassThrough;
 }
 
 }  // namespace
@@ -894,6 +905,8 @@ void RequestChat(const D2RL::PluginContext* context, uint64_t channel, uint64_t 
 		Request* empty = nullptr;
 		for (auto& request : g_requests) {
 			if (request.peer == peer) {
+				// A guest repeats its binding request until it moves: that never replaces a command waiting for the same move.
+				if (IsBindRequest(text) && !IsBindRequest(request.text)) return;
 				empty = &request;
 				break;
 			}
