@@ -154,7 +154,8 @@ auto ReadSmall(const std::filesystem::path& path) -> std::optional<std::string> 
 
 // Season Challenges (#3507): merge the earned facts into each mode's file while the confirmed track is open. The file
 // takes the larger of what this process holds and what the file says, so a restart, a crash or a deleted file never
-// lowers a count.
+// lowers a count. Facts earned while no season is open are dropped; facts a file we could not read kept out of the
+// totals go back for the next write.
 void WriteChallengeFacts() noexcept {
 	static bool warned = false;
 	alpha::Facts earned[2];
@@ -167,6 +168,9 @@ void WriteChallengeFacts() noexcept {
 		const auto track = ReadSmall(g_saveDir / alpha::TrackFile);
 		const auto season = track ? alpha::OpenSeason(*track) : std::string {};
 		ok = track.has_value();
+		if (ok && season.empty()) {
+			for (auto& facts : earned) facts.clear();
+		}
 		for (int hardcore = 0; hardcore < 2 && !season.empty(); ++hardcore) {
 			auto& held = g_held[hardcore];
 			if (earned[hardcore].empty() && held.season != season) continue;
@@ -175,8 +179,7 @@ void WriteChallengeFacts() noexcept {
 			alpha::FactsDoc file;
 			const auto read = ReadSmall(path);
 			if (!read) {
-				// Keep the earned facts for the next write rather than overwrite a file we could not read.
-				for (const auto& [key, value] : earned[hardcore]) alpha::Earn(held.facts, key, value);
+				// Not into `held`: Grow would later take the file's larger total instead of adding them to it.
 				ok = false;
 				continue;
 			}
@@ -195,12 +198,17 @@ void WriteChallengeFacts() noexcept {
 				bad += L".bad";
 				MoveFileExW(path.c_str(), bad.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 			}
-			for (const auto& [key, value] : earned[hardcore]) alpha::Earn(held.facts, key, value);
+			alpha::MoveEarned(earned[hardcore], held.facts);
 			const auto out = alpha::WriteFacts(held);
 			ok = WriteAtomic(path, out.data(), out.size()) && ok;
 		}
 	} catch (...) {
 		ok = false;
+	}
+	try {
+		std::lock_guard lock(g_lock);
+		for (int hardcore = 0; hardcore < 2; ++hardcore) alpha::MoveEarned(earned[hardcore], g_earned[hardcore]);
+	} catch (...) {
 	}
 	if (!ok && !warned) {
 		plog::Warn("Season Challenges: could not write the facts file");

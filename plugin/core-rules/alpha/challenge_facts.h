@@ -167,6 +167,14 @@ inline void Earn(Facts& facts, std::string_view key, uint64_t value) {
 	it->second = key == LevelKey ? std::max(it->second, value) : it->second + value;
 }
 
+// Moves earned facts: each leaves `from` once it is in `into`, so none is lost or added twice.
+inline void MoveEarned(Facts& from, Facts& into) {
+	while (!from.empty()) {
+		Earn(into, from.begin()->first, from.begin()->second);
+		from.erase(from.begin());
+	}
+}
+
 // Cross-mode merge (merge_modes()): counts add, `level` takes the highest.
 inline auto MergeModes(const Facts& softcore, const Facts& hardcore) -> Facts {
 	Facts merged = softcore;

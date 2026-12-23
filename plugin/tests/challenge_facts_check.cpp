@@ -68,6 +68,15 @@ int main() {
 	Grow(held, {{"kill:910", 9}, {"corrupt:map", 2}});
 	check("the larger wins and unknown keys are kept", held["kill:910"] == 9 && held["corrupt:map"] == 2);
 
+	// #3581: a file that could not be read. The facts go back beside newer ones and join the file's totals once.
+	Facts earned {{"kill:910", 2}, {"level", 80}}, waiting {{"kill:910", 1}, {"level", 70}}, total;
+	MoveEarned(earned, waiting);
+	check("put back beside newer facts", earned.empty() && waiting == Facts {{"kill:910", 3}, {"level", 80}});
+	Grow(total, {{"kill:910", 5}, {"level", 85}});
+	MoveEarned(waiting, total);
+	MoveEarned(waiting, total);
+	check("added to the file's totals once", waiting.empty() && total == Facts {{"kill:910", 8}, {"level", 85}});
+
 	const Facts soft {{"level", 85}, {"kill:544@hell", 1}, {"kill:910", 3}, {"clear:dclone", 6}};
 	const Facts hard {{"level", 72}, {"kill:910", 2}, {"clear:dclone", 4}, {"kill:878", 1}};
 	const auto merged = MergeModes(soft, hard);
