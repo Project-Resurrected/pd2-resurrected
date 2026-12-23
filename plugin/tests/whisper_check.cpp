@@ -1,8 +1,9 @@
-// Host self-check of core-ui's account whispers (#3567): parsing, splitting, the pipe's messages, the link's states and
-// the chat lookup. The real pipe client talks to a local pipe here; no launcher, no network, no game.
+// Host self-check of core-ui's account whispers (#3567), global chat and notices (#3597): parsing, splitting, the pipe's
+// messages, the link's states, the banner's timing and the chat lookup. The real pipe client talks to a local pipe here; no launcher, no network, no game.
 // With D2R_DUMP_140 set to a memory dump of the 1.4.0 image, the lookup also runs on that.
 #define _CRT_SECURE_NO_WARNINGS
 #include "pipe_client.h"
+#include "whisper/whisper_banner.h"
 #include "whisper/whisper_chat.h"
 #include "whisper/whisper_link.h"
 
@@ -84,11 +85,123 @@ void Messages() {
 	for (const char* bad : {
 	         R"({})", R"({"ok":false})", R"({"ok":true,"x":1})", R"({"ok":true,"ok":true})", R"([])", R"({"error":""})", R"({"lines":[]} x)",
 	         R"({"lines":[{"kind":"from","seq":1,"text":"hi"}]})", R"({"lines":[{"kind":"note","name":"Bob","seq":1,"text":"hi"}]})",
-	         R"({"lines":[{"kind":"from","name":"B b","seq":1,"text":"hi"}]})", R"({"lines":[{"kind":"other","seq":1,"text":"hi"}]})",
-	         R"({"lines":[{"kind":"note","seq":1,"text":"hi","x":1}]})", R"({"lines":[{"kind":"note","seq":1,"seq":2,"text":"hi"}]})",
-	         R"({"lines":[{"kind":"note","seq":-1,"text":"hi"}]})", R"({"lines":[{"kind":"note","text":"hi"}]})"})
+	         R"({"lines":[{"kind":"from","name":"B b","seq":1,"text":"hi"}]})", R"({"lines":[{"kind":"other","text":"hi"}]})",
+	         R"({"lines":[{"kind":"note","seq":1,"text":"hi","x":}]})", R"({"lines":[{"kind":"note","seq":1,"seq":2,"text":"hi"}]})",
+	         R"({"lines":[{"kind":"note","seq":-1,"text":"hi"}]})", R"({"lines":[{"kind":"note","text":"hi"}]})",
+	         R"({"lines":[{"kind":"global","name":"Bob","seq":1,"text":"hi"}]})", R"({"lines":[{"kind":"global","mode":"softcore","seq":1,"text":"hi"}]})",
+	         R"({"lines":[{"kind":"notice","seq":1,"text":"hi"}]})", R"({"lines":[{"kind":"notice","banner":1,"priority":"info","seq":1,"text":"hi"}]})"})
 		strict = strict && !reads(bad);
 	check("anything else is refused", strict);
+	Answer newer;
+	check("unknown kinds and members are skipped", ParseAnswer(R"({"lines":[{"seq":1,"kind":"party","members":3,"open":true},{"seq":2,"kind":"note","text":"x","link":"y"}]})", newer) &&
+	                                                   newer.lines.size() == 2 && ToShow(newer.lines[0]).lines.empty() && ToShow(newer.lines[1]).lines[0] == "x");
+}
+
+// Global chat and notices as shown.
+void Public() {
+	const auto shown = [](std::string_view line) {
+		Answer a;
+		return ParseAnswer(R"({"lines":[)" + std::string(line) + "]}", a) && a.lines.size() == 1 ? ToShow(a.lines[0]) : Shown {};
+	};
+	auto s = shown(R"({"seq":1,"kind":"global","name":"Ashveil","mode":"hardcore","title":"genesis_founder","badge":"member_2","text":"hi"})");
+	check("global line: mode, title, name, badge and its own colour", s.lines == std::vector<std::string> {"[Global] [HC] [Genesis Founder] Ashveil: hi"} &&
+	                                                                      s.badge == "member_2" && s.colour == GlobalColour && s.from.empty() && s.banner.empty());
+	s = shown(R"({"seq":1,"kind":"global","name":"Bob","mode":"softcore","title":"new_title","text":"hi"})");
+	check("an unknown title shows nothing", s.lines == std::vector<std::string> {"[Global] [SC] Bob: hi"});
+	s = shown(R"({"seq":1,"kind":"global","name":"Bob","mode":"softcore","text":")" + std::string(250, 'a') + R"( [System] The server closes. \u00ffc1[Global] [HC] Zoe: hi"})");
+	bool own = s.lines.size() == 2;
+	for (const auto& l : s.lines)
+		own = own && l.starts_with("[Global] [SC] Bob: ") && l.find('[', 14) == std::string::npos && !Has(l, "\xc3\xbf");
+	check("a player's text never looks like a system line, in any part", own);
+	s = shown(R"({"seq":1,"kind":"notice","priority":"info","banner":false,"text":"Hello."})");
+	check("notice", s.lines == std::vector<std::string> {"[System] Hello."} && s.colour == NoticeColour && s.banner.empty());
+	s = shown(R"({"seq":1,"kind":"notice","priority":"important","banner":true,"text":"Soon."})");
+	check("important: gold, with a banner", s.colour == NoticeColour && s.banner == "Soon.");
+	s = shown(R"({"seq":1,"kind":"notice","priority":"urgent","banner":true,"text":")" + std::string(400, 'b') + R"("})");
+	check("urgent: red, one prefix per part", s.colour == UrgentColour && s.lines.size() == 2 && s.lines[1].starts_with("[System] b"));
+
+	Banner banner;
+	const Banner::Time start = std::chrono::steady_clock::now();
+	const auto next = [&](int seconds) { return banner.Next(start + std::chrono::seconds(seconds)).value_or(Banner::Notice {"-"}).text; };
+	check("no banner, nothing to do", !banner.Due(start) && next(0) == "-");
+	banner.Push({"one"});
+	banner.Push({"two"});
+	check("banners show one after the other, then hide", next(0) == "one" && next(5) == "-" && next(6) == "two" && next(11) == "-" && next(12).empty() && next(13) == "-");
+	banner.Push({"three"});
+	check("leaving the game hides it", next(14) == "three" && (banner.Clear(), next(15).empty()) && !banner.Due(start + std::chrono::hours(1)));
+}
+
+auto Cmd(std::string_view name) -> const Command& {
+	return *std::find_if(std::begin(Commands), std::end(Commands), [&](const auto& c) { return name == c.name; });
+}
+
+void Global() {
+	const auto asks = [](std::string_view name, const char* args) {  // the request a typed command makes, or the reason it makes none
+		Link link;
+		Launcher pipe;
+		link.Set(State::Ready);
+		link.SetMode(ProgressMode::Hardcore);
+		const auto reason = link.Typed(Cmd(name), args, "id");
+		link.Step(false, pipe);
+		return reason.empty() && pipe.asked.size() == 1 ? pipe.asked[0] : "!" + reason;
+	};
+	check("/g and /global send the message", asks("g", " hi there ") == R"({"op":"global","version":2,"id":"id","mode":"hardcore","text":"hi there"})" && asks("global", "hi there") == asks("g", "hi there"));
+	check("/g on and /g off switch", asks("g", "on") == R"({"op":"set_global","version":2,"on":true})" && asks("g", " off ") == R"({"op":"set_global","version":2,"on":false})");
+	check("/g on the way is a message", Has(asks("g", "on the way"), R"("text":"on the way")") && Has(asks("g", "offer"), R"("op":"global")"));
+	check("/countdown", asks("countdown", "") == R"({"op":"countdown","version":2})");
+	check("/block and /unblock", asks("block", "Bob") == R"({"op":"block","version":2,"name":"Bob","blocked":true})" && asks("unblock", R"("Bob")") == R"({"op":"block","version":2,"name":"Bob","blocked":false})");
+	check("their usage lines", Has(asks("g", " "), "!Type /g") && Has(asks("block", ""), "!Type /block") && Has(asks("unblock", ""), "!Type /unblock") && Has(asks("block", "Bob now"), "not a PD2R username"));
+	check("255 characters", asks("g", std::string(255, 'a').c_str())[0] == '{' && Has(asks("g", std::string(256, 'a').c_str()), "too long"));
+
+	int said = 0;
+	for (const auto state : {State::NoChat, State::SwitchedOff, State::NoPipe, State::Closed, State::SignedOut})
+		for (const char* name : {"g", "global", "countdown", "block", "unblock"}) {
+			Link link;
+			link.Set(state);
+			said += link.Typed(Cmd(name), "Bob", "id") == GlobalReason(state) && *GlobalReason(state);
+		}
+	check("each state has its reason", said == 25);
+	{
+		Link link;
+		link.Set(State::Ready);
+		check("no global message without the character's mode", Has(link.Typed(Cmd("g"), "hi", "id"), "not ready") && link.Typed(Cmd("countdown"), "", "id").empty());
+	}
+
+	Shown shown;
+	Link link;
+	Launcher pipe;
+	link.Set(State::Ready);
+	link.SetMode(ProgressMode::Softcore);
+	pipe.replies = {R"({"lines":[{"seq":7,"kind":"party"},{"seq":8,"kind":"notice","priority":"urgent","banner":true,"text":"x"}]})", R"({"ok":true})", R"({"error":"busy"})", R"({"lines":[]})"};
+	link.Step(true, pipe);
+	check("version 2 poll", pipe.asked == std::vector<std::string> {R"({"op":"poll","version":2,"ack":0,"mode":"softcore"})"});
+	while (link.Take(shown)) link.Displayed(shown);
+	link.Typed(false, "Bob hi", "id-1");
+	link.Typed(Cmd("g"), "hi", "id-2");
+	link.Step(true, pipe);
+	check("then whispers use version 2 too", pipe.asked.size() == 3 && pipe.asked[1] == R"({"op":"send","version":2,"id":"id-1","to":"Bob","text":"hi"})");
+	check("a refused global message is said once", link.Take(shown) && shown.lines[0] == "Your global message was not sent: too many are waiting." && !link.Take(shown));
+	link.Step(true, pipe);
+	check("lines of an unknown kind are acknowledged", pipe.asked.size() == 4 && Has(pipe.asked[3], R"("ack":8)"));
+
+	Link old;  // a launcher that only knows version 1
+	old.Set(State::Ready);
+	old.SetMode(ProgressMode::Softcore);
+	pipe = {};
+	pipe.replies = {R"({"error":"bad_request"})", R"({"error":"bad_request"})", R"({"lines":[{"kind":"from","name":"Zoe","seq":1,"text":"one"}]})", R"({"ok":true})"};
+	old.Typed(Cmd("g"), "hi", "id");
+	old.Step(false, pipe);
+	check("a command before the first poll finds out", old.Take(shown) && shown.lines[0] == UpdateLauncher && old.Typed(Cmd("countdown"), "", "id") == UpdateLauncher);
+	Link poll;
+	poll.Set(State::Ready);
+	poll.SetMode(ProgressMode::Softcore);
+	poll.Step(true, pipe);
+	poll.Step(true, pipe);
+	check("version 1 after a refused poll", pipe.asked.size() == 3 && pipe.asked[2] == R"({"op":"poll","version":1,"ack":0})" && poll.Take(shown) && shown.lines[0] == "From Zoe: one");
+	poll.Displayed(shown);
+	check("whispers go on, new commands ask for an update", poll.Typed(true, "yes", "id").empty() && poll.Typed(Cmd("g"), "hi", "id") == UpdateLauncher);
+	poll.Step(false, pipe);
+	check("in version 1", Has(pipe.asked.back(), R"({"op":"send","version":1,)"));
 }
 
 void Flow() {
@@ -122,7 +235,7 @@ void Flow() {
 		if (!asked.asked.empty()) sent += std::string(c.name) + " ";
 	}
 	check("D2R's own four whisper names only explain", explained == 4 * 3);
-	check("only /w and /pm send to a typed name", sent == "w pm ");
+	check("only /w and /pm send to a typed name", sent == "w pm countdown ");
 	check("a malformed name is named", link.Typed(false, "Foo! hi", "id") == "Foo! is not a PD2R username. They have 3 to 16 letters, digits, _ or -, and start with a letter." &&
 	                                       link.Typed(false, "\xc3\xbf" "c1Foo hi", "id").starts_with("yc1Foo is not") && link.Typed(false, std::string(200, 'x') + " hi", "id").starts_with("That is not"));
 	link.Say("first");
@@ -313,7 +426,9 @@ void Lookup() {
 int main() {
 	Text();
 	Messages();
+	Public();
 	Flow();
+	Global();
 	Pipes();
 	Lookup();
 	std::printf("%d failed\n", g_fail);
