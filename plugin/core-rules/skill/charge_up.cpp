@@ -55,7 +55,7 @@ std::atomic<uint32_t> g_chargeHits {0};
 namespace {
 
 auto ListStat(uint32_t dataFlag, void* list, int32_t stat) noexcept -> int32_t {
-	return d2r::Engine<int32_t (*)(uint32_t, void*, int32_t, int32_t) noexcept>(d2r::rva::ListStatValue)(dataFlag, list,
+	return d2r::Engine<int32_t (*)(uint32_t, void*, int32_t, int32_t) noexcept>(d2r::sig::ListStatValue)(dataFlag, list,
 	                                                                                                   stat, 0);
 }
 
@@ -65,7 +65,7 @@ auto ListStat(uint32_t dataFlag, void* list, int32_t stat) noexcept -> int32_t {
 auto Charges(uint32_t dataFlag, Unit* unit, const uint8_t* skill) noexcept -> int32_t {
 	const int32_t state = At<int16_t>(skill, d2r::rva::SkAuraState), stat = At<int16_t>(skill, d2r::rva::SkAuraStat1);
 	void* list = state >= 0 && stat >= 0
-	                 ? d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::rva::UnitStateList)(unit, state)
+	                 ? d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, state)
 	                 : nullptr;
 	return list != nullptr ? ListStat(dataFlag, list, stat) : 0;
 }
@@ -79,7 +79,7 @@ auto Charges(uint32_t dataFlag, Unit* unit, const uint8_t* skill) noexcept -> in
 // dropped as well (PD2 does that when the count is 3).
 auto SharedCharges(uint32_t dataFlag, Unit* unit, bool clear) noexcept -> int32_t {
 	using namespace d2r::rva;
-	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(DataTables)(dataFlag);
+	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(dataFlag);
 	if (tables == nullptr) {
 		return 0;
 	}
@@ -87,7 +87,7 @@ auto SharedCharges(uint32_t dataFlag, Unit* unit, bool clear) noexcept -> int32_
 	const int64_t count = At<int64_t>(tables, TablesProgressiveCount);
 	int32_t most = 0;
 	for (int64_t i = 0; states != nullptr && i < count; ++i) {
-		void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(unit, states[i]);
+		void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, states[i]);
 		if (list == nullptr) {
 			continue;
 		}
@@ -111,18 +111,18 @@ auto SharedCharges(uint32_t dataFlag, Unit* unit, bool clear) noexcept -> int32_
 void AddStealList(Game* game, Unit* unit, const uint8_t* skill, int32_t skillId, int32_t level) noexcept {
 	using namespace d2r::rva;
 	const uint32_t dataFlag = d2r::DataFlag(game);
-	const int32_t id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(unit, __FILE__, __LINE__);
-	void* list = d2r::Engine<void* (*)(int32_t, int32_t, int32_t, int32_t) noexcept>(NewStatList)(
+	const int32_t id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitId)(unit, __FILE__, __LINE__);
+	void* list = d2r::Engine<void* (*)(int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::NewStatList)(
 		4, At<int32_t>(game, GameFrame) + 3, At<int32_t>(unit, UnitType), id);
 	if (list == nullptr) {
 		return;
 	}
-	const auto setStat = d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat);
+	const auto setStat = d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat);
 	const int32_t steal = d2r::EvalCalc(game, unit, skill, SkCalc1, skillId, level);
 	setStat(dataFlag, list, StatLifeDrain, steal, 0);
 	setStat(dataFlag, list, StatManaDrain, steal, 0);
 	setStat(dataFlag, list, StatDamagePercent, d2r::EvalCalc(game, unit, skill, SkCalc2, skillId, level), 0);
-	d2r::Engine<void (*)(Unit*, void*, int32_t) noexcept>(AttachStatList)(unit, list, 1);
+	d2r::Engine<void (*)(Unit*, void*, int32_t) noexcept>(d2r::sig::AttachStatList)(unit, list, 1);
 }
 
 using AddChargeFn = int64_t (*)(Game*, Unit*, int32_t, int32_t, int32_t, int32_t) noexcept;
@@ -134,16 +134,16 @@ void FireCharge(Game* game, Unit* unit, Unit* target, const uint8_t* skill, int3
 	using namespace d2r::rva;
 	const int32_t n = std::min(charges, 3);
 	const int32_t prg = At<int16_t>(skill, SkSrvPrgFunc1 + (n - 1) * 2);
-	const SrvDoFn fn = prg > 0 && prg < SrvDoSlots ? VanillaSlot<SrvDoFn>(SrvDoTable, prg) : nullptr;
+	const SrvDoFn fn = prg > 0 && prg < SrvDoSlots ? VanillaSlot<SrvDoFn>(d2r::sig::SrvDoTable, prg) : nullptr;
 	if (fn != nullptr) {
 		fn(game, unit, skillId, level);
 	}
 	// the packet's seed is the unit's next random number, the seed itself left as it was (PD2 and the release)
-	const uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(unit);
+	const uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit);
 	uint32_t next[2] = {seed[0], seed[1]};
 	d2r::RandomBelow(next, 1);
 	using PacketFn = void (*)(Unit*, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept;
-	d2r::Engine<PacketFn>(SendChargePacket)(unit, target, skillId, level, static_cast<int32_t>(next[0]), 0, n);
+	d2r::Engine<PacketFn>(d2r::sig::SendChargePacket)(unit, target, skillId, level, static_cast<int32_t>(next[0]), 0, n);
 }
 
 // --- The charge-up hit (PD2 srvdo 170's steps 4-6, docs/research/skills/w29-assassin-finishers.md) ---------------------
@@ -256,7 +256,7 @@ auto SrvDoChargeUp(Game* game, Unit* unit, int32_t skillId, int32_t level) noexc
 		shared = 0;
 	}
 	const int32_t state = At<int16_t>(skill, SkAuraState), stat = At<int16_t>(skill, SkAuraStat1);
-	const auto vanilla = VanillaSlot<SrvDoFn>(SrvDoTable, d2r::rva::SrvDoChargeUp);
+	const auto vanilla = VanillaSlot<SrvDoFn>(d2r::sig::SrvDoTable, d2r::rva::SrvDoChargeUp);
 	if (g_chargeHitReady) {
 		ChargeHit hit {game, unit, skill, skillId, level, state, stat, shared, false};
 		ChargeHit* outer = std::exchange(t_chargeHit, &hit);
@@ -268,12 +268,12 @@ auto SrvDoChargeUp(Game* game, Unit* unit, int32_t skillId, int32_t level) noexc
 	if (stat == ProgressiveSteal && before <= 1 && shared >= 1) {
 		AddStealList(game, unit, skill, skillId, level);
 	}
-	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, unit);
+	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, unit);
 	const int64_t ran = vanilla(game, unit, skillId, level);
 	int32_t charges = Charges(dataFlag, unit, skill);
 	if (charges > before && state >= 0 && stat >= 0) {
 		g_chargeHits.fetch_add(1);
-		const auto addCharge = d2r::Engine<AddChargeFn>(AddCharge);
+		const auto addCharge = d2r::Engine<AddChargeFn>(d2r::sig::AddCharge);
 		while (charges <= shared && charges < 3) {
 			addCharge(game, unit, skillId, level, state, stat);
 			const int32_t now = Charges(dataFlag, unit, skill);
@@ -343,11 +343,11 @@ auto ChargeUpQueueHit(Game* game, Unit* unit, Unit* target, uint8_t* damage, uin
 		FireCharge(game, unit, target, hit->skill, hit->skillId, hit->level, charges);
 		return true;
 	}
-	void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(unit, hit->state);
+	void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, hit->state);
 	if (list != nullptr) {
 		const int32_t left = ch::TakeBack(ListStat(dataFlag, list, hit->stat), added);
 		if (left > 0) {
-			d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat)(dataFlag, list,
+			d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat)(dataFlag, list,
 			                                                                                      hit->stat, left, 0);
 		} else {
 			DropStateList(dataFlag, unit, hit->state);
@@ -455,7 +455,7 @@ auto SrvPrgRing(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept
 		return 0;
 	}
 	const ChargeMissile m = ChargeMissileOf(game, unit, skillId, level);
-	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, unit);
+	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, unit);
 	int32_t x = 0, y = 0;
 	if (m.skill == nullptr || !d2r::UnitXY(target != nullptr ? target : unit, &x, &y)) {
 		return 0;
@@ -489,8 +489,8 @@ auto SrvPrgFire(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept
 	if (charge < 1 || charge > 3) {
 		return 0;  // PD2's 0x1037ddf0 rule, as in ChargeMissileOf
 	}
-	const int64_t first = VanillaSlot<SrvDoFn>(d2r::rva::SrvDoTable, d2r::rva::SrvDoFireCharge1)(game, unit, skillId, level);
-	const int64_t second = VanillaSlot<SrvDoFn>(d2r::rva::SrvDoTable, d2r::rva::SrvDoFireCharge2)(game, unit, skillId, level);
+	const int64_t first = VanillaSlot<SrvDoFn>(d2r::sig::SrvDoTable, d2r::rva::SrvDoFireCharge1)(game, unit, skillId, level);
+	const int64_t second = VanillaSlot<SrvDoFn>(d2r::sig::SrvDoTable, d2r::rva::SrvDoFireCharge2)(game, unit, skillId, level);
 	return 1;
 }
 
@@ -518,13 +518,13 @@ auto SrvPrgCold(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept
 	d2r::api.setUnitSkillFlag(unit, 1);
 	using ThrowFn = Unit* (*)(Game*, int32_t, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t,
 	                          int32_t) noexcept;
-	const int32_t key = d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitStateKey)(unit);
-	Unit* thrown = d2r::Engine<ThrowFn>(ThrowSkillMissile)(game, missile, unit, skillId, level, key, 0, 0, 0, 0, 0);
+	const int32_t key = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitStateKey)(unit);
+	Unit* thrown = d2r::Engine<ThrowFn>(d2r::sig::ThrowSkillMissile)(game, missile, unit, skillId, level, key, 0, 0, 0, 0, 0);
 	if (thrown == nullptr) {
 		return 0;
 	}
-	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileBounces)(thrown, uy - ty);
-	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileTargetDx)(thrown, tx - ux);
+	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetMissileBounces)(thrown, uy - ty);
+	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetMissileTargetDx)(thrown, tx - ux);
 	return 1;
 }
 
@@ -566,7 +566,7 @@ auto CltPrgSpread(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_
 		return 0;
 	}
 	const ChargeMissile m = ClientChargeMissileOf(unit, skillId, level);
-	Unit* target = d2r::Engine<Unit* (*)(Unit*) noexcept>(ClientSkillTargetUnit)(unit);
+	Unit* target = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientSkillTargetUnit)(unit);
 	int32_t ux = 0, uy = 0, tx = 0, ty = 0;
 	const bool aimed = target != nullptr ? d2r::UnitXY(target, &tx, &ty)
 	                                     : d2r::api.clientSkillTargetXY(unit, &tx, &ty) != 0;
@@ -598,7 +598,7 @@ auto CltPrgRing(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_t 
 		return 0;
 	}
 	const ChargeMissile m = ClientChargeMissileOf(unit, skillId, level);
-	Unit* target = d2r::Engine<Unit* (*)(Unit*) noexcept>(ClientSkillTargetUnit)(unit);
+	Unit* target = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientSkillTargetUnit)(unit);
 	int32_t x = 0, y = 0;
 	if (m.skill == nullptr || !d2r::UnitXY(target != nullptr ? target : unit, &x, &y)) {
 		return 0;

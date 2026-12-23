@@ -112,17 +112,17 @@ void RecordChallenge(Game* game, const D2RL::Lifecycle::MonsterDeathEvent* event
 	uint32_t unitId = 0;
 	const auto mode = playtime::LocalMode(game, &unitId);  // the game's mode, every player's
 	if (mode == persistence::ProgressMode::Unknown) return;
-	const auto find = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit);
+	const auto find = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit);
 	const auto inLevel = [&](Unit* player) {
-		void* room = player ? d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(player) : nullptr;
-		return room && d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(room) == event->levelId;
+		void* room = player ? d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(player) : nullptr;
+		return room && d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(room) == event->levelId;
 	};
 	auto* player = find(game, 0, unitId);
-	const auto level = player ? d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(player, 12, 0) : 0;
+	const auto level = player ? d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(player, 12, 0) : 0;
 	if (level > 0) persistence::RecordChallengeFact(mode, alpha::LevelKey, static_cast<uint64_t>(level));
 	constexpr int32_t MapEventState = 259;  // `mapevent`: Dark Wanderer and Outer Void bosses
 	auto* monster = find(game, 1, event->monster.id);
-	const bool mapEvent = monster && d2r::Engine<int (*)(Unit*, int) noexcept>(UnitHasState)(monster, MapEventState) != 0;
+	const bool mapEvent = monster && d2r::Engine<int (*)(Unit*, int) noexcept>(d2r::sig::UnitHasState)(monster, MapEventState) != 0;
 	const auto* key = alpha::ChallengeKill(event->monster.classId, event->levelId,
 	                                       At<uint8_t>(game, d2r::rva::GameDifficulty), mapEvent);
 	// Zhar once per map run: MapCounter's SCZH credit already decided it for this death.
@@ -143,15 +143,15 @@ void SeeArenas(Game* game) noexcept {
 	using namespace d2r::sig;
 	constexpr auto ok = sigscan::State::Ok;
 	if (!game || ClientUnit.state != ok || UnitRoom.state != ok || RoomLevelId.state != ok) return;
-	const auto getUnit = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(ClientUnit);
+	const auto getUnit = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(d2r::sig::ClientUnit);
 	struct Sighting { int32_t level; std::string who; uint32_t unit; bool local; };
 	std::array<Sighting, 16> seen {};
 	size_t count = 0;
 	auto* client = At<void*>(game, d2r::rva::GameClients);
 	for (unsigned i = 0; client && i < seen.size(); ++i, client = At<void*>(client, d2r::rva::ClientNext)) {
 		auto* unit = getUnit(client, 0);
-		void* room = unit && At<uint32_t>(unit, 0) == 0 ? d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(unit) : nullptr;
-		const auto level = room ? d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(room) : 0;
+		void* room = unit && At<uint32_t>(unit, 0) == 0 ? d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit) : nullptr;
+		const auto level = room ? d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(room) : 0;
 		if (alpha::ArenaOf(level) == alpha::Uber::None) continue;
 		const auto unitId = At<uint32_t>(unit, d2r::rva::UnitIdField);
 		const auto clientId = At<uint32_t>(client, 0);

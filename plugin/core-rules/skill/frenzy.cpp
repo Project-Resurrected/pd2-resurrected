@@ -108,10 +108,10 @@ auto FrenzyHelper(Game* game, Unit* unit, int32_t skillId, int32_t level, void* 
 		return g_frenzyHelper(game, unit, skillId, level, event);
 	}
 	const int32_t cap = std::max(calc4, 1);
-	const auto stateList = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList);
-	const auto listStat = d2r::Engine<int32_t (*)(uint32_t, void*, int32_t, int32_t) noexcept>(ListStatValue);
-	const auto setStat = d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat);
-	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(DataTables)(dataFlag);
+	const auto stateList = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList);
+	const auto listStat = d2r::Engine<int32_t (*)(uint32_t, void*, int32_t, int32_t) noexcept>(d2r::sig::ListStatValue);
+	const auto setStat = d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat);
+	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(dataFlag);
 	const int32_t state = At<int16_t>(skill, SkAuraState);
 	if (tables == nullptr || state < 0 || At<uint64_t>(tables, TablesStateCount) <= static_cast<uint64_t>(state)) {
 		return g_frenzyHelper(game, unit, skillId, level, event);

@@ -47,7 +47,7 @@ auto InputsMatch(Game* game, void* inventory, const uint8_t* row) noexcept -> bo
 	// Own buffers, as the search zeroes its own per row: the row the search found keeps its out untouched
 	MatchOut out {};
 	int32_t used[d2r::rva::CubeMatchUsedSlots] = {};
-	const auto match = d2r::Engine<MatchFn>(d2r::rva::CubeInputMatch);
+	const auto match = d2r::Engine<MatchFn>(d2r::sig::CubeInputMatch);
 	for (int input = 0; input < Inputs; ++input) {
 		if (match(game, inventory, row, input, &out, used) == 0) {
 			return false;
@@ -61,12 +61,12 @@ auto InputsMatch(Game* game, void* inventory, const uint8_t* row) noexcept -> bo
 auto BlockingRow(Game* game, Unit* player, int32_t last) noexcept -> int32_t {
 	using namespace d2r::rva;
 	const uint32_t dataFlag = d2r::DataFlag(game);
-	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(UnitInventory)(
+	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(
 		player, __FILE__, __LINE__);
 	if (inventory == nullptr) {
 		return -1;
 	}
-	const auto record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(CubeRecipe);
+	const auto record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::CubeRecipe);
 	for (int32_t i = 0; i <= last; ++i) {
 		const uint8_t* row = record(dataFlag, i);
 		if (row == nullptr) {
@@ -86,7 +86,7 @@ auto RecipeSearch(SearchResult* result, Game* game, Unit* player, MatchOut* out)
 		return;
 	}
 	++g_searches;
-	const int32_t count = d2r::Engine<int32_t (*)(uint32_t) noexcept>(d2r::rva::CubeRecipeCount)(d2r::DataFlag(game));
+	const int32_t count = d2r::Engine<int32_t (*)(uint32_t) noexcept>(d2r::sig::CubeRecipeCount)(d2r::DataFlag(game));
 	const int32_t last = result->found != 0 ? result->row : count - 1;
 	const int32_t block = BlockingRow(game, player, last);
 	if (block < 0) {
@@ -100,7 +100,7 @@ auto RecipeSearch(SearchResult* result, Game* game, Unit* player, MatchOut* out)
 
 auto InstallCubeOps(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int {
 	using namespace d2r::rva;
-	const bool hook = context->InstallInlineHook(CubeRecipeSearch, CubeRecipeSearchEntry, sizeof(CubeRecipeSearchEntry),
+	const bool hook = context->InstallInlineHook(d2r::sig::CubeRecipeSearch.rva, CubeRecipeSearchEntry, sizeof(CubeRecipeSearchEntry),
 	                                             RecipeSearch, &g_searchOriginal);
 	std::snprintf(report, reportSize, "op 30 block%s", hook ? "" : " FAILED (bytes differ)");
 	return hook ? 1 : 0;

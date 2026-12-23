@@ -213,7 +213,7 @@ void OnDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterDeathEven
 	Unit* killer = event->killer.type != UnitType::Invalid
 	                   ? find(game, static_cast<int32_t>(event->killer.type), event->killer.id) : nullptr;
 	if (killer != nullptr && event->killer.type == UnitType::Missile) {
-		killer = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, killer);
+		killer = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, killer);
 	}
 	if (killer == nullptr || At<int32_t>(killer, d2r::rva::UnitType) != 0) {
 		killer = ai_common::NearestPlayer(game, monster, static_cast<int32_t>(event->levelId));

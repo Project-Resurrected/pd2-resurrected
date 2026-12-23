@@ -27,11 +27,11 @@ auto UberExtraDrop(const DeathContext& death) noexcept -> void {
 	// The drop's killer (its quest test and magic find): a missile counts as its owner, as for D2R's own drop
 	const auto* event = death.event;
 	d2r::Unit* killer = event->killer.type != UnitType::Invalid
-	                        ? d2r::Engine<d2r::Unit* (*)(d2r::Game*, int32_t, uint32_t) noexcept>(FindUnit)(
+	                        ? d2r::Engine<d2r::Unit* (*)(d2r::Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(
 	                              death.game, static_cast<int32_t>(event->killer.type), event->killer.id)
 	                        : nullptr;
 	if (killer != nullptr && event->killer.type == UnitType::Missile) {
-		killer = d2r::Engine<d2r::Unit* (*)(d2r::Game*, d2r::Unit*) noexcept>(MissileOwner)(death.game, killer);
+		killer = d2r::Engine<d2r::Unit* (*)(d2r::Game*, d2r::Unit*) noexcept>(d2r::sig::MissileOwner)(death.game, killer);
 	}
 	if (killer == nullptr) {
 		return;
@@ -41,7 +41,7 @@ auto UberExtraDrop(const DeathContext& death) noexcept -> void {
 		d2r::Unit* monster;
 		d2r::Unit* killer;
 	} drop {nullptr, death.monster, killer};
-	d2r::Engine<void (*)(d2r::Game*, d2r::Unit*, int32_t, void*) noexcept>(MonsterTcDrop)(death.game, death.monster, 0,
+	d2r::Engine<void (*)(d2r::Game*, d2r::Unit*, int32_t, void*) noexcept>(d2r::sig::MonsterTcDrop)(death.game, death.monster, 0,
 	                                                                                      &drop);
 }
 

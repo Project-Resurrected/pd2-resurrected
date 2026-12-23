@@ -62,20 +62,20 @@ auto SrvHitExplodeSpread(Game* game, Unit* missile, Unit* hit) noexcept -> int32
 	if (game == nullptr || missile == nullptr) {
 		return 1;
 	}
-	const int32_t result = d2r::Engine<MissileSrvHitFn>(SrvHitSubMissiles)(game, missile, hit);
-	Unit* owner = hit == nullptr ? nullptr : d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, missile);
+	const int32_t result = d2r::Engine<MissileSrvHitFn>(d2r::sig::SrvHitSubMissiles)(game, missile, hit);
+	Unit* owner = hit == nullptr ? nullptr : d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, missile);
 	if (owner == nullptr) {
 		return result;
 	}
 	const uint32_t dataFlag = d2r::DataFlag(game);
 	// PD2 takes the skill from the missile row, so a monster's Exploding Arrow spreads too.
-	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MissileRecord)(
+	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
 		dataFlag, At<int32_t>(missile, UnitClassId));
 	if (row == nullptr) {
 		return result;
 	}
 	const int32_t skillId = At<int16_t>(row, MsSkill);
-	const int32_t level = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileLevel)(missile);
+	const int32_t level = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileLevel)(missile);
 	const uint8_t* skill = d2r::api.getSkillRecord(dataFlag, skillId);
 	const uint8_t* explode = d2r::api.getSkillRecord(dataFlag, ExplodingArrow);
 	int32_t hx = 0, hy = 0, ox = 0, oy = 0;
@@ -99,7 +99,7 @@ auto SrvHitExplodeSpread(Game* game, Unit* missile, Unit* hit) noexcept -> int32
 	const Vec left = base + side * halfWidth, right = base - side * halfWidth;
 	const int32_t start = d2r::EvalCalc(game, owner, skill, SkCalc4, skillId, level) + 2;
 	const double pairs = count / 2 > 0 ? count / 2 : 1;  // PD2 divides by count / 2 unchecked
-	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(owner);
+	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(owner);
 
 	d2r::MissileParams params;
 	std::memset(&params, 0, sizeof(params));
@@ -135,21 +135,21 @@ void SrvDmgPierceFalloff(Game* game, Unit* missile, Unit*, d2r::Damage* damageBl
 	if (game == nullptr || missile == nullptr || damage == nullptr) {
 		return;
 	}
-	const int32_t n = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(missile, PierceCount, 0) + 1;
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat)(missile, PierceCount, n, 0);
+	const int32_t n = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(missile, PierceCount, 0) + 1;
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(missile, PierceCount, n, 0);
 	if (n <= 1) {
 		return;
 	}
 	const uint32_t dataFlag = d2r::DataFlag(game);
-	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MissileRecord)(
+	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
 		dataFlag, At<int32_t>(missile, UnitClassId));
-	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, missile);
+	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, missile);
 	if (row == nullptr || owner == nullptr) {
 		return;
 	}
 	using EvalFn = int32_t (*)(uint32_t, Unit*, Unit*, int32_t, int32_t, int32_t) noexcept;
 	const int32_t step =
-		d2r::Engine<EvalFn>(EvalMissileCalc)(dataFlag, missile, owner, At<int32_t>(row, MsDmgCalc1), -1, -1);
+		d2r::Engine<EvalFn>(d2r::sig::EvalMissileCalc)(dataFlag, missile, owner, At<int32_t>(row, MsDmgCalc1), -1, -1);
 	const int32_t percent = PierceDamagePercent(n, step, At<int32_t>(row, MsDParam1));
 	for (int offset : {DmgPhys, DmgFire, DmgLight, DmgMagic, DmgCold, DmgPoison, DamageLifeLeech,
 	                   DamageManaLeech, DamageStaminaLeech}) {

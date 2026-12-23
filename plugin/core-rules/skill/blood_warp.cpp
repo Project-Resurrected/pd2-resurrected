@@ -78,7 +78,7 @@ auto BloodWarpLife(uint32_t dataFlag, Unit* unit, int32_t skillId, int32_t level
 	const auto calc = [&](int field) {
 		return d2r::api.evalSkillCalc(dataFlag, unit, At<int32_t>(skill, field), skillId, level);
 	};
-	const int32_t life = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(
+	const int32_t life = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(
 		unit, d2r::rva::StatLife, 0);
 	return {skill, BloodWarpCost(calc(d2r::rva::SkCalc1), calc(d2r::rva::SkCalc2), life), life};
 }
@@ -135,7 +135,7 @@ auto SrvDoBloodWarp(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 	if (!ServerPayable(c)) {
 		return 0;
 	}
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat)(unit, StatLife, c.life - c.cost, 0);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(unit, StatLife, c.life - c.cost, 0);
 	const int32_t frames = d2r::EvalCalc(game, unit, c.skill, SkAuraLenCalc, skillId, level);
 	const int32_t state = At<int16_t>(c.skill, SkAuraState);
 	const int32_t stat = At<int16_t>(c.skill, SkAuraStat1);

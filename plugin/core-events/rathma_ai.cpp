@@ -46,8 +46,7 @@ constexpr int32_t StateResistAll = 8;  // set with the 200 resists (SetImmune)
 constexpr int32_t RathmaDeath = 554;     // the skill (PD2 485)
 constexpr int32_t GhostlyPortal = 588;   // xactportal_ghostly (PD2 585)
 constexpr int32_t ImmuneStats[] = {39, 43, 41, 45, 37, 36};  // fire, cold, lightning, poison, magic, damage resist
-constexpr int32_t SummonerRow = 53;      // monai.txt
-constexpr uint64_t AiSummoner = 0x5b4d50;  // row 53's think, read from rva::AiTable
+constexpr int32_t SummonerRow = 53;      // monai.txt; its think is d2r::sig::AiSummoner
 constexpr int32_t ArcaneTowerRow = 93;     // monai.txt; its think is read from the table at install
 constexpr int32_t BaalMinionRow = 141;     // monai.txt; the blood golem's row, read the same way
 
@@ -75,16 +74,16 @@ using WalkFn = void (*)(Game*, Unit*, Unit*, int32_t, int32_t, int32_t, uint8_t,
 WalkFn g_walk = nullptr;
 
 auto Stat(Unit* unit, int32_t stat) noexcept -> int32_t {
-	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(unit, stat, 0);
+	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, stat, 0);
 }
 
 auto SetStat(Unit* unit, int32_t stat, int32_t value) noexcept -> void {
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::rva::SetUnitStat)(unit, stat, value, 0);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(unit, stat, value, 0);
 }
 
 auto Rand(Unit* unit, uint32_t n) noexcept -> int32_t {
 	return static_cast<int32_t>(
-		d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::rva::UnitSeed)(unit), n));
+		d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit), n));
 }
 
 auto IsIn(int32_t classId, const int32_t* first, const int32_t* last) noexcept -> bool {
@@ -110,7 +109,7 @@ auto FindMonsters(Game* game, const int32_t (&classes)[N], int32_t level, Unit**
 }
 
 auto Delay(Game* game, Unit* unit, int32_t frames) noexcept -> void {
-	d2r::Engine<void (*)(Game*, Unit*, int32_t) noexcept>(d2r::rva::AiSetDelay)(game, unit, frames);
+	d2r::Engine<void (*)(Game*, Unit*, int32_t) noexcept>(d2r::sig::AiSetDelay)(game, unit, frames);
 }
 // PD2 0x103a1880: (skill, target, x, y, mode)
 auto Cast(Game* game, Unit* unit, int32_t skill, int32_t mode, Unit* target, int32_t x, int32_t y) noexcept -> void {
@@ -119,7 +118,7 @@ auto Cast(Game* game, Unit* unit, int32_t skill, int32_t mode, Unit* target, int
 		return;
 	}
 	const int32_t ok = d2r::Engine<int32_t (*)(Game*, Unit*, uint8_t, int32_t, Unit*, int32_t, int32_t, uint8_t) noexcept>(
-		d2r::rva::AiUseSkill)(game, unit, static_cast<uint8_t>(mode), skill, target, x, y, 0);
+		d2r::sig::AiUseSkill)(game, unit, static_cast<uint8_t>(mode), skill, target, x, y, 0);
 	++g_casts;
 }
 
@@ -159,20 +158,20 @@ auto ApplyAuraState(Game* game, Unit* owner, Unit* unit, int32_t skillId, int32_
 	if (state <= 0 || unit == nullptr) {
 		return false;
 	}
-	const int32_t frames = d2r::Engine<int32_t (*)(uint32_t, Unit*, int32_t, int32_t, int32_t) noexcept>(EvalSkillCalc)(
+	const int32_t frames = d2r::Engine<int32_t (*)(uint32_t, Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::EvalSkillCalc)(
 		dataFlag, owner, At<int32_t>(skill, SkAuraLenCalc), skillId, level);
 	d2r::StateListRequest request {owner, unit, skillId, level, frames > 0 ? frames : 1, -1, 0, state,
-	                               d2r::Engine<void (*)()>(SkillStateExpired)};
-	void* list = d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(NewStateList)(&request);
+	                               d2r::Engine<void (*)()>(d2r::sig::SkillStateExpired)};
+	void* list = d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(d2r::sig::NewStateList)(&request);
 	if (list == nullptr) {
 		return false;
 	}
 	// shortcut: PD2's helper (0x1036d7d0) ORs 8 into the list's flags in expansion games (game+0x10 & 2) and 0x800 for
 	// a state with states.txt `exp` (D2Common #10226; blank for monfrenzy and disable_tele). D2R's NewStateList's own
 	// flags stand, as for the uber scaling and map stat lists
-	d2r::Engine<void (*)(Unit*, void*, const uint8_t*, int32_t, int32_t) noexcept>(AddAuraStats)(unit, list, skill,
+	d2r::Engine<void (*)(Unit*, void*, const uint8_t*, int32_t, int32_t) noexcept>(d2r::sig::AddAuraStats)(unit, list, skill,
 	                                                                                           skillId, level);
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateGfxFlag)(unit, state, 1);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(unit, state, 1);
 	return true;
 }
 
@@ -187,13 +186,13 @@ struct Mon {
 };
 
 auto LifePercent(Unit* unit) noexcept -> int32_t {
-	const int32_t max = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::UnitMaxLife)(unit);
+	const int32_t max = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitMaxLife)(unit);
 	return max > 0 ? static_cast<int32_t>(static_cast<int64_t>(Stat(unit, d2r::rva::StatLife)) * 100 / max) : 100;
 }
 
 // PD2 0x1037c4c0: life set to `percent` of max
 auto HoldLife(Unit* unit, int32_t percent) noexcept -> void {
-	const int64_t max = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::UnitMaxLife)(unit);
+	const int64_t max = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitMaxLife)(unit);
 	SetStat(unit, d2r::rva::StatLife, static_cast<int32_t>(max * percent / 100));
 }
 
@@ -264,7 +263,7 @@ auto Retreat(Tick& t) noexcept -> void {
 		}
 		const auto [x, y] = Spot(stage);
 		// PD2 0x1038a060 / 0x1038a1f0 / 0x1038a510: a ghostly portal here linked to object 587 in the next level
-		if (OpenPortalAt(t.game, d2r::Engine<void* (*)(Unit*) noexcept>(d2r::rva::UnitRoom)(t.unit), GhostlyPortal, x, y,
+		if (OpenPortalAt(t.game, d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(t.unit), GhostlyPortal, x, y,
 		                 level) != nullptr) {
 			++g_portals;
 		}
@@ -604,7 +603,7 @@ void Think(Game* game, Unit* unit, uint8_t* tick) noexcept {
 	Unit* nearest = nullptr;
 	int32_t nearD2 = 0x7fffffff;
 	for (auto* client = At<uint8_t*>(game, GameClients); client != nullptr; client = At<uint8_t*>(client, ClientNext)) {
-		Unit* p = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(ClientUnit)(client, 0);
+		Unit* p = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(d2r::sig::ClientUnit)(client, 0);
 		int32_t px = 0, py = 0;
 		if (p == nullptr || Dead(p) || LevelOf(p) != level || !d2r::UnitXY(p, &px, &py)) {
 			continue;
@@ -639,7 +638,7 @@ void Think(Game* game, Unit* unit, uint8_t* tick) noexcept {
 	t.golem = FindMonsters(game, Golems, level, found, 1) > 0;
 
 	// From stage 6 the survivor keeps RathmaDeath's buff (monfrenzy and the masteries)
-	if (stage > 5 && d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(UnitHasState)(unit, StateMonFrenzy) == 0 &&
+	if (stage > 5 && d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitHasState)(unit, StateMonFrenzy) == 0 &&
 	    ApplyAuraState(game, unit, unit, RathmaDeath, 1)) {
 		++g_buffs;
 	}
@@ -744,7 +743,7 @@ void ThinkBloodGolem(Game* game, Unit* unit, uint8_t* tick) noexcept {
 	Unit* boss[1] = {};
 	if (FindMonsters(game, mendeln, LevelOf(unit), boss, 1) > 0) {
 		SetStat(boss[0], StatLife, GolemHeal(Stat(boss[0], StatLife), Stat(boss[0], StatMaxLife), Mon {rec}.P(2)));
-		d2r::Engine<void (*)(Unit*) noexcept>(QueueUnitUpdate)(boss[0]);  // D2Common 10158, as PD2
+		d2r::Engine<void (*)(Unit*) noexcept>(d2r::sig::QueueUnitUpdate)(boss[0]);  // D2Common 10158, as PD2
 		++g_heals;
 	}
 	KillQuietly(game, unit);
@@ -785,7 +784,7 @@ auto BuffRathmaSurvivor(Game* game, Unit* dead) noexcept -> void {
 auto InstallRathmaAi(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int {
 	bool ok = true;
 	for (const int32_t c : {RathmaBone, RathmaPoison, BoneClone, PoisonClone}) {
-		ok = ok && ai_registry::RegisterAt(context, SummonerRow, d2r::imageBase + AiSummoner, c, &Think);
+		ok = ok && ai_registry::RegisterAt(context, SummonerRow, d2r::sig::AiSummoner.address, c, &Think);
 	}
 	// Row 93's D2R think, read from its slot (d2r::sig::AiTable points at row 0's think)
 	const uint64_t tower = d2r::sig::AiTable.address != 0

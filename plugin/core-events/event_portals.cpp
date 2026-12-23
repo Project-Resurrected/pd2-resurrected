@@ -10,9 +10,9 @@ auto OpenEventPortal(Game* game, void* room, int32_t x, int32_t y, int32_t level
 	Unit* portal = nullptr;
 	const bool made = room != nullptr &&
 		d2r::Engine<int32_t (*)(Game*, Unit*, void*, int32_t, int32_t, int32_t, Unit**, int32_t, int32_t, int32_t) noexcept>(
-			PortalMaker)(game, nullptr, room, x, y, level, &portal, RedPortal, 0, 1) != 0;
+			d2r::sig::PortalMaker)(game, nullptr, room, x, y, level, &portal, RedPortal, 0, 1) != 0;
 	if (made && portal != nullptr) {
-		d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetPortalLevel)(portal, level);
+		d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetPortalLevel)(portal, level);
 	}
 	return made ? portal : nullptr;
 }

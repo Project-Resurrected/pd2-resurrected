@@ -45,7 +45,7 @@ persistence::HomeIdentity g_bound {};
 
 auto LocalPlayer() noexcept -> Unit* {
 	using namespace d2r::rva;
-	auto* unit = d2r::Engine<Unit* (*)(uint32_t) noexcept>(ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
+	auto* unit = d2r::Engine<Unit* (*)(uint32_t) noexcept>(d2r::sig::ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(d2r::sig::LocalPlayerSlot)());
 	return unit && d2r::At<uint32_t>(unit, UnitType) == 0 && d2r::At<uint8_t*>(unit, UnitData) ? unit : nullptr;
 }
 

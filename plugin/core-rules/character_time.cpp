@@ -459,7 +459,7 @@ void LocalReady(uint32_t unitId) noexcept {
 	using namespace d2r::rva;
 	if (d2r::sig::UnitPlayerData.state != sigscan::State::Ok || !d2r::BoundCoreStamp()) return;
 	// PlayerData starts with the character name (D2R 93847, Wrong count log at 0x4b3ee0).
-	auto* unit = d2r::Engine<d2r::Unit* (*)(uint32_t) noexcept>(ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
+	auto* unit = d2r::Engine<d2r::Unit* (*)(uint32_t) noexcept>(d2r::sig::ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(d2r::sig::LocalPlayerSlot)());
 	if (!unit || d2r::At<uint32_t>(unit, 0) != 0 || d2r::At<uint32_t>(unit, UnitIdField) != unitId) return;
 	const auto* data = d2r::Engine<const char* (*)(d2r::Unit*) noexcept>(d2r::sig::UnitPlayerData)(unit);
 	if (!data) return;

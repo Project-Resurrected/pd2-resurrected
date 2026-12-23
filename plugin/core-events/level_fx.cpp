@@ -68,14 +68,14 @@ auto SetDarkness(Game* game, Unit* unit, bool on) noexcept -> void {
 	ForEachClient(game, [&](void* client, Unit*) {
 		const bool eclipse = At<int32_t>(env, EnvEclipse) != 0;
 		if (on && !eclipse) {
-			d2r::Engine<void (*)(uint8_t, void*) noexcept>(ActEclipseOn)(static_cast<uint8_t>(flag), act);
+			d2r::Engine<void (*)(uint8_t, void*) noexcept>(d2r::sig::ActEclipseOn)(static_cast<uint8_t>(flag), act);
 		} else if (!on && eclipse) {
 			*reinterpret_cast<int32_t*>(env + EnvPause) = 0;
-			*reinterpret_cast<int32_t*>(env + EnvSpeed) = *d2r::Engine<const int32_t*>(EnvSpeedNormal);
-			d2r::Engine<void (*)(uint8_t, void*, void*, int32_t, int32_t, int32_t) noexcept>(ActLightSet)(
+			*reinterpret_cast<int32_t*>(env + EnvSpeed) = *d2r::Engine<const int32_t*>(d2r::sig::EnvSpeedNormal);
+			d2r::Engine<void (*)(uint8_t, void*, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::ActLightSet)(
 				static_cast<uint8_t>(flag), act, nullptr, 2, 0, 0);
 		}
-		d2r::Engine<void (*)(void*, uint8_t*) noexcept>(SendPacket10)(client, packet);
+		d2r::Engine<void (*)(void*, uint8_t*) noexcept>(d2r::sig::SendPacket10)(client, packet);
 		++sent;
 	});
 	plog::Info("level fx: act %d darkness %s, eclipse %d, %d clients", index + 1, on ? "on" : "off",

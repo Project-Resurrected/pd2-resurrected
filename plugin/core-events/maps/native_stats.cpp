@@ -80,8 +80,8 @@ auto Count(Game* game, char list) noexcept -> int32_t {
 
 auto LevelOf(Unit* unit) noexcept -> int32_t {
 	using namespace d2r::rva;
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(unit);
-	return room != nullptr ? d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(room) : -1;
+	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit);
+	return room != nullptr ? d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(room) : -1;
 }
 
 auto Push(Game* game, char list, int32_t stat, int32_t layer, int32_t value) noexcept -> void {
@@ -104,8 +104,8 @@ auto Push(Game* game, char list, int32_t stat, int32_t layer, int32_t value) noe
 // PD2's 0x1038aa00 phys-as-extra: (int)(v / 100.f * damage), from the monster's mindamage and maxdamage.
 auto SetExtra(uint32_t dataFlag, void* list, Unit* monster, const Extra& e, int32_t layer, int32_t value) noexcept -> void {
 	using namespace d2r::rva;
-	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
-	const auto set = d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat);
+	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
+	const auto set = d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat);
 	const float share = static_cast<float>(value) / 100.0f;
 	const auto min = static_cast<int32_t>(share * static_cast<float>(stat(monster, StatMinDamage, 0)));
 	const auto max = static_cast<int32_t>(share * static_cast<float>(stat(monster, StatMaxDamage, 0)));
@@ -120,18 +120,18 @@ auto SetExtra(uint32_t dataFlag, void* list, Unit* monster, const Extra& e, int3
 auto Apply(Game* game, Unit* unit, char which) noexcept -> bool {
 	using namespace d2r::rva;
 	const int32_t count = Count(game, which);
-	if (count <= 0 || d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(unit, native_map::MapState) != nullptr) {
+	if (count <= 0 || d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, native_map::MapState) != nullptr) {
 		return false;
 	}
 	const int32_t type = At<int32_t>(unit, UnitType);
-	const int32_t id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(unit, __FILE__, __LINE__);
-	void* list = d2r::Engine<void* (*)(int32_t, int32_t, int32_t, int32_t) noexcept>(NewStatList)(0, 0, type, id);
+	const int32_t id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitId)(unit, __FILE__, __LINE__);
+	void* list = d2r::Engine<void* (*)(int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::NewStatList)(0, 0, type, id);
 	if (list == nullptr) {
 		return false;
 	}
-	d2r::Engine<void (*)(void*, int32_t) noexcept>(SetListState)(list, native_map::MapState);
+	d2r::Engine<void (*)(void*, int32_t) noexcept>(d2r::sig::SetListState)(list, native_map::MapState);
 	const uint32_t dataFlag = d2r::DataFlag(game);
-	const auto set = d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat);
+	const auto set = d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat);
 	for (int32_t i = 0; i < count && i < MaxEntries; ++i) {
 		const int32_t* packed = Counter(game, Key(which, i));
 		const int32_t* stored = Counter(game, Key(Upper(which), i));
@@ -151,31 +151,31 @@ auto Apply(Game* game, Unit* unit, char which) noexcept -> bool {
 			// Unsigned as in PD2, so a negative value would cap maxhp; no PD2 map rolls one.
 			// shortcut: life stays as it was (PD2 raises only maxhp); upgrade if play shows monsters spawning hurt
 			const auto maxhp = static_cast<uint32_t>(
-				d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(unit, StatMaxLife, 0));
+				d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, StatMaxLife, 0));
 			uint64_t scaled = maxhp + static_cast<uint64_t>(maxhp / 100) * static_cast<uint32_t>(value);
 			scaled = scaled > 0x7fffffffu ? 0x7fffffffu : scaled;
-			d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat)(unit, StatMaxLife,
+			d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(unit, StatMaxLife,
 			                                                                             static_cast<int32_t>(scaled), 0);
 			set(dataFlag, list, MaxHpScaledMark, 1, 0);
 		} else {
 			set(dataFlag, list, stat, value != 0 ? value : 1, layer);
 		}
 	}
-	d2r::Engine<void (*)(Unit*, void*, int32_t) noexcept>(AttachStatList)(unit, list, 1);
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateBit)(unit, native_map::MapState, 1);  // AttachStatList does not (#630)
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateGfxFlag)(unit, native_map::MapState, 1);
+	d2r::Engine<void (*)(Unit*, void*, int32_t) noexcept>(d2r::sig::AttachStatList)(unit, list, 1);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(unit, native_map::MapState, 1);  // AttachStatList does not (#630)
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(unit, native_map::MapState, 1);
 	return true;
 }
 
 auto Remove(Game* game, Unit* unit) noexcept -> bool {
 	using namespace d2r::rva;
-	void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(unit, native_map::MapState);
+	void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, native_map::MapState);
 	if (list == nullptr) {
 		return false;
 	}
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateBit)(unit, native_map::MapState, 0);
-	d2r::Engine<void (*)(Unit*, void*) noexcept>(DetachStatList)(unit, list);
-	d2r::Engine<void (*)(uint32_t, void*) noexcept>(FreeStatList)(d2r::DataFlag(game), list);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(unit, native_map::MapState, 0);
+	d2r::Engine<void (*)(Unit*, void*) noexcept>(d2r::sig::DetachStatList)(unit, list);
+	d2r::Engine<void (*)(uint32_t, void*) noexcept>(d2r::sig::FreeStatList)(d2r::DataFlag(game), list);
 	return true;
 }
 
@@ -233,7 +233,7 @@ void RouteMapStats(Game* game, Unit* item, int32_t level) noexcept {
 			*count = 0;
 		}
 	}
-	const uint8_t* list = d2r::Engine<const uint8_t* (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitFlagList)(item, 0, 0x40);
+	const uint8_t* list = d2r::Engine<const uint8_t* (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitFlagList)(item, 0, 0x40);
 	struct Entry {
 		int32_t layer, stat, value, extra;
 	};
@@ -289,7 +289,7 @@ void MonsterSpawned(Game* game, Unit* monster) noexcept {
 	if (!g_on || !native_map::IsNativeMapLevel(LevelOf(monster))) {
 		return;
 	}
-	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MonStatsRecord)(
+	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(
 		d2r::DataFlag(game), At<int32_t>(monster, UnitClassId));
 	if (record != nullptr && At<uint8_t>(record, MonAlign) == 0 && Apply(game, monster, 'm')) {
 		++g_monsters;

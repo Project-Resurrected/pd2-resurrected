@@ -252,10 +252,5 @@
   "plugin/core-ui/stash_tabs.cpp",
   "plugin/core-ui/stash_tabs.h",
   "plugin/core-ui/text_font.h"
- ],
- "fixed_engine_calls": {
-  "core-events": 393,
-  "core-rules": 654,
-  "core-ui": 24
- }
+ ]
 }

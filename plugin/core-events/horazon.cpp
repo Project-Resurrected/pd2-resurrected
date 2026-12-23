@@ -46,14 +46,14 @@ std::atomic<uint32_t> g_drops {0};
 auto DropMaps(Game* game, Unit* monster, Unit* player, int32_t tier) noexcept -> int32_t {
 	using namespace d2r::rva;
 	const uint8_t dataFlag = static_cast<uint8_t>(d2r::DataFlag(game));
-	const uint8_t* tables = d2r::Engine<const uint8_t* (*)(uint8_t) noexcept>(DataTables)(dataFlag);
-	const int32_t ilvl = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(monster, StatLevel, 0);
+	const uint8_t* tables = d2r::Engine<const uint8_t* (*)(uint8_t) noexcept>(d2r::sig::DataTables)(dataFlag);
+	const int32_t ilvl = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(monster, StatLevel, 0);
 	const int32_t* picks = PoolPicks[tier >= 1 && tier <= 3 ? tier - 1 : 0];
 	int32_t dropped = 0;
 	for (int32_t pool = 0; pool < 3; ++pool) {
-		const int32_t index = tables == nullptr ? 0 : d2r::Engine<int32_t (*)(void*, const char*, int32_t) noexcept>(TcIndexByName)(
+		const int32_t index = tables == nullptr ? 0 : d2r::Engine<int32_t (*)(void*, const char*, int32_t) noexcept>(d2r::sig::TcIndexByName)(
 			At<void*>(tables, TablesTcNames), MapPools[pool], 0);
-		const uint8_t* tc = index > 0 ? d2r::Engine<const uint8_t* (*)(uint8_t, uint16_t, int32_t) noexcept>(TcRecord)(
+		const uint8_t* tc = index > 0 ? d2r::Engine<const uint8_t* (*)(uint8_t, uint16_t, int32_t) noexcept>(d2r::sig::TcRecord)(
 											dataFlag, static_cast<uint16_t>(index), 0)
 		                              : nullptr;
 		if (tc == nullptr) {
@@ -62,7 +62,7 @@ auto DropMaps(Game* game, Unit* monster, Unit* player, int32_t tier) noexcept ->
 		}
 		for (int32_t n = 0; n < picks[pool]; ++n, ++dropped) {
 			d2r::Engine<void (*)(Game*, Unit*, Unit*, const uint8_t*, int32_t, int32_t, int32_t, void*, int32_t*,
-			                     int32_t) noexcept>(TcDrop)(game, monster, player, tc, 0, ilvl, 0, nullptr, nullptr, 1);
+			                     int32_t) noexcept>(d2r::sig::TcDrop)(game, monster, player, tc, 0, ilvl, 0, nullptr, nullptr, 1);
 		}
 	}
 	return dropped;
@@ -79,8 +79,8 @@ auto OpenNativePortal(Game* game, Unit* monster, int32_t level) noexcept -> void
 		return;
 	}
 	int32_t xy[2] = {0, 0};
-	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(UnitCoords)(monster, xy);
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(monster);
+	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(monster, xy);
+	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(monster);
 	const bool made = OpenEventPortal(game, room, xy[0], xy[1], to) != nullptr;
 	if (made) {
 		native_map::ApplyMapArea(game, to);  // the open map's area stats on the second map too (#2363)
@@ -104,7 +104,7 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	if (game == nullptr) {
 		return;
 	}
-	Unit* monster = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 1, event->monster.id);
+	Unit* monster = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 1, event->monster.id);
 	if (event->monster.classId == AltarGuardian) {
 		AltarGuardianDied(game, monster);
 		return;
@@ -113,7 +113,7 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	Unit* killer = pd2::lan::PlayerOwner(game, event->killer);
 	auto* client = At<uint8_t*>(game, GameClients);
 	killer = killer != nullptr || client == nullptr ? killer
-		: d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(ClientUnit)(client, 0);
+		: d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(d2r::sig::ClientUnit)(client, 0);
 	if (monster == nullptr || killer == nullptr) {
 		return;
 	}
@@ -122,7 +122,7 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	}
 	const auto opened = [game]() noexcept {  // fetched each time: a counter call may insert and move the others
 		uint32_t counter = HorazonKey;
-		return d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(GameCounter)(
+		return d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
 			reinterpret_cast<uint8_t*>(game) + GameCounters, &counter);
 	};
 	if (opened() == nullptr || *opened() > 0) {

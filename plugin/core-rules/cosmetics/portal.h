@@ -37,24 +37,24 @@ inline void Apply(d2r::Game* game, d2r::Unit* unit, int choice) noexcept {
 	                          &SetListStat, &SetStateBit, &DetachStatList, &FreeStatList})
 		if (entry->state != sigscan::State::Ok) return;
 	const auto flag = d2r::DataFlag(game);
-	void* list = d2r::Engine<void* (*)(d2r::Unit*, int) noexcept>(UnitStateList)(unit, State);
-	const int current = list ? d2r::Engine<int (*)(uint32_t, void*, int, int) noexcept>(ListStatValue)(flag, list, Stat, 0) : 0;
+	void* list = d2r::Engine<void* (*)(d2r::Unit*, int) noexcept>(d2r::sig::UnitStateList)(unit, State);
+	const int current = list ? d2r::Engine<int (*)(uint32_t, void*, int, int) noexcept>(d2r::sig::ListStatValue)(flag, list, Stat, 0) : 0;
 	const int desired = Next(current, Variant(choice, VariantCount));
 	if (desired == current) return;
-	const auto set = d2r::Engine<void (*)(uint32_t, void*, int, int, int) noexcept>(SetListStat);
-	const auto toggle = d2r::Engine<void (*)(d2r::Unit*, int, int) noexcept>(SetStateBit);
+	const auto set = d2r::Engine<void (*)(uint32_t, void*, int, int, int) noexcept>(d2r::sig::SetListStat);
+	const auto toggle = d2r::Engine<void (*)(d2r::Unit*, int, int) noexcept>(d2r::sig::SetStateBit);
 	if (!desired) {
 		toggle(unit, State, 0);
-		d2r::Engine<void (*)(d2r::Unit*, void*) noexcept>(DetachStatList)(unit, list);
-		d2r::Engine<void (*)(uint32_t, void*) noexcept>(FreeStatList)(flag, list);
+		d2r::Engine<void (*)(d2r::Unit*, void*) noexcept>(d2r::sig::DetachStatList)(unit, list);
+		d2r::Engine<void (*)(uint32_t, void*) noexcept>(d2r::sig::FreeStatList)(flag, list);
 		return;
 	}
 	if (!list) {
-		list = d2r::Engine<void* (*)(int, int, int, int) noexcept>(NewStatList)(
+		list = d2r::Engine<void* (*)(int, int, int, int) noexcept>(d2r::sig::NewStatList)(
 		    0, 0, 0, d2r::At<int>(unit, d2r::rva::UnitIdField));
 		if (!list) return;
-		d2r::Engine<void (*)(void*, int) noexcept>(SetListState)(list, State);
-		d2r::Engine<void (*)(d2r::Unit*, void*, int) noexcept>(AttachStatList)(unit, list, 1);
+		d2r::Engine<void (*)(void*, int) noexcept>(d2r::sig::SetListState)(list, State);
+		d2r::Engine<void (*)(d2r::Unit*, void*, int) noexcept>(d2r::sig::AttachStatList)(unit, list, 1);
 	}
 	set(flag, list, Stat, desired, 0);
 	toggle(unit, State, 1);

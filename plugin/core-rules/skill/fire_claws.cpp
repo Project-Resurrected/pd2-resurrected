@@ -53,12 +53,12 @@ auto SrvDoFireClaws(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 	if (game == nullptr || unit == nullptr) {
 		return 0;
 	}
-	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, unit);
+	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, unit);
 	const uint8_t* hit =
-		target != nullptr ? d2r::Engine<uint8_t* (*)(Unit*, Unit*) noexcept>(QueuedHit)(unit, target) : nullptr;
+		target != nullptr ? d2r::Engine<uint8_t* (*)(Unit*, Unit*) noexcept>(d2r::sig::QueuedHit)(unit, target) : nullptr;
 	const int32_t result = hit != nullptr ? At<uint16_t>(hit, DamageResult) : -1;
 	// whatever the start queued is applied, as D2R's own row does
-	VanillaSlot<SrvDoFn>(SrvDoTable, SrvDoMelee)(game, unit, skillId, level);
+	VanillaSlot<SrvDoFn>(d2r::sig::SrvDoTable, SrvDoMelee)(game, unit, skillId, level);
 	const uint32_t dataFlag = d2r::DataFlag(game);
 	const uint8_t* skill = d2r::api.getSkillRecord(dataFlag, skillId);
 	if (skill == nullptr) {
@@ -92,7 +92,7 @@ auto CltDoFireClaws(Unit* unit, int32_t skillId, int32_t level) noexcept -> int3
 	if (skill == nullptr) {
 		return 0;
 	}
-	Unit* target = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::rva::ClientSkillTargetUnit)(unit);
+	Unit* target = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientSkillTargetUnit)(unit);
 	int32_t tx = 0, ty = 0;
 	if (target == nullptr || !d2r::UnitXY(target, &tx, &ty)) {
 		++g_fireClawClients;

@@ -64,8 +64,8 @@ auto SrvDoGust(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept 
 	if (d2r::ValidMissile(dataFlag, missile)) {
 		using ThrowFn = Unit* (*)(Game*, int32_t, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t,
 		                          int32_t) noexcept;
-		const int32_t key = d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitStateKey)(unit);
-		thrown = d2r::Engine<ThrowFn>(ThrowSkillMissile)(game, missile, unit, skillId, level, key, 0, 0, 0, 0, 1) != nullptr;
+		const int32_t key = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitStateKey)(unit);
+		thrown = d2r::Engine<ThrowFn>(d2r::sig::ThrowSkillMissile)(game, missile, unit, skillId, level, key, 0, 0, 0, 0, 1) != nullptr;
 	}
 	const int32_t chill = d2r::EvalCalc(game, unit, skill, SkCalc1, skillId, level);
 	const int32_t radius = d2r::EvalCalc(game, unit, skill, SkCalc3, skillId, level);
@@ -78,7 +78,7 @@ auto SrvDoGust(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept 
 	if (radius > 0) {
 		uint8_t scratch[0x20] {};  // as Leap's landing passes it: only its byte +0x18 (0) is read
 		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t, d2r::LeapKnockback*, int32_t, void*) noexcept>(
-			AreaKnockback)(game, unit, 0, 0, radius, &hit, 0, scratch);
+			d2r::sig::AreaKnockback)(game, unit, 0, 0, radius, &hit, 0, scratch);
 	}
 	++g_gusts;
 	return 1;
@@ -101,13 +101,13 @@ auto SrvDoHunger(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcep
 	using namespace d2r::rva;
 	const uint32_t dataFlag = d2r::DataFlag(game);
 	const uint8_t* skill = d2r::api.getSkillRecord(dataFlag, skillId);
-	Unit* corpse = skill != nullptr ? d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, unit) : nullptr;
+	Unit* corpse = skill != nullptr ? d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, unit) : nullptr;
 	if (corpse == nullptr || corpse == unit) {
 		return 0;
 	}
 	// A bare state: SetStateBit (the bit UnitHasState reads), then SetStateGfxFlag, as D2R's 0x56bfe0 (#623)
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateBit)(corpse, CorpseNoDraw, 1);
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateGfxFlag)(corpse, CorpseNoDraw, 1);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(corpse, CorpseNoDraw, 1);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(corpse, CorpseNoDraw, 1);
 	d2r::api.setUnitSkillFlag(unit, 1);  // PD2 sets unit flag 0x40 on every path past the corpse
 	StatValue stats[6] {};
 	size_t count = 0;

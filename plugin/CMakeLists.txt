@@ -236,4 +236,7 @@ if(MODKIT_BUILD_TESTS)
 	add_test(NAME plugin_repro_check COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_plugin_repro.py"
 		--root "${CMAKE_CURRENT_SOURCE_DIR}/.." --root "${D2R_TOOLKIT_DIR}"
 		$<TARGET_FILE:plugin_core_rules> $<TARGET_FILE:plugin_core_events> $<TARGET_FILE:plugin_core_ui> $<TARGET_FILE:plugin_aa_settings_host> $<TARGET_FILE:d2rl-buffhud>)
+	# Every signature entry an install can reach is in its plugin's entry_uses.inc, so a missing one turns it off (#1080).
+	add_test(NAME entry_uses_check COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/../tools/entry_uses.py" --check
+		--build "${CMAKE_CURRENT_BINARY_DIR}" --api "${D2R_TOOLKIT_DIR}/shared/plugin-common/src/d2r.h")
 endif()

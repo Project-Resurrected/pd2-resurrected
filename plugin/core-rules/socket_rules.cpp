@@ -248,7 +248,7 @@ void KeepLocalPlayer(const D2RL::PluginContext* context, const D2RL::Lifecycle::
 // server and client unit ids match, in a local or a hosted game
 auto LocalPlayerId() noexcept -> uint32_t {
 	using namespace d2r::rva;
-	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
+	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(d2r::sig::ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(d2r::sig::LocalPlayerSlot)());
 	return local != nullptr ? At<uint32_t>(local, UnitIdField) : 0xffffffffu;
 }
 
@@ -658,7 +658,7 @@ auto Defer(const Pending& p) noexcept -> bool {
 }
 
 auto Quantity(Unit* item) noexcept -> int32_t {
-	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(item, d2r::rva::StatQuantity, 0);
+	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, d2r::rva::StatQuantity, 0);
 }
 
 // The socket click handler's classifier, with a held stack refused (socket_stack.h RefusesHeldStack). The handler then
@@ -671,7 +671,7 @@ auto ClassifySocket(void* game, Unit* player, uint32_t sourceId, uint32_t target
 	if (classified != pd2::socketstack::SocketAccepted || player == nullptr) {
 		return classified;
 	}
-	Unit* filler = d2r::Engine<Unit* (*)(void*, int32_t, uint32_t) noexcept>(FindUnit)(game, 4, sourceId);
+	Unit* filler = d2r::Engine<Unit* (*)(void*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 4, sourceId);
 	const bool onCursor = IsItem(filler) && At<int32_t>(filler, UnitMode) == ItemModeCursor;
 	const int32_t quantity = onCursor ? Quantity(filler) : 0;
 	if (!pd2::socketstack::RefusesHeldStack(classified, onCursor, quantity)) {
@@ -837,11 +837,11 @@ auto MarkSocketedCompact(Unit* filler) noexcept -> bool {
 	if (!IsItem(filler)) {
 		return false;
 	}
-	const auto isType = d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(ItemIsType);
+	const auto isType = d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType);
 	if (isType(filler, ItemTypeGem) == 0 && isType(filler, ItemTypeRune) == 0) {
 		return false;
 	}
-	auto* data = d2r::Engine<uint8_t* (*)(Unit*) noexcept>(UnitItemData)(filler);
+	auto* data = d2r::Engine<uint8_t* (*)(Unit*) noexcept>(d2r::sig::UnitItemData)(filler);
 	if (data == nullptr) {
 		return false;
 	}
@@ -856,7 +856,7 @@ auto MarkSocketedCompact(Unit* filler) noexcept -> bool {
 
 auto InstallSocketRules(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int {
 	using namespace d2r::rva;
-	const bool hook = context->InstallInlineHook(SocketFillerMods, SocketFillerModsEntry, sizeof(SocketFillerModsEntry),
+	const bool hook = context->InstallInlineHook(d2r::sig::SocketFillerMods.rva, SocketFillerModsEntry, sizeof(SocketFillerModsEntry),
 	                                             SocketMods, &g_original);
 	const bool stackable = InstallStackableSockets(context);
 	const bool held = InstallHeldStackSplit(context);

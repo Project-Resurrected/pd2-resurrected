@@ -480,7 +480,7 @@ static void RollPierce(uint32_t dataFlag, Unit* missile, Unit* owner, bool serve
 	    At<int32_t>(owner, UnitType) > 1) {
 		return;
 	}
-	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MissileRecord)(
+	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
 	    dataFlag, At<int32_t>(missile, UnitClassId));
 	if (row == nullptr || (At<uint8_t>(row, 0x24) & MissilePierceFlag) == 0) {
 		return;
@@ -488,16 +488,16 @@ static void RollPierce(uint32_t dataFlag, Unit* missile, Unit* owner, bool serve
 	// signed, as D2R's compare; PD2's unsigned one would let a negative chance pierce every roll (no data gives one)
 	const int32_t chance =
 	    Stat(owner, StatSkillPierce) +
-	    d2r::Engine<int32_t (*)(Unit*, uint32_t, uint32_t) noexcept>(UnitStatNoParam)(owner, StatItemPierce, 0) +
+	    d2r::Engine<int32_t (*)(Unit*, uint32_t, uint32_t) noexcept>(d2r::sig::UnitStatNoParam)(owner, StatItemPierce, 0) +
 	    (server ? HandStatSum(owner, StatSkillPierce) : 0);
 	if (chance == 0) {
 		return;
 	}
-	const int32_t skill = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileSkill)(missile);
+	const int32_t skill = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileSkill)(missile);
 	const int32_t cap = skill == SkillLightningFury ? 6 : 10;
 	// the owner's base pierce_idx seeds a local D2 RNG {lo, 666}, as both games do (D2R 0x367110)
 	uint64_t seed = static_cast<uint32_t>(
-	                    d2r::Engine<int32_t (*)(Unit*, uint32_t, uint32_t) noexcept>(UnitBaseStat)(owner, StatPierceIdx, 0)) |
+	                    d2r::Engine<int32_t (*)(Unit*, uint32_t, uint32_t) noexcept>(d2r::sig::UnitBaseStat)(owner, StatPierceIdx, 0)) |
 	                (666ull << 32);
 	int32_t count = 0;
 	while (count < cap) {
@@ -507,7 +507,7 @@ static void RollPierce(uint32_t dataFlag, Unit* missile, Unit* owner, bool serve
 		}
 		++count;
 	}
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat)(missile, StatPierceIdx, count, 0);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(missile, StatPierceIdx, count, 0);
 }
 
 void PierceRoll(Game* game, Unit* missile, Unit* owner) noexcept {

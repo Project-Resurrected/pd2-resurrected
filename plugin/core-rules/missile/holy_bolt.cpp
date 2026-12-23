@@ -136,7 +136,7 @@ auto SrvHitHolyBolt(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
 }
 
 auto InstallHolyBoltHeal(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> bool {
-	g_stock = *reinterpret_cast<MissileSrvHitFn*>(context->exeBase + d2r::rva::MissileSrvHitTable + StockSlot * 8);
+	g_stock = *reinterpret_cast<MissileSrvHitFn*>(d2r::sig::MissileSrvHitTable.address + StockSlot * 8);
 	g_aiOwner = AiOwnerGetter();
 	bool ok = g_stock != nullptr && g_aiOwner != nullptr;
 	for (const sigscan::Entry* e : Uses) {

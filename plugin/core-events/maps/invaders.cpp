@@ -244,10 +244,10 @@ void ThinkPortal(Game* game, Unit* unit, uint8_t* tick) noexcept {
 		Idle(game, unit, NoTargetIdle);
 		return;
 	}
-	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
+	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	const int32_t cooldown = stat(unit, StatCooldown2, 0);
 	if (cooldown < aip1) {
-		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat)(unit, StatCooldown2, cooldown + 1, 0);
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(unit, StatCooldown2, cooldown + 1, 0);
 		Idle(game, unit, aidel);
 		return;
 	}
@@ -255,7 +255,7 @@ void ThinkPortal(Game* game, Unit* unit, uint8_t* tick) noexcept {
 	ForcedInvader(g_spawned.load(), &which, &forcedSet);
 	int32_t x = 0, y = 0;
 	d2r::UnitXY(unit, &x, &y);
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(unit);
+	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit);
 	// D2R's spawn refuses a blocked subtile (the portal's own), so it tries the portal's spot, then a ring around it.
 	constexpr int32_t Ring[][2] = {{0, 0}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}, {3, 3}, {-3, -3}, {3, -3}, {-3, 3}};
 	Unit* invader = nullptr;
@@ -265,7 +265,7 @@ void ThinkPortal(Game* game, Unit* unit, uint8_t* tick) noexcept {
 			break;
 		}
 		invader = d2r::Engine<Unit* (*)(Game*, void*, int32_t, int32_t, int32_t, int32_t, int32_t, int16_t) noexcept>(
-			SpawnMonster)(game, room, x + step[0], y + step[1], FirstInvader + which, ModeNeutral, -1, 0x42);
+			d2r::sig::SpawnMonster)(game, room, x + step[0], y + step[1], FirstInvader + which, ModeNeutral, -1, 0x42);
 		usedX = x + step[0], usedY = y + step[1];
 	}
 	if (invader == nullptr) {
@@ -303,10 +303,10 @@ auto DropTc(Game* game, Unit* monster, Unit* killer, const char* name, Unit** it
 	-> bool {
 	using namespace d2r::rva;
 	const auto dataFlag = static_cast<uint8_t>(d2r::DataFlag(game));
-	const uint8_t* tables = d2r::Engine<const uint8_t* (*)(uint8_t) noexcept>(DataTables)(dataFlag);
-	const int32_t index = tables == nullptr ? 0 : d2r::Engine<int32_t (*)(void*, const char*, int32_t) noexcept>(TcIndexByName)(
+	const uint8_t* tables = d2r::Engine<const uint8_t* (*)(uint8_t) noexcept>(d2r::sig::DataTables)(dataFlag);
+	const int32_t index = tables == nullptr ? 0 : d2r::Engine<int32_t (*)(void*, const char*, int32_t) noexcept>(d2r::sig::TcIndexByName)(
 		At<void*>(tables, TablesTcNames), name, 0);
-	const uint8_t* tc = index > 0 ? d2r::Engine<const uint8_t* (*)(uint8_t, uint16_t, int32_t) noexcept>(TcRecord)(
+	const uint8_t* tc = index > 0 ? d2r::Engine<const uint8_t* (*)(uint8_t, uint16_t, int32_t) noexcept>(d2r::sig::TcRecord)(
 										dataFlag, static_cast<uint16_t>(index), 0)
 	                              : nullptr;
 	if (tc == nullptr) {
@@ -317,9 +317,9 @@ auto DropTc(Game* game, Unit* monster, Unit* killer, const char* name, Unit** it
 		++g_noTc;
 		return false;
 	}
-	const int32_t ilvl = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(monster, StatLevel, 0);
+	const int32_t ilvl = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(monster, StatLevel, 0);
 	d2r::Engine<void (*)(Game*, Unit*, Unit*, const uint8_t*, int32_t, int32_t, int32_t, Unit**, int32_t*, int32_t) noexcept>(
-		TcDrop)(game, monster, killer, tc, 0, ilvl, 0, items, count, 1);
+		d2r::sig::TcDrop)(game, monster, killer, tc, 0, ilvl, 0, items, count, 1);
 	return true;
 }
 
@@ -518,7 +518,7 @@ void OnInvaderDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 		return;
 	}
 	Game* game = GameOf(event->gameId);
-	Unit* monster = game != nullptr ? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 1, event->monster.id)
+	Unit* monster = game != nullptr ? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 1, event->monster.id)
 	                                : nullptr;
 	const int32_t which = event->monster.classId - FirstInvader;
 	// held gear drops whatever the event is now; with none held, the event's invaders roll at death as before
@@ -540,10 +540,10 @@ void OnInvaderDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	}
 	// the ear: a normal item of the class's code
 	const auto dataFlag = static_cast<uint8_t>(d2r::DataFlag(game));
-	const int32_t row = d2r::Engine<int32_t (*)(uint8_t, uint32_t) noexcept>(ItemRowByCode)(dataFlag, Ears[which]);
+	const int32_t row = d2r::Engine<int32_t (*)(uint8_t, uint32_t) noexcept>(d2r::sig::ItemRowByCode)(dataFlag, Ears[which]);
 	bool ear = false;
 	if (row >= 0) {
-		ear = d2r::Engine<void* (*)(Game*, Unit*, int32_t, int32_t, int32_t, uint32_t) noexcept>(DropItemAt)(
+		ear = d2r::Engine<void* (*)(Game*, Unit*, int32_t, int32_t, int32_t, uint32_t) noexcept>(d2r::sig::DropItemAt)(
 			game, monster, row, QualityNormal, 0, 0) != nullptr;
 	}
 	g_drops.fetch_add(static_cast<uint32_t>(tcs));

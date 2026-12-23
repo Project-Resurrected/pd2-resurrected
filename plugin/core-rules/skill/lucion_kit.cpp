@@ -55,7 +55,7 @@ constexpr uint32_t LucionStateKey = 0x55424c41, LucionParamKey = 0x55424c42, Luc
 
 
 auto LucionCounter(Game* game, uint32_t key) noexcept -> int32_t {
-	return *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::rva::GameCounter)(
+	return *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
 		reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
 }
 
@@ -111,8 +111,8 @@ auto SrvDoLucionNova(Game* game, Unit* unit, int32_t skillId, int32_t level) noe
 		return 0;
 	}
 	const uint64_t fired = LucionNovaDirections(CastStep(static_cast<uint32_t>(LucionCounter(game, LucionParamKey))));
-	const auto* dx = reinterpret_cast<const int32_t*>(d2r::imageBase + DirectionX);
-	const auto* dy = reinterpret_cast<const int32_t*>(d2r::imageBase + DirectionY);
+	const auto* dx = reinterpret_cast<const int32_t*>(d2r::sig::DirectionX.address);
+	const auto* dy = reinterpret_cast<const int32_t*>(d2r::sig::DirectionY.address);
 	d2r::MissileParams params = SkillMissileParams(unit, MissileAtXY | MissileAimOffset, missile, x, y, skillId, level);
 	pd2::lucion::Cast cast {0, At<uint32_t>(unit, UnitIdField), x, y, level,
 	                        second ? pd2::lucion::Wave::Fast : pd2::lucion::Wave::Slow, 64, 0};
@@ -169,7 +169,7 @@ auto SrvDoLucionPunish(Game* game, Unit* unit, int32_t skillId, int32_t level) n
 auto LucionDashVelocity(Game* game, Unit* unit, const uint8_t* skill, int32_t skillId, int32_t level) noexcept -> int32_t {
 	using namespace d2r::rva;
 	if (At<int32_t>(unit, UnitType) == UnitMonster) {
-		const uint8_t* mon = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MonStatsRecord)(
+		const uint8_t* mon = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(
 			d2r::DataFlag(game), At<int32_t>(unit, UnitClassId));
 		return mon != nullptr ? At<int16_t>(mon, MonRun) << 9 : 0;
 	}
@@ -209,19 +209,19 @@ auto SrvDoLucionDash(Game* game, Unit* unit, int32_t skillId, int32_t level) noe
 			Flags(uskill) = 0x1000;
 			return 1;
 		}
-		if (d2r::Engine<int8_t (*)(Unit*, UnitSkill*) noexcept>(LeapStart)(unit, uskill) == 0) {
+		if (d2r::Engine<int8_t (*)(Unit*, UnitSkill*) noexcept>(d2r::sig::LeapStart)(unit, uskill) == 0) {
 			return 0;
 		}
 		const int32_t velocity = LucionDashVelocity(game, unit, skill, skillId, level);
 		SetSkillVelocity(unit, uskill, velocity);
-		d2r::Engine<int32_t (*)(void*, Unit*, int32_t, int32_t) noexcept>(PathSteer)(At<void*>(unit, UnitPath), unit, 0, 1);
+		d2r::Engine<int32_t (*)(void*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::PathSteer)(At<void*>(unit, UnitPath), unit, 0, 1);
 		const int32_t created = ring(SkSrvMissileA, SkCalc1);
 		return 1;
 	}
-	if (d2r::Engine<int32_t (*)(Game*, Unit*, UnitSkill*) noexcept>(LeapLanded)(game, unit, uskill) != 0) {
+	if (d2r::Engine<int32_t (*)(Game*, Unit*, UnitSkill*) noexcept>(d2r::sig::LeapLanded)(game, unit, uskill) != 0) {
 		const int32_t created = ring(SkSrvMissileA + 2, SkCalc2);
-		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(RemoveUnitEvent)(game, unit, 1, 0);
-		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept>(AddUnitEvent)(
+		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::RemoveUnitEvent)(game, unit, 1, 0);
+		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::AddUnitEvent)(
 			game, unit, 1, At<int32_t>(game, GameFrame) + 1, 0, 0, 0);
 		return 0;
 	}

@@ -12,6 +12,7 @@
 #include "off_switch.h"
 #include "part_registry.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -132,6 +133,23 @@ int main() {
 	Check(!pd2r::Require(why, sizeof(why), {&g_resolved, &g_unresolved}) && std::strstr(why, "ProbeUnresolved") != nullptr, "Require names the failing entry");
 	Check(pd2r::Require(why, sizeof(why), {&g_resolved}), "Require passes when every entry resolved");
 
+	// `entriesOk` keeps a part off when an entry it reaches is missing, and leaves the others alone.
+	g_installs = 0;
+	image_gate::InstallAll(list, count, &context, "core-maps", known, [](const char* kind, const char* name, char* report, size_t size) noexcept {
+		return std::strcmp(kind, "part") != 0 || std::strcmp(name, "engineprobe") != 0 || pd2r::Require(report, size, {&g_unresolved});
+	});
+	Check(g_installs == 2 && std::strstr(list[1].report, "off: entry ProbeUnresolved") != nullptr && std::strcmp(list[0].report, "on") == 0,
+	      "a part whose reached entry is missing stays off alone");
+
+	// A cached row whose function another plugin hooked first is left out of the second Bind, so its signature is scanned.
+	Check(image_gate::UnchangedRows().size() == std::size(image_gate::Rows), "every row stays while no cached bytes differ");
+	d2r::sig::UnitHasState.state = sigscan::State::BytesChanged;
+	const auto rows = image_gate::UnchangedRows();
+	Check(rows.size() == std::size(image_gate::Rows) - 1 &&
+	          std::none_of(rows.begin(), rows.end(), [](const sigscan::CacheRow& r) { return r.entry == &d2r::sig::UnitHasState; }),
+	      "a row with different bytes is dropped");
+	d2r::sig::UnitHasState.state = sigscan::State::NotFound;
+
 	// Any loader 1.4.x is accepted by its version text; anything else refuses every part with the reason.
 	std::printf("loader versions\n");
 	for (const char* ok : {"1.4.0-beta", "1.4.2", "1.4", "v1.4.1"}) {
@@ -143,6 +161,9 @@ int main() {
 		image_gate::InstallAll(list, count, &context, "core-maps", false);
 		bool unbound = d2r::api.getSkillRecord == nullptr;
 		for (const sigscan::Entry* e : d2r::sig::Shared) {
+			unbound = unbound && e->state != sigscan::State::Ok;
+		}
+		for (const sigscan::Entry* e : d2r::sig::Pd2r) {
 			unbound = unbound && e->state != sigscan::State::Ok;
 		}
 		Check(unbound, "a refused loader version leaves no engine entry or api bound");

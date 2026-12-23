@@ -71,8 +71,6 @@ constexpr int32_t PetTypes = 31, KeptPetType = 3;
 // the use table; the slots are written here (no hook), and every other item that reaches slot 0 passes (it did before).
 constexpr int32_t UberKeySpell = 19, RiteOfPassage = 39;
 constexpr int32_t CantDoThat = 0x15;
-constexpr uint64_t ItemSpellCheckTable = 0x1d3ea30;  // 11 check handlers: uint64 fn(game, player, item)
-constexpr uint64_t KeyStubOriginal = 0x77ee0;       // slot 0 of both tables
 std::atomic<uint32_t> g_keyChecks {0};
 std::atomic<uint32_t> g_keyRefused {0};
 std::atomic<uint32_t> g_keyUses {0};
@@ -90,7 +88,7 @@ int32_t (*g_releasableOriginal)(void* act, void* room) noexcept = nullptr;
 
 auto FountainDistance(Unit* player) noexcept -> int32_t {
 	int32_t xy[2] = {};
-	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::rva::UnitCoords)(player, xy);
+	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(player, xy);
 	const auto fountain = placements::SpotOf("harrogath", "fountain");
 	return (xy[0] - fountain.x) * (xy[0] - fountain.x) + (xy[1] - fountain.y) * (xy[1] - fountain.y);
 }
@@ -100,21 +98,21 @@ auto FountainDistance(Unit* player) noexcept -> int32_t {
 // in town matter
 auto RemovePets(Game* game, Unit* player) noexcept -> int32_t {
 	using namespace d2r::rva;
-	const uint8_t* data = d2r::Engine<uint8_t* (*)(Unit*) noexcept>(UnitPlayerData)(player);
+	const uint8_t* data = d2r::Engine<uint8_t* (*)(Unit*) noexcept>(d2r::sig::UnitPlayerData)(player);
 	void* pets = data != nullptr ? At<void*>(data, PlayerPets) : nullptr;
 	int32_t removed = 0;
 	for (int32_t type = 0; pets != nullptr && type < PetTypes; ++type) {
 		const uint8_t* entry = type == KeptPetType ? nullptr
-			: d2r::Engine<uint8_t* (*)(uint32_t, void*, int32_t) noexcept>(PetEntry)(d2r::DataFlag(game), pets, type);
+			: d2r::Engine<uint8_t* (*)(uint32_t, void*, int32_t) noexcept>(d2r::sig::PetEntry)(d2r::DataFlag(game), pets, type);
 		// bounded by the count before, in case a kill ever leaves the pet on the list
 		for (int32_t n = entry != nullptr ? At<int32_t>(entry, PetCount) : 0; n > 0; --n) {
-			Unit* pet = d2r::Engine<Unit* (*)(Game*, Unit*, int32_t, int32_t) noexcept>(FirstPet)(game, player, type, 1);
+			Unit* pet = d2r::Engine<Unit* (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::FirstPet)(game, player, type, 1);
 			if (pet == nullptr) {
 				break;
 			}
-			const int32_t id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(pet, __FILE__,
+			const int32_t id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitId)(pet, __FILE__,
 			                                                                                        __LINE__);
-			d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(RemovePet)(game, player, id, 1);
+			d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::RemovePet)(game, player, id, 1);
 			++removed;
 		}
 	}
@@ -126,13 +124,13 @@ auto StripStates(Game* game, Unit* player) noexcept -> int32_t {
 	using namespace d2r::rva;
 	int32_t stripped = 0;
 	for (const int32_t state : StrippedStates) {
-		void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(player, state);
+		void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(player, state);
 		if (list == nullptr) {
 			continue;
 		}
-		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateBit)(player, state, 0);
-		d2r::Engine<void (*)(Unit*, void*) noexcept>(DetachStatList)(player, list);
-		d2r::Engine<void (*)(uint32_t, void*) noexcept>(FreeStatList)(d2r::DataFlag(game), list);
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(player, state, 0);
+		d2r::Engine<void (*)(Unit*, void*) noexcept>(d2r::sig::DetachStatList)(player, list);
+		d2r::Engine<void (*)(uint32_t, void*) noexcept>(d2r::sig::FreeStatList)(d2r::DataFlag(game), list);
 		++stripped;
 	}
 	return stripped;
@@ -141,10 +139,10 @@ auto StripStates(Game* game, Unit* player) noexcept -> int32_t {
 // How operate 15 removes a used portal: the room's clients are told, then the unit is freed. Returns its room.
 auto RemoveObject(Game* game, Unit* object) noexcept -> void* {
 	using namespace d2r::rva;
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(object);
-	const int32_t id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(object, __FILE__, __LINE__);
-	d2r::Engine<void (*)(void*, int32_t, int32_t) noexcept>(RoomUnitRemoved)(room, UnitObject, id);
-	d2r::Engine<void (*)(Game*, Unit*) noexcept>(RemoveUnit)(game, object);
+	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(object);
+	const int32_t id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitId)(object, __FILE__, __LINE__);
+	d2r::Engine<void (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomUnitRemoved)(room, UnitObject, id);
+	d2r::Engine<void (*)(Game*, Unit*) noexcept>(d2r::sig::RemoveUnit)(game, object);
 	return room;
 }
 
@@ -152,13 +150,13 @@ auto RemoveObject(Game* game, Unit* object) noexcept -> void* {
 auto RemoveGreyPortal(Game* game, Unit* portal) noexcept -> void {
 	using namespace d2r::rva;
 	void* room = RemoveObject(game, portal);
-	for (auto* unit = d2r::Engine<Unit* (*)(void*) noexcept>(RoomFirstUnit)(room); unit != nullptr;
-	     unit = d2r::Engine<Unit* (*)(Unit*) noexcept>(NextUnitInRoom)(unit)) {
+	for (auto* unit = d2r::Engine<Unit* (*)(void*) noexcept>(d2r::sig::RoomFirstUnit)(room); unit != nullptr;
+	     unit = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::NextUnitInRoom)(unit)) {
 		if (At<int32_t>(unit, UnitType) == UnitObject && At<int32_t>(unit, UnitClassId) == GreyPortal) {
 			return;
 		}
 	}
-	d2r::Engine<void (*)(void*, int32_t) noexcept>(RoomPortalMark)(room, 1);
+	d2r::Engine<void (*)(void*, int32_t) noexcept>(d2r::sig::RoomPortalMark)(room, 1);
 }
 
 // PD2 0x103a9780: each entry heals the fight's bosses by 20% of their max life, capped at max. They are still in the
@@ -167,20 +165,20 @@ auto RemoveGreyPortal(Game* game, Unit* portal) noexcept -> void {
 // those once the fights' scripts are ported
 auto HealBosses(Game* game, int32_t level) noexcept -> int32_t {
 	using namespace d2r::rva;
-	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
+	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	int32_t healed = 0;
 	for (int bucket = 0; bucket < 128; ++bucket) {
 		for (auto* unit = At<Unit*>(game, GameMonsters + bucket * 8); unit != nullptr;
 		     unit = At<Unit*>(unit, UnitListNext)) {
 			const int32_t classId = At<int32_t>(unit, UnitClassId);
 			if (std::find(std::begin(UberBosses), std::end(UberBosses), classId) == std::end(UberBosses) ||
-			    d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitDead)(unit) != 0 || PlayerLevelId(unit) != level) {
+			    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(unit) != 0 || PlayerLevelId(unit) != level) {
 				continue;
 			}
 			const int32_t max = stat(unit, StatMaxLife, 0);
 			const int32_t before = stat(unit, StatLife, 0);
 			const int32_t life = std::min(max, before + max / 5);
-			d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat)(unit, StatLife, life, 0);
+			d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(unit, StatLife, life, 0);
 			++healed;
 		}
 	}
@@ -193,8 +191,8 @@ auto HealBosses(Game* game, int32_t level) noexcept -> int32_t {
 // The boss is marked alone too: its next think starts PD2's 15-tick idle window (game+0x26fe, ai_hooks.h).
 auto KeepBossRoom(void* act, void* room) noexcept -> int32_t {
 	using namespace d2r::rva;
-	for (auto* unit = d2r::Engine<Unit* (*)(void*) noexcept>(RoomFirstUnit)(room); unit != nullptr;
-	     unit = d2r::Engine<Unit* (*)(Unit*) noexcept>(NextUnitInRoom)(unit)) {
+	for (auto* unit = d2r::Engine<Unit* (*)(void*) noexcept>(d2r::sig::RoomFirstUnit)(room); unit != nullptr;
+	     unit = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::NextUnitInRoom)(unit)) {
 		// Keep the stored boss and closed blockers available when the players leave their rooms.
 		if (native_dungeon::KeepsRoom(unit, room)) {
 			return 0;
@@ -203,8 +201,8 @@ auto KeepBossRoom(void* act, void* room) noexcept -> int32_t {
 		// the state in D2Game's monster store, 0x10371590 remakes the list); keeping the room keeps the list
 		if (At<int32_t>(unit, UnitType) == UnitMonster &&
 		    (std::find(std::begin(UberBosses), std::end(UberBosses), At<int32_t>(unit, UnitClassId)) != std::end(UberBosses) ||
-		     d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(UnitHasState)(unit, MapEventState) != 0) &&
-		    d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitDead)(unit) == 0) {
+		     d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitHasState)(unit, MapEventState) != 0) &&
+		    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(unit) == 0) {
 			MarkBossAlone(unit);
 			++g_bossRoomsKept;
 			return 0;
@@ -219,12 +217,12 @@ auto PlaceAtArrival(Game* game, Unit* player, int32_t level) noexcept -> void {
 	using namespace d2r::rva;
 	const placements::Binding* bound = placements::BindingAt(level);
 	placements::Spot at{0, 0};
-	void* near = d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(player);
+	void* near = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(player);
 	if (bound == nullptr || near == nullptr || !ArenaSpotAt(level, "arrival", &at)) {
 		return;
 	}
 	int32_t before[2] = {};
-	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(UnitCoords)(player, before);
+	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(player, before);
 	// The arrival can be outside the rooms adjacent to the warp's spawn.
 	void* room = LevelRoomAt(game, near, level, at.x, at.y);
 	if (room == nullptr) {
@@ -232,10 +230,10 @@ auto PlaceAtArrival(Game* game, Unit* player, int32_t level) noexcept -> void {
 		           before[0], before[1]);
 		return;
 	}
-	d2r::Engine<void (*)(Game*, Unit*, void*, int32_t, int32_t, int32_t, int32_t) noexcept>(TeleportUnit)(
+	d2r::Engine<void (*)(Game*, Unit*, void*, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::TeleportUnit)(
 		game, player, room, at.x, at.y, 0, 0);
 	int32_t after[2] = {};
-	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(UnitCoords)(player, after);
+	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(player, after);
 }
 
 // PD2 0x1038a680: the user, then every other player in Harrogath at level 80+ within reach of the fountain, loses
@@ -249,7 +247,7 @@ auto WarpGroup(Game* game, Unit* user, int32_t level) noexcept -> int32_t {
 	const auto warp = [&](Unit* player) {
 		const int32_t pets = RemovePets(game, player);
 		const int32_t states = StripStates(game, player);
-		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(WarpToLevel)(game, player, level, 0);
+		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::WarpToLevel)(game, player, level, 0);
 		if (PlayerLevelId(player) == level) {
 			PlaceAtArrival(game, player, level);
 		}
@@ -262,9 +260,9 @@ auto WarpGroup(Game* game, Unit* user, int32_t level) noexcept -> int32_t {
 	int count = 0;
 	for (auto* client = At<uint8_t*>(game, GameClients); client != nullptr && count < MaxPlayers;
 	     client = At<uint8_t*>(client, ClientNext)) {
-		Unit* player = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(ClientUnit)(client, 0);
+		Unit* player = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(d2r::sig::ClientUnit)(client, 0);
 		if (player != nullptr && player != user && PlayerLevelId(player) == Harrogath &&
-		    d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(player, StatLevel, 0) >= MinCharLevel &&
+		    d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(player, StatLevel, 0) >= MinCharLevel &&
 		    FountainDistance(player) < FountainWarp) {
 			others[count++] = player;
 		}
@@ -291,11 +289,11 @@ auto OpenGreyPortals(Game* game, void* near, int32_t level, Unit* (&made)[std::s
 
 
 auto OpenUber(Game* game, Unit* player, Unit* item, int32_t level) noexcept -> void {
-	const int32_t tier = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(
+	const int32_t tier = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(
 		item, StatUberTier, 0);
 	// the portals are made while the user still stands by the fountain, and taken back if the opening fails
 	Unit* portals[std::size(GreyPortalIds)] = {};
-	const int32_t made = tier == 0 ? OpenGreyPortals(game, d2r::Engine<void* (*)(Unit*) noexcept>(d2r::rva::UnitRoom)(
+	const int32_t made = tier == 0 ? OpenGreyPortals(game, d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(
 	                                                           player), level, portals)
 	                               : 0;
 	const int32_t arrived = WarpGroup(game, player, level);
@@ -325,9 +323,9 @@ namespace {
 
 auto KeyRecord(Game* game, Unit* item) noexcept -> const uint8_t* {
 	using namespace d2r::rva;
-	const int32_t row = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitClassOf)(item, __FILE__,
+	const int32_t row = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitClassOf)(item, __FILE__,
 	                                                                                               __LINE__);
-	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(ItemRecord)(d2r::DataFlag(game), row);
+	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ItemRecord)(d2r::DataFlag(game), row);
 	return record != nullptr && At<int32_t>(record, ItemPSpell) == UberKeySpell ? record : nullptr;
 }
 
@@ -338,9 +336,9 @@ auto Openings(Game* game) noexcept -> int32_t {
 
 auto RiteDone(Unit* player) noexcept -> bool {
 	using namespace d2r::rva;
-	const uint8_t* data = d2r::Engine<const uint8_t* (*)(Unit*) noexcept>(UnitPlayerData)(player);
+	const uint8_t* data = d2r::Engine<const uint8_t* (*)(Unit*) noexcept>(d2r::sig::UnitPlayerData)(player);
 	void* quests = data != nullptr ? At<void*>(data, PlayerQuests + Hell * 8) : nullptr;
-	return quests != nullptr && d2r::Engine<int32_t (*)(void*, int32_t, int32_t) noexcept>(QuestFlag)(
+	return quests != nullptr && d2r::Engine<int32_t (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::QuestFlag)(
 	                                quests, RiteOfPassage, 0) != 0;
 }
 
@@ -348,7 +346,7 @@ auto RiteDone(Unit* player) noexcept -> bool {
 // destination: a level no placement binds as an uber fight (a reserved private id before its author flips the
 // binding, or a stray `len`) is refused before anything else, so no key is spent on an unfinished area.
 auto KeyRefusal(Game* game, Unit* player, int32_t level, char* why, size_t size) noexcept -> bool {
-	const int32_t charLevel = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(
+	const int32_t charLevel = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(
 		player, StatLevel, 0);
 	const int32_t where = PlayerLevelId(player);
 	if (!placements::IsUberLevel(level)) {
@@ -381,7 +379,7 @@ static_assert(KeyDestination(20, 10, 20, false) == 10 && KeyDestination(20, 10, 
 static_assert(KeyDestination(11, 10, 20, true) == 11 && KeyDestination(12, 10, 20, false) == 12);  // other keys
 
 auto KeyLevel(Game* game, Unit* player, Unit* item, const uint8_t* record) noexcept -> int32_t {
-	const int32_t len = d2r::Engine<int32_t (*)(uint32_t, Unit*, Unit*, uint32_t) noexcept>(d2r::rva::ItemCalc)(
+	const int32_t len = d2r::Engine<int32_t (*)(uint32_t, Unit*, Unit*, uint32_t) noexcept>(d2r::sig::ItemCalc)(
 		d2r::DataFlag(game), player, item, At<uint32_t>(record, d2r::rva::ItemLenCalc));
 	return KeyDestination(len, placements::LevelOf("dclone"), placements::LevelOf("dclonefort"), g_fortReady);
 }
@@ -397,7 +395,7 @@ auto KeyCheck(Game* game, Unit* player, Unit* item) noexcept -> uint64_t {
 	char why[96];
 	if (KeyRefusal(game, player, level, why, sizeof(why))) {
 		plog::Info("uber: key for level %d refused: %s (%u refused)", level, why, ++g_keyRefused);
-		d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::rva::ClientMessage)(player, CantDoThat, player);
+		d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::sig::ClientMessage)(player, CantDoThat, player);
 		return 0;
 	}
 	return 1;
@@ -417,12 +415,12 @@ auto KeyUse(Game* game, Unit* player, Unit* item) noexcept -> uint8_t {
 
 auto InstallUberKey(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int {
 	using namespace d2r::rva;
-	const uint64_t expected = d2r::imageBase + KeyStubOriginal;
+	const uint64_t expected = d2r::sig::KeyStubOriginal.address;
 	using CheckFn = uint64_t (*)(Game*, Unit*, Unit*) noexcept;
 	using UseFn = uint8_t (*)(Game*, Unit*, Unit*) noexcept;
-	const bool check = context->PatchWriteU64(ItemSpellCheckTable, &expected, sizeof(expected),
+	const bool check = context->PatchWriteU64(d2r::sig::ItemSpellCheckTable.rva, &expected, sizeof(expected),
 	                                          reinterpret_cast<uint64_t>(static_cast<CheckFn>(KeyCheck)));
-	const bool use = context->PatchWriteU64(ItemSpellUseTable, &expected, sizeof(expected),
+	const bool use = context->PatchWriteU64(d2r::sig::ItemSpellUseTable.rva, &expected, sizeof(expected),
 	                                        reinterpret_cast<uint64_t>(static_cast<UseFn>(KeyUse)));
 	std::snprintf(report, reportSize, "uber key item spell %d, check slot 0%s, use slot 0%s", UberKeySpell,
 	              check ? "" : " FAILED (the slot differs)", use ? "" : " FAILED (the slot differs)");
@@ -471,7 +469,7 @@ auto UberPortalBegin(ObjectOperate* args, int32_t level, int32_t* result) noexce
 	}
 	if (level <= 0 || level > 255) {
 		plog::Warn("uber: portal %d leads nowhere (level %d)", args->classId, level);
-		d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(ClientMessage)(player, CantEnter, player);
+		d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::sig::ClientMessage)(player, CantEnter, player);
 		*result = 0;
 		return true;
 	}
@@ -499,7 +497,7 @@ auto UberPortalFinish(ObjectOperate* args, int32_t level) noexcept -> int32_t {
 		const int32_t states = StripStates(game, player);
 		++g_entries;
 	}
-	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(WarpToLevel)(game, player, to, 0);
+	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::WarpToLevel)(game, player, to, 0);
 	const int32_t now = PlayerLevelId(player);
 	if (now != to) {
 		plog::Warn("uber: the portal to level %d left the player in %d", to, now);
@@ -525,11 +523,11 @@ auto NoUberWaypoint(Game* game, void* room, const uint8_t* preset) noexcept -> b
 	if (At<int32_t>(preset, PresetType) != UnitObject) {
 		return false;
 	}
-	const int32_t level = d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(room);
+	const int32_t level = d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(room);
 	if (!placements::NoWaypointLevel(level)) {
 		return false;
 	}
-	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(ObjectRecord)(
+	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ObjectRecord)(
 		d2r::DataFlag(game), At<int32_t>(preset, PresetId));
 	if (record == nullptr || At<uint8_t>(record, ObjOperateFn) != OperateWaypoint) {
 		return false;
@@ -540,7 +538,7 @@ auto NoUberWaypoint(Game* game, void* room, const uint8_t* preset) noexcept -> b
 
 auto InstallBossRoomKeep(const D2RL::PluginContext* context) noexcept -> bool {
 	using namespace d2r::rva;
-	return context->InstallInlineHook(RoomReleasable, RoomReleasableEntry, sizeof(RoomReleasableEntry), KeepBossRoom,
+	return context->InstallInlineHook(d2r::sig::RoomReleasable.rva, RoomReleasableEntry, sizeof(RoomReleasableEntry), KeepBossRoom,
 	                                  &g_releasableOriginal);
 }
 

@@ -42,7 +42,7 @@ auto Find(Game* game, Unit* player, const pd2::test_cmd::Cmd& cmd, bool* ownedBy
 				continue;
 			}
 			// A player's pet (merc, golem, summon): its owner is a player, the input that crashed the engine's death path
-			Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, unit);
+			Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, unit);
 			if (owner != nullptr && At<int32_t>(owner, UnitType) == 0) {
 				*ownedByPlayer = true;
 				continue;
@@ -81,7 +81,7 @@ void Run(const D2RL::PluginContext*, void* user) noexcept {
 	using namespace d2r::rva;
 	const pd2::test_cmd::Cmd cmd = Unpack(reinterpret_cast<uintptr_t>(user));
 	Game* game = FirstGame();
-	Unit* player = d2r::Engine<Unit* (*)(uint32_t) noexcept>(ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
+	Unit* player = d2r::Engine<Unit* (*)(uint32_t) noexcept>(d2r::sig::ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(d2r::sig::LocalPlayerSlot)());
 	bool owned = false;
 	Unit* monster = game != nullptr && player != nullptr ? Find(game, player, cmd, &owned) : nullptr;
 	const bool kill = cmd.kind == pd2::test_cmd::Cmd::Kind::Kill;
@@ -99,19 +99,19 @@ void Run(const D2RL::PluginContext*, void* user) noexcept {
 	const int32_t classId = At<int32_t>(monster, UnitClassId);
 	const uint32_t id = At<uint32_t>(monster, UnitIdField);
 	if (!kill) {
-		const int64_t max = d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitMaxLife)(monster);
+		const int64_t max = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitMaxLife)(monster);
 		const auto life = static_cast<int32_t>(std::max<int64_t>(256, max * cmd.percent / 100));
-		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat)(monster, StatLife, life, 0);
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(monster, StatLife, life, 0);
 		plog::Info("test aid: life: class %d unit %u set to %d%% (%d of %lld)", classId, id, cmd.percent, life, static_cast<long long>(max));
 		return;
 	}
 	// KillQuietly's death mode, with no UnitNoDrop (so the drop rolls) and the killer the owner (null for wild monsters).
 	// A player there crashed the game (a Game* read of 2 in the engine), so pets of players are skipped in Find: no credit to the player
 	alignas(8) uint8_t block[0x30] = {};
-	d2r::Engine<void (*)(Unit*, uint32_t, int32_t) noexcept>(SetUnitFlags)(monster, UnitNoDrop, 0);
-	d2r::Engine<void (*)(Unit*, int32_t, void*) noexcept>(ModeCmdInit)(monster, ModeDeath, block);
-	*reinterpret_cast<void**>(block + 0x10) = d2r::Engine<void* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, monster);
-	d2r::Engine<uint64_t (*)(Game*, void*, int32_t) noexcept>(ModeCmdRun)(game, block, 1);
+	d2r::Engine<void (*)(Unit*, uint32_t, int32_t) noexcept>(d2r::sig::SetUnitFlags)(monster, UnitNoDrop, 0);
+	d2r::Engine<void (*)(Unit*, int32_t, void*) noexcept>(d2r::sig::ModeCmdInit)(monster, ModeDeath, block);
+	*reinterpret_cast<void**>(block + 0x10) = d2r::Engine<void* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, monster);
+	d2r::Engine<uint64_t (*)(Game*, void*, int32_t) noexcept>(d2r::sig::ModeCmdRun)(game, block, 1);
 	plog::Info("test aid: kill: class %d unit %u killed, level %d (death path, drops roll)", classId, id,
 	           ai_common::LevelOf(monster));
 }

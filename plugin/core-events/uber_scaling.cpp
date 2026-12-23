@@ -33,7 +33,7 @@ constexpr int32_t AllSkills = 127, FireAbsorb = 142, LightAbsorb = 144, MagicAbs
 constexpr int32_t DamageResist = 36, PoisonLengthResist = 110;
 
 auto CounterValue(Game* game, uint32_t key) noexcept -> int32_t {
-	const int32_t* v = d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::rva::GameCounter)(
+	const int32_t* v = d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
 		reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
 	return v != nullptr ? *v : 0;
 }
@@ -62,11 +62,11 @@ auto ScaleUberMonster(Game* game, Unit* monster) noexcept -> void {
 	using namespace d2r::rva;
 	const int32_t classId = At<int32_t>(monster, UnitClassId);
 	if (!In(std::begin(FightMonsters), std::end(FightMonsters), classId) ||
-	    d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(UnitHasState)(monster, ScalingState) != 0) {
+	    d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitHasState)(monster, ScalingState) != 0) {
 		return;
 	}
-	const int32_t id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(monster, __FILE__, __LINE__);
-	void* list = d2r::Engine<void* (*)(int32_t, int32_t, int32_t, int32_t) noexcept>(NewStatList)(
+	const int32_t id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitId)(monster, __FILE__, __LINE__);
+	void* list = d2r::Engine<void* (*)(int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::NewStatList)(
 		0, 0, At<int32_t>(monster, UnitType), id);
 	if (list == nullptr) {
 		return;
@@ -75,11 +75,11 @@ auto ScaleUberMonster(Game* game, Unit* monster) noexcept -> void {
 	const int32_t tier = CounterValue(game, TierKey);
 	const int32_t entries = CounterValue(game, EntryKey) & 0xff;  // PD2 reads the byte
 	const int32_t e = entries >= 1 ? entries - 1 : 0;
-	d2r::Engine<void (*)(void*, int32_t) noexcept>(SetListState)(list, ScalingState);
-	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
-	const auto setUnit = d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat);
+	d2r::Engine<void (*)(void*, int32_t) noexcept>(d2r::sig::SetListState)(list, ScalingState);
+	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
+	const auto setUnit = d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat);
 	const auto set = [list, flag = d2r::DataFlag(game)](int32_t s, int32_t v) noexcept {
-		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat)(flag, list, s, v, 0);
+		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat)(flag, list, s, v, 0);
 	};
 	const int32_t maxhp = stat(monster, StatMaxLife, 0);
 	const int32_t life = stat(monster, StatLife, 0);
@@ -98,7 +98,7 @@ auto ScaleUberMonster(Game* game, Unit* monster) noexcept -> void {
 	if (life >= maxhp) {
 		setUnit(monster, StatLife, scaled, 0);
 	}
-	d2r::Engine<void (*)(Unit*, void*, int32_t) noexcept>(AttachStatList)(monster, list, 1);
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateBit)(monster, ScalingState, 1);  // AttachStatList does not (#630)
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateGfxFlag)(monster, ScalingState, 1);
+	d2r::Engine<void (*)(Unit*, void*, int32_t) noexcept>(d2r::sig::AttachStatList)(monster, list, 1);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(monster, ScalingState, 1);  // AttachStatList does not (#630)
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(monster, ScalingState, 1);
 }

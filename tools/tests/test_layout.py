@@ -2,8 +2,7 @@
 
 layout_baseline.json beside this file records today's violations. A new one fails; a fixed one fails until it is
 dropped from the baseline. `py -3 tools/tests/test_layout.py --prune` drops fixed entries only; a new entry is added
-to the JSON by hand, so the diff shows it on its own. `fixed_engine_calls` holds a count per plugin: it may only fall,
-and `--prune` records the lower count.
+to the JSON by hand, so the diff shows it on its own. Fixed D2R addresses have no baseline: none is allowed (#1080).
 Rules: docs/research/architecture/assessment-2026-12/plan.md section 2 (3, 4, 6, 7, 10, 11, 13).
 """
 import hashlib
@@ -45,7 +44,10 @@ TARGET_ROOTS = ("plugin/core-rules", "plugin/core-events", "plugin/core-ui")
 FIXED_CALL = re.compile(r"\bEngine<(?:[^<>;]|<[^<>;]*>)*>\((?!\s*(?:\w+::)*sig::)(?:\s*(\w+)\b(?!::))?")
 # A bare name the file shows to be found by signature: declared as a sigscan::Entry, its .state read (only an entry has
 # one), or its address taken for an entry list or a scan's result.
-SIGNATURE_NAME = re.compile(r"\bsigscan::Entry\s*&?\s*(\w+)\s*[{=)]|(?<![\w:.>])(\w+)\.state\b|&(\w+)\b(?!::)")
+SIGNATURE_NAME = re.compile(r"\bsigscan::Entry\s*&?\s*(\w+)\s*[{=),]|(?<![\w:.>])(\w+)\.state\b|&(\w+)\b(?!::)")
+
+# Buff HUD's loader bridge slots are no lookup: the slot is decoded from the live thunk, these only bound how far it may move.
+BRIDGE_SLOTS = ("GetUnitStatBridgeSlotRva", "PostStatListBridgeSlotRva")
 
 
 def tracked():
@@ -105,20 +107,21 @@ RULES = {r.__name__: r for r in (oversized_markdown, long_markdown_lines, dangli
                                  common_without_owner, target_root_sources)}
 
 
-def fixed_engine_calls(files, read):
-    """The Engine<> calls on a fixed address, counted per folder in plugin/ (#1080)."""
-    out = Counter()
+def fixed_addresses(files, read):
+    """Every use of a fixed D2R address in plugin/, as "file: text" (#1080): addresses are signature entries."""
+    rows = read("plugin/common/loader140_cache.inc").decode("utf-8")
+    shared = "|".join(re.findall(r"^R\((\w+),", rows, re.M)) + "|ItemSpellTable|NpcMenus|NpcMenuCount"  # these three have no row
+    use = re.compile(rf"\brva::(?:{shared})\b"  # the toolkit's fixed value beside the entry of the same name
+                     rf"|(?:Base \+|InstallInlineHook\(|PatchWrite\w+\(|\.rva =)\s*(?:0x[0-9a-fA-F]+|(?:{shared})\b(?!\.))"
+                     r"|\buint(?:64|ptr)_t\s+(\w+)\s*=\s*0x(?!\w*0000\b)[0-9a-fA-F]{5,8}\b")
+    out = []
     for f in files:
-        if f.startswith("plugin/") and not f.startswith("plugin/tests/") and f.endswith((".cpp", ".h", ".hpp", ".inc", ".inl")):
-            text = read(f).decode("utf-8", "replace")
+        if f.startswith("plugin/") and not f.startswith(("plugin/tests/", "plugin/buffhud/tests/")) and f.endswith((".cpp", ".h", ".hpp", ".inc", ".inl")):
+            text = re.sub(r"//[^\n]*", "", read(f).decode("utf-8", "replace"))
             signatures = {name for names in SIGNATURE_NAME.findall(text) for name in names if name}
-            out[f.split("/")[1]] += sum(name not in signatures for name in FIXED_CALL.findall(text))
-    return +out
-
-
-def lowered(known, found):
-    """The baseline counts after --prune: a count falls to what is found and never rises."""
-    return {p: min(n, found[p]) for p, n in known.items() if found[p]}
+            out += [f"{f}: {m[0]}" for m in FIXED_CALL.finditer(text) if m[1] not in signatures]
+            out += [f"{f}: {m[0]}" for m in use.finditer(text) if m[1] not in BRIDGE_SLOTS]
+    return out
 
 
 def scan():
@@ -139,15 +142,11 @@ class LayoutRatchet(unittest.TestCase):
         self.assertEqual(new, {}, "new layout violations: fix them (rules in this file's docstring)")
         self.assertEqual(fixed, {}, "fixed entries: drop them with `py -3 tools/tests/test_layout.py --prune`")
 
-    def test_fixed_engine_calls_only_fall(self):
-        known = json.loads(BASELINE.read_text(encoding="utf-8"))["fixed_engine_calls"]
-        found = fixed_engine_calls(tracked(), read)
-        rose = {p: f"{known.get(p, 0)} -> {n}" for p, n in found.items() if n > known.get(p, 0)}
-        self.assertEqual(rose, {}, "new fixed-address Engine<> call: resolve the function by signature. Pass d2r::sig::<Name>, "
-                                   "spelled out at the call, or a sigscan::Entry declared in the same file")
-        self.assertEqual(dict(found), known, "fewer fixed-address calls: record it with `py -3 tools/tests/test_layout.py --prune`")
+    def test_no_fixed_addresses(self):
+        self.assertEqual(fixed_addresses(tracked(), read), [], "a fixed D2R address: resolve it by signature. Use d2r::sig::<Name> "
+                         "(the toolkit's, or a new row in plugin/common/pd2r_signatures.inc) or a sigscan::Entry of the same file")
 
-    def test_planted_fixed_engine_calls(self):
+    def test_planted_fixed_addresses(self):
         fake = {
             "plugin/core-ui/a.cpp": b"d2r::Engine<int (*)(Unit*) noexcept>(d2r::rva::UnitDead)(unit);\n"
                                     b"Engine<Fn>(\n\t\tSpawnNear)(game); Engine<Fn<int>>(0x1000)();\n"
@@ -162,11 +161,14 @@ class LayoutRatchet(unittest.TestCase):
                                        b"Engine<Fn>(Fixed)(); Engine<Fn>(UnitDead)();\n",
             "plugin/tests/c.cpp": b"Engine<Fn>(0x1000);\n",
             "docs/d.md": b"Engine<Fn>(0x1000)\n",
+            "plugin/common/loader140_cache.inc": b"// rows\nR(UnitDead, 0x1000, \"48\")\nR(QueueHit, 0x2000, \"48\")\n",
+            "plugin/core-events/g.cpp": b"constexpr uint64_t SpawnCore = 0x493cc0;\nconst uint64_t step = 0x10000;\n"
+                                        b"InstallInlineHook(QueueHit, Bytes); InstallInlineHook(d2r::sig::QueueHit.rva, Bytes);\n"
+                                        b"PatchWriteU64(d2r::rva::QueueHit + 8, a); auto* p = d2r::imageBase + QueueHit;\n"
+                                        b"p = d2r::imageBase + slot; // d2r::rva::QueueHit\n",
         }
-        found = fixed_engine_calls(list(fake), fake.__getitem__)
-        self.assertEqual(found, {"core-ui": 4, "core-rules": 2})
-        self.assertEqual(lowered({"core-ui": 5, "gone": 1}, found), {"core-ui": 4})
-        self.assertEqual(lowered({"core-ui": 2}, found), {"core-ui": 2})
+        found = Counter(line.split("/")[1] for line in fixed_addresses(list(fake), fake.__getitem__))
+        self.assertEqual(found, {"core-ui": 5, "core-rules": 2, "core-events": 4})
 
     def test_planted_violations_fail(self):
         long = {k: k.encode() * (MD_MAX_LINE // len(k) + 1) for k in ("gate", "after", "other", "kept", "added", "gone")}
@@ -269,8 +271,7 @@ f"docs/wide.md: {hashlib.sha1(b'y' * (MD_MAX_LINE + 1)).hexdigest()[:12]}"]),
 if __name__ == "__main__":
     if "--prune" in sys.argv:
         known = json.loads(BASELINE.read_text(encoding="utf-8"))
-        calls = lowered(known.pop("fixed_engine_calls"), fixed_engine_calls(tracked(), read))
-        kept = {**layout_ratchet.prune(scan(), known), "fixed_engine_calls": calls}
+        kept = layout_ratchet.prune(scan(), known)
         BASELINE.write_text(json.dumps(kept, indent=1) + "\n", encoding="utf-8")
         sys.exit(0)
     unittest.main()

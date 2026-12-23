@@ -103,12 +103,12 @@ auto SrvDoChannel(Game* game, Unit* unit, int32_t skillId, int32_t level) noexce
 		return 0;
 	}
 	if (At<int32_t>(unit, UnitType) == 1) {
-		return VanillaSlot<SrvDoFn>(SrvDoTable, SrvDoInferno)(game, unit, skillId, level);
+		return VanillaSlot<SrvDoFn>(d2r::sig::SrvDoTable, SrvDoInferno)(game, unit, skillId, level);
 	}
 	const uint32_t dataFlag = d2r::DataFlag(game);
 	const uint8_t* skill = d2r::api.getSkillRecord(dataFlag, skillId);
 	int32_t tx = 0, ty = 0, ux = 0, uy = 0;
-	if (skill == nullptr || d2r::Engine<void* (*)(Unit*) noexcept>(CurrentSkill)(unit) == nullptr ||
+	if (skill == nullptr || d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::CurrentSkill)(unit) == nullptr ||
 	    !d2r::ValidMissile(dataFlag, At<int16_t>(skill, SkSrvMissileA)) ||
 	    d2r::api.skillTargetXY(game, unit, &tx, &ty) == 0 || !d2r::UnitXY(unit, &ux, &uy)) {
 		return 0;
@@ -170,7 +170,7 @@ auto CltDoChannel(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_
 	};
 	const int32_t range = std::max(calc(SkCalc1), 1);
 	const int32_t count = ClampCount(calc(SkCalc3));
-	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(unit);
+	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit);
 	// signed remainders, as PD2's IDIV takes them: a negative roll always passes the < 40 and < 2 tests
 	const int32_t further = static_cast<int32_t>(d2r::Roll(seed)) % 100 < 40 && count > 1 ? count : 0;
 	Reach(ux, uy, &tx, &ty, count / 2 + further + 8);
@@ -185,7 +185,7 @@ auto CltDoChannel(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_
 	params.y = uy;
 	params.skill = skillId;
 	params.skillLevel = level;
-	const uint8_t* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MissileRecord)(dataFlag,
+	const uint8_t* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(dataFlag,
 	                                                                                                  params.missile);
 	int32_t drawn = 0;
 	for (int32_t i = 0; i < count; ++i) {
@@ -198,21 +198,21 @@ auto CltDoChannel(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_
 		params.targetY = line.y + i * line.stepY;
 		Unit* flame = d2r::api.clientCreateMissile(&params, 0);
 		if (flame != nullptr && record != nullptr) {
-			d2r::Engine<void (*)(Unit*, uint32_t) noexcept>(SetMissileAnimRange)(
+			d2r::Engine<void (*)(Unit*, uint32_t) noexcept>(d2r::sig::SetMissileAnimRange)(
 				flame, (static_cast<uint32_t>(At<uint8_t>(record, MsAnimSpeed)) << 8) / range);
 		}
 		drawn += flame != nullptr ? 1 : 0;
 	}
-	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(ClientPlayer)(
-		d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
-	if (local != unit && d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(UnitHasState)(unit, StateInferno) != 0) {
+	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(d2r::sig::ClientPlayer)(
+		d2r::Engine<uint32_t (*)() noexcept>(d2r::sig::LocalPlayerSlot)());
+	if (local != unit && d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitHasState)(unit, StateInferno) != 0) {
 		if (At<void*>(unit, UnitSeqAnim) == nullptr) {
-			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetUnitFrame)(
-				unit, d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitFrame)(unit) - 2);
+			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetUnitFrame)(
+				unit, d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitFrame)(unit) - 2);
 		} else {
 			// PD2 0x103abfae: #10542(unit, 1), frame 1 of its 8; D2R sets the speed below, as #10542 does (0x500)
-			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetUnitFrames)(unit, 1);
-			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetUnitAnimSpeed)(unit, 5);
+			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetUnitFrames)(unit, 1);
+			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetUnitAnimSpeed)(unit, 5);
 		}
 	}
 	++g_channelClients;

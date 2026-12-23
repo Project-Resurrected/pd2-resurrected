@@ -75,7 +75,7 @@ bool g_castOnHit = false;  // both signatures found at install
 
 
 auto Spinning(Unit* unit) noexcept -> bool {
-	return d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::rva::UnitHasState)(unit, Uninterruptable) != 0;
+	return d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitHasState)(unit, Uninterruptable) != 0;
 }
 
 // 0x5896e0 without its state 54 refusal (PD2's patch of 1.13c 0x6fd117e0): 1 when the skill was cast at the struck unit
@@ -129,7 +129,7 @@ auto SpinSplashes(Game* game, int32_t event, Unit* unit, Unit* target, const uin
 		return;
 	}
 	t_spinSplashing = true;
-	const uint8_t* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(DataTables)(d2r::DataFlag(game));
+	const uint8_t* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(d2r::DataFlag(game));
 	for (auto* node = At<uint8_t*>(unit, UnitEventNodes); node != nullptr; node = At<uint8_t*>(node, EventNodeNext)) {
 		const int32_t stat = At<int32_t>(node, EventNodeStat);
 		const bool splash = stat == StatSplashOnHit || stat == StatMapMonSplash;
@@ -144,8 +144,8 @@ auto SpinSplashes(Game* game, int32_t event, Unit* unit, Unit* target, const uin
 		                (At<uint8_t>(skill, SkItemTgtDo) & ItemTgtDoBit) != 0)) {
 			continue;  // D2R already cast it from the struck unit, or the cast was not found
 		}
-		const int32_t chance = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(unit, stat, layer);
-		const auto roll = static_cast<int32_t>(d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(unit), 100));
+		const int32_t chance = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, stat, layer);
+		const auto roll = static_cast<int32_t>(d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit), 100));
 		if (chance < 1 || roll >= chance) {
 			continue;
 		}

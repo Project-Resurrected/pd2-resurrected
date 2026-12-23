@@ -49,7 +49,7 @@ extern std::atomic<uint32_t> g_potionClientHits;
 extern std::atomic<uint32_t> g_holyBoltHeals;
 
 auto CltMissileRecord(Unit* missile) noexcept -> const uint8_t*;
-auto MissileInt(uint64_t rva, Unit* missile) noexcept -> int32_t;
+auto MissileInt(const sigscan::Entry& getter, Unit* missile) noexcept -> int32_t;
 
 }  // namespace missiles
 

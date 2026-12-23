@@ -78,10 +78,10 @@ struct CubeItems {
 auto ReadCube(void* inventory) noexcept -> CubeItems {
 	using namespace d2r::rva;
 	CubeItems cube;
-	const auto next = d2r::Engine<Unit* (*)(Unit*) noexcept>(InventoryNextItem);
-	for (Unit* item = d2r::Engine<Unit* (*)(void*) noexcept>(InventoryFirstItem)(inventory); item != nullptr;
+	const auto next = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::InventoryNextItem);
+	for (Unit* item = d2r::Engine<Unit* (*)(void*) noexcept>(d2r::sig::InventoryFirstItem)(inventory); item != nullptr;
 	     item = next(item)) {
-		if (d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemPage)(item) == CubePageCube) {
+		if (d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemPage)(item) == CubePageCube) {
 			if (cube.count < Slots) {
 				cube.item[cube.count] = item;
 			}
@@ -94,7 +94,7 @@ auto ReadCube(void* inventory) noexcept -> CubeItems {
 // shortcut: an empty tome (quantity 0) counts as one, PD2 as none; upgrade if a recipe ever takes tomes
 auto Quantity(Unit* item) noexcept -> int32_t {
 	const int32_t quantity =
-		d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(item, d2r::rva::StatQuantity, 0);
+		d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, d2r::rva::StatQuantity, 0);
 	return quantity > 0 ? quantity : 1;
 }
 
@@ -174,11 +174,11 @@ struct Leftover {
 // the first other stat id when it has one, so the stack is not remade without it (#1326); -1 when none
 auto MapProperties(Unit* item, Leftover& left) noexcept -> int32_t {
 	using namespace d2r::rva;
-	if (d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(ItemIsType)(item, ItemTypeMap) == 0) {
+	if (d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType)(item, ItemTypeMap) == 0) {
 		return -1;
 	}
 	pd2::mapstack::Collect(item, ItemStatCostRows, StatQuantity,
-	                       d2r::Engine<int32_t (*)(Unit*, uint32_t, pd2::mapstack::Entry*, int32_t) noexcept>(UnitStatEntries), left.saved);
+	                       d2r::Engine<int32_t (*)(Unit*, uint32_t, pd2::mapstack::Entry*, int32_t) noexcept>(d2r::sig::UnitStatEntries), left.saved);
 	for (int32_t i = 0; i < left.saved.count; ++i) {
 		const int32_t stat = left.saved.entry[i].stat;
 		if ((stat != StatMapLevel && stat != StatMapForceEvent) || (stat == StatMapForceEvent && propids::Resolve("map-force-event-l") < 0)) {
@@ -323,7 +323,7 @@ auto PatchNumInputs(const D2RL::PluginContext* context) noexcept -> bool {
 		return false;
 	}
 	const D2RL::Mutations::BytePatchRequest patch {.structSize = D2RL::Mutations::BytePatchRequestSize,
-	                                               .rva = CubeNumInputsJump,
+	                                               .rva = d2r::sig::CubeNumInputsJump.rva,
 	                                               .expected = CubeNumInputsJumpOrig,
 	                                               .expectedSize = sizeof(CubeNumInputsJumpOrig),
 	                                               .bytes = CubeNumInputsJumpOff,
@@ -345,7 +345,7 @@ bool g_ready = false;  // the hook, the patch and the leftover services are in
 // server and client unit ids match, in a local or a hosted game
 auto CubeLocalPlayerId() noexcept -> uint32_t {
 	using namespace d2r::rva;
-	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
+	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(d2r::sig::ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(d2r::sig::LocalPlayerSlot)());
 	return local != nullptr ? At<uint32_t>(local, UnitIdField) : 0xffffffffu;
 }
 
@@ -366,7 +366,7 @@ auto KeepCubeLeftovers(Game* game, Unit* player, const uint8_t* record) noexcept
 	if (!g_ready || game == nullptr || player == nullptr || record == nullptr) {
 		return true;
 	}
-	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(UnitInventory)(player, __FILE__, __LINE__);
+	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(player, __FILE__, __LINE__);
 	if (inventory == nullptr) {
 		return true;
 	}
@@ -399,7 +399,7 @@ auto KeepCubeLeftovers(Game* game, Unit* player, const uint8_t* record) noexcept
 				plog::Info("stacks: refused, a stack of %d would leave %d, past its max stack %d", quantity, quantity - use, max > 0 ? max : 50);
 				return false;
 			}
-			if (d2r::Engine<int32_t (*)(Unit*) noexcept>(ItemQuality)(item) != QualityNormal) {
+			if (d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemQuality)(item) != QualityNormal) {
 				// useitem keeps this stack whole (#1438)
 				if (record[CubeOutType] == 0xfe) {
 					continue;
@@ -407,8 +407,8 @@ auto KeepCubeLeftovers(Game* game, Unit* player, const uint8_t* record) noexcept
 				plog::Info("stacks: refused, a stack the row leaves units of is not normal quality");
 				return false;  // createItem would remake it without its affixes
 			}
-			found[count] = {d2r::Engine<uint32_t (*)(Unit*) noexcept>(ItemCode)(item), static_cast<uint32_t>(quantity - use),
-			                static_cast<uint32_t>(quantity), d2r::Engine<uint32_t (*)(Unit*) noexcept>(ItemLevel)(item), At<uint32_t>(item, UnitIdField), {}};
+			found[count] = {d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::ItemCode)(item), static_cast<uint32_t>(quantity - use),
+			                static_cast<uint32_t>(quantity), d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::ItemLevel)(item), At<uint32_t>(item, UnitIdField), {}};
 			if (const int32_t stat = MapProperties(item, found[count]); stat >= 0) {
 				plog::Info("stacks: refused, a map stack the row leaves units of has stat %d, which cannot be remade", stat);
 				return false;
@@ -499,7 +499,7 @@ auto InstallCubeStacks(const D2RL::PluginContext* context, char* report, size_t 
 	                      Query(context, g_threads, D2RL::HasThreadServiceField, D2RL::ThreadServiceRequiredSize) &
 	                      Query(context, g_inventory, D2RL::HasInventoryServiceField, D2RL::InventoryServiceRequiredSize);
 	// The hook first: the patch alone would match rows with items to spare, and the executor takes every cube item
-	const bool hook = services && context->InstallInlineHook(CubeInputMatch, CubeInputMatchEntry, sizeof(CubeInputMatchEntry),
+	const bool hook = services && context->InstallInlineHook(d2r::sig::CubeInputMatch.rva, CubeInputMatchEntry, sizeof(CubeInputMatchEntry),
 	                                                         InputMatch, &g_matchOriginal);
 	const bool patch = hook && PatchNumInputs(context);
 	// without them no local handle is kept, so a transmute that leaves units is refused

@@ -51,7 +51,7 @@ void Act(const D2RL::PluginContext*, void* native, void* user) noexcept {
 	// SendItem checks the player's server client and its back-pointer (InvMode.cpp:313).
 	// The SDK supplies the native item only. Resolve the UI player's id in that item's game.
 	Game* game = At<Game*>(item, UnitGame);
-	Unit* player = game != nullptr ? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 0, job->playerId) : nullptr;
+	Unit* player = game != nullptr ? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 0, job->playerId) : nullptr;
 	if (player == nullptr) {
 		plog::Info("test aid: item command: no server player for this item");
 		return;
@@ -66,7 +66,7 @@ void Act(const D2RL::PluginContext*, void* native, void* user) noexcept {
 	} else {
 		// Desecrate wants Lucion dead (stage 8) and sets 9 itself; a repeat attempt on the same game needs 8 again
 		const uint32_t key = LucionStageKey;
-		*d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(GameCounter)(reinterpret_cast<uint8_t*>(game) + GameCounters,
+		*d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(reinterpret_cast<uint8_t*>(game) + GameCounters,
 		                                                                   const_cast<uint32_t*>(&key)) = LucionDeadStage;
 		const DesecrateResult result = Desecrate(game, player, item);
 		plog::Info("test aid: desecrate: item %d %s", At<int32_t>(item, UnitClassId),
@@ -75,9 +75,9 @@ void Act(const D2RL::PluginContext*, void* native, void* user) noexcept {
 		return;  // Desecrate refreshes the item for the client itself
 	}
 	// As Desecrate does for its success: refresh the item on the client
-	d2r::Engine<void (*)(Game*, Unit*, Unit*, uint32_t, uint32_t, int32_t, uint8_t, uint8_t, uint32_t) noexcept>(SendItem)(
-		game, player, item, 1, 0, At<int32_t>(item, UnitMode), d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemPage)(item),
-		d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemStorePage)(item), d2r::Engine<uint32_t (*)(Unit*) noexcept>(UnitPackedXY)(item));
+	d2r::Engine<void (*)(Game*, Unit*, Unit*, uint32_t, uint32_t, int32_t, uint8_t, uint8_t, uint32_t) noexcept>(d2r::sig::SendItem)(
+		game, player, item, 1, 0, At<int32_t>(item, UnitMode), d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemPage)(item),
+		d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemStorePage)(item), d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::UnitPackedXY)(item));
 }
 
 void GameStep(const D2RL::PluginContext*, void*) noexcept {
@@ -103,7 +103,7 @@ void GameStep(const D2RL::PluginContext*, void*) noexcept {
 // UI thread: the SDK names the local player here
 void UiStep(const D2RL::PluginContext*, void* user) noexcept {
 	using namespace d2r::rva;
-	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
+	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(d2r::sig::ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(d2r::sig::LocalPlayerSlot)());
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 	if (local == nullptr || g_inventory->getLocalPlayer(g_context, &player) != inv::Result::Success) {
 		plog::Info("test aid: item command: no local player");

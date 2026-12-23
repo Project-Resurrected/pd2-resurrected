@@ -287,8 +287,8 @@ extern std::atomic<uint32_t> g_splashStarts;
 
 // D2R's own function in table `table` slot `slot`.
 template <typename Fn>
-auto VanillaSlot(uint64_t table, int slot) noexcept -> Fn {
-	return *reinterpret_cast<Fn*>(d2r::imageBase + table + static_cast<uint64_t>(slot) * 8);
+auto VanillaSlot(const sigscan::Entry& table, int slot) noexcept -> Fn {
+	return *reinterpret_cast<Fn*>(table.address + static_cast<uint64_t>(slot) * 8);
 }
 
 // PD2's Find guard: a corpse whose owner is a player (a summon or minion) can't be searched. D2R's unowned units
@@ -308,12 +308,12 @@ struct StatValue {
 inline auto TimedStatList(uint32_t dataFlag, Unit* owner, Unit* unit, int32_t skillId, int32_t level, int32_t frames,
                    int32_t state, const StatValue* first, const StatValue* last) noexcept -> const char* {
 	using namespace d2r::rva;
-	void* old = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(unit, state);
-	const auto listInt = [](uint64_t fn, void* list) { return d2r::Engine<int32_t (*)(void*) noexcept>(fn)(list); };
-	const bool extends = old != nullptr && listInt(ListSkill, old) == skillId && listInt(ListLevel, old) == level;
+	void* old = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, state);
+	const auto listInt = [](const sigscan::Entry& fn, void* list) { return d2r::Engine<int32_t (*)(void*) noexcept>(fn)(list); };
+	const bool extends = old != nullptr && listInt(d2r::sig::ListSkill, old) == skillId && listInt(d2r::sig::ListLevel, old) == level;
 	d2r::StateListRequest request {owner, unit, skillId, level, frames, -1, 0, state,
-	                               d2r::Engine<void (*)()>(SkillStateExpired)};
-	void* list = d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(NewStateList)(&request);
+	                               d2r::Engine<void (*)()>(d2r::sig::SkillStateExpired)};
+	void* list = d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(d2r::sig::NewStateList)(&request);
 	if (list == nullptr) {
 		return "refused";
 	}
@@ -321,10 +321,10 @@ inline auto TimedStatList(uint32_t dataFlag, Unit* owner, Unit* unit, int32_t sk
 		return "extended";
 	}
 	for (const StatValue* s = first; s != last; ++s) {
-		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat)(dataFlag, list, s->stat,
+		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat)(dataFlag, list, s->stat,
 		                                                                                          s->value, 0);
 	}
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateGfxFlag)(unit, state, 1);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(unit, state, 1);
 	return "new";
 }
 
@@ -354,8 +354,8 @@ inline auto SkillMissileParams(Unit* unit, int32_t flags, int32_t missile, int32
 // RingStep: one at every step-th direction (1.13c's ring helpers, D2Game 0x93d60, take the step).
 template <typename Create>
 auto RingStep(int32_t step, Create create) noexcept -> int32_t {
-	const auto* dx = reinterpret_cast<const int32_t*>(d2r::imageBase + d2r::rva::DirectionX);
-	const auto* dy = reinterpret_cast<const int32_t*>(d2r::imageBase + d2r::rva::DirectionY);
+	const auto* dx = reinterpret_cast<const int32_t*>(d2r::sig::DirectionX.address);
+	const auto* dy = reinterpret_cast<const int32_t*>(d2r::sig::DirectionY.address);
 	int32_t created = 0;
 	for (int32_t i = 0; i < 64; i += step) {
 		created += create(dx[i], dy[i]) ? 1 : 0;

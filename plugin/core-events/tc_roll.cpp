@@ -20,14 +20,14 @@ std::atomic<uint32_t> g_tcMissing {0};
 
 auto TcOdds(uint8_t dataFlag, const char* name, int32_t players) noexcept -> int64_t {
 	using namespace d2r::rva;
-	const uint8_t* tables = d2r::Engine<const uint8_t* (*)(uint8_t) noexcept>(DataTables)(dataFlag);
+	const uint8_t* tables = d2r::Engine<const uint8_t* (*)(uint8_t) noexcept>(d2r::sig::DataTables)(dataFlag);
 	if (tables == nullptr) {
 		return 0;
 	}
-	const int32_t index = d2r::Engine<int32_t (*)(void*, const char*, int32_t) noexcept>(TcIndexByName)(
+	const int32_t index = d2r::Engine<int32_t (*)(void*, const char*, int32_t) noexcept>(d2r::sig::TcIndexByName)(
 		At<void*>(tables, TablesTcNames), name, 0);
 	const uint8_t* tc =
-		index > 0 ? d2r::Engine<const uint8_t* (*)(uint8_t, uint16_t, int32_t) noexcept>(TcRecord)(
+		index > 0 ? d2r::Engine<const uint8_t* (*)(uint8_t, uint16_t, int32_t) noexcept>(d2r::sig::TcRecord)(
 						dataFlag, static_cast<uint16_t>(index), 0)
 				  : nullptr;
 	if (tc == nullptr) {

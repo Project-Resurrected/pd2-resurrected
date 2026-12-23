@@ -9,6 +9,7 @@
 
 #include "part_registry.h"
 #include "crash_guard.h"
+#include "entry_uses.h"
 #include "image_gate.h"
 #include "log.h"
 #include "off_switch.h"
@@ -119,7 +120,7 @@ D2RL_PLUGIN_EXPORT auto D2RLoaderLoadPlugin(const D2RL::PluginContext* context) 
 	if (parts::RegistryOverflowed()) {
 		plog::Warn("parts registry full: some parts or counters are not registered");
 	}
-	image_gate::InstallAll(list, count, context, PluginName, image_gate::Bind(context->exeBase));
+	image_gate::InstallAll(list, count, context, PluginName, image_gate::Bind(context->exeBase), pd2r::EntriesOk);
 	return context->RegisterConsoleCommand(PluginName, StatusCommand, "PD2 Resurrected Core UI: its parts and counters.");
 }
 

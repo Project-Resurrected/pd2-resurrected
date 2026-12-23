@@ -57,7 +57,7 @@ auto SrvStWolves(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcep
 	if (skill == nullptr || At<int32_t>(unit, UnitType) != 0) {
 		return 0;
 	}
-	const uint8_t* player = d2r::Engine<uint8_t* (*)(Unit*) noexcept>(UnitPlayerData)(unit);
+	const uint8_t* player = d2r::Engine<uint8_t* (*)(Unit*) noexcept>(d2r::sig::UnitPlayerData)(unit);
 	void* pets = player != nullptr ? At<void*>(player, PlayerPets) : nullptr;
 	if (pets == nullptr) {
 		return 0;
@@ -68,20 +68,20 @@ auto SrvStWolves(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcep
 	// level in it, the same thing for the only rows with these pet types. Upgrade if another row gets one.
 	const int32_t limit = d2r::EvalCalc(game, unit, skill, SkPetMaxCalc, skillId, level);
 	const uint8_t* entry =
-		wolves ? d2r::Engine<uint8_t* (*)(uint32_t, void*, int32_t) noexcept>(PetEntry)(dataFlag, pets, type) : nullptr;
+		wolves ? d2r::Engine<uint8_t* (*)(uint32_t, void*, int32_t) noexcept>(d2r::sig::PetEntry)(dataFlag, pets, type) : nullptr;
 	const int32_t before = entry != nullptr ? At<int32_t>(entry, PetCount) : 0;
 	bool accepted = wolves;
 	if (entry != nullptr && At<int32_t>(entry, PetMax) > 0) {
 		const auto left = [&] { return At<void*>(entry, PetHead) != nullptr; };
 		// bounded by the count before, in case a kill ever leaves the pet on the list
 		for (int32_t n = before; n > 0 && left() && At<int32_t>(entry, PetCount) >= limit; --n) {
-			Unit* pet = d2r::Engine<Unit* (*)(Game*, Unit*, int32_t, int32_t) noexcept>(FirstPet)(game, unit, type, 1);
+			Unit* pet = d2r::Engine<Unit* (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::FirstPet)(game, unit, type, 1);
 			if (pet == nullptr) {
 				break;
 			}
 			const int32_t id =
-				d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(pet, __FILE__, __LINE__);
-			d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(RemovePet)(game, unit, id, 1);
+				d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitId)(pet, __FILE__, __LINE__);
+			d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::RemovePet)(game, unit, id, 1);
 		}
 		accepted = left() || limit != 0;
 	}

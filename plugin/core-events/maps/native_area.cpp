@@ -59,8 +59,8 @@ DropItemAtFn g_dropOriginal = nullptr;
 
 auto LevelOf(Unit* unit) noexcept -> int32_t {
 	using namespace d2r::rva;
-	void* room = unit != nullptr ? d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(unit) : nullptr;
-	return room != nullptr ? d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(room) : -1;
+	void* room = unit != nullptr ? d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit) : nullptr;
+	return room != nullptr ? d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(room) : -1;
 }
 
 // An area slot's value in this game: its first entry, as PD2's getter 0x1038a9e0 reads it; 0 for none.
@@ -114,7 +114,7 @@ auto ApplyArea(Game* game, int32_t level, const native_stats::AreaValue* entries
 			scalePacks(native_area::Plus(v));
 			break;
 		case native_area::AddMonster: {
-			if (d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MonStatsRecord)(d2r::DataFlag(game), v) == nullptr) {
+			if (d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(d2r::DataFlag(game), v) == nullptr) {
 				plog::Warn("native map area: no monstats row %d to add", v);
 				break;
 			}
@@ -166,15 +166,15 @@ auto AreaMonsterLevelHook(Game* game, int32_t level, uint8_t difficulty, bool ex
 // gets 1-2 sockets, a two-handed one 2-4, clamped to what its type allows.
 auto SocketDrop(Game* game, Unit* item) noexcept -> bool {
 	using namespace d2r::rva;
-	const uint8_t* rec = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(ItemRecord)(
+	const uint8_t* rec = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ItemRecord)(
 		d2r::DataFlag(game), At<int32_t>(item, UnitClassId));
 	const int16_t type = rec != nullptr ? At<int16_t>(rec, ItType) : -1;
 	if (rec == nullptr || type == 38 || type == 48 || type == 56 ||
-	    d2r::Engine<int32_t (*)(Unit*) noexcept>(ItemSocketable)(item) == 0) {
+	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemSocketable)(item) == 0) {
 		return false;
 	}
 	const int32_t low = rec[It2Handed] != 0 ? 2 : 1;
-	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetItemSockets)(item, low + RollRand() % (low + 1));  // 1-2 or 2-4
+	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetItemSockets)(item, low + RollRand() % (low + 1));  // 1-2 or 2-4
 	return true;
 }
 
@@ -185,7 +185,7 @@ auto DropItemAtHook(Game* game, Unit* unit, int32_t row, int32_t quality, int32_
 	Unit* item = g_dropOriginal(game, unit, row, quality, index, flags | (ethereal ? d2r::rva::DropFlagEthereal : 0u));
 	if (map && item != nullptr) {
 		// not every item can be ethereal
-		g_ethereal += ethereal && d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::ItemIsEthereal)(item) != 0 ? 1 : 0;
+		g_ethereal += ethereal && d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemIsEthereal)(item) != 0 ? 1 : 0;
 		g_corrupted += Chance(game, native_area::CorruptDrop) && CorruptItem(game, item, false) ? 1 : 0;
 		g_socketed += Chance(game, native_area::SocketDrop) && SocketDrop(game, item) ? 1 : 0;
 	}
@@ -265,7 +265,7 @@ auto MapBossPreset(Game* game, void* room, uint8_t* preset, PresetSpawnFn spawn)
 	if (!g_on || game == nullptr || room == nullptr || preset == nullptr || At<int32_t>(preset, PresetType) != UnitMonster) {
 		return false;
 	}
-	const int32_t level = d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(room);
+	const int32_t level = d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(room);
 	if (!native_map::IsNativeMapLevel(level)) {
 		return false;
 	}
@@ -295,7 +295,7 @@ void ExtraBossPreset(Game* game, void* room, const uint8_t* preset, PresetSpawnF
 	using namespace d2r::rva;
 	if (!g_on || game == nullptr || room == nullptr || preset == nullptr || At<int32_t>(preset, PresetType) != UnitMonster ||
 	    !IsExtraBoss(At<int32_t>(preset, PresetId)) ||
-	    !native_map::IsNativeMapLevel(d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(room)) ||
+	    !native_map::IsNativeMapLevel(d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(room)) ||
 	    AreaSlot(game, ExtraBoss) <= 0) {
 		return;
 	}
@@ -315,11 +315,11 @@ void MapBossEssenceDrop(const DeathContext& death) noexcept {
 		return;
 	}
 	constexpr uint32_t Essence = D2RL::Items::MakeItemCode("dcbl");
-	const int32_t row = d2r::Engine<int32_t (*)(uint8_t, uint32_t) noexcept>(ItemRowByCode)(
+	const int32_t row = d2r::Engine<int32_t (*)(uint8_t, uint32_t) noexcept>(d2r::sig::ItemRowByCode)(
 		static_cast<uint8_t>(d2r::DataFlag(death.game)), Essence);
 	if (row >= 0) {
 		// shortcut: DropItemAt uses the corpse's level. PD2 requests level 130 for this normal-only material.
-		d2r::Engine<DropItemAtFn>(DropItemAt)(death.game, monster, row, QualityNormal, 0, 0);
+		d2r::Engine<DropItemAtFn>(d2r::sig::DropItemAt)(death.game, monster, row, QualityNormal, 0, 0);
 	}
 }
 
@@ -343,7 +343,7 @@ void MapDeathDrops(const DeathContext& death) noexcept {
 	if (killer == nullptr) {
 		return;
 	}
-	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
+	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	struct {
 		void* unused;
 		Unit* monster;

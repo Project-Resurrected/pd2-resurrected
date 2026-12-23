@@ -49,12 +49,12 @@ auto CorruptItem(Game* game, Unit* item, bool desecrate) noexcept -> bool {
 		return false;
 	}
 	const uint32_t dataFlag = d2r::DataFlag(game);
-	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
+	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	if (!desecrate && stat(item, StatCorrupted, 0) != 0) {
 		return false;
 	}
-	const auto record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(CubeRecipe);
-	const int32_t rows = d2r::Engine<int32_t (*)(uint32_t) noexcept>(CubeRecipeCount)(dataFlag);
+	const auto record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::CubeRecipe);
+	const int32_t rows = d2r::Engine<int32_t (*)(uint32_t) noexcept>(d2r::sig::CubeRecipeCount)(dataFlag);
 	int32_t floor = desecrate ? DesecrateFloor : 0;
 	int32_t roll = desecrate ? DesecrateFloor + RollRand() % (1000 - DesecrateFloor) : 0;
 	for (int32_t i = 0; i < rows; ++i) {
@@ -86,7 +86,7 @@ auto CorruptItem(Game* game, Unit* item, bool desecrate) noexcept -> bool {
 				prop = prop == props.corrupt ? props.desecrate : prop == props.corruptNum ? props.desecrateNum : prop;
 			}
 			int32_t property[4] = {prop, At<int16_t>(mod, 4), At<int16_t>(mod, 6), At<int16_t>(mod, 8)};
-			d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(ApplyCubeMod)(item, property);
+			d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::ApplyCubeMod)(item, property);
 		}
 		return true;
 	}

@@ -45,9 +45,9 @@ auto SrvStUberDiabRun(Game* game, Unit* unit, int32_t, int32_t) noexcept -> int6
 	if (target != nullptr && target != unit && d2r::UnitXY(target, &x, &y)) {
 		auto* skillTarget = reinterpret_cast<int32_t*>(uskill + USkillTargetType);
 		skillTarget[0] = At<int32_t>(target, UnitType);
-		skillTarget[1] = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(target, __FILE__, __LINE__);
+		skillTarget[1] = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitId)(target, __FILE__, __LINE__);
 		// clears the path's target unit too, as PD2's 0x10309470(path, 0) before 0x103331e0
-		d2r::Engine<void (*)(void*, int32_t, int32_t) noexcept>(PathSetTargetXY)(path, x, y);
+		d2r::Engine<void (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::PathSetTargetXY)(path, x, y);
 	} else if (path != nullptr) {
 		x = At<uint16_t>(path, 0x10);  // the point already set (PathSetTargetXY)
 		y = At<uint16_t>(path, 0x12);

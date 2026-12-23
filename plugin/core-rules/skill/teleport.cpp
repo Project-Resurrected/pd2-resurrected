@@ -61,11 +61,11 @@ namespace pd2r::skills {
 // Upgrade when one does.
 auto TeleportCore(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept -> bool {
 	using namespace d2r::rva;
-	if (d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(unit, DisableTele) != nullptr) {
+	if (d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, DisableTele) != nullptr) {
 		g_teleportsRefused.fetch_add(1);
 		return false;
 	}
-	return VanillaSlot<SrvDoFn>(SrvDoTable, SrvDoTeleport)(game, unit, skillId, level) != 0;
+	return VanillaSlot<SrvDoFn>(d2r::sig::SrvDoTable, SrvDoTeleport)(game, unit, skillId, level) != 0;
 }
 
 // PD2's debuff on one mastery stat: -(reduction + mastery% of it), the scaled part truncated (0x1037c4c0), so a
@@ -120,7 +120,7 @@ auto SrvDoPd2Teleport(Game* game, Unit* unit, int32_t skillId, int32_t level) no
 	int32_t mastery[std::size(Masteries)] {}, debuff[std::size(Masteries)] {};
 	const char* list = "none";
 	if (frames > 0) {  // PD2's state helper refuses a length under 1
-		const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
+		const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 		for (size_t i = 0; i < std::size(Masteries); i++) {
 			mastery[i] = unitStat(unit, Masteries[i], 0);
 			debuff[i] = TeleportDebuff(reduction, mastery[i]);

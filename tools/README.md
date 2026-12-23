@@ -10,6 +10,7 @@ external fork runs. The offline tools below support the hosted jobs and local ch
 for the fork trial, the `main` promotion and the remaining self-hosted release jobs.
 
 - `check_plugin_repro.py`: fails when a built plugin DLL can differ between two builds of one commit (#2537).
+- `entry_uses.py`: writes each plugin's `entry_uses.inc`, the signature entries every part, rule and slot can reach, from the built objects; the plugin build's CTest runs `--check` (#1080).
 - `hosted_unit.py`: runs Python discovery for hosted Windows CI and rejects unexpected skips.
 - `hosted_parity.py`: runs the full offline parity comparison and checks its baseline coverage in hosted CI.
 - `hosted_portability.py`: runs the pinned portability scanner and uses a first-parent diff when the PR base has a verified push.

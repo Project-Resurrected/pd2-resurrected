@@ -429,7 +429,7 @@ auto InstallZhar(const D2RL::PluginContext* context, char* report, size_t report
 	using OperateFn = int32_t (*)(ObjectOperate*) noexcept;
 	// The table slot is empty in D2R; the patch writes the operate's address there (MutationService, AGENTS.md)
 	static constexpr uint8_t Empty[8] = {};
-	const bool on = context->PatchWriteU64(ObjectOperateTable + static_cast<uint64_t>(ObjectOperateZhar) * 8, Empty,
+	const bool on = context->PatchWriteU64(d2r::sig::ObjectOperateTable.rva + static_cast<uint64_t>(ObjectOperateZhar) * 8, Empty,
 	                                       sizeof(Empty), reinterpret_cast<uint64_t>(static_cast<OperateFn>(OperateZhar)));
 	std::snprintf(report, reportSize, "seal operate %d%s", ObjectOperateZhar, on ? "" : " (slot not empty)");
 	return on;

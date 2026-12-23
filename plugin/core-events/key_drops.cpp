@@ -71,7 +71,7 @@ auto Applies(Where where, Game* game, const uint8_t* monstats, int32_t level) no
 	case Where::Demon: return (At<uint32_t>(monstats, MonFlags) & MonDemon) != 0;
 	case Where::RedPortal: return level >= FirstRedPortal && level <= LastRedPortal;
 	case Where::TerrorZone:
-		return level >= 0 && d2r::Engine<bool (*)(Game*, int32_t) noexcept>(InTerrorZone)(game, level);
+		return level >= 0 && d2r::Engine<bool (*)(Game*, int32_t) noexcept>(d2r::sig::InTerrorZone)(game, level);
 	case Where::Any: return true;
 	}
 	return false;
@@ -89,21 +89,21 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	if (game == nullptr) {
 		return;
 	}
-	Unit* monster = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 1, event->monster.id);
+	Unit* monster = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 1, event->monster.id);
 	const uint8_t dataFlag = static_cast<uint8_t>(d2r::DataFlag(game));
 	const uint8_t* monstats =
-		monster != nullptr ? d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MonStatsRecord)(
+		monster != nullptr ? d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(
 								 dataFlag, At<int32_t>(monster, UnitClassId))
 						   : nullptr;
 	// The listener also sees pets, mercenaries and revives (alignment 2), which drop nothing
-	if (monstats == nullptr || d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitAlignment)(monster) == 2) {
+	if (monstats == nullptr || d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitAlignment)(monster) == 2) {
 		return;
 	}
 	g_deaths.fetch_add(1, std::memory_order_relaxed);
 	UberDeathEarly(game, monster);
 	const uint32_t difficulty = event->difficulty < 3 ? event->difficulty : 2;
-	const int32_t players = d2r::Engine<int32_t (*)(Game*) noexcept>(PlayerCount)(game);
-	auto* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(monster);
+	const int32_t players = d2r::Engine<int32_t (*)(Game*) noexcept>(d2r::sig::PlayerCount)(game);
+	auto* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(monster);
 	const DeathContext death {game, monster, event, players, seed};
 	native_dungeon::BossDeath(game, monster);
 	native_unique::UniqueMapDeath(game, monster);  // a unique map boss's portal and drops (#2364)
@@ -114,7 +114,7 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	SpireShadowDied(game, monster, event->levelId, seed);
 	// PD2's mult: 2 on a fortified monster (stat 493, ported as 546), else 1 (#3176)
 	const uint32_t mult =
-		d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(monster, native_area::SkirmishStat, 0) > 0 ? 2 : 1;
+		d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(monster, native_area::SkirmishStat, 0) > 0 ? 2 : 1;
 	for (int i = 0; i < RollCount; ++i) {
 		const KeyRoll& r = Rolls[i];
 		if (!Applies(r.where, game, monstats, event->levelId)) {
@@ -124,14 +124,14 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 		if (odds <= 0 || odds > 0xffffffffLL || d2r::RandomBelow(seed, static_cast<uint32_t>(odds)) >= mult) {
 			continue;
 		}
-		const int32_t row = d2r::Engine<int32_t (*)(uint8_t, uint32_t) noexcept>(ItemRowByCode)(dataFlag, r.code);
+		const int32_t row = d2r::Engine<int32_t (*)(uint8_t, uint32_t) noexcept>(d2r::sig::ItemRowByCode)(dataFlag, r.code);
 		if (row < 0) {
 			if (plog::Sample(g_tcMissing)) {
 				plog::Warn("key drops: no item \"%.4s\" (%u so far)", reinterpret_cast<const char*>(&r.code), g_tcMissing.load());
 			}
 			continue;
 		}
-		d2r::Engine<void* (*)(Game*, Unit*, int32_t, int32_t, int32_t, uint32_t) noexcept>(DropItemAt)(
+		d2r::Engine<void* (*)(Game*, Unit*, int32_t, int32_t, int32_t, uint32_t) noexcept>(d2r::sig::DropItemAt)(
 			game, monster, row, QualityNormal, 0, 0);
 		const uint32_t hits = g_hits[i].fetch_add(1, std::memory_order_relaxed) + 1;
 	}

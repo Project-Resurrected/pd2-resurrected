@@ -17,6 +17,7 @@
 //   HitEvents' event 5/6 calls, where PD2's open wounds and deep wounds (event 15) run too.
 // - dual wield attack rate (#1867): a player's two weapons attack at the faster one's rate, in D2R's unit rate setter.
 #include "item/shared.h"
+#include "entry_uses.h"
 #include "part_registry.h"
 
 static int g_itemTotal = 0;
@@ -42,7 +43,12 @@ auto InstallItemRules(const D2RL::PluginContext* context, char* report, size_t r
 		return x.order != y.order ? x.order < y.order : std::strcmp(x.name, y.name) < 0;
 	});
 	for (const pd2r::ItemRuleEntry& entry : rules) {
-		entry.install(context, rule);
+		char why[160] = " ";
+		if (pd2r::EntriesOk("item", entry.name, why + 1, sizeof(why) - 1)) {
+			entry.install(context, rule);
+		} else {
+			rule(false, entry.name, why);
+		}
 	}
 	// No gem list free (#2279) on loader 1.4: its InventoryRemove tail frees a gem or rune's magic lists itself (#2689).
 	g_itemTotal = rule.total;

@@ -32,8 +32,8 @@ static_assert(RingCount(0) == 64 && RingCount(16) == 16 && RingCount(65) == 64 &
 
 template <typename Create>
 auto PotionRing(d2r::MissileParams params, int32_t count, Create create) noexcept -> int32_t {
-	const auto* dx = reinterpret_cast<const int32_t*>(d2r::imageBase + d2r::rva::DirectionX);
-	const auto* dy = reinterpret_cast<const int32_t*>(d2r::imageBase + d2r::rva::DirectionY);
+	const auto* dx = reinterpret_cast<const int32_t*>(d2r::sig::DirectionX.address);
+	const auto* dy = reinterpret_cast<const int32_t*>(d2r::sig::DirectionY.address);
 	const int32_t step = RingStep(count);
 	int32_t created = 0;
 	for (int32_t i = 0; i < 64; i += step) {
@@ -76,15 +76,15 @@ auto SrvHitThrowPotion(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t
 		return 1;
 	}
 	const uint32_t dataFlag = d2r::DataFlag(game);
-	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MissileRecord)(
+	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
 		dataFlag, At<int32_t>(missile, UnitClassId));
 	int32_t x = 0, y = 0;
 	if (row == nullptr || !d2r::UnitXY(missile, &x, &y)) {
 		return 1;
 	}
-	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, missile);
+	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, missile);
 	const int32_t skill = PotionSkill(row);
-	const int32_t level = MissileInt(MissileLevel, missile) + At<int32_t>(row, MsHitPar2);
+	const int32_t level = MissileInt(d2r::sig::MissileLevel, missile) + At<int32_t>(row, MsHitPar2);
 	int32_t burst = 0, ring = 0;
 	d2r::MissileParams params = BurstParams(owner, missile, At<int16_t>(row, MsHitSubMissile1), skill, level);
 	if (d2r::ValidMissile(dataFlag, params.missile) && d2r::api.createMissile(game, &params) != nullptr) {
@@ -106,9 +106,9 @@ auto SrvHitThrowPotion(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t
 	}
 	const int32_t mon = At<int32_t>(row, MsHitPar3);
 	Unit* spawn = nullptr;
-	if (mon > 0 && d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MonStatsRecord)(dataFlag, mon) != nullptr) {
+	if (mon > 0 && d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(dataFlag, mon) != nullptr) {
 		spawn = d2r::Engine<Unit* (*)(Game*, void*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept>(
-			SpawnMonsterAt)(game, d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(missile), mon, x, y, 1, 0);
+			d2r::sig::SpawnMonsterAt)(game, d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(missile), mon, x, y, 1, 0);
 		if (spawn != nullptr) {
 			*reinterpret_cast<uint32_t*>(reinterpret_cast<uint8_t*>(spawn) + UnitMainFlags) |= PotionSpawnFlags;
 		}
@@ -122,13 +122,13 @@ auto SrvHitThrowPotion(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t
 auto CltHitThrowPotion(Unit* missile, Unit* /*hit*/) noexcept -> int32_t {
 	using namespace d2r::rva;
 	const uint8_t* row = missile != nullptr ? CltMissileRecord(missile) : nullptr;
-	Unit* owner = row != nullptr ? d2r::Engine<Unit* (*)(Unit*) noexcept>(ClientMissileOwner)(missile) : nullptr;
+	Unit* owner = row != nullptr ? d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientMissileOwner)(missile) : nullptr;
 	int32_t x = 0, y = 0;
 	if (owner == nullptr || !d2r::UnitXY(missile, &x, &y)) {
 		return 1;
 	}
 	const uint32_t dataFlag = d2r::api.unitDataFlag(missile);
-	const int32_t skill = PotionSkill(row), level = MissileInt(MissileLevel, missile);
+	const int32_t skill = PotionSkill(row), level = MissileInt(d2r::sig::MissileLevel, missile);
 	int32_t burst = 0, ring = 0;
 	d2r::MissileParams params = BurstParams(owner, missile, At<int16_t>(row, MsCltHitSubMissile1), skill, level);
 	if (d2r::ValidMissile(dataFlag, params.missile) && d2r::api.clientCreateMissile(&params, 0) != nullptr) {

@@ -8,6 +8,7 @@
 #include "core/stat_list_post_bus.hpp"
 #include "native/blood_aura_contract.hpp"
 #include "native/native_contract.hpp"
+#include "native/signatures.hpp"
 
 #include <Windows.h>
 
@@ -1065,7 +1066,7 @@ bool Initialize(const D2RL::PluginContext* context) noexcept {
     }
 
     if (!Context->CheckExpectedBytes(
-            Native::Contract::GetGameFromUnitRva,
+            Native::Sig::GetGameFromUnit.rva,
             Native::Contract::GetGameFromUnitExpected.data(),
             static_cast<std::uint32_t>(Native::Contract::GetGameFromUnitExpected.size()))) {
         Context->LogError("Buff HUD: UNITS_GetGame native fingerprint mismatch; refusing whitelist-driven buff tracking.");
@@ -1073,10 +1074,10 @@ bool Initialize(const D2RL::PluginContext* context) noexcept {
         return false;
     }
     GetGameFromUnit = reinterpret_cast<GetGameFromUnitFn>(
-        context->exeBase + Native::Contract::GetGameFromUnitRva);
+        Native::Sig::GetGameFromUnit.address);
 
-    if (!Context->CheckExpectedBytes(
-            Native::Contract::GenericCurseStateLookupCallRva,
+    if (d2r::sig::UnitStateList.state != sigscan::State::Ok || !Context->CheckExpectedBytes(
+            Native::Sig::CurseStateLookupCall.rva,
             Native::Contract::GenericCurseStateLookupCallExpected.data(),
             static_cast<std::uint32_t>(Native::Contract::GenericCurseStateLookupCallExpected.size()))) {
         Context->LogError("Buff HUD: exact-state StatList lookup native fingerprint mismatch; refusing premature timer-removal tracking.");
@@ -1084,28 +1085,28 @@ bool Initialize(const D2RL::PluginContext* context) noexcept {
         return false;
     }
     GetStatListFromUnitAndState = reinterpret_cast<GetStatListFromUnitAndStateFn>(
-        context->exeBase + Native::Contract::GetStatListFromUnitAndStateRva);
+        d2r::sig::UnitStateList.address);
 
-    if (Context->CheckExpectedBytes(
-            Native::BloodAuraContract::InitClientTableRva,
+    if (Native::Sig::GameHandleArray.state == sigscan::State::Ok && Context->CheckExpectedBytes(
+            Native::Sig::InitClientTable.rva,
             Native::BloodAuraContract::InitClientTableExpected.data(),
             static_cast<std::uint32_t>(Native::BloodAuraContract::InitClientTableExpected.size()))
         && Context->CheckExpectedBytes(
-            Native::BloodAuraContract::GetGameByHandleRva,
+            d2r::sig::GameById.rva,
             Native::BloodAuraContract::GetGameByHandleExpected.data(),
             static_cast<std::uint32_t>(Native::BloodAuraContract::GetGameByHandleExpected.size()))
         && Context->CheckExpectedBytes(
-            Native::BloodAuraContract::GetServerUnitRva,
+            d2r::sig::FindUnit.rva,
             Native::BloodAuraContract::GetServerUnitExpected.data(),
             static_cast<std::uint32_t>(Native::BloodAuraContract::GetServerUnitExpected.size()))
         && Context->CheckExpectedBytes(
-            Native::BloodAuraContract::UnitListBucketRva,
+            Native::Sig::UnitListBucket.rva,
             Native::BloodAuraContract::UnitListBucketExpected.data(),
             static_cast<std::uint32_t>(Native::BloodAuraContract::UnitListBucketExpected.size()))) {
         GetGameByHandle = reinterpret_cast<GetGameByHandleFn>(
-            context->exeBase + Native::BloodAuraContract::GetGameByHandleRva);
+            d2r::sig::GameById.address);
         GameHandles = reinterpret_cast<const std::uint64_t*>(
-            context->exeBase + Native::BloodAuraContract::GameHandleArrayRva);
+            Native::Sig::GameHandleArray.address);
     }
 
     if (Core::StatReads().RawGetter() == nullptr) {
@@ -1115,7 +1116,7 @@ bool Initialize(const D2RL::PluginContext* context) noexcept {
     }
 
     if (!Core::StatListPosts().EnsureInstalled(
-            Native::Contract::PostStatListRva,
+            d2r::sig::AttachStatList.rva,
             Native::Contract::PostStatListExpected,
             Native::Contract::PostStatListBridgeSlotRva)
         || !Core::StatListPosts().Register({

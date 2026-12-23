@@ -374,11 +374,11 @@ void OnShardDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::Mon
 		return;
 	}
 	if (!wanderer::ClaimBoss(game, event->monster.id) &&
-	    d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(UnitHasState)(monster, BossState) == 0) {
+	    d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitHasState)(monster, BossState) == 0) {
 		return;
 	}
 	const auto count = static_cast<int32_t>(
-		d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(monster), ShardSpread)) + ShardMin;
+		d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(monster), ShardSpread)) + ShardMin;
 	for (int32_t n = 0; n < count; ++n) {
 		DropUniqueAt(game, monster, D2RL::Items::MakeItemCode("wss"), -1, ShardItemLevel, QualityNormal);
 	}

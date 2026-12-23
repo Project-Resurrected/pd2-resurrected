@@ -46,7 +46,7 @@ auto SetPhasing(Unit* unit, bool on) noexcept -> bool {
 	if (want == mask) {
 		return false;
 	}
-	d2r::Engine<void (*)(uint8_t*, uint32_t) noexcept>(PathSetCollisionMask)(path, want);
+	d2r::Engine<void (*)(uint8_t*, uint32_t) noexcept>(d2r::sig::PathSetCollisionMask)(path, want);
 	++g_phasing;
 	return true;
 }
@@ -67,7 +67,7 @@ auto KeyedUnit(uintptr_t key, Game** gameOut) noexcept -> Unit* {
 		return nullptr;  // the game is gone: its units with it
 	}
 	*gameOut = game;
-	return d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(
+	return d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(
 		game, static_cast<int32_t>(static_cast<uint16_t>(key >> 32)), static_cast<uint32_t>(key));
 }
 
@@ -80,7 +80,7 @@ void RecountEthereal(const D2RL::PluginContext*, void* user) noexcept {
 
 // Blaze's phasing (PD2 Season 14) lives in skill/blaze_phasing.cpp; it shares these through phasing.h
 auto HasState(Unit* unit, int32_t state) noexcept -> bool {
-	return d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::rva::UnitHasState)(unit, state) != 0;
+	return d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitHasState)(unit, state) != 0;
 }
 
 // --- Zero-charge skills stay on the skill list (#1992) -------------------------------------------------------------
@@ -120,7 +120,7 @@ auto KeepZeroChargeSkill(Unit* unit, Unit* item, uint32_t layer) noexcept -> boo
 	    g_statOwner(item, nullptr) != unit) {
 		return false;
 	}
-	const uint32_t dataFlag = d2r::Engine<uint8_t (*)(Unit*) noexcept>(UnitDataFlag)(unit);
+	const uint32_t dataFlag = d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::UnitDataFlag)(unit);
 	if (DataTables(dataFlag) == nullptr) {
 		return false;
 	}
@@ -146,7 +146,7 @@ using StatCallbackFn = uint64_t (*)(Game* game, Unit* unit, Unit* item, uint64_t
 // stat id is r9's high dword, the layer its low one (seen in game: 375/624 arrives as 0x17700000270)
 auto EquipStatCallback(Game* game, Unit* unit, Unit* item, uint64_t statLayer, int32_t oldValue, int32_t newValue) noexcept
 	-> uint64_t {
-	const auto original = d2r::Engine<StatCallbackFn>(d2r::rva::StatCallback);
+	const auto original = d2r::Engine<StatCallbackFn>(d2r::sig::StatCallback);
 	const uint64_t stat = statLayer >> 32;
 	if (unit != nullptr && stat == StatDurability) {  // fCallback only for the op bases: D2R has no case
 		// Counted at the next game update: while the callback runs, an item being taken off still sits in its slot
@@ -217,7 +217,7 @@ auto FindZeroChargeSkills(const D2RL::PluginContext* context) noexcept -> bool {
 StatCallbackInitFn g_statCallbackInitOriginal = nullptr;
 
 auto EquipStatCallbackInit(Unit* unit, uint32_t flags, void* callback, void* arg) noexcept -> uint64_t {
-	if (reinterpret_cast<uint64_t>(callback) == d2r::imageBase + d2r::rva::StatCallback) {
+	if (reinterpret_cast<uint64_t>(callback) == d2r::sig::StatCallback.address) {
 		callback = reinterpret_cast<void*>(static_cast<StatCallbackFn>(EquipStatCallback));
 	} else if (g_clientStatCallback != 0 && reinterpret_cast<uint64_t>(callback) == g_clientStatCallback) {
 		callback = reinterpret_cast<void*>(&ClientStatCallback);
@@ -241,25 +241,25 @@ auto EquipAuraTick(Game* game, Unit* unit, int32_t key, int32_t skill, int32_t s
 	const uint8_t* tables = DataTables(dataFlag);
 	const int16_t state = record != nullptr ? At<int16_t>(record, SkAuraState) : -1;
 	if (level <= 0 || state < 0 || tables == nullptr || static_cast<uint64_t>(state) >= At<uint64_t>(tables, TablesStateCount) ||
-	    d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitDead)(unit) != 0) {
+	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(unit) != 0) {
 		g_itemAuraTickOriginal(game, unit, key, skill, stateKey);  // finds no item_aura level: removes the event
 		if (skill == SkillPhasing) {
 			SetPhasing(unit, pd2::phasing::Wanted(HasState(unit, pd2::phasing::StateBlaze), level > 0));
 		}
 		return;
 	}
-	const auto stateKeyOf = d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitStateKey);
+	const auto stateKeyOf = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitStateKey);
 	// By signature, never rva::SetUnitStateKey: that is a loader thunk in .maho, whose layout differs per loader build (the fixed
 	// 93847 RVA held data on loader 1.4.0 and faulted, #3069); the signature follows D2R's own call to it
 	const auto setStateKey = d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetUnitStateKey);
-	const auto setFlag = d2r::Engine<void (*)(Unit*, uint32_t, int32_t) noexcept>(SetUnitFlag);
+	const auto setFlag = d2r::Engine<void (*)(Unit*, uint32_t, int32_t) noexcept>(d2r::sig::SetUnitFlag);
 	const int32_t savedKey = stateKeyOf(unit);
 	setStateKey(unit, stateKey);
 	// PD2's 0x10345cc0 casts nothing while the unit charges, and Armageddon SelfAura only while it stands, walks or
 	// runs (modes 1, 2, 3 and town 5, 6)
-	const void* currentSkill = d2r::Engine<void* (*)(Unit*) noexcept>(CurrentSkill)(unit);
+	const void* currentSkill = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::CurrentSkill)(unit);
 	const int32_t current = currentSkill != nullptr ? d2r::Engine<int32_t (*)(const void*, const char*, int32_t) noexcept>(
-	                                                UnitSkillId)(currentSkill, __FILE__, __LINE__)
+	                                                d2r::sig::UnitSkillId)(currentSkill, __FILE__, __LINE__)
 	                                          : -1;
 	const int32_t mode = At<int32_t>(unit, UnitMode);
 	const bool moving = mode == 1 || mode == 2 || mode == 3 || mode == 5 || mode == 6;
@@ -267,19 +267,19 @@ auto EquipAuraTick(Game* game, Unit* unit, int32_t key, int32_t skill, int32_t s
 	if (cast) {
 		setFlag(unit, UnitFlagItemAuraCast, 1);
 		d2r::Engine<uint64_t (*)(Game*, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept>(
-			SrvSkillDispatch)(game, unit, skill, level, 1, 1, 0);
+			d2r::sig::SrvSkillDispatch)(game, unit, skill, level, 1, 1, 0);
 		setFlag(unit, UnitFlagItemAuraCast, 0);
 	}
 	const uint32_t flags = At<uint8_t>(record, SkFlags24);
 	int32_t next = -1;
-	if ((flags & At<uint32_t>(reinterpret_cast<const void*>(d2r::imageBase), static_cast<int>(SkillTickMaskB))) != 0 ||
-	    (flags & At<uint32_t>(reinterpret_cast<const void*>(d2r::imageBase), static_cast<int>(SkillTickMaskA))) != 0) {
+	if ((flags & *reinterpret_cast<const uint32_t*>(d2r::sig::SkillTickMaskB.address)) != 0 ||
+	    (flags & *reinterpret_cast<const uint32_t*>(d2r::sig::SkillTickMaskA.address)) != 0) {
 		const int32_t calc = d2r::api.evalSkillCalc(dataFlag, unit, At<int32_t>(record, SkPerDelayCalc), skill, level);
 		const int32_t delay = calc > 5 ? calc : 5;
 		const int32_t frame = At<int32_t>(game, GameFrame) - 1 + delay;
 		next = frame - frame % delay + 1;
-		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(RemoveUnitEvent)(game, unit, UnitEventItemAura, key);
-		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept>(AddUnitEvent)(
+		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::RemoveUnitEvent)(game, unit, UnitEventItemAura, key);
+		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::AddUnitEvent)(
 			game, unit, UnitEventItemAura, next, key, skill, stateKey);
 	}
 	setStateKey(unit, savedKey);
@@ -297,9 +297,9 @@ static void InstallItemEquip(const D2RL::PluginContext* context, pd2r::ItemRepor
 	const bool zeroFound = FindZeroChargeSkills(context);  // before the init hook hands out a callback
 	// Both or neither: a callback without the tick would start item_skillonequip's aura and stop it at its first tick.
 	// The tick swaps the unit's state key, so it needs the setter (#3069)
-	const bool tick = d2r::sig::SetUnitStateKey.state == sigscan::State::Ok && context->InstallInlineHook(ItemAuraTick, ItemAuraTickEntry, sizeof(ItemAuraTickEntry),
+	const bool tick = d2r::sig::SetUnitStateKey.state == sigscan::State::Ok && context->InstallInlineHook(d2r::sig::ItemAuraTick.rva, ItemAuraTickEntry, sizeof(ItemAuraTickEntry),
 	                                             EquipAuraTick, &g_itemAuraTickOriginal);
-	const bool equip = tick && context->InstallInlineHook(StatCallbackInit, StatCallbackInitEntry,
+	const bool equip = tick && context->InstallInlineHook(d2r::sig::StatCallbackInit.rva, StatCallbackInitEntry,
 	                                                      sizeof(StatCallbackInitEntry), EquipStatCallbackInit,
 	                                                      &g_statCallbackInitOriginal);
 	rule(equip, "skill on equip and op bases");

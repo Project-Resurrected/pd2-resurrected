@@ -74,41 +74,41 @@ constexpr int32_t TypeAmulet = 12;     // itemtypes amul
 constexpr int32_t StatCorrupted = 413, StatDesecrated = 382, StatMirrored = 539;
 
 auto CounterOf(Game* game, uint32_t key) noexcept -> int32_t* {
-	return d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::rva::GameCounter)(
+	return d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
 		reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
 }
 
 auto LevelOf(Unit* unit) noexcept -> int32_t {
 	using namespace d2r::rva;
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(unit);
-	return room != nullptr ? d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(room) : -1;
+	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit);
+	return room != nullptr ? d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(room) : -1;
 }
 
 // PD2 0x1038a300: the portal at its spot, else by Lucion when that spot is out of his rooms' reach
 auto OpenTemplePortal(Game* game, Unit* lucion) noexcept -> bool {
 	using namespace d2r::rva;
-	void* near = d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(lucion);
+	void* near = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(lucion);
 	if (near == nullptr) {
 		return false;
 	}
 	placements::Spot at{0, 0};  // Cartographer's `temple-portal` spot (arenaspots.txt, #962)
 	const bool named = ArenaSpotOf("lucion", "temple-portal", &at);
 	int32_t xy[2] = {at.x, at.y};
-	void* room = named ? d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(RoomAtXY)(near, xy[0], xy[1]) : nullptr;
+	void* room = named ? d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(near, xy[0], xy[1]) : nullptr;
 	if (room == nullptr) {
-		d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(UnitCoords)(lucion, xy);
+		d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(lucion, xy);
 		room = near;
 		plog::Warn("lucion: (%d, %d) is %s, the Temple portal goes by the body at (%d, %d)", at.x, at.y,
 		           named ? "out of reach" : "not a named spot", xy[0], xy[1]);
 	}
 	Unit* portal = nullptr;
 	const int32_t made = d2r::Engine<int32_t (*)(Game*, Unit*, void*, int32_t, int32_t, int32_t, Unit**, int32_t, int32_t,
-	                                             int32_t) noexcept>(PortalMaker)(game, nullptr, room, xy[0], xy[1], Temple(),
+	                                             int32_t) noexcept>(d2r::sig::PortalMaker)(game, nullptr, room, xy[0], xy[1], Temple(),
 	                                                                             &portal, DarkPortal, 0, 1);
 	if (made == 0 || portal == nullptr) {
 		return false;
 	}
-	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetPortalLevel)(portal, Temple());
+	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetPortalLevel)(portal, Temple());
 	return true;
 }
 
@@ -121,7 +121,7 @@ auto OpenHarrogathPortal(Game* game) noexcept -> bool {
 	void* act = At<void**>(game, GameActs)[HarrogathAct];
 	int32_t x = 0, y = 0;
 	void* room = act != nullptr
-		? d2r::Engine<void* (*)(uint32_t, void*, int32_t, int32_t, int32_t*, int32_t*, int32_t) noexcept>(ActSpawnSpot)(
+		? d2r::Engine<void* (*)(uint32_t, void*, int32_t, int32_t, int32_t*, int32_t*, int32_t) noexcept>(d2r::sig::ActSpawnSpot)(
 			  d2r::DataFlag(game), act, Harrogath, HarrogathSpot, &x, &y, PortalSize)
 		: nullptr;
 	if (room == nullptr || OpenPortalAt(game, room, DarkPortal, x, y, Arena()) == nullptr) {
@@ -140,7 +140,7 @@ auto KillAdds(Game* game) noexcept -> int32_t {
 		     unit = At<Unit*>(unit, UnitListNext)) {
 			const int32_t classId = At<int32_t>(unit, UnitClassId);
 			if ((classId == Controller || std::find(std::begin(Adds), std::end(Adds), classId) != std::end(Adds)) &&
-			    d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitDead)(unit) == 0 && LevelOf(unit) == Arena()) {
+			    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(unit) == 0 && LevelOf(unit) == Arena()) {
 				found[n++] = unit;
 			}
 		}
@@ -167,7 +167,7 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	if (game == nullptr) {
 		return;
 	}
-	Unit* lucion = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 1, event->monster.id);
+	Unit* lucion = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 1, event->monster.id);
 	if (lucion != nullptr && At<int32_t>(lucion, UnitClassId) == Spawner) {
 		QueueRemoveDeadPortal(game, lucion);  // a destroyed Veiled Portal leaves the game, so HD stops drawing it (#3454)
 		return;
@@ -186,12 +186,12 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	}
 	const int32_t tier = *CounterOf(game, TierKey);
 	const uint32_t odds = CubeOdds(tier);
-	auto* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(lucion);
+	auto* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(lucion);
 	bool cube = false;
 	if (odds > 0 && d2r::RandomBelow(seed, odds) == 0) {
 		const int32_t row =
-			d2r::Engine<int32_t (*)(uint8_t, uint32_t) noexcept>(ItemRowByCode)(static_cast<uint8_t>(d2r::DataFlag(game)), CubeCode);
-		cube = row >= 0 && d2r::Engine<void* (*)(Game*, Unit*, int32_t, int32_t, int32_t, uint32_t) noexcept>(DropItemAt)(
+			d2r::Engine<int32_t (*)(uint8_t, uint32_t) noexcept>(d2r::sig::ItemRowByCode)(static_cast<uint8_t>(d2r::DataFlag(game)), CubeCode);
+		cube = row >= 0 && d2r::Engine<void* (*)(Game*, Unit*, int32_t, int32_t, int32_t, uint32_t) noexcept>(d2r::sig::DropItemAt)(
 		                       game, lucion, row, QualityNormal, 0, 0) != nullptr;
 		if (cube) {
 			g_cubes.fetch_add(1, std::memory_order_relaxed);
@@ -211,11 +211,11 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 // PD2 0x10356e00, as D2R's pet kill 0x500fb0 sets the death mode: no drop, then mode 0
 auto KillQuietly(Game* game, Unit* monster) noexcept -> void {
 	using namespace d2r::rva;
-	d2r::Engine<void (*)(Unit*, uint32_t, int32_t) noexcept>(SetUnitFlags)(monster, UnitNoDrop, 1);
+	d2r::Engine<void (*)(Unit*, uint32_t, int32_t) noexcept>(d2r::sig::SetUnitFlags)(monster, UnitNoDrop, 1);
 	alignas(8) uint8_t block[0x30] = {};
-	d2r::Engine<void (*)(Unit*, int32_t, void*) noexcept>(ModeCmdInit)(monster, ModeDeath, block);
-	*reinterpret_cast<void**>(block + 0x10) = d2r::Engine<void* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, monster);
-	d2r::Engine<uint64_t (*)(Game*, void*, int32_t) noexcept>(ModeCmdRun)(game, block, 1);
+	d2r::Engine<void (*)(Unit*, int32_t, void*) noexcept>(d2r::sig::ModeCmdInit)(monster, ModeDeath, block);
+	*reinterpret_cast<void**>(block + 0x10) = d2r::Engine<void* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, monster);
+	d2r::Engine<uint64_t (*)(Game*, void*, int32_t) noexcept>(d2r::sig::ModeCmdRun)(game, block, 1);
 }
 
 namespace {
@@ -247,9 +247,9 @@ void RollBrick(const D2RL::PluginContext*, void* native, void* user) noexcept {
 	auto& rolls = *static_cast<Rolls*>(user);
 	rolls.corrupted = CorruptFreshItem(rolls.game, item);
 	rolls.desecrated = DesecrateItem(rolls.game, item);
-	d2r::Engine<void (*)(Game*, Unit*, Unit*, uint32_t, uint32_t, int32_t, uint8_t, uint8_t, uint32_t) noexcept>(SendItem)(
-		rolls.game, rolls.player, item, 1, 0, At<int32_t>(item, UnitMode), d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemPage)(item),
-		d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemStorePage)(item), d2r::Engine<uint32_t (*)(Unit*) noexcept>(UnitPackedXY)(item));
+	d2r::Engine<void (*)(Game*, Unit*, Unit*, uint32_t, uint32_t, int32_t, uint8_t, uint8_t, uint32_t) noexcept>(d2r::sig::SendItem)(
+		rolls.game, rolls.player, item, 1, 0, At<int32_t>(item, UnitMode), d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemPage)(item),
+		d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemStorePage)(item), d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::UnitPackedXY)(item));
 }
 
 }  // namespace
@@ -322,8 +322,8 @@ auto Desecrate(Game* game, Unit* player, Unit* item) noexcept -> DesecrateResult
 	if (game == nullptr || player == nullptr || item == nullptr) {
 		return DesecrateResult::Refused;
 	}
-	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
-	const char* why = d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(ItemIsType)(item, TypeAmulet) == 0 ? "not an amulet"
+	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
+	const char* why = d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType)(item, TypeAmulet) == 0 ? "not an amulet"
 	                : stat(item, StatCorrupted, 0) == 0                                                    ? "not corrupted"
 	                : stat(item, StatDesecrated, 0) != 0                                                   ? "already desecrated"
 	                : stat(item, StatMirrored, 0) != 0                                                     ? "mirrored"
@@ -339,15 +339,15 @@ auto Desecrate(Game* game, Unit* player, Unit* item) noexcept -> DesecrateResult
 	}
 	const int32_t tier = *CounterOf(game, TierKey);
 	const int32_t chance = tier == 1 || tier == 2 ? 60 : 50;
-	const auto roll = static_cast<int32_t>(d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(player), 100));
+	const auto roll = static_cast<int32_t>(d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(player), 100));
 	const bool success = roll < chance;
 	// A failed native edit is not a losing roll. Keep the original amulet.
 	if (success && !DesecrateItem(game, item)) return DesecrateResult::Refused;
 	if (success) {
 		// Refresh the amulet on the client, as core-rules' reroll refreshes an item (item flag 1)
-		d2r::Engine<void (*)(Game*, Unit*, Unit*, uint32_t, uint32_t, int32_t, uint8_t, uint8_t, uint32_t) noexcept>(SendItem)(
-			game, player, item, 1, 0, At<int32_t>(item, UnitMode), d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemPage)(item),
-			d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemStorePage)(item), d2r::Engine<uint32_t (*)(Unit*) noexcept>(UnitPackedXY)(item));
+		d2r::Engine<void (*)(Game*, Unit*, Unit*, uint32_t, uint32_t, int32_t, uint8_t, uint8_t, uint32_t) noexcept>(d2r::sig::SendItem)(
+			game, player, item, 1, 0, At<int32_t>(item, UnitMode), d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemPage)(item),
+			d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemStorePage)(item), d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::UnitPackedXY)(item));
 		g_desecrated.fetch_add(1, std::memory_order_relaxed);
 	}
 	++g_attempts;
@@ -355,7 +355,7 @@ auto Desecrate(Game* game, Unit* player, Unit* item) noexcept -> DesecrateResult
 }
 
 auto AtSacrificeAltar(Unit* player) noexcept -> bool {
-	return LevelOf(player) == Temple() && d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::UnitDead)(player) == 0;
+	return LevelOf(player) == Temple() && d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(player) == 0;
 }
 
 // The Sacrifice Altar (class 621, operate slot 35, map_events.cpp): PD2 takes the amulet on the cursor through its

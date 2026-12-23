@@ -55,7 +55,7 @@ constexpr int32_t SkillLeap = 132;  // PD2 keys the landing on this id: Leap kno
 namespace pd2r::skills {
 
 auto UnitSkillOf(Unit* unit, int32_t skillId) noexcept -> UnitSkill* {
-	return d2r::Engine<UnitSkill* (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::GetUnitSkill)(unit, skillId, 0);
+	return d2r::Engine<UnitSkill* (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::GetUnitSkill)(unit, skillId, 0);
 }
 
 
@@ -79,7 +79,7 @@ namespace {
 auto LeapVelocity(Unit* unit, const uint8_t* skill, int32_t skillId, int32_t level) noexcept -> int32_t {
 	const uint32_t dataFlag = d2r::api.unitDataFlag(unit);
 	if (At<int32_t>(unit, d2r::rva::UnitType) == 1) {
-		const uint8_t* mon = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::rva::MonStatsRecord)(
+		const uint8_t* mon = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(
 			dataFlag, At<int32_t>(unit, d2r::rva::UnitClassId));
 		return mon != nullptr ? At<int16_t>(mon, d2r::rva::MonRun) << 8 : 0;
 	}
@@ -99,7 +99,7 @@ void SetSkillVelocity(Unit* unit, UnitSkill* uskill, int32_t velocity) noexcept 
 	}
 	const uint32_t flags = Flags(uskill);
 	Flags(uskill) = flags & ~0x1000u;  // PathSetVelocity refuses while 0x1000 is set; LeapStart clears it the same way
-	d2r::Engine<void (*)(void*, int32_t) noexcept>(d2r::rva::PathSetVelocity)(path, velocity);
+	d2r::Engine<void (*)(void*, int32_t) noexcept>(d2r::sig::PathSetVelocity)(path, velocity);
 	Flags(uskill) = flags;
 }
 
@@ -142,12 +142,12 @@ auto LeapHitOne(d2r::AreaContext* area, Unit* victim) noexcept -> int32_t {
 	auto* target = reinterpret_cast<int32_t*>(hit->uskill + d2r::rva::USkillTargetType);
 	const int32_t savedType = target[0], savedId = target[1];
 	Unit* savedPathTarget = At<Unit*>(path, d2r::rva::PathTargetUnit);
-	const auto setPathTarget = d2r::Engine<void (*)(void*, Unit*) noexcept>(d2r::rva::PathSetTargetUnit);
+	const auto setPathTarget = d2r::Engine<void (*)(void*, Unit*) noexcept>(d2r::sig::PathSetTargetUnit);
 	target[0] = At<int32_t>(victim, d2r::rva::UnitType);
-	target[1] = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::rva::UnitId)(victim, __FILE__, __LINE__);
+	target[1] = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitId)(victim, __FILE__, __LINE__);
 	setPathTarget(path, victim);
 	LeapAttackLeech(unit, victim);  // PD2's landing hit: life leech / 3 (#2009, skill/leech.cpp)
-	d2r::Engine<void (*)(void*, Unit*, int32_t, int32_t) noexcept>(d2r::rva::SkillMeleeHit)(area->game, unit, hit->skillId,
+	d2r::Engine<void (*)(void*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::SkillMeleeHit)(area->game, unit, hit->skillId,
 	                                                                                       hit->level);
 	LeapAttackLeech(nullptr, nullptr);
 	setPathTarget(path, savedPathTarget);
@@ -173,13 +173,13 @@ auto SrvDoLeap(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept 
 	if ((flags & 0x100) == 0) {
 		if ((flags & 0x80) == 0) {
 			Flags(uskill) = 0x1000;
-		} else if (d2r::Engine<int8_t (*)(Unit*, UnitSkill*) noexcept>(LeapStart)(unit, uskill) != 0) {
+		} else if (d2r::Engine<int8_t (*)(Unit*, UnitSkill*) noexcept>(d2r::sig::LeapStart)(unit, uskill) != 0) {
 			SetSkillVelocity(unit, uskill, LeapVelocity(unit, skill, skillId, level));
-			d2r::Engine<int32_t (*)(void*, Unit*, int32_t, int32_t) noexcept>(PathSteer)(At<void*>(unit, UnitPath), unit, 0, 1);
+			d2r::Engine<int32_t (*)(void*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::PathSteer)(At<void*>(unit, UnitPath), unit, 0, 1);
 		}
 		return 1;
 	}
-	if (d2r::Engine<int32_t (*)(Game*, Unit*, UnitSkill*) noexcept>(LeapLanded)(game, unit, uskill) == 0) {
+	if (d2r::Engine<int32_t (*)(Game*, Unit*, UnitSkill*) noexcept>(d2r::sig::LeapLanded)(game, unit, uskill) == 0) {
 		HoldLeapVelocity(unit, uskill, LeapVelocity(unit, skill, skillId, level));
 		return 1;
 	}
@@ -189,16 +189,16 @@ auto SrvDoLeap(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept 
 		d2r::LeapKnockback knockback;
 		uint8_t scratch[0x20] {};  // srvdo 77's second block: only its byte +0x18 (0) is read
 		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t, d2r::LeapKnockback*, int32_t, void*) noexcept>(
-			AreaKnockback)(game, unit, 0, 0, radius, &knockback, 0, scratch);
+			d2r::sig::AreaKnockback)(game, unit, 0, 0, radius, &knockback, 0, scratch);
 	} else if (radius > 0) {
-		d2r::AreaCenter center {d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(unit), 0, 0};
+		d2r::AreaCenter center {d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit), 0, 0};
 		LeapHit hit {uskill, skillId, level, 0};
-		d2r::Engine<AreaFn>(AreaUnits)(game, unit, &center, radius, AreaUnitMask, LeapHitOne, &hit, 0);
+		d2r::Engine<AreaFn>(d2r::sig::AreaUnits)(game, unit, &center, radius, AreaUnitMask, LeapHitOne, &hit, 0);
 		hits = hit.hits;
 	}
 	d2r::api.setUnitSkillFlag(unit, 1);
-	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(RemoveUnitEvent)(game, unit, 1, 0);
-	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept>(AddUnitEvent)(
+	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::RemoveUnitEvent)(game, unit, 1, 0);
+	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::AddUnitEvent)(
 		game, unit, 1, At<int32_t>(game, GameFrame) + 4, 0, 0, 0);
 	++g_leaps;
 	return 1;
@@ -232,7 +232,7 @@ auto CltDoLeap(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_t {
 		return 0;
 	}
 	const uint32_t flags = Flags(uskill);
-	const int32_t ran = d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::rva::CltDoLeap)(unit, skillId);
+	const int32_t ran = d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::CltDoLeap)(unit, skillId);
 	if ((flags & 0x2) == 0 && (flags & 0x80) != 0) {
 		const int32_t velocity = LeapVelocity(unit, skill, skillId, level);
 		SetSkillVelocity(unit, uskill, velocity);

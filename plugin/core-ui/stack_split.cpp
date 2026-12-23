@@ -228,7 +228,7 @@ auto BackTo(const items::ItemInfo& at) noexcept -> items::ItemDestination {
 void CollectForcedEvent(const D2RL::PluginContext*, void* native, void* user) noexcept {
 	auto& saved = *static_cast<pd2::mapstack::Saved*>(user);
 	pd2::mapstack::Collect(static_cast<d2r::Unit*>(native), d2r::rva::ItemStatCostRows, d2r::rva::StatQuantity,
-	                       d2r::Engine<int32_t (*)(d2r::Unit*, uint32_t, pd2::mapstack::Entry*, int32_t) noexcept>(d2r::rva::UnitStatEntries), saved);
+	                       d2r::Engine<int32_t (*)(d2r::Unit*, uint32_t, pd2::mapstack::Entry*, int32_t) noexcept>(d2r::sig::UnitStatEntries), saved);
 	int32_t kept = 0;
 	for (int32_t i = 0; i < saved.count; ++i) {
 		if (saved.entry[i].stat == d2r::rva::StatMapForceEvent) {
@@ -241,7 +241,7 @@ void CollectForcedEvent(const D2RL::PluginContext*, void* native, void* user) no
 void ApplyNative(const D2RL::PluginContext*, void* native, void* user) noexcept {
 	pd2::mapstack::Apply(static_cast<d2r::Unit*>(native), *static_cast<const pd2::mapstack::Saved*>(user),
 	                     [](d2r::Unit* unit, int32_t stat, int32_t value, int32_t layer) noexcept {
-		                     d2r::Engine<void (*)(d2r::Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::rva::SetUnitStat)(unit, stat, value, layer);
+		                     d2r::Engine<void (*)(d2r::Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(unit, stat, value, layer);
 	                     });
 }
 

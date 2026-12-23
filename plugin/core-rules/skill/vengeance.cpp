@@ -72,19 +72,19 @@ constexpr int32_t MaxLinks = 64;
 auto MeleeHit(Game* game, Unit* unit, Unit* target, const uint8_t* skill, int32_t skillId, int32_t level,
               uint8_t srcDam) noexcept -> bool {
 	using namespace d2r::rva;
-	const uint8_t mask = *reinterpret_cast<const uint8_t*>(d2r::imageBase + MeleeRollFlagMask);
-	const int32_t toHit = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(SkillToHit)(unit, skillId, level);
+	const uint8_t mask = *reinterpret_cast<const uint8_t*>(d2r::sig::MeleeRollFlagMask.address);
+	const int32_t toHit = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SkillToHit)(unit, skillId, level);
 	d2r::LeapKnockback damage;
-	damage.resultFlags = d2r::Engine<uint16_t (*)(Game*, Unit*, Unit*, int32_t, uint8_t, int32_t) noexcept>(MeleeRoll)(
+	damage.resultFlags = d2r::Engine<uint16_t (*)(Game*, Unit*, Unit*, int32_t, uint8_t, int32_t) noexcept>(d2r::sig::MeleeRoll)(
 		game, unit, target, toHit, (At<uint8_t>(skill, SkRollFlags) & mask) != 0 ? 1 : 0, 0);
 	const bool hit = (damage.resultFlags & ResultHit) != 0;
 	if (hit) {
 		damage.hitFlags |= 2;
 		*reinterpret_cast<int32_t*>(reinterpret_cast<uint8_t*>(&damage) + DmgHitClass) =
-			d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitHitClass)(unit);
-		d2r::Engine<void (*)(Game*, Unit*, Unit*, void*, uint8_t) noexcept>(QueueHit)(game, unit, target, &damage,
+			d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitHitClass)(unit);
+		d2r::Engine<void (*)(Game*, Unit*, Unit*, void*, uint8_t) noexcept>(d2r::sig::QueueHit)(game, unit, target, &damage,
 		                                                                                    srcDam);
-		d2r::Engine<void (*)(Game*, Unit*, Unit*, int32_t, uint8_t) noexcept>(ApplyMeleeHit)(game, unit, target, 0, 1);
+		d2r::Engine<void (*)(Game*, Unit*, Unit*, int32_t, uint8_t) noexcept>(d2r::sig::ApplyMeleeHit)(game, unit, target, 0, 1);
 	}
 	ReleaseDamage(damage);
 	return hit;
@@ -137,12 +137,12 @@ auto RollVengeance(Game* game, Unit* unit, const uint8_t* skill, int32_t skillId
 	-> VengeanceDamage {
 	using namespace d2r::rva;
 	const uint32_t dataFlag = d2r::DataFlag(game);
-	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
+	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	const auto auraStat = [&](int32_t stat, std::initializer_list<int32_t> states) {
 		int32_t sum = 0;
 		for (const int32_t state : states) {
-			void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(unit, state);
-			sum += list != nullptr ? d2r::Engine<int32_t (*)(uint32_t, void*, int32_t, int32_t) noexcept>(ListStatValue)(
+			void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, state);
+			sum += list != nullptr ? d2r::Engine<int32_t (*)(uint32_t, void*, int32_t, int32_t) noexcept>(d2r::sig::ListStatValue)(
 			                             dataFlag, list, stat, 0)
 			                       : 0;
 		}
@@ -156,7 +156,7 @@ auto RollVengeance(Game* game, Unit* unit, const uint8_t* skill, int32_t skillId
 	const Element elements[3] = {{48, SkCalc1, 329, {HolyFire, Enchant}},
 	                             {54, SkCalc2, 331, {HolyWind, ColdEnchant}},
 	                             {50, SkCalc3, 330, {HolyShock}}};
-	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(unit);
+	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit);
 	VengeanceDamage d {};
 	int32_t mastery[3];
 	for (int i = 0; i < 3; ++i) {
@@ -168,13 +168,13 @@ auto RollVengeance(Game* game, Unit* unit, const uint8_t* skill, int32_t skillId
 		d.dmg[i] = RollPercent(seed, min << 8, max << 8, d.pct[i]);
 	}
 	d2r::LeapKnockback roll;
-	d2r::Engine<void (*)(Unit*, void*, int32_t, int32_t) noexcept>(ElementalDamage)(unit, &roll, skillId, level);
+	d2r::Engine<void (*)(Unit*, void*, int32_t, int32_t) noexcept>(d2r::sig::ElementalDamage)(unit, &roll, skillId, level);
 	d.base = At<int32_t>(&roll, DmgPhys);
 	ReleaseDamage(roll);
 	for (int i = 0; i < 3; ++i) {
 		d.dmg[i] += d.base + Percent(d.base, mastery[i]);
 	}
-	const int32_t length = d2r::Engine<int32_t (*)(uint32_t, Unit*, int32_t, int32_t, int32_t) noexcept>(ElementalLength)(
+	const int32_t length = d2r::Engine<int32_t (*)(uint32_t, Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::ElementalLength)(
 		dataFlag, unit, skillId, level, 1);
 	d.coldLength = link == 0 ? length : std::max(length - 15 * link, 0);
 	return d;
@@ -238,7 +238,7 @@ void VengeanceLinkDue(void* context, Unit* unit, int32_t state) noexcept {
 	// shortcut: the marker lasts Param5 frames, PD2's Param5 + 1 (its timer fires at Param5); upgrade if a unit marked
 	// in that last frame links in game where PD2's would not.
 	if (due.unit != nullptr) {
-		Unit* caster = d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(FindUnit)(game, due.casterType,
+		Unit* caster = d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(d2r::sig::FindUnit)(game, due.casterType,
 		                                                                                   static_cast<int32_t>(due.casterId));
 		const uint8_t* skill = d2r::api.getSkillRecord(d2r::DataFlag(game), due.skillId);
 		void* path = caster != nullptr ? At<void*>(caster, UnitPath) : nullptr;
@@ -248,7 +248,7 @@ void VengeanceLinkDue(void* context, Unit* unit, int32_t state) noexcept {
 			++g_vengeanceLinks;
 		}
 	}
-	d2r::Engine<void (*)(void*, Unit*, int32_t) noexcept>(SkillStateExpired)(context, unit, state);
+	d2r::Engine<void (*)(void*, Unit*, int32_t) noexcept>(d2r::sig::SkillStateExpired)(context, unit, state);
 }
 
 // One unit in range (PD2's 0x103041f0): it takes the burst; then, unless already marked, within reach of the caster,
@@ -268,11 +268,11 @@ auto VengeanceOne(d2r::AreaContext* area, Unit* victim) noexcept -> int32_t {
 	*reinterpret_cast<int32_t*>(block + DmgCold) = b->damage.dmg[1];
 	*reinterpret_cast<int32_t*>(block + DmgLight) = b->damage.dmg[2];
 	*reinterpret_cast<int32_t*>(block + DmgColdLength) = b->damage.coldLength;
-	d2r::Engine<void (*)(Game*, Unit*, Unit*, void*) noexcept>(AreaApply)(game, caster, victim, &damage);
+	d2r::Engine<void (*)(Game*, Unit*, Unit*, void*) noexcept>(d2r::sig::AreaApply)(game, caster, victim, &damage);
 	ReleaseDamage(damage);
 	++b->hit;
 	int32_t cx = 0, cy = 0, vx = 0, vy = 0;
-	if (d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(UnitHasState)(victim, JustHit) != 0 ||
+	if (d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitHasState)(victim, JustHit) != 0 ||
 	    !d2r::UnitXY(caster, &cx, &cy) || !d2r::UnitXY(victim, &vx, &vy)) {
 		return 1;
 	}
@@ -282,12 +282,12 @@ auto VengeanceOne(d2r::AreaContext* area, Unit* victim) noexcept -> int32_t {
 	}
 	d2r::StateListRequest request {victim, victim, b->skillId, b->level, std::max(b->delay, 1), -1, 0, JustHit,
 	                               reinterpret_cast<void (*)()>(VengeanceLinkDue)};
-	void* list = d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(NewStateList)(&request);
+	void* list = d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(d2r::sig::NewStateList)(&request);
 	if (list == nullptr) {
 		return 1;
 	}
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateGfxFlag)(victim, JustHit, 1);
-	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(victim);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(victim, JustHit, 1);
+	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(victim);
 	if (victim != b->origin && static_cast<int32_t>(d2r::RandomBelow(seed, 100)) < b->chance && b->link < MaxLinks) {
 		const std::lock_guard<std::mutex> lock(g_linksLock);
 		if (g_links.Add({victim, At<uint32_t>(victim, UnitIdField), game, At<int32_t>(caster, UnitType),
@@ -312,7 +312,7 @@ auto Burst(Game* game, Unit* caster, Unit* center, Unit* origin, const uint8_t* 
 	VengeanceBurst b {origin, skillId, level, link, RollVengeance(game, caster, skill, skillId, level, link),
 	                  d2r::EvalCalc(game, caster, skill, SkCalc4, skillId, level), At<int32_t>(skill, SkParam5),
 	                  At<int32_t>(skill, SkParam6), 0, 0};
-	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(DataTables)(dataFlag);
+	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(dataFlag);
 	const int32_t mark = At<int16_t>(skill, SkAuraTargetState);
 	if (mark > 0 && tables != nullptr && static_cast<uint64_t>(mark) < At<uint64_t>(tables, TablesStateCount) &&
 	    b.delay > 0) {
@@ -322,13 +322,13 @@ auto Burst(Game* game, Unit* caster, Unit* center, Unit* origin, const uint8_t* 
 	radius = link == 0 ? radius : std::max(radius - link, 2);
 	int32_t x = 0, y = 0;
 	if (radius > 0 && d2r::UnitXY(center, &x, &y)) {
-		d2r::AreaCenter area {d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(center), x, y};
+		d2r::AreaCenter area {d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(center), x, y};
 		if (area.room != nullptr) {
-			d2r::Engine<AreaFn>(AreaUnits)(game, caster, &area, radius, AreaUnitMask, VengeanceOne, &b, 0);
+			d2r::Engine<AreaFn>(d2r::sig::AreaUnits)(game, caster, &area, radius, AreaUnitMask, VengeanceOne, &b, 0);
 		}
 	}
 	// The state bit off, as D2R's 0x4370b0 removes one: SetStateGfxFlag on 0 only cleared the gfx bit (#623)
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateBit)(center, Shatter, 0);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(center, Shatter, 0);
 	return b;
 }
 
@@ -348,7 +348,7 @@ auto SrvDoVengeance(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 	if (skill == nullptr) {
 		return 0;
 	}
-	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, unit);
+	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, unit);
 	if (target == nullptr) {
 		return 1;
 	}
@@ -380,18 +380,18 @@ auto SrvDoJoust(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept
 	using namespace d2r::rva;
 	const uint32_t dataFlag = d2r::DataFlag(game);
 	const uint8_t* skill = d2r::api.getSkillRecord(dataFlag, skillId);
-	if (skill == nullptr || d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, unit) == nullptr ||
+	if (skill == nullptr || d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, unit) == nullptr ||
 	    !TeleportCore(game, unit, skillId, level)) {
 		return 0;
 	}
-	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
-	const auto setStat = d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat);
+	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
+	const auto setStat = d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat);
 	const int32_t crit = unitStat(unit, CriticalStrike, 0);
 	const int32_t raised = std::min(crit + d2r::EvalCalc(game, unit, skill, SkCalc2, skillId, level), 100);
 	setStat(unit, CriticalStrike, raised, 0);
-	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(SkillMeleeHit)(game, unit, skillId, level);
+	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::SkillMeleeHit)(game, unit, skillId, level);
 	setStat(unit, CriticalStrike, crit, 0);
-	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(DataTables)(dataFlag);
+	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(dataFlag);
 	const int32_t state = At<int16_t>(skill, SkAuraState), stat = At<int16_t>(skill, SkAuraStat1);
 	const int32_t frames = d2r::EvalCalc(game, unit, skill, SkAuraLenCalc, skillId, level);
 	const int32_t value = d2r::EvalCalc(game, unit, skill, SkAuraStatCalc1, skillId, level);

@@ -58,7 +58,7 @@ GateFn g_gateOriginal = nullptr;
 namespace pd2r::skills {
 
 auto UnitSkillIdOf(void* unitSkill) noexcept -> int32_t {
-	return d2r::Engine<int32_t (*)(void*, const char*, int32_t) noexcept>(d2r::rva::UnitSkillId)(unitSkill, __FILE__,
+	return d2r::Engine<int32_t (*)(void*, const char*, int32_t) noexcept>(d2r::sig::UnitSkillId)(unitSkill, __FILE__,
 	                                                                                             __LINE__);
 }
 
@@ -70,13 +70,13 @@ namespace {
 auto BusyModeGate(Game* game, Unit* unit, int32_t mode, void* request, int32_t flag) noexcept -> int64_t {
 	using namespace d2r::rva;
 	void* current = game != nullptr && unit != nullptr && request != nullptr && mode != 0 && mode != 0x11
-	                    ? d2r::Engine<void* (*)(Unit*) noexcept>(CurrentSkill)(unit)
+	                    ? d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::CurrentSkill)(unit)
 	                    : nullptr;
 	const int32_t nowId = current != nullptr ? UnitSkillIdOf(current) : -1;
 	const uint8_t* now = current != nullptr ? d2r::api.getSkillRecord(d2r::DataFlag(game), nowId) : nullptr;
 	const int32_t func = now != nullptr ? At<uint16_t>(now, SkSrvDoFunc) : -1;
 	if ((func == 182 || func == SrvDoBladeFury) &&
-	    d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(UnitHasState)(unit, Uninterruptable) == 0) {
+	    d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitHasState)(unit, Uninterruptable) == 0) {
 		const int32_t nextId = UnitSkillIdOf(request);
 		if (nextId == nowId) {
 			// D2R re-sends a held skill every frame (PD2's client does not mid-mode); D2R's gate keeps the channel going
@@ -110,7 +110,7 @@ auto BusyModeGate(Game* game, Unit* unit, int32_t mode, void* request, int32_t f
 
 auto InstallBusyModeGate(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> bool {
 	size_t used = std::strlen(report);
-	const bool gate = context->InstallInlineHook(d2r::rva::BusyModeGate, d2r::rva::BusyModeGateEntry,
+	const bool gate = context->InstallInlineHook(d2r::sig::BusyModeGate.rva, d2r::rva::BusyModeGateEntry,
 	                                             sizeof(d2r::rva::BusyModeGateEntry), BusyModeGate, &g_gateOriginal);
 	used = std::strlen(report);
 	if (used < reportSize) {
@@ -127,13 +127,13 @@ auto InstallHitWindow(const D2RL::PluginContext* context, char* report, size_t r
 	// PD2's get-hit / block window: both "frames left > 1" tests become "> 2"
 	static constexpr uint8_t D2RWindow[1] = {0x01};
 	static constexpr uint8_t PD2Window[1] = {0x02};
-	const bool buffer = context->PatchWriteU8(d2r::rva::HitRecoveryWindowBuffer, D2RWindow, sizeof(D2RWindow), 0x02);
-	const bool refuse = buffer && context->PatchWriteU8(d2r::rva::HitRecoveryWindowRefuse, D2RWindow,
+	const bool buffer = context->PatchWriteU8(d2r::sig::HitRecoveryWindowBuffer.rva, D2RWindow, sizeof(D2RWindow), 0x02);
+	const bool refuse = buffer && context->PatchWriteU8(d2r::sig::HitRecoveryWindowRefuse.rva, D2RWindow,
 	                                                    sizeof(D2RWindow), 0x02);
 	const bool window = refuse;
 	if (!window) {  // all or nothing: put back what was patched, so D2R keeps one window for both tests
 		if (buffer) {
-			(void)context->PatchWriteU8(d2r::rva::HitRecoveryWindowBuffer, PD2Window, sizeof(PD2Window), 0x01);
+			(void)context->PatchWriteU8(d2r::sig::HitRecoveryWindowBuffer.rva, PD2Window, sizeof(PD2Window), 0x01);
 		}
 	}
 	used = std::strlen(report);

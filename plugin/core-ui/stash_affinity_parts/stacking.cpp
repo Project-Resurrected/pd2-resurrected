@@ -9,7 +9,7 @@ namespace detail {
 // A map's non-quantity stats (Area Level, forced event, mods), read off the native item
 void CollectMapStats(const D2RL::PluginContext*, void* native, void* user) noexcept {
 	pd2::mapstack::Collect(static_cast<d2r::Unit*>(native), d2r::rva::ItemStatCostRows, d2r::rva::StatQuantity,
-	                       d2r::Engine<int32_t (*)(d2r::Unit*, uint32_t, pd2::mapstack::Entry*, int32_t) noexcept>(d2r::rva::UnitStatEntries),
+	                       d2r::Engine<int32_t (*)(d2r::Unit*, uint32_t, pd2::mapstack::Entry*, int32_t) noexcept>(d2r::sig::UnitStatEntries),
 	                       *static_cast<pd2::mapstack::Saved*>(user));
 }
 

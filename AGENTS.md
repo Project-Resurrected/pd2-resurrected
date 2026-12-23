@@ -69,7 +69,9 @@ worktree at the `toolkit.version` pin. Toolkit main is only for pin bumps.
   `grep -n` the function, then read only that range.
 - Use the PluginSDK (toolkit `third_party/PluginSDK`) before any native hook; hook D2R only when no service covers it,
   and say why in the code. Byte patches go through MutationService.
-- New hooks resolve by unique byte signature (toolkit `shared/plugin-common` scanner), never a fixed RVA. Reviewers block fixed RVAs.
+- D2R addresses resolve by unique byte signature (toolkit `shared/plugin-common` scanner), never a fixed RVA:
+  `d2r::sig::<Name>`, ours in `plugin/common/pd2r_signatures.inc`. `test_layout.py` fails on a fixed one.
+- When an install reaches a new entry, the build's `entry_uses_check` fails: run `tools/entry_uses.py` as it says.
 - Plugins keep the ADR 0004 image check: on an unknown PE stamp they load, log it, and leave every part off.
 - PD2 DLL row ids: look them up by name in `pd2-data/s14-alliance` raw tables, never in merged `files/data` or `pd2-import`.
 - Odd or harsh ports read from static code need live PD2 evidence or the owner's OK before merge (#1914).

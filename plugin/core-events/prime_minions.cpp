@@ -63,16 +63,16 @@ auto Rand() noexcept -> int32_t {
 // shortcut: PD2 also removes the corpses of dead non-primes there (0x1036d1e0); add it if corpses pile up
 auto LiveMinions(const Prime& prime, Unit* boss) noexcept -> int32_t {
 	using namespace d2r::rva;
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(boss);
+	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(boss);
 	void** rooms = nullptr;
 	uint32_t count = 0;
 	if (room != nullptr) {
-		d2r::Engine<void (*)(void*, void***, uint32_t*) noexcept>(NearRooms)(room, &rooms, &count);
+		d2r::Engine<void (*)(void*, void***, uint32_t*) noexcept>(d2r::sig::NearRooms)(room, &rooms, &count);
 	}
 	int32_t live = 0;
 	for (uint32_t r = 0; rooms != nullptr && r < count; ++r) {
-		for (auto* unit = d2r::Engine<Unit* (*)(void*) noexcept>(RoomFirstUnit)(rooms[r]); unit != nullptr;
-		     unit = d2r::Engine<Unit* (*)(Unit*) noexcept>(NextUnitInRoom)(unit)) {
+		for (auto* unit = d2r::Engine<Unit* (*)(void*) noexcept>(d2r::sig::RoomFirstUnit)(rooms[r]); unit != nullptr;
+		     unit = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::NextUnitInRoom)(unit)) {
 			if (unit != boss && At<int32_t>(unit, UnitType) == UnitMonster && At<int32_t>(unit, UnitMode) != ModeDead &&
 			    std::find(prime.minions, prime.minions + prime.count, At<int32_t>(unit, UnitClassId)) !=
 			        prime.minions + prime.count) {
@@ -90,20 +90,20 @@ auto LiveMinions(const Prime& prime, Unit* boss) noexcept -> int32_t {
 auto Summon(Game* game, Unit* boss, const Prime& prime, const uint8_t* tick) noexcept -> void {
 	using namespace d2r::rva;
 	const int32_t id = prime.minions[static_cast<uint32_t>(Rand()) % prime.count];
-	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MonStatsRecord)(
+	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(
 		d2r::DataFlag(game), prime.classId);
 	const int32_t aidist = record != nullptr ? At<uint8_t>(record, MonAiDist + At<uint8_t>(game, GameDifficulty)) : 0;
 	const int32_t r = std::clamp(aidist - At<int32_t>(tick, AiTickDistance), 3, 20);
 	int32_t xy[2];
-	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(UnitCoords)(boss, xy);
+	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(boss, xy);
 	xy[0] += static_cast<int32_t>(static_cast<uint32_t>(Rand()) % (2 * r)) - r;
 	xy[1] += static_cast<int32_t>(static_cast<uint32_t>(Rand()) % (2 * r)) - r;
 	void* found = nullptr;
-	d2r::Engine<void (*)(Game*, void*, int32_t*, uint32_t, uint32_t, void**, uint64_t, int32_t) noexcept>(FindFreeSpot)(
-		game, d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(boss), xy, 3, 0x400, &found, 5, 100);
+	d2r::Engine<void (*)(Game*, void*, int32_t*, uint32_t, uint32_t, void**, uint64_t, int32_t) noexcept>(d2r::sig::FindFreeSpot)(
+		game, d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(boss), xy, 3, 0x400, &found, 5, 100);
 	Unit* minion = found != nullptr
 		? d2r::Engine<Unit* (*)(Game*, void*, int32_t, int32_t, int32_t, int32_t, int32_t, int16_t) noexcept>(
-			  SpawnMonster)(game, found, xy[0], xy[1], id, ModeSkill1, -1, 0)
+			  d2r::sig::SpawnMonster)(game, found, xy[0], xy[1], id, ModeSkill1, -1, 0)
 		: nullptr;
 	if (minion == nullptr) {
 		if (plog::Sample(g_failed)) {
@@ -111,7 +111,7 @@ auto Summon(Game* game, Unit* boss, const Prime& prime, const uint8_t* tick) noe
 		}
 		return;
 	}
-	d2r::Engine<void (*)(Unit*, uint32_t, int32_t) noexcept>(SetUnitFlags)(minion, UnitNoTreasure | UnitNoExperience, 1);
+	d2r::Engine<void (*)(Unit*, uint32_t, int32_t) noexcept>(d2r::sig::SetUnitFlags)(minion, UnitNoTreasure | UnitNoExperience, 1);
 	++g_spawned;
 }
 

@@ -25,13 +25,13 @@ auto SrvHitSummon(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
 		return 1;
 	}
 	const uint32_t dataFlag = d2r::DataFlag(game);
-	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MissileRecord)(
+	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
 		dataFlag, At<int32_t>(missile, UnitClassId));
 	if (row == nullptr) {
 		return 1;
 	}
 	const int32_t mon = At<int32_t>(row, MsHitPar1);
-	if (mon < 0 || d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MonStatsRecord)(dataFlag, mon) == nullptr) {
+	if (mon < 0 || d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(dataFlag, mon) == nullptr) {
 		return 1;
 	}
 	const auto par2 = At<uint32_t>(row, MsHitPar2), flags = At<uint32_t>(row, MsHitPar3);
@@ -41,7 +41,7 @@ auto SrvHitSummon(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
 		return 1;
 	}
 	Unit* spawn = d2r::Engine<Unit* (*)(Game*, void*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept>(
-		SpawnMonsterAt)(game, d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(missile), mon, x, y, mode, 0);
+		d2r::sig::SpawnMonsterAt)(game, d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(missile), mon, x, y, mode, 0);
 	if (spawn != nullptr && flags <= 0x7fffffff) {  // PD2 adds nothing for a negative sHitPar3
 		*reinterpret_cast<uint32_t*>(reinterpret_cast<uint8_t*>(spawn) + UnitMainFlags) |= flags;
 	}
@@ -73,16 +73,16 @@ void SrvDmgRathmaSpear(Game* game, Unit* missile, Unit* target, d2r::Damage* dam
 		return;
 	}
 	const uint32_t dataFlag = d2r::DataFlag(game);
-	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MissileRecord)(
+	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
 		dataFlag, At<int32_t>(missile, UnitClassId));
-	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, missile);
+	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, missile);
 	if (row == nullptr || owner == nullptr) {
 		return;
 	}
 	using EvalFn = int32_t (*)(uint32_t, Unit*, Unit*, int32_t, int32_t, int32_t) noexcept;
 	const int32_t percent =
-		d2r::Engine<EvalFn>(EvalMissileCalc)(dataFlag, missile, owner, At<int32_t>(row, MsDmgCalc1), -1, -1);
-	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
+		d2r::Engine<EvalFn>(d2r::sig::EvalMissileCalc)(dataFlag, missile, owner, At<int32_t>(row, MsDmgCalc1), -1, -1);
+	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	const auto life = static_cast<uint32_t>(unitStat(target, StatLife, 0));
 	const auto maxLife = static_cast<uint32_t>(unitStat(target, StatMaxLife, 0));
 	const double share = static_cast<double>(percent) / 100.0 * static_cast<double>(maxLife);  // PD2's doubles
@@ -100,8 +100,8 @@ void SrvDmgRathmaSpear(Game* game, Unit* missile, Unit* target, d2r::Damage* dam
 	*reinterpret_cast<uint32_t*>(block + DmgTotal) = total;
 	using HitFn = void (*)(Game*, Unit*, Unit*, void*) noexcept;
 	// area 0, as PD2: D2R's HitEvents then skips DamageEffects (the resists and the total), as 1.13c skips its step
-	d2r::Engine<void (*)(Game*, Unit*, Unit*, int32_t, void*) noexcept>(HitEvents)(game, owner, target, 0, &hit);
-	d2r::Engine<HitFn>(DealDamage)(game, owner, target, &hit);
+	d2r::Engine<void (*)(Game*, Unit*, Unit*, int32_t, void*) noexcept>(d2r::sig::HitEvents)(game, owner, target, 0, &hit);
+	d2r::Engine<HitFn>(d2r::sig::DealDamage)(game, owner, target, &hit);
 	d2r::ReleaseDamage(hit);
 	++g_spearHits;
 }

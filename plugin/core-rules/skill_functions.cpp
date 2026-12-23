@@ -13,6 +13,7 @@
 // eight zero bytes (D2R's own function for the slots it wraps: aura events 32 and 16, srvdo 58), so a slot D2R or
 // another plugin already uses is refused and logged, never overwritten. Slots keep PD2's own numbers where free (docs/features/core-rules.md).
 #include "skill_functions.h"
+#include "entry_uses.h"
 #include "part_registry.h"
 
 #include "install_report.h"
@@ -60,7 +61,7 @@ auto InstallStrikeForAll(const D2RL::PluginContext* context, char* report, size_
 	// Power Strike's cltdo 22 is PD2's (1.13c) function plus a local-player check; jumping over the check lets every
 	// client draw everyone's strikes, as PD2 does.
 	static constexpr uint8_t Je[1] = {0x74};
-	const bool strike = context->PatchWriteU8(d2r::rva::CltDoStrikeLocalOnly, Je, sizeof(Je), 0xeb);
+	const bool strike = context->PatchWriteU8(d2r::sig::CltDoStrikeLocalOnly.rva, Je, sizeof(Je), 0xeb);
 	if (used < reportSize) {
 		const int n = std::snprintf(report + used, reportSize - used, "; cltdofunc 22 strike for all%s",
 		                            strike ? "" : " FAILED (bytes differ)");
@@ -109,7 +110,10 @@ auto InstallSkillFunctions(const D2RL::PluginContext* context, char* report, siz
 				std::snprintf(why, size, "slot out of range (free %d-%d)", table.firstFree, table.slots - 1);
 				return 0;
 			}
-			const uint64_t rva = table.rva + static_cast<uint64_t>(f.slot) * 8;
+			if (!pd2r::Require(why, size, {table.entry}) || !pd2r::EntriesOk("slot", f.name, why, size)) {
+				return 0;  // an unresolved table has rva 0: the write below would go to the image header
+			}
+			const uint64_t rva = table.entry->rva + static_cast<uint64_t>(f.slot) * 8;
 			if (!context->PatchWriteU64(rva, Empty, sizeof(Empty), reinterpret_cast<uint64_t>(f.function))) {
 				std::snprintf(why, size, "slot not empty (D2R or another plugin uses it)");
 				return 0;
@@ -125,6 +129,9 @@ auto InstallSkillFunctions(const D2RL::PluginContext* context, char* report, siz
 	});
 	for (const pd2r::RuleEntry& rule : rules) {
 		g_installs.Run("rule", rule.name, rule.installN != nullptr ? rule.tried : 1, [&](char* text, size_t size) -> int {
+			if (!pd2r::EntriesOk("rule", rule.name, text, size)) {
+				return 0;
+			}
 			return rule.installN != nullptr ? rule.installN(context, text, size) : rule.install(context, text, size) ? 1 : 0;
 		});
 	}

@@ -58,24 +58,24 @@ auto AimAtNearestEnemy(Game* game, Unit* caster) noexcept -> void {
 	using namespace d2r::rva;
 	int32_t x = 0, y = 0, tx = 0, ty = 0;
 	uint8_t* path = d2r::At<uint8_t*>(caster, UnitPath);
-	if (path == nullptr || d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, caster) != nullptr ||
-	    d2r::Engine<int32_t (*)(Game*, Unit*, int32_t*, int32_t*) noexcept>(SkillTargetXY)(game, caster, &tx, &ty) == 0 ||
+	if (path == nullptr || d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, caster) != nullptr ||
+	    d2r::Engine<int32_t (*)(Game*, Unit*, int32_t*, int32_t*) noexcept>(d2r::sig::SkillTargetXY)(game, caster, &tx, &ty) == 0 ||
 	    !d2r::UnitXY(caster, &x, &y) || std::abs(tx - x) > BesideCaster || std::abs(ty - y) > BesideCaster) {
 		return;
 	}
 	using NearestFn = Unit* (*)(Game*, Unit*, int32_t, int32_t, int32_t, uint32_t, uint32_t, int32_t*) noexcept;
-	Unit* enemy = d2r::Engine<NearestFn>(NearestTarget)(game, caster, x, y, AutoTargetRange, NearestTargetFlags,
+	Unit* enemy = d2r::Engine<NearestFn>(d2r::sig::NearestTarget)(game, caster, x, y, AutoTargetRange, NearestTargetFlags,
 	                                                    d2r::At<uint32_t>(caster, UnitIdField), nullptr);
 	int32_t ex = 0, ey = 0;
 	if (enemy == nullptr || !d2r::UnitXY(enemy, &ex, &ey)) {
 		return;
 	}
-	d2r::Engine<void (*)(void*, int32_t, int32_t) noexcept>(PathSetTargetXY)(path, ex, ey);
+	d2r::Engine<void (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::PathSetTargetXY)(path, ex, ey);
 }
 
 // D2R's own end of a timed Decoy, 2 frames on
 auto Remove(Game* game, Unit* pet) noexcept -> void {
-	d2r::Engine<AddEventFn>(d2r::rva::AddUnitEvent)(game, pet, EventPetEnd,
+	d2r::Engine<AddEventFn>(d2r::sig::AddUnitEvent)(game, pet, EventPetEnd,
 	                                                d2r::At<int32_t>(game, d2r::rva::GameFrame) + PetEndFrames, PetEndKey, 0, 0);
 	g_removed.fetch_add(1, std::memory_order_relaxed);
 }

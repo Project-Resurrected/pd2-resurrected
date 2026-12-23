@@ -115,6 +115,7 @@ jobs:
             /files/data/global/excel/itemstatcost.txt
             /toolkit.version
             /tools/check_plugin_repro.py
+            /tools/entry_uses.py
             /tools/guest_item_grid.py
             /files/data/global/excel/armor.txt
             /files/data/global/excel/weapons.txt

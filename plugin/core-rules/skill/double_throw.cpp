@@ -43,12 +43,12 @@ auto ThrowerColumn(Unit* unit, ThrowSide side) noexcept -> std::optional<int> {
 	if (At<int32_t>(unit, d2r::rva::UnitType) != 0) {
 		return 0;
 	}
-	const auto weaponOf = side == ThrowSide::Client ? d2r::rva::ClientUnitWeapon : d2r::rva::UnitWeapon;
+	const sigscan::Entry& weaponOf = side == ThrowSide::Client ? d2r::sig::ClientUnitWeapon : d2r::sig::UnitWeapon;
 	Unit* weapon = d2r::Engine<Unit* (*)(Unit*) noexcept>(weaponOf)(unit);
 	if (weapon == nullptr) {
 		return std::nullopt;
 	}
-	switch (d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::ItemMissileType)(weapon)) {
+	switch (d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemMissileType)(weapon)) {
 	case 35: return 0;
 	case 36: return 1;
 	case 1: case 37: case 371: return 2;
@@ -91,15 +91,15 @@ auto SrvDoDoubleThrow(Game* game, Unit* unit, int32_t skillId, int32_t level) no
 	}
 	using ThrowFn = Unit* (*)(Game*, int32_t, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t,
 	                          int32_t) noexcept;
-	const int32_t key = d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitStateKey)(unit);
-	Unit* thrown = d2r::Engine<ThrowFn>(ThrowSkillMissile)(game, missile, unit, skillId, level, key, 0, 0, 0, 0, 1);
+	const int32_t key = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitStateKey)(unit);
+	Unit* thrown = d2r::Engine<ThrowFn>(d2r::sig::ThrowSkillMissile)(game, missile, unit, skillId, level, key, 0, 0, 0, 0, 1);
 	if (thrown == nullptr) {
 		return 0;
 	}
 	const int32_t damage = d2r::EvalCalc(game, unit, skill, SkCalc1, skillId, level);
 	const int32_t bounces = d2r::EvalCalc(game, unit, skill, SkCalc2, skillId, level);
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat)(thrown, StatDamagePercent, damage, 0);
-	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileBounces)(thrown, bounces);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(thrown, StatDamagePercent, damage, 0);
+	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetMissileBounces)(thrown, bounces);
 	++g_doubleThrowCasts;
 	return 1;
 }
@@ -132,14 +132,14 @@ auto CltDoDoubleThrow(Unit* unit, int32_t skillId, int32_t level) noexcept -> in
 	if (!d2r::ValidMissile(dataFlag, missile)) {
 		return 0;
 	}
-	const int32_t key = d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitStateKey)(unit);
-	Unit* thrown = d2r::Engine<Unit* (*)(Unit*, int32_t, int32_t, int32_t, int32_t) noexcept>(ClientThrowSkillMissile)(
+	const int32_t key = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitStateKey)(unit);
+	Unit* thrown = d2r::Engine<Unit* (*)(Unit*, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::ClientThrowSkillMissile)(
 		unit, missile, skillId, level, key);
 	if (thrown == nullptr) {
 		return 0;
 	}
 	const int32_t bounces = d2r::api.evalSkillCalc(dataFlag, unit, At<int32_t>(skill, SkCalc2), skillId, level);
-	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileBounces)(thrown, bounces);
+	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetMissileBounces)(thrown, bounces);
 	++g_doubleThrowClientCasts;
 	return 1;
 }

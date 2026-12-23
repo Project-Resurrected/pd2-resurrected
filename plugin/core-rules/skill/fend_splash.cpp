@@ -53,7 +53,7 @@ SrvDoFn g_srvSt37 = nullptr, g_srvDo13 = nullptr;
 // The merged data has temp_skill_buff (false: the rule is off)
 auto MeleeSplashTables(Game* game) noexcept -> bool {
 	const auto* tables =
-		game != nullptr ? d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::rva::DataTables)(d2r::DataFlag(game))
+		game != nullptr ? d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(d2r::DataFlag(game))
 		                : nullptr;
 	return tables != nullptr && At<uint64_t>(tables, d2r::rva::TablesStateCount) > TempSkillBuff;
 }
@@ -72,10 +72,10 @@ auto SrvStMeleeSplash(Game* game, Unit* unit, int32_t skillId, int32_t level) no
 	}
 	const int32_t stat = At<int16_t>(skill, SkAuraStat1);
 	const int32_t value = d2r::EvalCalc(game, unit, skill, SkAuraStatCalc1, skillId, level);
-	void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(unit, TempSkillBuff);
+	void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, TempSkillBuff);
 	const char* made = "kept";
 	if (list != nullptr) {
-		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat)(dataFlag, list, stat,
+		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat)(dataFlag, list, stat,
 		                                                                                          value, 0);
 	} else {
 		made = TimedStatList(dataFlag, unit, unit, skillId, level, SplashFrames, TempSkillBuff, {{stat, value}});
@@ -87,13 +87,13 @@ auto SrvStMeleeSplash(Game* game, Unit* unit, int32_t skillId, int32_t level) no
 auto SrvDoMeleeSplash(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept -> int64_t {
 	using namespace d2r::rva;
 	void* list = unit != nullptr && MeleeSplashTables(game)
-	                 ? d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(unit, TempSkillBuff)
+	                 ? d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, TempSkillBuff)
 	                 : nullptr;
 	if (list != nullptr) {
 		const uint32_t dataFlag = d2r::DataFlag(game);
-		const auto listStat = d2r::Engine<int32_t (*)(uint32_t, void*, int32_t, int32_t) noexcept>(ListStatValue);
+		const auto listStat = d2r::Engine<int32_t (*)(uint32_t, void*, int32_t, int32_t) noexcept>(d2r::sig::ListStatValue);
 		const int32_t value = listStat(dataFlag, list, IncSplashRadius, 0) + MeleeSplashRadius;
-		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat)(dataFlag, list,
+		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat)(dataFlag, list,
 		                                                                                          IncSplashRadius, value, 0);
 	}
 	return g_srvDo13(game, unit, skillId, level);

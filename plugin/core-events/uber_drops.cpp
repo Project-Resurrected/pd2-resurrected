@@ -61,7 +61,7 @@ std::atomic<uint32_t> g_hits {0};
 
 auto Tier(Game* game) noexcept -> int32_t {
 	uint32_t key = TierKey;
-	const int32_t* v = d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::rva::GameCounter)(
+	const int32_t* v = d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
 		reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
 	return v != nullptr ? *v : 0;
 }
@@ -77,17 +77,17 @@ auto DropUniqueAt(Game* game, Unit* monster, uint32_t code, int32_t uniqueRow, i
 	-> bool {
 	using namespace d2r::rva;
 	const int32_t row =
-		d2r::Engine<int32_t (*)(uint8_t, uint32_t) noexcept>(ItemRowByCode)(static_cast<uint8_t>(d2r::DataFlag(game)), code);
-	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
-	const auto setStat = d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat);
+		d2r::Engine<int32_t (*)(uint8_t, uint32_t) noexcept>(d2r::sig::ItemRowByCode)(static_cast<uint8_t>(d2r::DataFlag(game)), code);
+	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
+	const auto setStat = d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat);
 	const int32_t level = stat(monster, StatLevel, 0);
 	setStat(monster, StatLevel, itemLevel, 0);
 	auto* made = row >= 0 ? static_cast<Unit*>(d2r::Engine<void* (*)(Game*, Unit*, int32_t, int32_t, int32_t, uint32_t) noexcept>(
-								DropItemAt)(game, monster, row, wanted, uniqueRow + 1, 0))
+								d2r::sig::DropItemAt)(game, monster, row, wanted, uniqueRow + 1, 0))
 	                      : nullptr;
 	setStat(monster, StatLevel, level, 0);
-	const int32_t quality = made != nullptr ? d2r::Engine<int32_t (*)(Unit*) noexcept>(ItemQuality)(made) : -1;
-	const int32_t ilvl = made != nullptr ? d2r::Engine<int32_t (*)(Unit*) noexcept>(ItemLevel)(made) : -1;
+	const int32_t quality = made != nullptr ? d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemQuality)(made) : -1;
+	const int32_t ilvl = made != nullptr ? d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemLevel)(made) : -1;
 	return quality == wanted;
 }
 

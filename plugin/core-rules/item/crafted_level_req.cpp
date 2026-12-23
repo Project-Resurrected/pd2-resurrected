@@ -56,7 +56,7 @@ auto IsItem(const Unit* unit) noexcept -> bool {
 // The body's socket walk: the item's inventory, its first item, then each item's next
 template <typename Visit>
 auto ForEachFiller(Unit* item, Visit visit) noexcept -> void {
-	const uint8_t* inventory = d2r::Engine<InventoryFn>(d2r::rva::UnitInventory)(item, __FILE__, __LINE__);
+	const uint8_t* inventory = d2r::Engine<InventoryFn>(d2r::sig::UnitInventory)(item, __FILE__, __LINE__);
 	if (inventory == nullptr || At<uint32_t>(inventory, 0) != InventoryMagic) {
 		return;
 	}
@@ -173,7 +173,7 @@ auto LevelReq(Unit* item, Unit* player, bool bonus) noexcept -> int32_t {
 		return total;
 	}
 	// The player's requirement percent (D2RCore's call: (player, item, 0, 7)), with the body's overflow branches
-	const int32_t percent = d2r::Engine<MasteryFn>(d2r::rva::MasteryBonus)(player, item, 0, 7);
+	const int32_t percent = d2r::Engine<MasteryFn>(d2r::sig::MasteryBonus)(player, item, 0, 7);
 	int32_t extra = 0;
 	if (raised >= 0x100001) {
 		extra = static_cast<int32_t>(static_cast<uint32_t>(percent) * (static_cast<uint32_t>(total) / 100));
