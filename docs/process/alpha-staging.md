@@ -2,7 +2,7 @@
 
 `tools/alpha_stage.py` derives the Alpha League profile, `mods/PD2RLeague`, from a published Standard release, on the
 maintainer's machine only. It is the input for the launcher's integrated check
-([resurrected-launcher#330](https://github.com/synpoox/resurrected-launcher/issues/330); the profile rules are the
+([resurrected-launcher#330](https://github.com/Project-Resurrected/resurrected-launcher/issues/330); the profile rules are the
 launcher's Alpha profile spec, #326). It does not publish, tag, update the feed, install into a game or
 change the Standard release, its workflows or `release.toml`.
 
@@ -51,7 +51,7 @@ player-edited defaults and is refused.
 
 ```bash
 v=0.8.1-alpha
-gh release download v$v -R synpoox/pd2-resurrected -p release-manifest.json -p "PD2Resurrected-$v.7z" -p SHA256SUMS -D <scratch>/in
+gh release download v$v -R Project-Resurrected/pd2-resurrected -p release-manifest.json -p "PD2Resurrected-$v.7z" -p SHA256SUMS -D <scratch>/in
 grep release-manifest.json <scratch>/in/SHA256SUMS            # the hash to pass
 7z x <scratch>/in/PD2Resurrected-$v.7z -o<scratch>/in          # -> <scratch>/in/PD2Resurrected
 py -3 tools/alpha_stage.py --manifest <scratch>/in/release-manifest.json --manifest-sha256 <hash> \

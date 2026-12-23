@@ -2,7 +2,7 @@
 
 Every controller control the mod ships: D2R's own binds, Controller QoL's (PyreFly's plugin, pinned in #1453) and ours.
 Status is from the [controller audit](research/controller/controller-audit.md) and the merged controller PRs.
-"Untested" means no in-game check yet. Parent issue: [#340](https://github.com/synpoox/pd2-resurrected/issues/340).
+"Untested" means no in-game check yet. Parent issue: [#340](https://github.com/Project-Resurrected/pd2-resurrected/issues/340).
 Controller QoL ships with `[aim] cast_observer_enabled = false` (`companions/config/controller-qol-updates.toml`) so Cast Triggers can hook the cast input (#1517); aim, snapping and reticles are unaffected.
 Decoy (#2068): QoL's reticle aim is on for Decoy in a new skill profile (`[aim.amazon]` in the same file; an existing profile keeps its own setting, R3 in the skill tree). Without the reticle, core-rules sends a Decoy cast beside the character to the nearest enemy within 20 subtiles.
 To drive the pad in a game slot, see [Driving the pad](agents/game-check.md#driving-the-pad).
@@ -106,7 +106,7 @@ orb names (#2249). Other item-name contexts keep their original formatting. No b
 - #1457: closed by #1480 (the altar tab is gone, so no "Missing string" tab).
 - #1463: stack split with modifier + A onto an occupied cell, and without Controller QoL. The slot 4 check (2026-11-18) reached neither case: the harness pad moved no inventory focus (#1449) and the free pad cursor would not land on a spawned item. From the code, `ModifierHeld()` falls back to LB when Controller QoL is absent, so LB + A on a held stack would split there too. Not proven in game.
 - #1466: Holy Sword parry is missing (PD2's class-5 parry roll).
-- #1468: the Item Roll Ranges companion is dropped on loader 1.4 ([#2687](https://github.com/synpoox/pd2-resurrected/issues/2687)); the loader's own item stat ranges are not yet game-checked on 1.4 with a pad.
+- #1468: the Item Roll Ranges companion is dropped on loader 1.4 ([#2687](https://github.com/Project-Resurrected/pd2-resurrected/issues/2687)); the loader's own item stat ranges are not yet game-checked on 1.4 with a pad.
 - #1469: Potion Counter shows no counts under the controller HUD.
 - #1513, #1515: PD2 pad bind gaps (belt potion to mercenary, stack-tab transfer); #1514: historical multi-buy research, cut in #3180; #1516: owner pad check of the Cube chord.
 - #1448: aim assist. Owner test of D2R's aim behaviour; Controller QoL's snap is untested.

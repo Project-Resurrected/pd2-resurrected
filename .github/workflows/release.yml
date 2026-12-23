@@ -153,7 +153,7 @@ jobs:
     permissions:
       contents: write
     env:
-      # --assets also merges into the shared feed in synpoox/resurrected-launcher once the release is public, so one token
+      # --assets also merges into the shared feed in Project-Resurrected/resurrected-launcher once the release is public, so one token
       # covers both repos: a fine-grained PAT, Contents read/write on this repo and on resurrected-launcher.
       # If the feed merge fails after the release is public, rerun: github_release.py <v> --feed <dist>
       GH_TOKEN: ${{ secrets.LAUNCHER_FEED_TOKEN }}
@@ -177,7 +177,7 @@ jobs:
           RESURRECTED_VALIDATE_RELEASE: ${{ vars.RESURRECTED_VALIDATE_RELEASE }}
         run: |
           $v = $env:VERSION
-          if (-not $env:GH_TOKEN) { throw "set the LAUNCHER_FEED_TOKEN secret (contents: write on this repo and on synpoox/resurrected-launcher)" }
+          if (-not $env:GH_TOKEN) { throw "set the LAUNCHER_FEED_TOKEN secret (contents: write on this repo and on Project-Resurrected/resurrected-launcher)" }
           # the tag must be new: gh would attach a release to an existing bare tag, maybe on another commit
           # Windows PowerShell 5.1 ends the step on a native command's stderr under 'Stop', and a new tag answers "Not Found"
           $ErrorActionPreference = 'Continue'

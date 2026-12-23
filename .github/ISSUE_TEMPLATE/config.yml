@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Contributing guide (developers)
-    url: https://github.com/synpoox/pd2-resurrected/blob/HEAD/CONTRIBUTING.md
+    url: https://github.com/Project-Resurrected/pd2-resurrected/blob/HEAD/CONTRIBUTING.md
     about: How to set up, validate and submit changes.
   - name: Report a security vulnerability
-    url: https://github.com/synpoox/pd2-resurrected/security/advisories/new
+    url: https://github.com/Project-Resurrected/pd2-resurrected/security/advisories/new
     about: Private reporting only; see SECURITY.md. Do not open a public issue.

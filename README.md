@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/synpoox/pd2-resurrected/releases"><img alt="Release: alpha 0.9.0" src="https://img.shields.io/badge/release-alpha%200.9.0-B58A54?style=flat-square&amp;labelColor=252127"></a>
+  <a href="https://github.com/Project-Resurrected/pd2-resurrected/releases"><img alt="Release: alpha 0.9.0" src="https://img.shields.io/badge/release-alpha%200.9.0-B58A54?style=flat-square&amp;labelColor=252127"></a>
   <img alt="Co-op: TCP/IP" src="https://img.shields.io/badge/co--op-TCP%2FIP-8E4B43?style=flat-square&amp;labelColor=252127">
   <a href="#install"><img alt="Platforms: Windows and Linux (Wine/Proton)" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%28Wine%2FProton%29-455F78?style=flat-square&amp;labelColor=252127"></a>
   <a href="https://d2rloader.net/"><img alt="D2RLoader 1.4.0-beta" src="https://img.shields.io/badge/D2RLoader-1.4.0--beta-68636E?style=flat-square&amp;labelColor=252127"></a>
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/synpoox/resurrected-launcher">Get the launcher</a></strong>
+  <strong><a href="https://github.com/Project-Resurrected/resurrected-launcher">Get the launcher</a></strong>
   &nbsp;·&nbsp; <a href="https://discord.com/invite/KWGqVxmpDR">Join Discord</a>
 </p>
 
@@ -54,7 +54,7 @@
 ## Install
 
 1. Install [D2RLoader 1.4.0-beta](https://d2rloader.net/download.html). PD2R currently requires that exact version.
-2. [Download and run the launcher installer](https://github.com/synpoox/resurrected-launcher/releases/latest). In **Settings**, select your Diablo II: Resurrected folder.
+2. [Download and run the launcher installer](https://github.com/Project-Resurrected/resurrected-launcher/releases/latest). In **Settings**, select your Diablo II: Resurrected folder.
 3. Select **Project Diablo II: Resurrected**, then **Install** and **Play**. Choose **Reign of the Warlock** when creating a character to play the full PD2 gameplay port.
 
 <details>
@@ -62,7 +62,7 @@
 
 - Supported D2R versions: **3.4.0 or 3.3.0** with Reign of the Warlock. Allow about **51 GB free** for the first launcher install, including temporary files; the installed mod takes about **24.5 GB**.
 - **Updating?** Back up your characters first. Alpha updates can break save compatibility. If you’re coming from an older loader, read the [loader migration notes](docs/loader-1.4.md) before opening your saves.
-- **Manual installation:** Get the `PD2Resurrected-<version>.7z` archive from [PD2R Releases](https://github.com/synpoox/pd2-resurrected/releases), not the launcher’s `pack-*.7z` files. Extract it into the game’s `mods` folder, set `PD2Resurrected` as D2RLoader’s default mod, and start `D2RLoader.exe`. For updates, and for the packed `-standalone.7z`, follow the [manual install and upgrade guide](docs/manual-install.md) before replacing an existing installation.
+- **Manual installation:** Get the `PD2Resurrected-<version>.7z` archive from [PD2R Releases](https://github.com/Project-Resurrected/pd2-resurrected/releases), not the launcher’s `pack-*.7z` files. Extract it into the game’s `mods` folder, set `PD2Resurrected` as D2RLoader’s default mod, and start `D2RLoader.exe`. For updates, and for the packed `-standalone.7z`, follow the [manual install and upgrade guide](docs/manual-install.md) before replacing an existing installation.
 </details>
 
 **Linux:** [Installation guide for Wine and Proton](docs/linux.md).
@@ -75,12 +75,12 @@
 
 ## Make it yours
 
-- **Loot filters:** Press **Esc → Loot Filter** in HD mode to switch profiles or turn filtering off. Want your own? Try the [filter builder](https://synpoox.github.io/pd2r-lootfilter/).
+- **Loot filters:** Press **Esc → Loot Filter** in HD mode to switch profiles or turn filtering off. Want your own? Try the [filter builder](https://project-resurrected.github.io/pd2r-lootfilter/).
 - **Controller:** See the [controls and support notes](docs/controller.md).
 - **Coming from PD2?** See the [known differences](docs/deviations/README.md). PD2R keeps D2R’s Terror Zones and Uber Ancients and doesn’t include PD2’s PvP modes.
 
 ## Help improve PD2R
 
-[Report a bug](https://github.com/synpoox/pd2-resurrected/issues/new/choose) · [Contribute](CONTRIBUTING.md)
+[Report a bug](https://github.com/Project-Resurrected/pd2-resurrected/issues/new/choose) · [Contribute](CONTRIBUTING.md)
 
 Our code is [MIT-licensed](LICENSE). Game assets and bundled third-party plugins have separate terms; see [NOTICE.md](NOTICE.md).

@@ -121,7 +121,7 @@ the variable at `src-tauri/target/release/examples/validate-release.exe` in that
 exe where it was built rather than a copy, unless the launcher documents it as relocatable. With packs on, the build job (the toolkit's `release/release_validate.py`) and the publish job
 (`github_release.py --assets`) both run it; packs-off runs do not use it.
 
-**Death Summary (#3452).** Ship the reviewed binary from [d2r-tools #619](https://github.com/synpoox/d2r-tools/pull/619)
+**Death Summary (#3452).** Ship the reviewed binary from [d2r-tools #619](https://github.com/Project-Resurrected/d2r-tools/pull/619)
 and its matching HD layout together. The tested build at `e63ea0b9` has the same tree as the upstream squash
 `034bbab4`. Check both SHA-256 values in `companions/manifest.json` against the installed files and the packed
 layout. Keep the DLL under `d2rloader/plugins/zz-death-recap.dll` after gameplay plugins, with both notices in
@@ -170,7 +170,7 @@ a step starts. See [fork validation](../agents/fork-validation.md) for the hook 
 [CI tiers](../agents/ci-tiers.md) for the remaining self-hosted consumers.
 
 
-The release workflow also updates the shared launcher feed (synpoox/resurrected-launcher, release `catalog`): add the repository secret `LAUNCHER_FEED_TOKEN` (Settings > Secrets and variables > Actions > Secrets), a fine-grained token with Contents: read and write on this repository and on synpoox/resurrected-launcher. The release job uses it for both the release and the feed; if the feed step fails, the release is already public: rerun `github_release.py <version> --feed <dist>` (toolkit `docs/release.md`, Shared catalog feed).
+The release workflow also updates the shared launcher feed (Project-Resurrected/resurrected-launcher, release `catalog`): add the repository secret `LAUNCHER_FEED_TOKEN` (Settings > Secrets and variables > Actions > Secrets), a fine-grained token with Contents: read and write on this repository and on Project-Resurrected/resurrected-launcher. The release job uses it for both the release and the feed; if the feed step fails, the release is already public: rerun `github_release.py <version> --feed <dist>` (toolkit `docs/release.md`, Shared catalog feed).
 
 `D2R_GAME_EXTRA_EXE`: a D2R.exe of the other supported build (3.4 if D2R_GAME is 3.3); the launcher manifest lists both (#1796). The release builds the 2.5D maps against whichever of the two is 3.4, because the shared cache is keyed on 3.4 (#2503).
 

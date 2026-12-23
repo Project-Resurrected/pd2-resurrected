@@ -30,7 +30,7 @@ Rules that need the owner's machine, game slots, runners or AI orchestration. Mo
   [`pd2-baseline.json`](../../pd2-baseline.json) (`e7eec256…`).
 - For historical `ProjectDiablo.dll` addresses labeled `PD2.gpr`, use
   `-Project PD2 -Program ProjectDiablo-legacy-2ff6c327.dll`. It retains the original analysis
-  (`2ff6c327…`). The offsets between builds vary by address ([#1984](https://github.com/synpoox/pd2-resurrected/issues/1984)).
+  (`2ff6c327…`). The offsets between builds vary by address ([#1984](https://github.com/Project-Resurrected/pd2-resurrected/issues/1984)).
 - Query: toolkit `tools/ghidra_query.ps1 <Script.java> [-Project PD2 -Program D2Game.dll] <args>`.
 
 ## Game checks
@@ -83,7 +83,7 @@ build (#2353). Read it before designing or briefing build, cache or install work
 
 - Measure first (process CPU and IO, `cProfile`) before naming a cause or a fix.
 - A cache key covers only the code and inputs the step runs, not whole modules
-  ([#2505](https://github.com/synpoox/pd2-resurrected/issues/2505)). While a build runs, defer every edit to a file a
+  ([#2505](https://github.com/Project-Resurrected/pd2-resurrected/issues/2505)). While a build runs, defer every edit to a file a
   key covers (`pd2_25d_*.py` and what `code_of` reaches): one edit redoes every finished map.
 - Build a shared output once and point consumers at it: the shared 2.5D cache and the `installed/<key>` tree
   (#2489, #2521), never per-lane caches or copies.

@@ -1,6 +1,6 @@
 # next/main cutover plan
 
-Audit and runbook for [#2445](https://github.com/synpoox/pd2-resurrected/issues/2445) (epic [#2444](https://github.com/synpoox/pd2-resurrected/issues/2444)).
+Audit and runbook for [#2445](https://github.com/Project-Resurrected/pd2-resurrected/issues/2445) (epic [#2444](https://github.com/Project-Resurrected/pd2-resurrected/issues/2444)).
 After cutover, `next` is the default development branch; `main` takes only owner-approved release and hotfix promotions.
 Nothing here is live: no branch, ruleset, default-branch or publishing change is made before the owner approves #2449.
 
@@ -60,7 +60,7 @@ The cutover baseline is the main head once lanes drain, re-recorded in #2449 on 
 | Toolkit `shared/classic_import/cache.py` | CI scope regex `main\|pr-N` | allow the dev branch scope if PD2R adopts scopes | #2446 (low) |
 | Toolkit `tools/check_public.py` | `origin/HEAD` first, then `origin/main` | none: follows the default | - |
 | Rulesets, default branch, merge methods | as above | proposals below | #2449, #2525 |
-| Launcher feed (`synpoox/resurrected-launcher`) | written by `release.yml` publish via `LAUNCHER_FEED_TOKEN` | no branch reference; only fed from `main` promotions | #2448 |
+| Launcher feed (`Project-Resurrected/resurrected-launcher`) | written by `release.yml` publish via `LAUNCHER_FEED_TOKEN` | no branch reference; only fed from `main` promotions | #2448 |
 
 ## Branch model
 
@@ -99,8 +99,8 @@ any required review **cannot** tell an agent from the owner: each only adds a de
 ## Ruleset proposals (owner applies in #2449)
 
 Export first (step 0), stripped of read-only fields so it can be re-sent:
-`gh api repos/synpoox/pd2-resurrected/rulesets/<id> --jq '{name,target,enforcement,conditions,rules,bypass_actors}' > ruleset-<id>.json`
-for every ruleset, and `gh api repos/synpoox/pd2-resurrected --jq '{allow_merge_commit,allow_rebase_merge,allow_squash_merge,allow_auto_merge,delete_branch_on_merge}' > repo-settings.json`.
+`gh api repos/Project-Resurrected/pd2-resurrected/rulesets/<id> --jq '{name,target,enforcement,conditions,rules,bypass_actors}' > ruleset-<id>.json`
+for every ruleset, and `gh api repos/Project-Resurrected/pd2-resurrected --jq '{allow_merge_commit,allow_rebase_merge,allow_squash_merge,allow_auto_merge,delete_branch_on_merge}' > repo-settings.json`.
 
 1. New ruleset `main release`: include `refs/heads/main`; deletion, non-fast-forward, required `table-diff` + `unit`,
    pull request required, allowed merge method `merge` only; bypass: admin role, mode `pull_request`.
@@ -122,10 +122,10 @@ for every ruleset, and `gh api repos/synpoox/pd2-resurrected --jq '{allow_merge_
 | 1 | Proposal 5: create the `release` environment, copy `LAUNCHER_FEED_TOKEN` into it (repo secret kept until step 7), add the `v*` tag ruleset. First, so nothing that names `environment: release` runs before it exists (GitHub would create it unprotected) | delete the environment; `gh api -X DELETE .../rulesets/<tag ruleset id>`; the repo secret is still there |
 | 2 | Merge #2448 (`release.yml` pinned to `main`, `environment: release`; `release-auto.yml` inert while `PD2R_AUTO_PUBLISH` is unset) | revert the PRs |
 | 3 | `git push origin <baseline-sha>:refs/heads/next` | `git push origin :next` (no ruleset covers `next` yet); main untouched |
-| 4 | Check proposal 3 still holds, apply 3b, then 1 (`main release`), then 4 (`Rule`) | `gh api -X DELETE .../rulesets/<main release id>`; re-create `Rule` with `gh api -X POST .../rulesets --input ruleset-26579812.json` (new id); restore the merge settings from `repo-settings.json` (`gh api -X PATCH repos/synpoox/pd2-resurrected --input repo-settings.json`) |
+| 4 | Check proposal 3 still holds, apply 3b, then 1 (`main release`), then 4 (`Rule`) | `gh api -X DELETE .../rulesets/<main release id>`; re-create `Rule` with `gh api -X POST .../rulesets --input ruleset-26579812.json` (new id); restore the merge settings from `repo-settings.json` (`gh api -X PATCH repos/Project-Resurrected/pd2-resurrected --input repo-settings.json`) |
 | 5 | Set default branch to `next` (`table diff` now guards `next`); apply proposal 2; check a dry PR into `next` gets required checks | default back to `main`; `gh api -X PUT .../rulesets/27018002 --input ruleset-27018002.json`. **Cut-off**: plain rollback only before the first PR merges into `next`; after that, merge `next` -> `main` by PR first |
 | 6 | Retarget open PRs: `gh pr edit <n> --base next`; lanes rebase onto `origin/next`; prune stale worktrees with `worktree_remove.ps1` | `gh pr edit <n> --base main` (same cut-off as step 5) |
-| 7 | Verify: a ticket PR into `next` publishes nothing; `release.yml` from `next` cannot reach the `release` environment; `main` refuses squash and direct push; a throwaway PR from a branch under a deletion rule keeps its branch with auto-delete on; the tag ruleset lets the `LAUNCHER_FEED_TOKEN` identity create and delete a throwaway tag (`gh api -X POST repos/synpoox/pd2-resurrected/git/refs -f ref=refs/tags/v0.0.0-ruleset-check -f sha=<main sha>`, then `gh api -X DELETE .../git/refs/tags/v0.0.0-ruleset-check`, both with that token; a `release.yml` dry run never tags). Then delete the repo-level `LAUNCHER_FEED_TOKEN` | steps above (re-adding the repo secret needs a re-issued token) |
+| 7 | Verify: a ticket PR into `next` publishes nothing; `release.yml` from `next` cannot reach the `release` environment; `main` refuses squash and direct push; a throwaway PR from a branch under a deletion rule keeps its branch with auto-delete on; the tag ruleset lets the `LAUNCHER_FEED_TOKEN` identity create and delete a throwaway tag (`gh api -X POST repos/Project-Resurrected/pd2-resurrected/git/refs -f ref=refs/tags/v0.0.0-ruleset-check -f sha=<main sha>`, then `gh api -X DELETE .../git/refs/tags/v0.0.0-ruleset-check`, both with that token; a `release.yml` dry run never tags). Then delete the repo-level `LAUNCHER_FEED_TOKEN` | steps above (re-adding the repo secret needs a re-issued token) |
 | 8 | Enable automatic publication (#2448): `PD2R_AUTO_PUBLISH=dry-run` until a promotion's dry run passes, then `1`; first real release is #2450 | off switch: delete the variable or `gh workflow disable release-auto.yml`; `release.yml`'s manual dispatch (the recovery path) stays |
 
 No step rewrites history on `main` or `next`.

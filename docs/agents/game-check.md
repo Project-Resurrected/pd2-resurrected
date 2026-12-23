@@ -21,7 +21,7 @@ Git Bash: `export MODKIT_PROJECT=pd2-resurrected MODKIT_TESTING_CONFIG=C:/D2RTes
 
 ## Driving a slot
 
-Follow [the toolkit testing guide's slot commands](https://github.com/synpoox/d2rAI-toolkit/blob/main/docs/testing.md#slot-commands-for-a-lane).
+Follow [the toolkit testing guide's slot commands](https://github.com/Project-Resurrected/d2rAI-toolkit/blob/main/docs/testing.md#slot-commands-for-a-lane).
 Put each predictable sequence in one tool call and give it a foreground wait or yield longer than its expected
 runtime. Skip shell sleeps beside driver commands. Use the toolkit's condition waits when observing game state. In the game-check brief, group the actions
 and mark the screenshots that determine the next step.

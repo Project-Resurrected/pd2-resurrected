@@ -1,13 +1,13 @@
 # Contributor qualification runbook
 
-Checklist for [#2531](https://github.com/synpoox/pd2-resurrected/issues/2531) (epic [#2520](https://github.com/synpoox/pd2-resurrected/issues/2520)):
+Checklist for [#2531](https://github.com/Project-Resurrected/pd2-resurrected/issues/2531) (epic [#2520](https://github.com/Project-Resurrected/pd2-resurrected/issues/2520)):
 an independent tester, on a clean Windows machine, follows [CONTRIBUTING.md](../../CONTRIBUTING.md) as a stranger would and
 records whether each step works. Nothing here is run by an owner lane, and recruitment stays closed until the owner approves it.
 Scope is #2531's docs, data and plugin paths plus a development install; the art and QA pathways
 ([pathways](../contributions/pathways.md)) are not qualified here.
 
-Run it only after the next/main cutover ([#2449](https://github.com/synpoox/pd2-resurrected/issues/2449)) and fork
-validation ([#2525](https://github.com/synpoox/pd2-resurrected/issues/2525)) are live. Before that, steps marked
+Run it only after the next/main cutover ([#2449](https://github.com/Project-Resurrected/pd2-resurrected/issues/2449)) and fork
+validation ([#2525](https://github.com/Project-Resurrected/pd2-resurrected/issues/2525)) are live. Before that, steps marked
 **[after #2525]** cannot pass; see [Blocked until activation](#blocked-until-activation).
 
 ## Roles
@@ -53,8 +53,8 @@ development branch (`next` after #2449; `main` before it).
 
 | # | Step | Evidence |
 |---|---|---|
-| 2.1 | Fork `synpoox/pd2-resurrected` on GitHub; clone the fork into `<repos>` | `git remote -v` |
-| 2.2 | Clone the public `synpoox/d2rAI-toolkit` beside it (CONTRIBUTING, Setup step 2) | toolkit folder exists; no `D2R_TOOLKIT` set yet |
+| 2.1 | Fork `Project-Resurrected/pd2-resurrected` on GitHub; clone the fork into `<repos>` | `git remote -v` |
+| 2.2 | Clone the public `Project-Resurrected/d2rAI-toolkit` beside it (CONTRIBUTING, Setup step 2) | toolkit folder exists; no `D2R_TOOLKIT` set yet |
 | 2.3 | From the mod root: `py -3 ..\d2rAI-toolkit\tools\doctor.py --capability docs` | Output lines; it prints the worktree commands when the checkout is not at `toolkit.version` |
 | 2.4 | Run the printed `git -C ... worktree add --detach ...` and `D2R_TOOLKIT` commands, rerun the doctor. The `D2R_TOOLKIT` setting lasts one shell: persist it (`setx D2R_TOOLKIT <path>`, then a new shell) or set it again in every session | Every line `OK`; toolkit worktree HEAD equals the last line of `toolkit.version` |
 | 2.5 | Repeat 2.3 for `--capability data --install` and, for the plugin path, `--capability plugin --install` | `OK`/`MISSING` lines; each `MISSING` names its fix, and the fix works |
@@ -73,7 +73,7 @@ Pass: the doctor alone gets the tester to a pinned toolkit, with no step that ne
 
 Make each change on its own branch from `<dev>` in the fork. **Rule: no tester PR touches `.github/`** (workflows,
 templates) or anything a workflow executes (`tools/ci_*`). A PR that edits a workflow or a `runs-on` voids the run. Keep them small and real enough to merge, or close them after Phase 6.
-Pick tasks from [`good first issue`](https://github.com/synpoox/pd2-resurrected/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+Pick tasks from [`good first issue`](https://github.com/Project-Resurrected/pd2-resurrected/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 and claim one as [CONTRIBUTING](../../CONTRIBUTING.md) says (comment; a maintainer assigns).
 
 | # | Change | Requirements | Evidence |
@@ -82,7 +82,7 @@ and claim one as [CONTRIBUTING](../../CONTRIBUTING.md) says (comment; a maintain
 | 4.2 | **Data**: one value in a `files/data/` table, from an issue that says whether the change differs from PD2 (a tester without PD2 cannot tell); a `docs/deviations/` row when it does | `changelog.d/<issue>-<slug>.md`, one sentence ending `(#<issue>, thanks @<handle>)` ([pathways](../contributions/pathways.md)) | PR link; 3.1 rerun output pasted in the PR; PR says the tester has no PD2 install for `pd2_diff.py` |
 | 4.3 | **Plugin**: a harmless change in `plugin/` (a log message or comment that compiles) | 3.2 rerun; fragment only if player-visible | PR link; build output |
 
-For each PR, opened from the fork into `synpoox/pd2-resurrected:<dev>`:
+For each PR, opened from the fork into `Project-Resurrected/pd2-resurrected:<dev>`:
 
 | # | Check | Expected |
 |---|---|---|
@@ -90,7 +90,7 @@ For each PR, opened from the fork into `synpoox/pd2-resurrected:<dev>`:
 | 4.a2 | Maintainer approval, before any run | The `hosted` run shows "awaiting approval". The maintainer reviews the current head and any changes to workflow inputs before approving that run. See [fork validation](../agents/fork-validation.md) |
 | 4.b | Hosted checks | `hosted-table-diff` and `hosted-unit` run on GitHub-hosted runners and pass on the current PR merge commit. The tester may also dispatch `hosted` in their own fork and link the run |
 | 4.c | Runner isolation | Only the `hosted` run is approved. Both jobs use GitHub-hosted runners and the PR's own check suite reports both results |
-| 4.d | Required check enforcement | `gh pr view <n> -R synpoox/pd2-resurrected --json mergeStateStatus,statusCheckRollup` shows `BLOCKED` while a required check is red or pending. `gh api repos/synpoox/pd2-resurrected/rules/branches/<dev>` lists both hosted contexts. Require both to conclude `success` and use no admin bypass |
+| 4.d | Required check enforcement | `gh pr view <n> -R Project-Resurrected/pd2-resurrected --json mergeStateStatus,statusCheckRollup` shows `BLOCKED` while a required check is red or pending. `gh api repos/Project-Resurrected/pd2-resurrected/rules/branches/<dev>` lists both hosted contexts. Require both to conclude `success` and use no admin bypass |
 | 4.e | Privacy | The portability scan in `hosted-table-diff` passes and the diff contains no username, personal path or game file |
 
 ### Phase 5: install into an isolated game copy

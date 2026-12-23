@@ -12,7 +12,7 @@ Both jobs run on GitHub-hosted runners against the fork PR's merge commit. See t
    Check the checkout log against the PR's current merge commit and its base and head parents. Each new fork head
    requires fresh review and any new GitHub workflow approval.
 3. Wait for GitHub to allow the merge. Squash-merge the reviewed head with
-   `gh pr merge <n> --repo synpoox/pd2-resurrected --squash --match-head-commit <sha>` and preserve contributor credit.
+   `gh pr merge <n> --repo Project-Resurrected/pd2-resurrected --squash --match-head-commit <sha>` and preserve contributor credit.
    The original fork PR carries the checks and the merge.
 
 ## Release runner isolation
@@ -27,9 +27,9 @@ The job-started hook and the protected `release` environment stay in place.
 
 | Setting | Active policy |
 |---|---|
-| External contributor workflow approval | Require approval for all external contributors (`all_external_contributors`). Verify with `gh api repos/synpoox/pd2-resurrected/actions/permissions/fork-pr-contributor-approval`. |
+| External contributor workflow approval | Require approval for all external contributors (`all_external_contributors`). Verify with `gh api repos/Project-Resurrected/pd2-resurrected/actions/permissions/fork-pr-contributor-approval`. |
 | Runner job-started hook | Each runner sets `ACTIONS_RUNNER_HOOK_JOB_STARTED` outside its checkout. The hook allows the configured repository's push, workflow dispatch and same-repository PR events and fails closed for unreadable payloads or fork PRs. |
-| Default workflow permissions | Read-only (`read`), with Actions PR creation and approval disabled (`false`). Verify with `gh api repos/synpoox/pd2-resurrected/actions/permissions/workflow`. |
+| Default workflow permissions | Read-only (`read`), with Actions PR creation and approval disabled (`false`). Verify with `gh api repos/Project-Resurrected/pd2-resurrected/actions/permissions/workflow`. |
 | Required checks | Ruleset 27018002 requires both hosted jobs on `next`. The owner switches `main` ruleset 28514209 during the next promotion. See [CI tiers](ci-tiers.md#next-promotion-to-main). |
 
 The runner hook deployed on 2026-12-01 was the original repository copy. It guards release runs. The pinned toolkit
@@ -45,7 +45,7 @@ The hook is written byte for byte from the pinned commit, and nothing is replace
 
 ```
 pin=$(grep -xE '[0-9a-f]{40}' toolkit.version) && git -C "$TK" show "$pin:./tools/ci_runner_guard.ps1" > /c/pd2r-runner-hook/ci_runner_guard.ps1.new &&
-  test -s /c/pd2r-runner-hook/ci_runner_guard.ps1.new && printf 'synpoox/pd2-resurrected\n' > /c/pd2r-runner-hook/ci_runner_guard.repos &&
+  test -s /c/pd2r-runner-hook/ci_runner_guard.ps1.new && printf 'Project-Resurrected/pd2-resurrected\n' > /c/pd2r-runner-hook/ci_runner_guard.repos &&
   mv -f /c/pd2r-runner-hook/ci_runner_guard.ps1.new /c/pd2r-runner-hook/ci_runner_guard.ps1 &&
   git -C "$TK" show "$pin:./tools/ci_runner_guard.ps1" | cmp - /c/pd2r-runner-hook/ci_runner_guard.ps1 && echo "hook installed at $pin"
 ```
@@ -58,15 +58,15 @@ Verify locally, in PowerShell on the runner machine. Trusted runs must print `ex
 
 ```
 $hook = 'C:\pd2r-runner-hook\ci_runner_guard.ps1'; $ev = Join-Path $env:TEMP 'guard-event.json'
-function Test-Hook([string]$eventName, [string]$head, [string]$repo = 'synpoox/pd2-resurrected') {
+function Test-Hook([string]$eventName, [string]$head, [string]$repo = 'Project-Resurrected/pd2-resurrected') {
     Remove-Item -LiteralPath $ev -ErrorAction SilentlyContinue
     if ($head) { @{ pull_request = @{ head = @{ repo = @{ full_name = $head } } } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 $ev }
     $env:GITHUB_REPOSITORY = $repo; $env:GITHUB_EVENT_NAME = $eventName; $env:GITHUB_EVENT_PATH = $ev
     powershell -NoProfile -ExecutionPolicy Bypass -File $hook | Out-Null
     "{0,-20} {1,-26} {2,-26} exit {3}" -f $eventName, $head, $repo, $LASTEXITCODE
 }
-Test-Hook push; Test-Hook workflow_dispatch; Test-Hook pull_request synpoox/pd2-resurrected            # exit 0
-Test-Hook pull_request someone/pd2-resurrected; Test-Hook pull_request; Test-Hook pull_request_target synpoox/pd2-resurrected
+Test-Hook push; Test-Hook workflow_dispatch; Test-Hook pull_request Project-Resurrected/pd2-resurrected            # exit 0
+Test-Hook pull_request someone/pd2-resurrected; Test-Hook pull_request; Test-Hook pull_request_target Project-Resurrected/pd2-resurrected
 Test-Hook workflow_run; Test-Hook push '' someone/pd2-resurrected                                       # exit 1
 ```
 

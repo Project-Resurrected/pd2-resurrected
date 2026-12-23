@@ -5,7 +5,7 @@
 name = "PD2 Resurrected"
 folder = "PD2Resurrected"
 save_folder = "PD2Resurrected/"
-website = "https://github.com/synpoox/pd2-resurrected"
+website = "https://github.com/Project-Resurrected/pd2-resurrected"
 
 [game]
 version = "3.4.0"        # the game the release is tested on; 3.3.0 (93847) runs the same build (#1509)
@@ -22,7 +22,7 @@ default_mod = "PD2Resurrected"
 [repos]
 changelog = "CHANGELOG.md"
 fragments = "changelog.d"
-github = "synpoox/pd2-resurrected"
+github = "Project-Resurrected/pd2-resurrected"
 
 [stage]
 plugins = ["core-rules", "core-events", "core-ui", "aa-settings-host", "d2rl-buffhud"]
@@ -51,8 +51,8 @@ preserve = [
 [catalog]
 product_id = "pd2r"
 # The launcher reads this shared feed (the catalog release of the launcher repo).
-feed_url = "https://github.com/synpoox/resurrected-launcher/releases/download/catalog/feed.json"
-feed_repo = "synpoox/resurrected-launcher"
+feed_url = "https://github.com/Project-Resurrected/resurrected-launcher/releases/download/catalog/feed.json"
+feed_repo = "Project-Resurrected/resurrected-launcher"
 feed_tag = "catalog"
 min_launcher_version = "0.2.1"  # 0.2.0 reads schema 4 packs; kept at 0.2.1, which pack releases since 0.4.0 require
 # Exactly the tested loader (#3119): the launcher refuses Play on any other, later 1.4 patches included.

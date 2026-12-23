@@ -6,7 +6,7 @@ What modkit's validation (`python -m modkit build .`) reports on the committed `
 
 **Enforced (#171 Step 5):** validation is mandatory. `modkit build` exits non-zero on any error or a validator crash, and nothing passes `--no-validate`: `tools/install.ps1` stops before installing (`-NoValidate` is an ignored, warned no-op kept for old briefs), the `table-diff` check's "Modkit validation" step fails the PR, and the release build stops. `tools/tests/test_modkit_validation.py` and `test_install_plugins.py` guard this. "Need a plugin" findings and warnings do not fail.
 
-Counts, full `validate.validate` list after `modkit build` ([#171](https://github.com/synpoox/pd2-resurrected/issues/171); toolkit d7fd924, 2026-12-04, `migration/loader-1.4.0`):
+Counts, full `validate.validate` list after `modkit build` ([#171](https://github.com/Project-Resurrected/pd2-resurrected/issues/171); toolkit d7fd924, 2026-12-04, `migration/loader-1.4.0`):
 
 | State | Errors |
 |---|---|
@@ -78,4 +78,4 @@ All three cells are now unreachable or compile to what PD2 ran, so nothing chang
   220), and no `SetState(…, 220)` stands out in `ProjectDiablo.dll` (its 14 `0xDC` immediates are buffer sizes, UI
   coordinates and switch tables). D2R stores the byte raw at record `+0x21`, no load check; its guide names 0-114 and
   130, and 74 is "Color to Black". The engine's handling of 115 was not traced: the state never shows, so any value is
-  behaviour-neutral, and 74 follows the state's name. Owner may veto in [#171](https://github.com/synpoox/pd2-resurrected/issues/171).
+  behaviour-neutral, and 74 follows the state's name. Owner may veto in [#171](https://github.com/Project-Resurrected/pd2-resurrected/issues/171).

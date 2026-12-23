@@ -43,7 +43,7 @@ jobs:
       - &toolkit-checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
         with:
-          repository: synpoox/d2rAI-toolkit
+          repository: Project-Resurrected/d2rAI-toolkit
           ref: ${{ steps.pin.outputs.ref }}
           path: .d2r-toolkit
           persist-credentials: false

@@ -15,7 +15,7 @@ DIR must be new or empty, outside this repository, the tree and any game folder.
   PD2RLeague-<version>.7z     the toolkit's 7z of that folder (package_release.write_7z)
   release-manifest.json       schema 3, product pd2r-alpha, same version, game builds and loader; d2rloader.toml managed
 Nothing is published, tagged, added to a feed or installed: the archive URL uses the reserved .invalid domain, which the
-launcher's local fixture server replaces (synpoox/resurrected-launcher#330).
+launcher's local fixture server replaces (Project-Resurrected/resurrected-launcher#330).
 """
 from __future__ import annotations
 

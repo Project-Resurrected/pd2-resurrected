@@ -22,19 +22,19 @@ None of this needs the owner's drives, test slots, CI runners or any AI tool.
 - The mod's data is committed in `files/data/`; those tables are the source ([ADR 0007](docs/adr/0007-mod-data-committed-tables-are-the-source.md)). No Blizzard files or PD2 archives are committed.
 - `plugin/` builds the D2RLoader plugins (`core-rules` PD2's engine rules, `core-events` native maps and events, `core-ui` item pictures and stack screens); split by multiplayer scope in [ADR 0004](docs/adr/0004-plugins-split-by-multiplayer-scope.md).
 - `tools/` holds the build, install, import and diff scripts; `tests/` their tests and the in-game checks.
-- Decisions: [`docs/adr/`](docs/adr/). Terms: [`GLOSSARY.md`](GLOSSARY.md). Docs index: [`docs/README.md`](docs/README.md). Plan: [map issue #143](https://github.com/synpoox/pd2-resurrected/issues/143).
+- Decisions: [`docs/adr/`](docs/adr/). Terms: [`GLOSSARY.md`](GLOSSARY.md). Docs index: [`docs/README.md`](docs/README.md). Plan: [map issue #143](https://github.com/Project-Resurrected/pd2-resurrected/issues/143).
 
 ## Setup
 
 1. Fork and clone this repository; branch from the default branch (see [Pull requests](#pull-requests)).
-2. Clone the public [d2rAI-toolkit](https://github.com/synpoox/d2rAI-toolkit) beside it (or anywhere, and set `D2R_TOOLKIT` to it).
+2. Clone the public [d2rAI-toolkit](https://github.com/Project-Resurrected/d2rAI-toolkit) beside it (or anywhere, and set `D2R_TOOLKIT` to it).
 3. From the mod root, run the toolkit's doctor for the work you will do. `--install` fetches the pin and initialises the submodules that work needs; it never moves your toolkit checkout or touches a game install:
 
 ```bash
 py -3 ..\d2rAI-toolkit\tools\doctor.py --capability <docs|data|plugin|game|re> [--install]
 ```
 
-When your toolkit checkout is not at `toolkit.version`, the doctor prints the two commands for a detached worktree at the pin and the `D2R_TOOLKIT` setting; run them and rerun it. Its output (`OK`, `MISSING` with the fix, `OPTIONAL`) and the full list are in the toolkit's [docs/doctor.md](https://github.com/synpoox/d2rAI-toolkit/blob/57265b8d6432610ea5bc25a3d5b242e4da6381c6/docs/doctor.md). In short, every capability needs Python 3.12+ (3.13 recommended), Git and the toolkit at the pin, and:
+When your toolkit checkout is not at `toolkit.version`, the doctor prints the two commands for a detached worktree at the pin and the `D2R_TOOLKIT` setting; run them and rerun it. Its output (`OK`, `MISSING` with the fix, `OPTIONAL`) and the full list are in the toolkit's [docs/doctor.md](https://github.com/Project-Resurrected/d2rAI-toolkit/blob/57265b8d6432610ea5bc25a3d5b242e4da6381c6/docs/doctor.md). In short, every capability needs Python 3.12+ (3.13 recommended), Git and the toolkit at the pin, and:
 
 | Capability | Work | Also needs |
 |---|---|---|
@@ -92,7 +92,7 @@ Put HD assets where the existing ones live (`art/`, `merge/art/`, `files/`); ask
 Open an issue with the steps to reproduce. Manual regression checks: [docs/testing/TESTING.md](docs/testing/TESTING.md). Console commands: [docs/console-commands.md](docs/console-commands.md). Never install into your own game: test in a copy of D2R.
 
 - **Manual development install:** `tools\install.ps1 -Game <your D2R copy> -Data .` into any D2R folder that is not a test slot. It keeps the copy's savepath and leaves unrelated plugins in its game-wide `d2rloader\plugins`; only our old copies move out.
-- **Test slots, at any path:** a slot is whatever your toolkit testing config names (`game.slots_dir`/`slot_dirs`; copy the toolkit's [`testing/testing.example.toml`](https://github.com/synpoox/d2rAI-toolkit/blob/57265b8d6432610ea5bc25a3d5b242e4da6381c6/testing/testing.example.toml), see its `testing/README.md`). Set `MODKIT_TESTING_CONFIG` to it, lock the slot (`testing/game_slots.py lock <N> <you>`) and set `MODKIT_RUN=<you>`: `install.ps1` refuses an unlocked slot, the config's `install_dir` (your source game) and a slot of another config before writing anything, and installs into the slot's own save folder.
+- **Test slots, at any path:** a slot is whatever your toolkit testing config names (`game.slots_dir`/`slot_dirs`; copy the toolkit's [`testing/testing.example.toml`](https://github.com/Project-Resurrected/d2rAI-toolkit/blob/57265b8d6432610ea5bc25a3d5b242e4da6381c6/testing/testing.example.toml), see its `testing/README.md`). Set `MODKIT_TESTING_CONFIG` to it, lock the slot (`testing/game_slots.py lock <N> <you>`) and set `MODKIT_RUN=<you>`: `install.ps1` refuses an unlocked slot, the config's `install_dir` (your source game) and a slot of another config before writing anything, and installs into the slot's own save folder.
 - With no testing config found, only a `D2RLoader-s<N>.exe` in the folder (a slot's loader copy) keeps `install.ps1` off a slot. `-DryRun` on a slot still needs its lock.
 - `-DryRun` prints what would be copied and moved and writes nothing. Moved plugins go to `-BackupDir`, else `MODKIT_BACKUPS`, else `backups\` beside the testing config, else `~\.d2r-modkit\backups` (never inside the game folder).
 
@@ -109,7 +109,7 @@ Rules for new rules, hooks and logging are in [AGENTS.md](AGENTS.md), "Plugin co
 
 ## Pull requests
 
-- Branch from and target the repository's default branch (the development branch, `default_branch` in `.d2r-project.toml`). It is `main` until the next/main cutover ([#2444](https://github.com/synpoox/pd2-resurrected/issues/2444)); after it, `next` is the default and `main` takes only release and hotfix promotions.
+- Branch from and target the repository's default branch (the development branch, `default_branch` in `.d2r-project.toml`). It is `main` until the next/main cutover ([#2444](https://github.com/Project-Resurrected/pd2-resurrected/issues/2444)); after it, `next` is the default and `main` takes only release and hotfix promotions.
 - Open an issue first (or name an existing one). The PR body opens with `Closes #<issue>` (or `Part of #<issue>`).
 - Add `changelog.d/<issue>-<slug>.md` (the issue number, not the PR number), one plain sentence under ~100 characters with no @mentions, for anything a player would notice. Never edit `CHANGELOG.md`.
 - Findings from one game check go in one PR.
@@ -123,7 +123,7 @@ Rules for new rules, hooks and logging are in [AGENTS.md](AGENTS.md), "Plugin co
 
 ## Finding a task and getting credit
 
-- Pick an issue labelled [`good first issue`](https://github.com/synpoox/pd2-resurrected/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [`help wanted`](https://github.com/synpoox/pd2-resurrected/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22); `area:*` labels show the kind of work.
+- Pick an issue labelled [`good first issue`](https://github.com/Project-Resurrected/pd2-resurrected/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [`help wanted`](https://github.com/Project-Resurrected/pd2-resurrected/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22); `area:*` labels show the kind of work.
 - Claim it by commenting; a maintainer assigns you; nobody else picks it up. Agents skip assigned and labelled issues. Details: [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
 - Credit: a squash merge keeps you as the commit author, so you appear in the repository history and contributor list. For a player-visible change, add a `changelog.d/<issue>-<slug>.md` fragment; end the fragment line with `(#<issue>, thanks @<handle>)`. The fold copies the line verbatim into `CHANGELOG.md`, which keeps it; player patch notes carry no issue numbers or handles, so the maintainer leaves it out there.
 

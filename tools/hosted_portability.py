@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-REPO = "synpoox/pd2-resurrected"
+REPO = "Project-Resurrected/pd2-resurrected"
 WORKFLOW = ".github/workflows/hosted.yml"
 RUNS_URL = f"https://api.github.com/repos/{REPO}/actions/workflows/hosted.yml/runs"
 SCANNER_INPUTS = {

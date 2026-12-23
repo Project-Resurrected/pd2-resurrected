@@ -2,7 +2,7 @@
 
 `.github/workflows/hosted.yml` runs two checks on standard pull-request events, pushes to `next` or `main`, and manual
 dispatch. The worker jobs use GitHub-hosted runners, a read-only token, the committed checkout and the public
-`synpoox/d2rAI-toolkit` checkout at `toolkit.version`. GitHub's fork workflow approval policy applies to external
+`Project-Resurrected/d2rAI-toolkit` checkout at `toolkit.version`. GitHub's fork workflow approval policy applies to external
 contributors. Independent review still applies, including review of changes to workflows, tests and reference fixtures.
 
 | Check | Runner | Coverage |
@@ -46,15 +46,15 @@ with the contributor-import and trusted-dispatch procedures.
 
 ### External fork trial for #3248
 
-[PR #3240](https://github.com/synpoox/pd2-resurrected/pull/3240) from `RuffDood/pd2-resurrected` passed the
-[hosted run](https://github.com/synpoox/pd2-resurrected/actions/runs/48913811978/attempts/2) in 7m 53s after approval.
+[PR #3240](https://github.com/Project-Resurrected/pd2-resurrected/pull/3240) from `RuffDood/pd2-resurrected` passed the
+[hosted run](https://github.com/Project-Resurrected/pd2-resurrected/actions/runs/48913811978/attempts/2) in 7m 53s after approval.
 The updated fork head was `968e90dd8047ef1b6ecb108def3f907d2fa90890`. Both jobs checked out merge commit
 `c4bd7852e5078f13641a45d6fbbeef09183795b3` against base `7d5bc04d3a11144b889b5ca70f4992de7983429e`.
 
 | Job | Conclusion | Elapsed | UTC on 2026-12-12 |
 |---|---|---|---|
-| [hosted-table-diff](https://github.com/synpoox/pd2-resurrected/actions/runs/48913811978/job/150435729487) | Success | 2m 52s | 01:35:50–01:38:42 |
-| [hosted-unit](https://github.com/synpoox/pd2-resurrected/actions/runs/48913811978/job/150435729779) | Success | 7m 48s | 01:35:50–01:43:38 |
+| [hosted-table-diff](https://github.com/Project-Resurrected/pd2-resurrected/actions/runs/48913811978/job/150435729487) | Success | 2m 52s | 01:35:50–01:38:42 |
+| [hosted-unit](https://github.com/Project-Resurrected/pd2-resurrected/actions/runs/48913811978/job/150435729779) | Success | 7m 48s | 01:35:50–01:43:38 |
 
 After the switch, GitHub reported both successes as required directly on the fork PR, without an import or trusted
 dispatch. Only the `hosted` run was approved. PR #3240 stayed open with `mergeStateStatus: BLOCKED`,
@@ -91,9 +91,9 @@ guard and the `main`-only release environment with owner review.
 
 ## Migration verification
 
-The [#3243 audit](https://github.com/synpoox/pd2-resurrected/issues/3243#issuecomment-7637908673) measured
+The [#3243 audit](https://github.com/Project-Resurrected/pd2-resurrected/issues/3243#issuecomment-7637908673) measured
 `d039fcff` on Windows with Python 3.13.6 and toolkit `1d5a6a6`. The after column uses that toolkit pin and the
-hosted [#3253 run](https://github.com/synpoox/pd2-resurrected/actions/runs/48910064215). Counts are collected / executed /
+hosted [#3253 run](https://github.com/Project-Resurrected/pd2-resurrected/actions/runs/48910064215). Counts are collected / executed /
 passed / failed / skipped. Suite times are runner times. Job times exclude the queue and include setup and cleanup.
 
 | Measurement | #3243 baseline | Hosted migration |
@@ -114,9 +114,9 @@ lists each case and explains how maintainers regenerate and reproduce the metada
 PRs verify both checksums and inventories and compare the mod directly. Alpha still covers 93 tables with 0 open and
 15,266 listed cells. The stock validation result remains 79 mod tables, 0 errors, 324 plugin findings and 204 warnings.
 
-[The static consolidation](https://github.com/synpoox/pd2-resurrected/pull/3252) preserves missile key and trail checks,
+[The static consolidation](https://github.com/Project-Resurrected/pd2-resurrected/pull/3252) preserves missile key and trail checks,
 teleport and rune contracts, map icons, stage and installer cases, and isolates the fake MXL import. Its expanded run
-passed the previously failing LOD merge and sidecar assertions. [The runtime audit](https://github.com/synpoox/pd2-resurrected/pull/3249)
+passed the previously failing LOD merge and sidecar assertions. [The runtime audit](https://github.com/Project-Resurrected/pd2-resurrected/pull/3249)
 maps each retired registration to retained static or live evidence, or identifies the remaining observation gap. Eight
 data contracts run in Python discovery. The remaining live checks use current probes and counters. For example, the
 client missile count is observable while the server count remains outside that check. Native registration and plugin
@@ -124,9 +124,9 @@ reproducibility coverage remain in CTest.
 
 For #3253, both jobs checked out merge commit `a7e8ef2` with PR head
 `109e666b62e87ac16ef286804d119c64e5d2da62` and base `71b2de11061f1fe6ee52fdf7774fa3ed1c858dda`.
-GitHub Actions app 15368 reported [hosted-table-diff](https://github.com/synpoox/pd2-resurrected/actions/runs/48910064215/job/150422838695)
-and [hosted-unit](https://github.com/synpoox/pd2-resurrected/actions/runs/48910064215/job/150422839076) as successful.
-Both hosted checks passed on the [push to `next` at `b6c511c7`](https://github.com/synpoox/pd2-resurrected/actions/runs/48911236143).
+GitHub Actions app 15368 reported [hosted-table-diff](https://github.com/Project-Resurrected/pd2-resurrected/actions/runs/48910064215/job/150422838695)
+and [hosted-unit](https://github.com/Project-Resurrected/pd2-resurrected/actions/runs/48910064215/job/150422839076) as successful.
+Both hosted checks passed on the [push to `next` at `b6c511c7`](https://github.com/Project-Resurrected/pd2-resurrected/actions/runs/48911236143).
 Verify both checks on the exact future promotion head before promoting it.
 
 The table gate checks all 93 parity tables and the covered-cell baseline in one comparison. The Python mutation cases

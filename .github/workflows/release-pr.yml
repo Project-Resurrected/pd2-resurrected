@@ -62,7 +62,7 @@ jobs:
         run: echo "sha=$(grep -v '^#' toolkit.version | head -1)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
-          repository: synpoox/d2rAI-toolkit
+          repository: Project-Resurrected/d2rAI-toolkit
           ref: ${{ steps.pin.outputs.sha }}
           path: .toolkit
           persist-credentials: false
@@ -102,7 +102,7 @@ jobs:
         run: echo "sha=$(grep -v '^#' toolkit.version | head -1)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
-          repository: synpoox/d2rAI-toolkit
+          repository: Project-Resurrected/d2rAI-toolkit
           ref: ${{ steps.pin.outputs.sha }}
           path: .toolkit
           persist-credentials: false

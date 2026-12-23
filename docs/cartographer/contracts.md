@@ -4,7 +4,7 @@
 > (`d2rloader/cartographer/`), the `cartoboss:` superuniques, the `*map2` monsters, the `lvlmaze` rows and the map properties
 > no row still names (seven stay until the map affixes are recoded, C4); the saved stats and item rows stay for saves. The encounter placements section is still in force.
 
-What PD2R added on top of Cartographer, a pinned companion (0.1.2, #2197) until #2367. The generic parts (map item shape, one map per game, how to check a map catalogue in game) are Cartographer's: [d2r-tools `docs/cartographer`](https://github.com/synpoox/d2r-tools/tree/main/docs/cartographer) ([first-map](https://github.com/synpoox/d2r-tools/blob/main/docs/cartographer/first-map.md), [testing](https://github.com/synpoox/d2r-tools/blob/main/docs/cartographer/testing.md)). A change to anything below is a shared change: it needs a checkpoint.
+What PD2R added on top of Cartographer, a pinned companion (0.1.2, #2197) until #2367. The generic parts (map item shape, one map per game, how to check a map catalogue in game) are Cartographer's: [d2r-tools `docs/cartographer`](https://github.com/Project-Resurrected/d2r-tools/tree/main/docs/cartographer) ([first-map](https://github.com/Project-Resurrected/d2r-tools/blob/main/docs/cartographer/first-map.md), [testing](https://github.com/Project-Resurrected/d2r-tools/blob/main/docs/cartographer/testing.md)). A change to anything below is a shared change: it needs a checkpoint.
 
 ## What PD2R ships
 
@@ -27,7 +27,7 @@ None of it reads PD2 map items, affixes or recipes. PD2's map rows, code and hoo
 ## Frozen consumer contracts
 
 - **Map icons**: the 60 owner-supplied icons are in `files/data/hd/global/ui/items/misc/pd2/cartoicon_<white|gold|red>_NN(.lowend).sprite` (white 01-20, gold 21-40, red 41-60; 98x98 HD, 49x49 lowend) and as legacy graphics `files/data/global/items/cartoicon_<colour>_NN.dc6` (28x28, units palette, as `cartoicon_white_01.dc6`). A map's misc `invfile` is `cartoicon_<colour>_NN`. A map's `items.json` asset is `pd2/cartoicon_<colour>_NN`, and it needs a copy of `hd/items/misc/pd2/cartoicon_white_01.json` under the same name for its ground model. Maps m01-m25 use 25 of them; the rest are for future maps. The 40 retained PD2 map-item icons (`icemap`, `invmap_*`, ...) were removed (#1587); Imperial Palace Map (unique jewel) uses `cartoicon_red_44`, the other map uniques the stock jewel icon.
-- **Map item**: Cartographer's shape ([first-map](https://github.com/synpoox/d2r-tools/blob/main/docs/cartographer/first-map.md)); in PD2R misc type `t1m`/`t2m`/`t3m` (children of `cmap`). A map is a `maps.txt` row plus a misc row (clone `m01`).
+- **Map item**: Cartographer's shape ([first-map](https://github.com/Project-Resurrected/d2r-tools/blob/main/docs/cartographer/first-map.md)); in PD2R misc type `t1m`/`t2m`/`t3m` (children of `cmap`). A map is a `maps.txt` row plus a misc row (clone `m01`).
 - **Opening**: Harrogath, Hell, red portal; one map per game is Cartographer's rule.
 - **Event link**: [event-link.md](../features/event-link.md) (#944). Metadata on layered stats only.
 - **Reserved ids**: levels 138-169 retired and never reused ([level ids](../features/map-system.md#level-ids); never build uber arena replacements: vanilla mini-ubers and D2R Tristram arena with PD2 bosses); stats 564-649 taken, 650 up free (none reserved: the fights keep state in game counters); item type 245 taken; magic affix groups 9201-9205 taken.
@@ -66,7 +66,7 @@ Reserved levels (appended in `merge/ids-levels.tsv`, so no later PR appends ther
 | 145 | `dclone` | D #958 | 138 (the fallback when PD2's DS1 is missing, else the key opens PD2's fortress 170, #2369; built: Cartographer's 1x1 Wilderness (Swamp) arena from `arenas.txt`, #958; its spots are `arenaspots.txt` rows read through `cartographer.arena.v1`, `plugin/core-events/arena_spots.cpp`, not `plugin/placements/`) |
 | 146, 147, 148 | `rathma1`, `rathma2`, `rathma3` | D #961 | retired: Rathma is PD2's own levels 224-226 with PD2's DS1s (#2369); the ids stay retired |
 | 149 | `lucion` | D #962 | retired: Lucion is PD2's own level 227 with PD2's DS1 (#2369); 149 stays retired |
-| 150 | `temple` | D #962 | retired: the Temple is PD2's own level 228 with PD2's DS1, its chests and altar not placed yet ([#2456](https://github.com/synpoox/pd2-resurrected/issues/2456)); 150 stays retired |
+| 150 | `temple` | D #962 | retired: the Temple is PD2's own level 228 with PD2's DS1, its chests and altar not placed yet ([#2456](https://github.com/Project-Resurrected/pd2-resurrected/issues/2456)); 150 stays retired |
 | 151 | `bitterdepths` | C #960 | retired: Bitter Depths is PD2's own level 220 with PD2's DS1 (#2369); 151 stays retired |
 
 No bridge is justified (Horazon's #959 needs a second Cartographer map, which a fixed D2R level cannot be: d2r-tools#485). Frozen without a replacement arena: `miniuber1-3` = D2R levels 133-135 (vanilla, `miniubers.cpp`, bindings only), and `tristram` = D2R's Uber Tristram arena 136 with PD2's bosses (`Source::D2RTristram`, target 136; Tristram is now level 136 with no places (#957)). `harrogath` (109) holds the Blood Fountain and the three grey re-entry portals.

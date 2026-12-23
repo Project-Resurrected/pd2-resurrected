@@ -134,7 +134,7 @@ Generic D2RLoader, D2R engine and agent-workflow knowledge lives in the d2rAI-to
 - [research/items/split-throw.md](research/items/split-throw.md) — Spike: PD2 Split Throw in a free srvdofunc slot
 - [research/items/suite-companions.md](research/items/suite-companions.md) — RuffnecKk's suite plugins as item-rule companions
 - [research/items/item-durability.md](research/items/item-durability.md) — PD2's item durability rules
-- [research/items/item-prices.md](research/items/item-prices.md) — [#1539](https://github.com/synpoox/pd2-resurrected/issues/1539): vendor and gamble prices, D2R vs PD2
+- [research/items/item-prices.md](research/items/item-prices.md) — [#1539](https://github.com/Project-Resurrected/pd2-resurrected/issues/1539): vendor and gamble prices, D2R vs PD2
 
 ## Research: map opening and uber fights (MS, UB notes)
 
