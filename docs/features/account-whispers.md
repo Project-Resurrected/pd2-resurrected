@@ -1,4 +1,4 @@
-# Account whispers
+# Account whispers and global chat
 
 `/w Name message` sends a private message to another player, and `/r message` answers the last player whose whisper
 showed. `/pm` is the same as `/w`, and `/reply` is the same as `/r`. The two players can be in different games
@@ -7,6 +7,9 @@ showed. `/pm` is the same as `/w`, and `/reply` is the same as `/r`. The two pla
 **`Name` is the PD2R username**: the name the player chose once on the website. It is not a character name, a Discord
 name or a Battle.net name. An account has one, the same across all its characters, modes and seasons, and upper or lower
 case does not matter. Example: `/w Ashveil Is the ring still for sale?`
+
+`/g message` (or `/global message`) talks to everyone in the same League season, Softcore and Hardcore together, in
+whatever game they are. The same pipe brings server notices and countdowns (#3597).
 
 It works in League, started signed in from the launcher. The launcher does all network work
 ([resurrected-launcher#405](https://github.com/synpoox/resurrected-launcher/issues/405)); the game only talks to a local
@@ -30,11 +33,33 @@ pipe. It is part `whisper` of `core-ui`, which is client-only, so it never makes
   500 characters. Every line a player reads says "PD2R username".
 - The reply target changes only when a whisper is on screen. It belongs to this launch and account.
 
+| Command | Does |
+| --- | --- |
+| `/g <message>`, `/global <message>` | sends to global chat, up to 255 characters |
+| `/g off`, `/g on` | hides global chat, shows it again; only the word alone, so `/g on the way` is a message |
+| `/countdown` | lists the running countdowns |
+| `/block <username>`, `/unblock <username>` | hides that player's messages, or shows them again |
+
+- They are claimed like `/w`: when one cannot work, the text is swallowed and one local line says why. D2R has no command
+  with one of these names in any language (`test_whisper_commands.py` keeps the list).
+- Clicking a name does not open a whisper. D2R's Whisper menu belongs to its friends list and works on Battle.net
+  accounts, and a chat line has none. Type `/w Name`.
+
 ## Lines
 
 `From Name: ...` and `To Name: ...` are green: text colour 2, the value of the game's own `FONTCOLOR_WHISPER`. Every
 part of a split message has it. (D2R 3.4 draws its Battle.net whispers with the inline code `P` instead.) Reasons are
-orange. The "To" line appears once the service has the message. Lines are cut at 280 bytes between characters, each
+orange. Text colours of the other lines: global chat 3 (blue), notices 4 (gold), urgent notices 1 (red).
+
+- Global chat: `[Global] [HC] [Genesis Founder] Ashveil: text`. `[SC]` or `[HC]` is the sender's mode; the title shows when
+  this build knows its id. The badge sits before a short line, as on a player's own line: `core-rules` draws it
+  (`plugin/common/chat_line.h`).
+- A notice: `[System] text`. An important or urgent one also shows for six seconds as a centred banner, the `PD2RBanner` group
+  of `hudmessagepanelhd.json`, which takes no input. Several banners show one after the other. Legacy graphics show the
+  chat line only.
+- In global chat a player's `[` and `]` become `(` and `)`, so no part of a message looks like a system line or a title.
+
+The "To" line appears once the service has the message. Lines are cut at 280 bytes between characters, each
 with its own prefix, so no part of a message can pose as another player's. Control characters become spaces and
 `U+00FF`, which starts every D2R colour code, becomes `y`.
 
@@ -44,15 +69,34 @@ load, each attempt gets the SDK's `reply()` as best effort, and everything else 
 
 ## Pipe
 
-The launcher passes the name in `PD2R_CHAT_PIPE` (`pd2r-chat-` plus 16 to 64 of `[A-Za-z0-9_-]`). Version 1, message
-mode, one request and one reply per connection, UTF-8 JSON with ordinary escapes and exact members. A request is at most
+The launcher passes the name in `PD2R_CHAT_PIPE` (`pd2r-chat-` plus 16 to 64 of `[A-Za-z0-9_-]`). Message
+mode, one request and one reply per connection, UTF-8 JSON with ordinary escapes. A request is at most
 4 KB and a reply at most 16 KB.
+
+Version 1:
 
 | Request | Reply |
 | --- | --- |
 | `{"op":"poll","version":1,"ack":<n>}` | `{"lines":[{"seq":<n>,"kind":"from"\|"to"\|"note","name":"<name>","text":"<text>"}]}`; a `note` has no name |
 | `{"op":"send","version":1,"id":"<id>","to":"<name>","text":"<text>"}` | `{"ok":true}` once queued, or `{"error":"busy"}` |
 
+Version 2 keeps `send` and adds (all answered like `send`):
+
+| Request | Reply |
+| --- | --- |
+| `{"op":"poll","version":2,"ack":<n>,"mode":"softcore"\|"hardcore"}` | `lines` of version 1, and the two kinds below |
+| `{"op":"global","version":2,"id":"<id>","mode":"<mode>","text":"<text>"}` | the message comes back as a `global` line |
+| `{"op":"set_global","version":2,"on":<bool>}` | a `note` says the result, as for the next two |
+| `{"op":"block","version":2,"name":"<name>","blocked":<bool>}` | |
+| `{"op":"countdown","version":2}` | |
+
+- `global`: `name`, `mode`, `text`, and optionally `title` and `badge` (display ids). `notice`: `priority` (`info`, `important`
+  or `urgent`), `text` and `banner` (a boolean).
+- A line of an unknown kind is acknowledged and not shown, and unknown members are ignored.
+- A launcher that answers `bad_request` to a version 2 poll gets version 1 for the rest of the launch: whispers work, and
+  the new commands ask for a launcher update.
+- `mode` comes from the local character: `core-rules` knows it for the host and reads a guest's own save header. While
+  it is unknown (at most a moment after joining) no poll is made; after five seconds polls use version 1.
 - One worker thread makes every call (`plugin/common/pipe_client.h`, shared with the presentation pipe), so the game and
   UI threads never wait. In a game it polls every half second, and only once the last lines are on screen; `ack` is the
   newest `seq` shown. A line is repeated until then. Outside a game it polls nothing.
@@ -61,5 +105,6 @@ mode, one request and one reply per connection, UTF-8 JSON with ordinary escapes
 - `{"error":"signed_out"}` or a pipe that no longer exists ends whispers for this launch: waiting lines, sends and the
   reply target are cleared.
 
-Tests: `plugin/tests/whisper_check.cpp` (parsing, splitting, protocol, states, a real local pipe, and the lookup on a
+Tests: `plugin/tests/whisper_check.cpp` (parsing, global lines and notices, the version fallback, the banner's timing, splitting,
+protocol, states, a real local pipe, and the lookup on a
 small image and, with `D2R_DUMP_140`, on a dump of the 1.4.0 image) and `tools/tests/test_whisper_commands.py`.
