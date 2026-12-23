@@ -254,9 +254,8 @@
   "plugin/core-ui/text_font.h"
  ],
  "fixed_engine_calls": {
-  "common": 1,
-  "core-events": 402,
-  "core-rules": 706,
-  "core-ui": 27
+  "core-events": 393,
+  "core-rules": 654,
+  "core-ui": 24
  }
 }

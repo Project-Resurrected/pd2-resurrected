@@ -41,8 +41,11 @@ OWNER = re.compile(rf"\s*(?://|/\*|--)\s*{DLL}(?:\s*(?:,|and)\s*{DLL})*\s*:")  #
 SCRIPT = r"[^/`\s]+\.(?:py|ps1)"
 # The target roots plugin/CMakeLists.txt globs (#2866); settings-host keeps its hand list, so rule 6 skips it.
 TARGET_ROOTS = ("plugin/core-rules", "plugin/core-events", "plugin/core-ui")
-# Engine<Fn>(argument) whose argument is not spelled sig::<Name>; Fn may hold one level of nested <>.
-FIXED_CALL = re.compile(r"\bEngine<(?:[^<>;]|<[^<>;]*>)*>\((?!\s*(?:\w+::)*sig::)")
+# Engine<Fn>(argument) whose argument is not spelled sig::<Name>, and its name if bare; Fn may hold one level of nested <>.
+FIXED_CALL = re.compile(r"\bEngine<(?:[^<>;]|<[^<>;]*>)*>\((?!\s*(?:\w+::)*sig::)(?:\s*(\w+)\b(?!::))?")
+# A bare name the file shows to be found by signature: declared as a sigscan::Entry, its .state read (only an entry has
+# one), or its address taken for an entry list or a scan's result.
+SIGNATURE_NAME = re.compile(r"\bsigscan::Entry\s*&?\s*(\w+)\s*[{=)]|(?<![\w:.>])(\w+)\.state\b|&(\w+)\b(?!::)")
 
 
 def tracked():
@@ -104,9 +107,13 @@ RULES = {r.__name__: r for r in (oversized_markdown, long_markdown_lines, dangli
 
 def fixed_engine_calls(files, read):
     """The Engine<> calls on a fixed address, counted per folder in plugin/ (#1080)."""
-    return Counter(f.split("/")[1] for f in files
-                   if f.startswith("plugin/") and not f.startswith("plugin/tests/") and f.endswith((".cpp", ".h", ".hpp", ".inc"))
-                   for _ in FIXED_CALL.findall(read(f).decode("utf-8", "replace")))
+    out = Counter()
+    for f in files:
+        if f.startswith("plugin/") and not f.startswith("plugin/tests/") and f.endswith((".cpp", ".h", ".hpp", ".inc", ".inl")):
+            text = read(f).decode("utf-8", "replace")
+            signatures = {name for names in SIGNATURE_NAME.findall(text) for name in names if name}
+            out[f.split("/")[1]] += sum(name not in signatures for name in FIXED_CALL.findall(text))
+    return +out
 
 
 def lowered(known, found):
@@ -136,8 +143,8 @@ class LayoutRatchet(unittest.TestCase):
         known = json.loads(BASELINE.read_text(encoding="utf-8"))["fixed_engine_calls"]
         found = fixed_engine_calls(tracked(), read)
         rose = {p: f"{known.get(p, 0)} -> {n}" for p, n in found.items() if n > known.get(p, 0)}
-        self.assertEqual(rose, {}, "new fixed-address Engine<> call: resolve the function by signature and pass it as "
-                                   "d2r::sig::<Name>, spelled out at the call (any other argument counts as fixed)")
+        self.assertEqual(rose, {}, "new fixed-address Engine<> call: resolve the function by signature. Pass d2r::sig::<Name>, "
+                                   "spelled out at the call, or a sigscan::Entry declared in the same file")
         self.assertEqual(dict(found), known, "fewer fixed-address calls: record it with `py -3 tools/tests/test_layout.py --prune`")
 
     def test_planted_fixed_engine_calls(self):
@@ -146,12 +153,19 @@ class LayoutRatchet(unittest.TestCase):
                                     b"Engine<Fn>(\n\t\tSpawnNear)(game); Engine<Fn<int>>(0x1000)();\n"
                                     b"Engine<void (*)()>(d2r::sig::AiIdle)(); Engine<Fn>(\n\t\tsig::GameKey)(1);\n",
             "plugin/common/b.h": b"Engine<Fn>(sig::GameKey)(1);\n",
+            "plugin/core-ui/binds/e.inl": b"Engine<Fn>(d2r::rva::UnitStat)(u); Engine<Fn>(d2r::sig::UnitStat)(u);\n",
+            # the plugin's own entries, and shared ones by bare name; Fixed is neither
+            "plugin/core-rules/f.cpp": b"sigscan::Entry Own {\"Own\"};\nconstexpr uint64_t Fixed = 0x1000;\n"
+                                       b"using namespace d2r::sig;\nif (UnitRoom.state != ok) return;\n"
+                                       b"for (auto* e : {&FreeList, &d2r::sig::UnitDead}) {}\n"
+                                       b"Engine<Fn>(Own)(); Engine<Fn>(\n\tOwn.rva)(); Engine<Fn>(UnitRoom)(); Engine<Fn>(FreeList)();\n"
+                                       b"Engine<Fn>(Fixed)(); Engine<Fn>(UnitDead)();\n",
             "plugin/tests/c.cpp": b"Engine<Fn>(0x1000);\n",
             "docs/d.md": b"Engine<Fn>(0x1000)\n",
         }
         found = fixed_engine_calls(list(fake), fake.__getitem__)
-        self.assertEqual(found, {"core-ui": 3})
-        self.assertEqual(lowered({"core-ui": 5, "gone": 1}, found), {"core-ui": 3})
+        self.assertEqual(found, {"core-ui": 4, "core-rules": 2})
+        self.assertEqual(lowered({"core-ui": 5, "gone": 1}, found), {"core-ui": 4})
         self.assertEqual(lowered({"core-ui": 2}, found), {"core-ui": 2})
 
     def test_planted_violations_fail(self):
