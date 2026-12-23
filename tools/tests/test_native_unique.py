@@ -53,6 +53,26 @@ class ZharPlaceholders(unittest.TestCase):
                 self.assertEqual(ids[0], first[level] + k)
 
 
+class ZharPortals(unittest.TestCase):
+    def test_objects_have_the_modes_they_are_placed_in(self):
+        # the game asserts (Gfx.cpp:1554) on an object in a mode its row does not set (#3569)
+        rows = {r["Name"]: r for r in data_tables.rows("objects")}
+        for name in ("zharportal_blue", "zharportal_red"):
+            for mode in range(3):
+                with self.subTest(name=name, mode=mode):
+                    self.assertEqual(rows[name][f"Mode{mode}"], "1")
+
+    def test_no_file_constant_is_hidden_by_the_header(self):
+        # inside `namespace native_unique` the header's constant wins over the file's own one of the same name (#3569)
+        shared = set(re.findall(r"^inline constexpr \w+ (\w+)", HEADER, re.M))
+        self.assertIn("RedPortal", shared)
+        for name, source in (("native_zhar.cpp", ZHAR), ("native_unique.cpp", UNIQUE)):
+            with self.subTest(name):
+                lines = re.findall(r"^constexpr [^;]*;", source, re.M)
+                own = {n for line in lines for n in re.findall(r"(\w+)(?:\[\w*\])* = ", line)}
+                self.assertEqual(own & shared, set())
+
+
 class VoidPlaceholders(unittest.TestCase):
     def test_spots_are_the_ds1s_placeholders(self):
         # native_unique.cpp's VoidPlaceholders (#2477): A-C are voideventmap.ds1's objects -310, -309, -308
