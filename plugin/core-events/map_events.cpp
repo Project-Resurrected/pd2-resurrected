@@ -24,6 +24,7 @@
 
 #include "event_portals.h"
 #include "level_fx.h"
+#include "host_game.h"
 #include "log.h"
 #include "log_once.h"
 #include "placements.h"
@@ -655,9 +656,8 @@ void StackUseJob(const D2RL::PluginContext*, void* token) noexcept {
 	const StackUse use = g_stackUse;
 	g_stackUse = {};
 	if (use.session.generation != event_players::Current().generation) return;
-	const uint64_t key = d2r::Engine<uint64_t (*)(uint16_t) noexcept>(d2r::sig::GameKey)(use.gameId);
-	Game* game = key ? d2r::Engine<Game* (*)(uint64_t) noexcept>(d2r::sig::GameById)(key) : nullptr;
-	if (!game || game != use.game || At<uint16_t>(game, GameIdField) != use.gameId) return;
+	Game* game = d2r::HostGameById(use.gameId).game;
+	if (!game || game != use.game) return;
 	const auto find = d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(FindUnit);
 	Unit* player = find(game, 0, static_cast<int32_t>(use.playerId));
 	Unit* stack = player != nullptr ? find(game, UnitItem, At<int32_t>(use.packet, 10)) : nullptr;

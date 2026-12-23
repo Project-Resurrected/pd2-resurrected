@@ -10,6 +10,7 @@
 
 #include "event_portals.h"
 
+#include "host_game.h"
 #include "kill_owner.h"
 #include "log.h"
 #include "map_events.h"
@@ -99,10 +100,8 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	    (event->monster.classId != SummonerMap && event->monster.classId != AltarGuardian) || event->gameId > 0xffff) {
 		return;
 	}
-	const auto id = static_cast<uint16_t>(event->gameId);
-	const uint64_t key = d2r::Engine<uint64_t (*)(uint16_t) noexcept>(GameKey)(id);
-	Game* game = key != 0 ? d2r::Engine<Game* (*)(uint64_t) noexcept>(GameById)(key) : nullptr;
-	if (game == nullptr || At<uint16_t>(game, GameIdField) != id) {
+	Game* game = d2r::HostGameById(static_cast<uint16_t>(event->gameId)).game;
+	if (game == nullptr) {
 		return;
 	}
 	Unit* monster = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 1, event->monster.id);

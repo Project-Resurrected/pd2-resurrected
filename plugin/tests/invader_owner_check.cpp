@@ -1,10 +1,12 @@
 // Exercise the real invader resolver against separate AI and flag-gated owner records (#3181).
 #include "maps/invaders.h"
 #include "quantity_drops.h"
+#include "host_game.h"
 #include "sig.h"
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace {
 using d2r::Game;
@@ -108,9 +110,33 @@ void Check(UnitType type, uint32_t id, Fake& expected, const char* name) {
 	}
 	invader.flags = 0;
 }
+
+// An event's game id finds the game only while that game still holds the id (#3588).
+void GameLookup() {
+	alignas(8) static uint8_t live[0x10] {};
+	const uint16_t held = 7;
+	std::memcpy(live + d2r::rva::GameIdField, &held, sizeof(held));
+	const auto check = [](const char* label, bool ok) {
+		if (ok) return;
+		std::printf("FAIL game lookup %s\n", label);
+		++failures;
+	};
+	check("unresolved entries", d2r::HostGameById(7).game == nullptr);
+	d2r::sig::GameKey.address = reinterpret_cast<uint64_t>(
+		+[](uint16_t id) noexcept -> uint64_t { return id == 7 || id == 8 ? 99 : 0; });
+	d2r::sig::GameById.address = reinterpret_cast<uint64_t>(
+		+[](uint64_t key) noexcept -> Game* { return key == 99 ? reinterpret_cast<Game*>(live) : nullptr; });
+	d2r::sig::GameKey.state = d2r::sig::GameById.state = sigscan::State::Ok;
+	const auto found = d2r::HostGameById(7);
+	check("live", found.game == reinterpret_cast<Game*>(live) && found.id == 7 && found.key == 99);
+	check("empty slot", d2r::HostGameById(9).game == nullptr);
+	check("another game's id", d2r::HostGameById(8).game == nullptr);
+	check("scan", d2r::FindHostGame().id == 7);
+}
 }  // namespace
 
 int main() {
+	GameLookup();
 	d2r::sig::FindUnit.address = reinterpret_cast<uint64_t>(&Find);
 	d2r::sig::FindUnit.state = sigscan::State::Ok;
 	Check(UnitType::Player, guest.id, guest, "direct without owner service");

@@ -15,6 +15,7 @@
 #include "lucion.h"
 
 #include "pd2_engine.h"
+#include "host_game.h"
 #include "log.h"
 #include "arena_spots.h"
 #include "map_open.h"
@@ -162,10 +163,8 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	    event->levelId != Arena()) {
 		return;
 	}
-	const auto id = static_cast<uint16_t>(event->gameId);
-	const uint64_t key = d2r::Engine<uint64_t (*)(uint16_t) noexcept>(GameKey)(id);
-	Game* game = key != 0 ? d2r::Engine<Game* (*)(uint64_t) noexcept>(GameById)(key) : nullptr;
-	if (game == nullptr || At<uint16_t>(game, GameIdField) != id) {
+	Game* game = d2r::HostGameById(static_cast<uint16_t>(event->gameId)).game;
+	if (game == nullptr) {
 		return;
 	}
 	Unit* lucion = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 1, event->monster.id);

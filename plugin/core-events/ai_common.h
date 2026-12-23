@@ -1,5 +1,6 @@
 // Helpers the Dclone AI (dclone_ai.cpp, lane D) and the event Nihlathak AI (nihlathak_ai.cpp, lane C) share: moved
 // unchanged out of dclone_ai.cpp (#943), so both keep one counter set and one cast log. Shared: frozen.
+// The Lucion and Rathma AIs use them too (#3588), but for Cast: theirs idles on a missing skill and counts its own casts.
 #pragma once
 
 #include "log.h"

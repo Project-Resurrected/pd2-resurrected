@@ -2,6 +2,8 @@
 // Moved verbatim from item_rules.cpp (#2198).
 #include "shared.h"
 
+#include "host_game.h"
+
 #include "phasing.h"
 
 namespace itemrules {
@@ -60,10 +62,8 @@ auto RecountKey(Game* game, Unit* unit) noexcept -> uintptr_t {
 // The live game and unit a RecountKey names, or null (the game or the unit is gone)
 auto KeyedUnit(uintptr_t key, Game** gameOut) noexcept -> Unit* {
 	using namespace d2r::rva;
-	const auto id = static_cast<uint16_t>(key >> 48);
-	const uint64_t gameKey = d2r::Engine<uint64_t (*)(uint16_t) noexcept>(d2r::sig::GameKey)(id);
-	Game* game = gameKey != 0 ? d2r::Engine<Game* (*)(uint64_t) noexcept>(d2r::sig::GameById)(gameKey) : nullptr;
-	if (game == nullptr || At<uint16_t>(game, GameIdField) != id) {
+	Game* game = d2r::HostGameById(static_cast<uint16_t>(key >> 48)).game;
+	if (game == nullptr) {
 		return nullptr;  // the game is gone: its units with it
 	}
 	*gameOut = game;

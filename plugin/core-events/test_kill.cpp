@@ -6,6 +6,7 @@
 #include "test_kill.h"
 
 #include "ai_common.h"
+#include "host_game.h"
 #include "log.h"
 
 #include <algorithm>
@@ -21,17 +22,7 @@ const D2RL::ThreadService* g_threads = nullptr;
 
 }  // namespace
 
-auto FirstGame() noexcept -> Game* {
-	using namespace d2r::rva;
-	for (uint32_t id = 1; id <= 0xffff; ++id) {
-		const uint64_t key = d2r::Engine<uint64_t (*)(uint16_t) noexcept>(GameKey)(static_cast<uint16_t>(id));
-		Game* game = key != 0 ? d2r::Engine<Game* (*)(uint64_t) noexcept>(GameById)(key) : nullptr;
-		if (game != nullptr && At<uint16_t>(game, GameIdField) == id) {
-			return game;
-		}
-	}
-	return nullptr;
-}
+auto FirstGame() noexcept -> Game* { return d2r::FindHostGame().game; }
 
 namespace {
 

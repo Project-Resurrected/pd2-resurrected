@@ -12,6 +12,7 @@
 
 #include "ai_common.h"
 #include "ai_hooks.h"
+#include "host_game.h"
 #include "log.h"
 #include "pd2_engine.h"
 #include "sig.h"
@@ -193,9 +194,8 @@ void OnDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterDeathEven
 		return;
 	}
 	const auto id = static_cast<uint16_t>(event->gameId);
-	const uint64_t key = d2r::Engine<uint64_t (*)(uint16_t) noexcept>(d2r::sig::GameKey)(id);
-	Game* game = key != 0 ? d2r::Engine<Game* (*)(uint64_t) noexcept>(d2r::sig::GameById)(key) : nullptr;
-	if (game == nullptr || At<uint16_t>(game, GameIdField) != id) {
+	Game* game = d2r::HostGameById(id).game;
+	if (game == nullptr) {
 		return;
 	}
 	CheckGame(game);  // a death before any think in a new game must not match a leftover slot

@@ -11,6 +11,7 @@
 // aip1(H), aip2, ...) whatever the difficulty, and the Hell aidel; so does the port.
 #include "rathma_ai.h"
 
+#include "ai_common.h"
 #include "ai_hooks.h"
 #include "log.h"
 #include "placements.h"
@@ -27,6 +28,11 @@ namespace {
 using d2r::At;
 using d2r::Game;
 using d2r::Unit;
+using ai_common::Counter;
+using ai_common::Dead;
+using ai_common::Idle;
+using ai_common::KillQuietly;
+using ai_common::LevelOf;
 
 // Merged monstats ids (PD2 933-939, 966, 968, 969, 1106, 1107)
 constexpr int32_t RathmaBone = 950, RathmaPoison = 951, BoneClone = 952, PoisonClone = 953;
@@ -68,11 +74,6 @@ std::atomic<uint32_t> g_heals {0};
 using WalkFn = void (*)(Game*, Unit*, Unit*, int32_t, int32_t, int32_t, uint8_t, uint16_t) noexcept;
 WalkFn g_walk = nullptr;
 
-auto Counter(Game* game, uint32_t key) noexcept -> int32_t& {
-	return *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::rva::GameCounter)(
-		reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
-}
-
 auto Stat(Unit* unit, int32_t stat) noexcept -> int32_t {
 	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(unit, stat, 0);
 }
@@ -84,15 +85,6 @@ auto SetStat(Unit* unit, int32_t stat, int32_t value) noexcept -> void {
 auto Rand(Unit* unit, uint32_t n) noexcept -> int32_t {
 	return static_cast<int32_t>(
 		d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::rva::UnitSeed)(unit), n));
-}
-
-auto Dead(Unit* unit) noexcept -> bool {
-	return d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::UnitDead)(unit) != 0;
-}
-
-auto LevelOf(Unit* unit) noexcept -> int32_t {
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::rva::UnitRoom)(unit);
-	return room != nullptr ? d2r::Engine<int32_t (*)(void*) noexcept>(d2r::rva::RoomLevelId)(room) : -1;
 }
 
 auto IsIn(int32_t classId, const int32_t* first, const int32_t* last) noexcept -> bool {
@@ -117,9 +109,6 @@ auto FindMonsters(Game* game, const int32_t (&classes)[N], int32_t level, Unit**
 	return n;
 }
 
-auto Idle(Game* game, Unit* unit, int32_t frames) noexcept -> void {
-	d2r::Engine<void (*)(Game*, Unit*, int32_t) noexcept>(d2r::rva::AiIdle)(game, unit, frames);
-}
 auto Delay(Game* game, Unit* unit, int32_t frames) noexcept -> void {
 	d2r::Engine<void (*)(Game*, Unit*, int32_t) noexcept>(d2r::rva::AiSetDelay)(game, unit, frames);
 }
@@ -132,16 +121,6 @@ auto Cast(Game* game, Unit* unit, int32_t skill, int32_t mode, Unit* target, int
 	const int32_t ok = d2r::Engine<int32_t (*)(Game*, Unit*, uint8_t, int32_t, Unit*, int32_t, int32_t, uint8_t) noexcept>(
 		d2r::rva::AiUseSkill)(game, unit, static_cast<uint8_t>(mode), skill, target, x, y, 0);
 	++g_casts;
-}
-
-// As lucion.cpp's KillQuietly: no drop, then the death mode
-auto KillQuietly(Game* game, Unit* monster) noexcept -> void {
-	using namespace d2r::rva;
-	d2r::Engine<void (*)(Unit*, uint32_t, int32_t) noexcept>(SetUnitFlags)(monster, UnitNoDrop, 1);
-	alignas(8) uint8_t block[0x30] = {};
-	d2r::Engine<void (*)(Unit*, int32_t, void*) noexcept>(ModeCmdInit)(monster, ModeDeath, block);
-	*reinterpret_cast<void**>(block + 0x10) = d2r::Engine<void* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, monster);
-	d2r::Engine<uint64_t (*)(Game*, void*, int32_t) noexcept>(ModeCmdRun)(game, block, 1);
 }
 
 // PD2 0x10380770: on sets the six resists to 200, removes the poison and open wounds lists and, with `setState`,

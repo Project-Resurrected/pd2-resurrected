@@ -28,6 +28,7 @@
 #include "ai_hooks.h"
 #include "corruption_roll.h"
 #include "invader_dress.h"
+#include "host_game.h"
 #include "log.h"
 #include "log_once.h"
 #include "map_events.h"
@@ -161,13 +162,7 @@ void ForgetHeld(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent
 
 void RollGear(Game* game, Unit* invader, Unit* player, int32_t which) noexcept;
 
-auto GameOf(uint32_t gameId) noexcept -> Game* {
-	using namespace d2r::rva;
-	const auto id = static_cast<uint16_t>(gameId);
-	const uint64_t key = d2r::Engine<uint64_t (*)(uint16_t) noexcept>(GameKey)(id);
-	Game* game = key != 0 ? d2r::Engine<Game* (*)(uint64_t) noexcept>(GameById)(key) : nullptr;
-	return game != nullptr && At<uint16_t>(game, GameIdField) == id ? game : nullptr;
-}
+auto GameOf(uint32_t gameId) noexcept -> Game* { return d2r::HostGameById(static_cast<uint16_t>(gameId)).game; }
 
 // --- The portal's think ---------------------------------------------------------------------------------------------
 

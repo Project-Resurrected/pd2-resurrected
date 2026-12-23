@@ -23,6 +23,7 @@
 
 #include "buy_stacks.h"
 #include "cube_leftover.h"
+#include "host_game.h"
 #include "log.h"
 #include "map_stack.h"
 #include "property_ids.h"
@@ -271,13 +272,7 @@ auto Create(D2RL::PlayerHandle player, const Leftover& left, items::ItemContaine
 	return g_items->createItem(g_context, player, &spec, &made);
 }
 
-auto GameOf(uint32_t gameId) noexcept -> Game* {
-	using namespace d2r::rva;
-	const auto id = static_cast<uint16_t>(gameId);
-	const uint64_t key = d2r::Engine<uint64_t (*)(uint16_t) noexcept>(d2r::sig::GameKey)(id);
-	Game* game = key != 0 ? d2r::Engine<Game* (*)(uint64_t) noexcept>(d2r::sig::GameById)(key) : nullptr;
-	return game != nullptr && At<uint16_t>(game, GameIdField) == id ? game : nullptr;
-}
+auto GameOf(uint32_t gameId) noexcept -> Game* { return d2r::HostGameById(static_cast<uint16_t>(gameId)).game; }
 
 // Game thread, one update after the press: the whole transmute, or nothing when anything is gone (#2658)
 void RunDeferred(const D2RL::PluginContext* context, void* user) noexcept {

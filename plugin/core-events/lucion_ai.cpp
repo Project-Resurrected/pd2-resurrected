@@ -8,6 +8,7 @@
 // D2R's per-game counters (rva::GameCounter), like map_open's tier. Lucion is one per game, so his params are too.
 #include "lucion_ai.h"
 
+#include "ai_common.h"
 #include "ai_hooks.h"
 #include "arena_spots.h"
 #include "level_fx.h"
@@ -23,6 +24,9 @@ namespace {
 using d2r::At;
 using d2r::Game;
 using d2r::Unit;
+using ai_common::Counter;
+using ai_common::Idle;
+using ai_common::LevelOf;
 
 // Merged monstats ids (PD2 1112, 1113, 1114, 1115, 1140, 1141)
 constexpr int32_t Lucion = 1129, LucionControl = 1130, LucionSpawn = 1131, LucionSpawnRanged = 1132,
@@ -58,11 +62,6 @@ std::atomic<uint32_t> g_stages {0};
 std::atomic<uint32_t> g_casts {0};
 std::atomic<uint32_t> g_spawns {0};
 
-auto Counter(Game* game, uint32_t key) noexcept -> int32_t& {
-	return *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::rva::GameCounter)(
-		reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
-}
-
 auto Stat(Unit* unit, int32_t stat) noexcept -> int32_t {
 	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(unit, stat, 0);
 }
@@ -74,11 +73,6 @@ auto SetStat(Unit* unit, int32_t stat, int32_t value) noexcept -> void {
 auto Rand(Unit* unit, uint32_t n) noexcept -> int32_t {
 	return static_cast<int32_t>(
 		d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::rva::UnitSeed)(unit), n));
-}
-
-auto LevelOf(Unit* unit) noexcept -> int32_t {
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::rva::UnitRoom)(unit);
-	return room != nullptr ? d2r::Engine<int32_t (*)(void*) noexcept>(d2r::rva::RoomLevelId)(room) : -1;
 }
 
 // The live monsters of a class in a level (PD2 walks the level's rooms; the port walks the game's monster lists)
@@ -97,9 +91,6 @@ auto CountInLevel(Game* game, int32_t classId, int32_t level) noexcept -> int32_
 }
 
 // The engine's AI moves, as D2R's own thinks call them
-auto Idle(Game* game, Unit* unit, int32_t frames) noexcept -> void {
-	d2r::Engine<void (*)(Game*, Unit*, int32_t) noexcept>(d2r::rva::AiIdle)(game, unit, frames);
-}
 auto Delay(Game* game, Unit* unit, int32_t frames) noexcept -> void {
 	d2r::Engine<void (*)(Game*, Unit*, int32_t) noexcept>(d2r::rva::AiSetDelay)(game, unit, frames);
 }

@@ -21,6 +21,7 @@
 #include "ai_hooks.h"
 #include "corruption_roll.h"
 #include "level_fx.h"
+#include "host_game.h"
 #include "log.h"
 #include "map_events.h"
 #include "uber_drops.h"
@@ -133,12 +134,7 @@ std::atomic<uint32_t> g_leaves {0};
 std::atomic<uint32_t> g_bosses {0};
 std::atomic<uint32_t> g_shards {0};
 
-auto GameOf(uint32_t gameId) noexcept -> Game* {
-	const auto id = static_cast<uint16_t>(gameId);
-	const uint64_t key = d2r::Engine<uint64_t (*)(uint16_t) noexcept>(d2r::sig::GameKey)(id);
-	Game* game = key != 0 ? d2r::Engine<Game* (*)(uint64_t) noexcept>(d2r::sig::GameById)(key) : nullptr;
-	return game != nullptr && At<uint16_t>(game, d2r::rva::GameIdField) == id ? game : nullptr;
-}
+auto GameOf(uint32_t gameId) noexcept -> Game* { return d2r::HostGameById(static_cast<uint16_t>(gameId)).game; }
 
 void RunPending(const D2RL::PluginContext* context, void* user) noexcept;
 
