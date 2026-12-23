@@ -26,26 +26,42 @@ def coff(sections, symbols):
 
 
 CODE, DATA = 0x60000020, 0x40000040
-OBJECT = coff(
-    [(b".text", CODE, bytes(16), [(0, 2), (4, 3), (8, 4)]),  # the registrar: PartReg's constructor, its word, the install
-     (b".text", CODE, bytes(4) + struct.pack("<i", 8) + bytes(8), [(0, 5), (4, 6), (8, 8)]),  # the install function
-     (b".rdata", DATA, b"altar\0\0\0", []),
-     (b".rdata", DATA, bytes(16), [(0, 5), (8, 7)])],  # two arrays in one section: only the second is reached
-    [("??__Eg_part@@YAXXZ", 0, 1, 3), (".rdata", 0, 4, 3), ("??0PartReg@parts@@QEAA@X", 0, 0, 2), ("??_C@_05altar@", 0, 3, 2),
-     ("?Install@@YAXXZ", 0, 2, 3), ("?UnitStat@sig@d2r@@3UEntry@sigscan@@A", 0, 0, 2), (eu.API, 0, 0, 2),
-     ("?FindUnit@sig@d2r@@3UEntry@sigscan@@A", 0, 0, 2), ("Second", 8, 4, 3), ("First", 0, 4, 3)])
+
+
+def build(registrar, constructor):
+    return coff(
+        [(b".text", CODE, bytes(16), [(0, 2), (4, 3), (8, 4)]),  # the registrar: PartReg's constructor, its word, the install
+         (b".text", CODE, bytes(4) + struct.pack("<i", 8) + bytes(8), [(0, 5), (4, 6), (8, 8)]),  # the install function
+         (b".rdata", DATA, b"altar\0\0\0", []),
+         (b".rdata", DATA, bytes(16), [(0, 5), (8, 7)])],  # two arrays in one section: only the second is reached
+        [(registrar, 0, 1, 3), (".rdata", 0, 4, 3), (constructor, 0, 0, 2), ("??_C@_05altar@", 0, 3, 2),
+         ("?Install@@YAXXZ", 0, 2, 3), ("?UnitStat@sig@d2r@@3UEntry@sigscan@@A", 0, 0, 2), (eu.API, 0, 0, 2),
+         ("?FindUnit@sig@d2r@@3UEntry@sigscan@@A", 0, 0, 2), ("Second", 8, 4, 3), ("First", 0, 4, 3)])
+
+
+OBJECT = build("??__Eg_part@@YAXXZ", "??0PartReg@parts@@QEAA@X")
 
 
 class EntryUses(unittest.TestCase):
-    def uses(self):
+    def uses(self, built=OBJECT):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "a.obj"
-            path.write_bytes(OBJECT)
+            path.write_bytes(built)
             api = eu.api_fields("struct Api {\n\tAFn getSkillRecord;\n\tBFn evalSkillCalc;\n};")
             return eu.Program({"a.obj": eu.read_object(path)}, api).uses()
 
     def test_a_part_reaches_its_calls_its_api_pointers_and_its_tables(self):
         self.assertEqual(self.uses(), {("part", "altar"): {"UnitStat", "EvalSkillCalc", "FindUnit"}})
+
+    def test_a_rule_counts_whether_or_not_its_constructor_was_inlined(self):
+        for constructor in ("??0RuleRegistrar@pd2r@@QEAA@X", "?RuleList@pd2r@@3PEAURuleEntry@1@EA"):
+            with self.subTest(constructor):
+                built = build("??__Epd2rRegistrar_InstallAltar@@YAXXZ", constructor)
+                self.assertEqual(list(self.uses(built)), [("rule", "altar")])
+
+    def test_an_unknown_registrar_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "not named by a PD2R_"):
+            self.uses(build("??__Eother@@YAXXZ", "??0RuleRegistrar@pd2r@@QEAA@X"))
 
     def test_the_check_names_what_the_table_lacks(self):
         uses = self.uses()

@@ -103,6 +103,12 @@ auto StatusCommand(D2R::Game::Client* client, const D2RL::ConsoleCommandContext*
 			command->plugin->WriteConsoleMessage(line);
 			return D2RL::ConsoleCommandResult::Failed;
 		}
+		char why[120];
+		if (!g_imageKnown || !pd2r::EntriesOk("command", "status", why, sizeof(why))) {
+			std::snprintf(line, sizeof(line), "%s: %s", PluginName, g_imageKnown ? why : "off: unknown game image");
+			command->plugin->WriteConsoleMessage(line);
+			return D2RL::ConsoleCommandResult::Failed;
+		}
 		RequestBossLife(static_cast<int32_t>(percent), static_cast<int32_t>(classId));
 		std::snprintf(line, sizeof(line), "%s: the next think of a ported boss of class %ld sets its life to %ld%%",
 		              PluginName, classId, percent);

@@ -20,9 +20,10 @@ PLUGINS = ("core-rules", "core-events", "core-ui")
 ENTRY = re.compile(r"^\?(\w+)@sig@d2r@@3UEntry@sigscan@@A$")
 API = "?api@d2r@@3UApi@1@A"
 SKIP = re.compile(r"^\?((Shared|Pd2r)@sig@d2r@@|EntriesOk@pd2r@@)")  # the resolver's whole lists, and the gate that holds these tables
-# What a registrar's static initializer names -> the kind of install it registers
-KINDS = (("??0PartReg@parts@@", "part"), ("ItemRuleEntry@pd2r", "item"), ("RuleEntry@pd2r", "rule"),
-         ("SlotEntry@skills@pd2r", "slot"), ("RouteEntry@skills@pd2r", "route"))
+# The registrar a static initializer builds (the PD2R_* macros name them) -> the kind of install. By its own name: the compiler
+# inlines the constructor in some files and calls it in others.
+KINDS = {"pd2rRegistrar_": "rule", "pd2rItemRule_": "item", "pd2rSlot_": "slot", "pd2rRoute_": "route"}
+REGISTRAR = re.compile(r"^\?\?__E(%s)" % "|".join(KINDS))
 
 
 def read_object(path):
@@ -131,8 +132,13 @@ class Program:
             if not name.startswith("??__E"):
                 continue
             names = [r if isinstance(r, str) else self.name.get(r, "") for r in self.refs[node] if r[0] != "entry"]
-            kind = next((k for mark, k in KINDS if any(mark in n for n in names)), None)
-            if kind is None:
+            if m := REGISTRAR.match(name):
+                kind = KINDS[m[1]]
+            elif any("??0PartReg@parts@@" in n for n in names):
+                kind = "part"
+            elif any("Registrar@" in n and "@pd2r@@" in n for n in names):
+                raise ValueError(f"{name}: a registrar not named by a PD2R_* macro")
+            else:
                 continue
             texts = [self.data[self.node(n)].split(b"\0")[0].decode() for n in names if n.startswith("??_C@")]
             if kind == "route":  # a route has no name: the router installs them all

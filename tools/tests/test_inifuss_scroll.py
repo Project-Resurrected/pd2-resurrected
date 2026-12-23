@@ -26,7 +26,7 @@ class InifussScroll(unittest.TestCase):
         self.assertRegex(
             source,
             r'if \(item == nullptr \|\| itemCode\(item\) != D2RL::Items::MakeItemCode\("rid"\)\) \{\s*'
-            r'return [^\n]+\(AlmanacUseSlotOriginal\)\(game, player, item\);',
+            r'return [^\n]+\(d2r::sig::AlmanacUseSlotOriginal\)\(game, player, item\);',
         )
 
 
