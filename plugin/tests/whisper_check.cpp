@@ -110,6 +110,19 @@ void Flow() {
 	check("/r before any whisper", Has(link.Typed(true, "hi", "id"), "No one"));
 	check("usage lines", Has(link.Typed(false, "Bob", "id"), "Type /w") && Has(link.Typed(true, " ", "id"), "Type /r") &&
 	                         link.Typed(false, "", "id") == "Type /w, then a PD2R username and your message. Example: /w Ashveil Is the ring still for sale?");
+	int explained = 0;
+	std::string sent;
+	for (const auto& c : Commands) {
+		Link fresh;
+		Launcher asked;
+		fresh.Set(State::Ready);
+		for (const char* args : {"Bob hi", " hi there", ""})
+			explained += fresh.Typed(c, args, "id") == "Type /w, then the player's PD2R username and your message.";
+		fresh.Step(false, asked);
+		if (!asked.asked.empty()) sent += std::string(c.name) + " ";
+	}
+	check("D2R's own four whisper names only explain", explained == 4 * 3);
+	check("only /w and /pm send to a typed name", sent == "w pm ");
 	check("a malformed name is named", link.Typed(false, "Foo! hi", "id") == "Foo! is not a PD2R username. They have 3 to 16 letters, digits, _ or -, and start with a letter." &&
 	                                       link.Typed(false, "\xc3\xbf" "c1Foo hi", "id").starts_with("yc1Foo is not") && link.Typed(false, std::string(200, 'x') + " hi", "id").starts_with("That is not"));
 	link.Say("first");

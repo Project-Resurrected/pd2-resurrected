@@ -1,8 +1,8 @@
 # Account whispers
 
 `/w Name message` sends a private message to another player, and `/r message` answers the last player whose whisper
-showed. `/whisper` and `/pm` are the same as `/w`, and `/reply` is the same as `/r`. The two players can be in
-different games (#3567).
+showed. `/pm` is the same as `/w`, and `/reply` is the same as `/r`. The two players can be in different games
+(#3567).
 
 **`Name` is the PD2R username**: the name the player chose once on the website. It is not a character name, a Discord
 name or a Battle.net name. An account has one, the same across all its characters, modes and seasons, and upper or lower
@@ -22,7 +22,10 @@ pipe. It is part `whisper` of `core-ui`, which is client-only, so it never makes
 - The game matches a command by its localized `CommandName` and by its aliases, and its own command beats a plugin's
   without an error. So `files/data/global/commands/whisper.json` and `reply.json` name both by their description text,
   which nobody types. The plugin also claims the Polish, Spanish and Portuguese names. A plugin command must be ASCII,
-  so the Chinese names stay in the two files. Both run `SendMessage`, which rewrites nothing and reaches nobody.
+  so the Chinese names stay in the two files. The Chinese whisper names run `SendMessage`, which reaches nobody. D2R
+  registers only `Reply` for `reply.json`, so with `SendMessage` there the Chinese reply names run nothing.
+- `/whisper` and its translations never send. D2R's Whisper menu types `/whisper <character name> `, or no name, and a
+  character name can be another player's username. They show one line that says to use `/w` and the PD2R username.
 - A PD2R username has 3 to 16 letters, digits, `_` or `-`, starts with a letter and can be quoted. A message is up to
   500 characters. Every line a player reads says "PD2R username".
 - The reply target changes only when a whisper is on screen. It belongs to this launch and account.

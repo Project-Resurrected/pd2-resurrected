@@ -11,8 +11,8 @@ COMMANDS = ROOT / "files" / "data" / "global" / "commands"
 
 class WhisperCommands(unittest.TestCase):
     def test_the_game_leaves_the_names_to_the_plugin(self):
-        source = (ROOT / "plugin" / "core-ui" / "whisper" / "whisper.cpp").read_text(encoding="utf-8")
-        claimed = set(re.findall(r'\{"(\w+)", (?:nullptr|&reply)\}', source))
+        source = (ROOT / "plugin" / "core-ui" / "whisper" / "whisper_link.h").read_text(encoding="utf-8")
+        claimed = set(re.findall(r'\{"(\w+)", Verb::\w+\}', source))
         self.assertLessEqual({"w", "pm", "whisper", "r", "reply"}, claimed)
         for name in ("whisper", "reply"):
             data = json.loads((COMMANDS / f"{name}.json").read_text(encoding="utf-8"))
