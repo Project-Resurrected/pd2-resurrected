@@ -60,7 +60,8 @@ class EntryUses(unittest.TestCase):
                 self.assertEqual(list(self.uses(built)), [("rule", "altar")])
 
     def test_an_unknown_registrar_is_an_error(self):
-        for names in ("??0RuleRegistrar@pd2r@@QEAA@X", "??0SlotRegistrar@skills@pd2r@@QEAA@X", "?Rules@pd2r@@YAX", "?Slots@skills@pd2r@@YAX"):
+        for names in ("??0RuleRegistrar@pd2r@@QEAA@X", "??0SlotRegistrar@skills@pd2r@@QEAA@X", "?Rules@pd2r@@YAX",
+                      "?rules@?1??Rules@pd2r@@YAAEAV?$vector@URuleEntry@pd2r@@V?$allocator@URuleEntry@pd2r@@@std@@@std@@XZ@4V34@A"):
             with self.subTest(names), self.assertRaisesRegex(ValueError, "not named by a PD2R_"):
                 self.uses(build("??__Eother@@YAXXZ", names))
 

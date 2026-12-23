@@ -30,7 +30,8 @@ void Slow(std::array<uint8_t, 0x40>& n, uint8_t* next = nullptr) {
 
 int main() {
 	using namespace d2r::rva;
-	d2r::imageBase = reinterpret_cast<uint64_t>(&Record) - MonStatsRecord;
+	d2r::sig::MonStatsRecord.address = reinterpret_cast<uint64_t>(&Record);
+	d2r::sig::MonStatsRecord.state = sigscan::State::Ok;
 	auto* game = reinterpret_cast<Game*>(gameBytes.data());
 	auto* unit = reinterpret_cast<Unit*>(attacker.data());
 	auto* prime = reinterpret_cast<Unit*>(primeEvil.data());

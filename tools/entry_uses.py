@@ -25,7 +25,7 @@ SKIP = re.compile(r"^\?((Shared|Pd2r)@sig@d2r@@|EntriesOk@pd2r@@)")  # the resol
 KINDS = {"pd2rRegistrar_": "rule", "pd2rItemRule_": "item", "pd2rSlot_": "slot", "pd2rRoute_": "route"}
 REGISTRAR = re.compile(r"^\?\?__E(%s)" % "|".join(KINDS))
 # What any other registrar names: the constructor when it is called, the list it appends to when it is inlined
-UNNAMED = re.compile(r"Registrar@(\w+@)?pd2r@@|^\?(Rules|ItemRules)@pd2r@@|^\?(Slots|Routes)@skills@pd2r@@")
+UNNAMED = re.compile(r"Registrar@(\w+@)?pd2r@@|\?(Rules|ItemRules)@pd2r@@|\?(Slots|Routes)@skills@pd2r@@")
 
 
 def read_object(path):
