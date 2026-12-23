@@ -65,6 +65,7 @@ auto ReadConfirmedTrack() noexcept -> std::optional<std::string>;
 void StopPlayerPersistence() noexcept;
 auto ResolveHomeIdentity(const char* name, const std::array<uint8_t, 32>* digest, HomeIdentity& identity, int64_t* fileCreatedUnixSeconds = nullptr,
                          ProgressMode* mode = nullptr) noexcept -> bool;
+auto ReadSaveMode(const char* name) noexcept -> ProgressMode;  // from the header of this character's save file
 auto ReadHome(const HomeIdentity& identity) noexcept -> int;
 auto QueueLanWrite(const LanWrite& write, bool finalTime = false) noexcept -> bool;
 auto QueueLanWrites(std::span<const LanWrite> writes, bool finalTime = false) noexcept -> bool;

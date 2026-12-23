@@ -12,6 +12,7 @@ namespace pd2::chat {
 
 using presentation::ChatPrefix;
 void Reset(uint32_t local) noexcept;
+void Badged(const char* badge, void (*show)(void*) noexcept, void* arg) noexcept;  // chat_line.h
 
 // The host packs two terminated strings after the ten-byte header. +0x47 is the offset of the text
 // in the expanded structure, not in the command. Neither string is used for identity.

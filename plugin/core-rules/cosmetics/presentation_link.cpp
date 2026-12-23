@@ -376,26 +376,26 @@ auto Relays::Find(uint32_t unitId, int64_t now, Relay& out) noexcept -> bool {
 	return false;
 }
 
+auto PrefixOf(std::string_view title, std::string_view badge) noexcept -> ChatPrefix {
+	ChatPrefix out {appearance::TitleText(title), {}};
+	if (badge == "member_1") out.badgeSprite = "PANEL\\pd2r\\member_1";
+	if (badge == "member_2") out.badgeSprite = "PANEL\\pd2r\\member_2";
+	if (badge == "member_3") out.badgeSprite = "PANEL\\pd2r\\member_3";
+	return out;
+}
+
 // The caller must have a player unit id from the game for this entry. Neither a reporting id nor a name
 // in the rendered text identifies that unit. Never take display text or a sprite path from the wire.
 auto Relays::ForChat(uint32_t sender, uint32_t local, int64_t now) noexcept -> ChatPrefix {
 	if (!sender || sender == UINT32_MAX || !local || local == UINT32_MAX) return {};
-	const auto prefix = [](std::string_view title, std::string_view badge) -> ChatPrefix {
-		ChatPrefix out {};
-		if (title == "genesis_founder") out.title = "[Genesis Founder] ";
-		if (badge == "member_1") out.badgeSprite = "PANEL\\pd2r\\member_1";
-		if (badge == "member_2") out.badgeSprite = "PANEL\\pd2r\\member_2";
-		if (badge == "member_3") out.badgeSprite = "PANEL\\pd2r\\member_3";
-		return out;
-	};
 	if (sender == local) {
 		appearance::Account account;
 		if (!appearance::TryRead(account)) return {};
-		return prefix(account.Shown(account.title, now), account.Shown(account.badge, now));
+		return PrefixOf(account.Shown(account.title, now), account.Shown(account.badge, now));
 	}
 	Relay relay {};
 	if (!Find(sender, now, relay)) return {};
-	return prefix(relay.title, relay.badge);
+	return PrefixOf(relay.title, relay.badge);
 }
 
 void Relays::Clear() noexcept {  // a new game: serials start again

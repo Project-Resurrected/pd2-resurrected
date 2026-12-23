@@ -33,6 +33,11 @@ constexpr auto ValidId(std::string_view id) noexcept -> bool {
 	return true;
 }
 
+// What a title id reads as before a name in chat; empty for an id this build does not know.
+constexpr auto TitleText(std::string_view id) noexcept -> std::string_view {
+	return id == "genesis_founder" ? "[Genesis Founder] " : std::string_view();
+}
+
 struct Grant {
 	char id[MaxIdSize + 1] {};  // empty: none
 	int64_t until = Missing;    // exclusive

@@ -449,6 +449,24 @@ void StopPlayerPersistence() noexcept {
 	}
 }
 
+auto ReadSaveMode(const char* name) noexcept -> ProgressMode {
+	if (g_saveDir.empty() || !sethome::SafeName(name)) return ProgressMode::Unknown;
+	try {
+		const auto path = g_saveDir / (std::string(name) + ".d2s");
+		// Shared for deletion too, so the game can replace the file at any time.
+		const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+		                                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		if (file == INVALID_HANDLE_VALUE) return ProgressMode::Unknown;
+		uint8_t head[0x15];
+		DWORD size = 0;
+		const bool read = ReadFile(file, head, sizeof(head), &size, nullptr) != FALSE;
+		CloseHandle(file);
+		return read ? ModeFromSave({head, size}) : ProgressMode::Unknown;
+	} catch (...) {
+		return ProgressMode::Unknown;
+	}
+}
+
 auto ResolveHomeIdentity(const char* name, const std::array<uint8_t, 32>* digest, HomeIdentity& identity,
                          int64_t* fileCreatedUnixSeconds, ProgressMode* mode) noexcept -> bool {
 	if (g_saveDir.empty() || !sethome::SafeName(name)) {

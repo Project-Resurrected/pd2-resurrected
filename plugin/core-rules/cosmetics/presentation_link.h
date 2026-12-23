@@ -149,6 +149,7 @@ struct ChatPrefix {
 	std::string_view title;
 	std::string_view badgeSprite;
 };
+auto PrefixOf(std::string_view title, std::string_view badge) noexcept -> ChatPrefix;  // display ids; unknown ones show nothing
 
 // The relayed records a client keeps per player, for the name display (#3542). A record older than one already held
 // for that player (by serial) is ignored; a withdrawal hides it and stays, seen or not, so an older record for that
