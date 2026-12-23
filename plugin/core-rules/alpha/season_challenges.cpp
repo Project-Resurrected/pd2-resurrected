@@ -15,6 +15,7 @@
 
 #include "../character_time.h"
 #include "log.h"
+#include "pad_panel.h"
 #include "part_registry.h"
 #include "sig.h"
 #include "../player_persistence.h"
@@ -297,30 +298,10 @@ void FocusFirst(WidgetHandle panel) noexcept {
 // docs/research/controller/altar-world-focus.md); this repeats it for a panel without an inventory beside it: once the
 // panel is active in pad mode, the stash's pad open (93847 0x23cc40): input reset, the ControllerOverlay opened, then
 // its help bar refreshed and the panel focused on its first chevron; B through the panel object's own vtable copy. The
-// overlay's two-panel frame (0x1f6e50) is left out: this panel keeps its own frame. Signatures are the altar's; any
+// overlay's two-panel frame (0x1f6e50) is left out: this panel keeps its own frame. Signatures are the altar's (pad_panel.h); any
 // miss leaves the panel as before (mouse and keyboard; B and Esc close it).
 namespace pad {
-sigscan::Entry FocusPanel {"PanelFocus", "season-pad", sigscan::Kind::Code, 0, 0,
-                           "40 53 48 83 ec 20 48 8b d9 e8 ?? ?? ?? ?? 48 8b d3 48 8b c8 48 83 c4 20 5b e9 ?? ?? ?? ?? cc cc 48 89 5c 24 10"};
-sigscan::Entry FetchPanel {"PanelFetch", "season-pad", sigscan::Kind::Code, 0, 0, "48 8b d1 48 8b 0d ?? ?? ?? ?? 48 85 c9 0f 85 ?? ?? ?? ??"};
-sigscan::Entry ResetInput {"InputReset", "season-pad", sigscan::Kind::Code, 0, 0,
-                           "8b 0d ?? ?? ?? ?? 33 c0 89 05 ?? ?? ?? ?? 89 05 ?? ?? ?? ?? 88 05 ?? ?? ?? ?? 89 05 ?? ?? ?? ?? 89 05 ?? ?? ?? ?? 88 05 ?? ?? ?? ?? c7 05 ?? ?? ?? ?? 10 00 00 00 c7 05 ?? ?? ?? ?? 10 00 00 00 e9 ?? ?? ?? ??"};
-sigscan::Entry PadMode {"PadMode", "season-pad", sigscan::Kind::Code, 0, 0, "48 83 ec 28 e8 ?? ?? ?? ?? 80 b8 c8 0d 00 00 00 75 10"};
-sigscan::Entry ClearFocus {"PanelFocusClear", "season-pad", sigscan::Kind::Code, 0, 0,
-                           "40 53 48 83 ec 20 48 8b d9 e8 ?? ?? ?? ?? 48 8b d3 48 8b c8 48 83 c4 20 5b e9 ?? ?? ?? ?? cc cc 48 89 5c 24 08 48 89 74 24 10 57 48 83 ec 20 49 8b f8"};
-sigscan::Entry FocusManager {"FocusManager", "season-pad", sigscan::Kind::Code, 0, 0,
-                             "48 83 ec 28 48 8b 05 ?? ?? ?? ?? 48 85 c0 75 1a 48 8d 4c 24 30 88 44 24 30 e8 ?? ?? ?? ?? 84 c0 74 01 cc 48 8b 05 ?? ?? ?? ?? 48 8b 80 d0 00 00 00"};
-sigscan::Entry OverlayB {"OverlayB", "season-pad", sigscan::Kind::Code, 0, 0, "40 56 57 41 57 48 83 ec 20 48 8b f1"};
-sigscan::Entry OverlayC {"OverlayC", "season-pad", sigscan::Kind::Code, 0, 0,
-                         "40 55 57 41 56 48 8b ec 48 81 ec 80 00 00 00 48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 45 f8"};
-sigscan::Entry FocusWidget {"WidgetFocus", "season-pad", sigscan::Kind::Code, 0, 0,
-                            "48 89 5c 24 18 56 48 83 ec 20 48 8b da 48 8b f1 48 85 d2 75 1e 48 8d 4c 24 38 88 54 24 38 e8 ?? ?? ?? ?? 84 c0 74 43 cc"};
-sigscan::Entry FindChild {"WidgetFind", "season-pad", sigscan::Kind::Code, 0, 0,
-                          "40 53 55 56 57 41 54 48 83 ec 20 4c 89 7c 24 68 48 8b f2 48 8b f9 e8 ?? ?? ?? ?? 44 0f b6 80 18 01 00 00"};
-sigscan::Entry MessageHandled {"MessageHandled", "season-pad", sigscan::Kind::Code, 0, 0,
-                               "48 8b 05 ?? ?? ?? ?? 48 85 c0 74 08 0f b6 80 b8 00 00 00 c3 c3"};
-sigscan::Entry MarkHandled {"MessageMarkHandled", "season-pad", sigscan::Kind::Code, 0, 0,
-                            "48 8b 05 ?? ?? ?? ?? 48 85 c0 74 07 c6 80 b8 00 00 00 01 c3"};
+using namespace pad_panel;
 sigscan::Entry* const Sigs[] = {&FocusPanel, &FetchPanel, &ResetInput, &PadMode,   &ClearFocus,     &FocusManager,
                                 &OverlayB,   &OverlayC,   &FocusWidget, &FindChild, &MessageHandled, &MarkHandled};
 

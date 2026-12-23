@@ -183,13 +183,16 @@ class SeasonChallengesPanel(unittest.TestCase):
 
     def test_the_pad_open_reuses_the_altars_checked_steps(self):
         # #3520: openPanel skips the controller UI switcher, so D-pad and A reached the game. The altar's fix (#1456,
-        # checked in game) is repeated: same byte patterns, no fixed RVA, and its overlay frame call left out.
+        # checked in game) is repeated: both panels take the shared entries, no fixed RVA, and its overlay frame call left out.
         altar = (ROOT / "plugin/core-events/altar_panel.cpp").read_text("utf-8")
-        mine = dict(re.findall(r'sigscan::Entry (\w+) \{"\w+", "season-pad", sigscan::Kind::Code, 0, 0,\s*"([^"]+)"\}', SOURCE))
-        self.assertEqual(set(mine), {"FocusPanel", "FetchPanel", "ResetInput", "PadMode", "ClearFocus", "FocusManager", "OverlayB",
-                                     "OverlayC", "FocusWidget", "FindChild", "MessageHandled", "MarkHandled"})
-        for name, pattern in mine.items():
-            self.assertIn(f'"{pattern}"', altar, name)
+        shared = (ROOT / "plugin/common/pad_panel.h").read_text("utf-8")
+        entries = set(re.findall(r'^inline sigscan::Entry (\w+) \{"\w+", "pad-panel", sigscan::Kind::Code, 0, 0,', shared, re.M))
+        self.assertEqual(entries, {"FocusPanel", "FetchPanel", "ResetInput", "PadMode", "ClearFocus", "FocusManager", "OverlayB",
+                                   "OverlayC", "FocusWidget", "FindChild", "MessageHandled", "MarkHandled"})
+        for source, extra in ((SOURCE, set()), (altar, {"OverlayA"})):  # each resolves all of them, and none has its own copy
+            listed = re.search(r"sigscan::Entry\* const (?:Focus)?Sigs\[\] = \{([^}]+)\};", source).group(1)
+            self.assertEqual(set(re.findall(r"&(\w+)", listed)), entries | extra)
+            self.assertEqual(set(re.findall(r"^sigscan::Entry (\w+) \{", source, re.M)), extra)
         self.assertNotIn("OverlayA", SOURCE, "the overlay's two-panel frame would draw over this panel's own")
         self.assertNotRegex(SOURCE, r"exeBase \+ 0x|rva::")  # signatures only
         self.assertIn("pad::Cleanup();", SOURCE)
