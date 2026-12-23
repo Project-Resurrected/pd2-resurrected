@@ -21,6 +21,11 @@ inline constexpr std::uint64_t BlizzardStringEmbeddedFlag = 0x8000000000000000UL
 
 inline constexpr std::size_t BlizzardStringSizeOffset = 0x08;
 
+// The two calls inside each apply block below.
+inline constexpr std::size_t ButtonApplySetterCallOffset = 13;
+
+inline constexpr std::size_t ButtonApplyRefreshCallOffset = 21;
+
 inline constexpr std::size_t ButtonFrameDescriptorMemberOffsetField = 0x10;
 
 inline constexpr std::size_t ButtonFrameDescriptorStorageWidthField = 0x20;

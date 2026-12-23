@@ -24,6 +24,8 @@ SKIP = re.compile(r"^\?((Shared|Pd2r)@sig@d2r@@|EntriesOk@pd2r@@)")  # the resol
 # inlines the constructor in some files and calls it in others.
 KINDS = {"pd2rRegistrar_": "rule", "pd2rItemRule_": "item", "pd2rSlot_": "slot", "pd2rRoute_": "route"}
 REGISTRAR = re.compile(r"^\?\?__E(%s)" % "|".join(KINDS))
+# What any other registrar names: the constructor when it is called, the list it appends to when it is inlined
+UNNAMED = re.compile(r"Registrar@(\w+@)?pd2r@@|^\?(Rules|ItemRules)@pd2r@@|^\?(Slots|Routes)@skills@pd2r@@")
 
 
 def read_object(path):
@@ -136,7 +138,7 @@ class Program:
                 kind = KINDS[m[1]]
             elif any("??0PartReg@parts@@" in n for n in names):
                 kind = "part"
-            elif any("Registrar@" in n and "@pd2r@@" in n for n in names):
+            elif any(UNNAMED.search(n) for n in names):
                 raise ValueError(f"{name}: a registrar not named by a PD2R_* macro")
             else:
                 continue

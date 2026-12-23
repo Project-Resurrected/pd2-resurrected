@@ -1,6 +1,7 @@
 #include "icon_frame_backend.hpp"
 
 #include "native/native_contract.hpp"
+#include "native/signatures.hpp"
 
 #include <Windows.h>
 
@@ -15,6 +16,7 @@ namespace BuffPanel::Systems::BuffHud::Internal {
 namespace {
 
 namespace Native = BuffPanel::Native::Contract;
+namespace Sig = BuffPanel::Native::Sig;
 
 using LiveFrameSetterFn = void(__fastcall*)(void* renderSubobject, std::int32_t frame) noexcept;
 using ButtonRefreshFn = void(__fastcall*)(void* widget) noexcept;
@@ -102,8 +104,16 @@ template <typename T>
     return true;
 }
 
+template <std::size_t N>
+[[nodiscard]] bool IsName(std::uintptr_t address, const char (&expected)[N]) noexcept {
+    std::array<char, N> name{};
+    return ReadValue(address, name) && std::memcmp(name.data(), expected, N) == 0;
+}
+
 [[nodiscard]] bool ValidateDescriptorContract() noexcept {
-    if (ExeBase == 0) return false;
+    const std::uintptr_t normal = Sig::ButtonNormalFrameDescriptor.address;
+    if (normal == 0) return false;
+    const std::uintptr_t pressed = normal + Native::ButtonFrameDescriptorStride;
 
     std::uintptr_t normalName{};
     std::uintptr_t pressedName{};
@@ -112,30 +122,14 @@ template <typename T>
     std::uint32_t normalWidth{};
     std::uint32_t pressedWidth{};
 
-    return ReadValue(ExeBase + Native::ButtonNormalFrameDescriptorRva, normalName)
-        && ReadValue(
-            ExeBase + Native::ButtonPressedFrameDescriptorRva,
-            pressedName)
-        && ReadValue(
-            ExeBase + Native::ButtonNormalFrameDescriptorRva
-                + Native::ButtonFrameDescriptorMemberOffsetField,
-            normalMember)
-        && ReadValue(
-            ExeBase + Native::ButtonPressedFrameDescriptorRva
-                + Native::ButtonFrameDescriptorMemberOffsetField,
-            pressedMember)
-        && ReadValue(
-            ExeBase + Native::ButtonNormalFrameDescriptorRva
-                + Native::ButtonFrameDescriptorStorageWidthField,
-            normalWidth)
-        && ReadValue(
-            ExeBase + Native::ButtonPressedFrameDescriptorRva
-                + Native::ButtonFrameDescriptorStorageWidthField,
-            pressedWidth)
-        && normalName == ExeBase + Native::ButtonNormalFrameNameRva
-        && pressedName == ExeBase + Native::ButtonPressedFrameNameRva
-        && Native::ButtonPressedFrameDescriptorRva - Native::ButtonNormalFrameDescriptorRva
-            == Native::ButtonFrameDescriptorStride
+    return ReadValue(normal, normalName)
+        && ReadValue(pressed, pressedName)
+        && ReadValue(normal + Native::ButtonFrameDescriptorMemberOffsetField, normalMember)
+        && ReadValue(pressed + Native::ButtonFrameDescriptorMemberOffsetField, pressedMember)
+        && ReadValue(normal + Native::ButtonFrameDescriptorStorageWidthField, normalWidth)
+        && ReadValue(pressed + Native::ButtonFrameDescriptorStorageWidthField, pressedWidth)
+        && IsName(normalName, "normalFrame")
+        && IsName(pressedName, "pressedFrame")
         && normalMember == Native::ButtonNormalFrameOffset
         && pressedMember == Native::ButtonPressedFrameOffset
         && normalWidth == sizeof(std::uint32_t)
@@ -146,11 +140,11 @@ template <typename T>
     const D2RL::PluginContext* context) noexcept {
     if (context == nullptr || context->exeBase == 0) return false;
     if (!context->CheckExpectedBytes(
-            Native::ButtonPressedApplyBlockRva,
+            Sig::ButtonPressedApply.rva,
             Native::ButtonPressedApplyExpected.data(),
             static_cast<std::uint32_t>(Native::ButtonPressedApplyExpected.size()))
         || !context->CheckExpectedBytes(
-            Native::ButtonNormalApplyBlockRva,
+            Sig::ButtonNormalApply.rva,
             Native::ButtonNormalApplyExpected.data(),
             static_cast<std::uint32_t>(Native::ButtonNormalApplyExpected.size()))) {
         return false;
@@ -160,14 +154,14 @@ template <typename T>
     std::uintptr_t normalSetter{};
     std::uintptr_t pressedRefresh{};
     std::uintptr_t normalRefresh{};
-    return DecodeRelativeCallTarget(Native::ButtonPressedSetterCallRva, pressedSetter)
-        && DecodeRelativeCallTarget(Native::ButtonNormalSetterCallRva, normalSetter)
-        && DecodeRelativeCallTarget(Native::ButtonPressedRefreshCallRva, pressedRefresh)
-        && DecodeRelativeCallTarget(Native::ButtonNormalRefreshCallRva, normalRefresh)
-        && pressedSetter == Native::ButtonLiveFrameSetterRva
-        && normalSetter == Native::ButtonLiveFrameSetterRva
-        && pressedRefresh == Native::ButtonRefreshRva
-        && normalRefresh == Native::ButtonRefreshRva;
+    return DecodeRelativeCallTarget(Sig::ButtonPressedApply.rva + Native::ButtonApplySetterCallOffset, pressedSetter)
+        && DecodeRelativeCallTarget(Sig::ButtonNormalApply.rva + Native::ButtonApplySetterCallOffset, normalSetter)
+        && DecodeRelativeCallTarget(Sig::ButtonPressedApply.rva + Native::ButtonApplyRefreshCallOffset, pressedRefresh)
+        && DecodeRelativeCallTarget(Sig::ButtonNormalApply.rva + Native::ButtonApplyRefreshCallOffset, normalRefresh)
+        && pressedSetter == Sig::ButtonLiveFrameSetter.rva
+        && normalSetter == Sig::ButtonLiveFrameSetter.rva
+        && pressedRefresh == Sig::ButtonRefresh.rva
+        && normalRefresh == Sig::ButtonRefresh.rva;
 }
 
 } // namespace
@@ -183,9 +177,9 @@ bool InitializeIconFrameBackend(const D2RL::PluginContext* context) noexcept {
     }
 
     LiveFrameSetter = reinterpret_cast<LiveFrameSetterFn>(
-        ExeBase + Native::ButtonLiveFrameSetterRva);
+        Sig::ButtonLiveFrameSetter.address);
     ButtonRefresh = reinterpret_cast<ButtonRefreshFn>(
-        ExeBase + Native::ButtonRefreshRva);
+        Sig::ButtonRefresh.address);
     Ready.store(true, std::memory_order_release);
     return true;
 }

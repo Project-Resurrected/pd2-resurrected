@@ -15,6 +15,17 @@ inline Entry FindChildWidgetByName{"FindChildWidgetByName", "buffhud", Kind::Cod
 inline Entry CurseStateLookupCall{"CurseStateLookupCall", "buffhud", Kind::Code, 0, 0,
     "e8 ?? ?? ?? ?? 48 8b f8 48 85 c0 0f 84 ?? ?? ?? ?? 48 8b c8 e8 ?? ?? ?? ?? 3b 46 24"};  // 0x433ffc
 inline Entry GetGameFromUnit{"GetGameFromUnit", "buffhud", Kind::Rip, 4, 8, "41 8b d8 e8 ?? ?? ?? ?? 48 8b c8 8b d3"};  // 0x48ff00
+inline Entry ButtonPressedApply{"ButtonPressedApply", "buffhud", Kind::Code, 0, 0,
+    "48 81 c1 80 06 00 00 8b 93 ec 07 00 00 e8 ?? ?? ?? ?? 48 8b cb e8"};  // 0x870209
+inline Entry ButtonNormalApply{"ButtonNormalApply", "buffhud", Kind::Code, 5, 0, "40 84 f6 74 ?? 8b 93 e8 07 00 00"};  // 0x870298
+inline Entry ButtonLiveFrameSetter{"ButtonLiveFrameSetter", "buffhud", Kind::Rip, 14, 18,
+    "48 81 c1 80 06 00 00 8b 93 ec 07 00 00 e8 ?? ?? ?? ?? 48 8b cb e8"};  // 0x859700
+inline Entry ButtonRefresh{"ButtonRefresh", "buffhud", Kind::Rip, 22, 26,
+    "48 81 c1 80 06 00 00 8b 93 ec 07 00 00 e8 ?? ?? ?? ?? 48 8b cb e8 ?? ?? ?? ??"};  // 0x870460
+// ButtonWidget's property table: its initializer writes a member offset five rows later (+0xf0, field +0x10).
+inline Entry ButtonNormalFrameDescriptor{"ButtonNormalFrameDescriptor", "buffhud", Kind::Rip, 3, 11 - 0x100,
+    "48 c7 05 ?? ?? ?? ?? 18 08 00 00"};  // 0x2535580
 inline Entry* const All[]{&InitClientTable, &GameHandleArray, &UnitListBucket, &FindTopLevelPanel, &FindChildWidgetByName,
-    &CurseStateLookupCall, &GetGameFromUnit};
+    &CurseStateLookupCall, &GetGameFromUnit, &ButtonPressedApply, &ButtonNormalApply, &ButtonLiveFrameSetter, &ButtonRefresh,
+    &ButtonNormalFrameDescriptor};
 } // namespace BuffPanel::Native::Sig
