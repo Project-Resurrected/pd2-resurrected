@@ -11,7 +11,8 @@
 // PD2's object operate 0x103aa670 (operate 80, merged into D2R's free slot 64) runs them all, in Zhar's map only:
 // an open portal warps through PD2's portal operate (0x103a9780); a tome opens the portal in its rooms (blue first)
 // and steps the sanctum's progress (game +0x262a, native_unique::ZharProgressKey): a blue seal 0 -> 1 -> 2, the red
-// one to 3. Each step and each tome plays one of Zhar's taunts to the players in the level (sounds 4704-4707). Anything
+// one to 3. Each step and each tome plays one of Zhar's taunts to the players in the level (PD2 sounds 4704-4707,
+// rows 11917-11920 here). Anything
 // else is refused with the player's "can't" sound (0x13). A trip to a wing whose DS1 is not installed is refused
 // (native_open::LevelBuilt): it would crash on entry.
 //
@@ -26,6 +27,7 @@
 #include "level_fx.h"
 #include "log.h"
 #include "open_gate.h"
+#include "rathma.h"
 
 #include <atomic>
 #include <cstdio>
@@ -199,22 +201,16 @@ auto FindNear(Unit* player, int32_t row) noexcept -> Unit* {
 	return nullptr;
 }
 
-// The room holding (x, y) of `level`, reached from a spot next to it: RoomAtXY only sees the rooms around its start
-auto RoomBySpot(Game* game, int32_t level, int32_t spot, int32_t x, int32_t y) noexcept -> void* {
-	int32_t sx = 0, sy = 0;
-	void* near = SpawnSpot(game, level, spot, &sx, &sy);
-	return near != nullptr ? d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(near, x, y) : nullptr;
-}
-
-// The player goes to (x, y) in `level`, as PD2's linked portals put a player by the partner portal or marker. `spot` is
-// the level's spot by (x, y). No trip when (x, y) has no room: the hub's own arrival is beside Zhar (#3572).
-auto Warp(Game* game, Unit* player, int32_t level, int32_t spot, int32_t x, int32_t y) noexcept -> bool {
-	if (RoomBySpot(game, level, spot, x, y) == nullptr) {
-		plog::Warn("zhar: no trip, no room at (%d, %d) by spot %d of level %d", x, y, spot, level);
+// The player goes to (x, y) in `level`, as PD2's linked portals put a player by the partner portal or marker. LevelRoomAt
+// loads the room, which a town portal cast beside it lets D2R unload. No trip when there is none: the hub's own arrival is
+// beside Zhar (#3572).
+auto Warp(Game* game, Unit* player, int32_t level, int32_t x, int32_t y) noexcept -> bool {
+	if (LevelRoomAt(game, nullptr, level, x, y) == nullptr) {
+		plog::Warn("zhar: no trip, no room at (%d, %d) in level %d", x, y, level);
 		return false;
 	}
 	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::WarpToLevel)(game, player, level, 0);
-	void* room = LevelOf(player) == level ? RoomBySpot(game, level, spot, x, y) : nullptr;
+	void* room = LevelOf(player) == level ? LevelRoomAt(game, nullptr, level, x, y) : nullptr;
 	if (room == nullptr) {
 		plog::Warn("zhar: the warp to (%d, %d) in level %d left the player in %d", x, y, level, LevelOf(player));
 		return false;
@@ -248,7 +244,7 @@ auto HubTrip(Game* game, Unit* player, Unit* portal, int link) noexcept -> bool 
 		plog::Info("zhar: level %d's portal at (%d, %d), linked to the hub's at (%d, %d) (%u portals)", wing, x, y, hx,
 		           hy, ++g_portals);
 	}
-	return Warp(game, player, wing, WingSpot, FieldValue(game, link, 2), FieldValue(game, link, 3));
+	return Warp(game, player, wing, FieldValue(game, link, 2), FieldValue(game, link, 3));
 }
 
 // An exit's trip: the red one to the hub's spot 0, a blue one to its marker by the hub's spot 11
@@ -265,7 +261,7 @@ auto ExitTrip(Game* game, Unit* player, int link) noexcept -> bool {
 		x += ExitOffsets[wing][0];
 		y += ExitOffsets[wing][1];
 	}
-	return Warp(game, player, Hub, spot, x, y);
+	return Warp(game, player, Hub, x, y);
 }
 
 auto Refuse(Unit* player) noexcept -> int32_t {
@@ -353,8 +349,7 @@ auto OperateZhar(ObjectOperate* args) noexcept -> int32_t {
 	if (link >= HubLink && link < EntryLink) {
 		went = HubTrip(game, player, object, link);
 	} else if (link >= EntryLink && link < ExitLink) {
-		// the hub's three portals stand around its spot 11
-		went = Warp(game, player, FieldValue(game, link, 1), WingSpot, FieldValue(game, link, 2), FieldValue(game, link, 3));
+		went = Warp(game, player, FieldValue(game, link, 1), FieldValue(game, link, 2), FieldValue(game, link, 3));
 	} else if (link >= ExitLink) {
 		went = ExitTrip(game, player, link);
 	} else {
