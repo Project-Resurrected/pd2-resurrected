@@ -753,6 +753,9 @@ void ThinkBloodGolem(Game* game, Unit* unit, uint8_t* tick) noexcept {
 }  // namespace
 
 auto KillRathmaAdds(Game* game) noexcept -> int {
+	if (!ai_common::Ready("rathma: the adds' death")) {
+		return 0;
+	}
 	// PD2 0x10376840's list: the void knights, both golems and the totem (not the spire, which the retreat kills)
 	constexpr int32_t Adds[] = {BloodGolem, VoidGolem, Totem, 985, 986, 1123, 1124};
 	Unit* adds[32] = {};
@@ -764,6 +767,9 @@ auto KillRathmaAdds(Game* game) noexcept -> int {
 }
 
 auto BuffRathmaSurvivor(Game* game, Unit* dead) noexcept -> void {
+	if (!ai_common::Ready("rathma: the survivor's buff")) {
+		return;
+	}
 	// PD2 0x10376840 at stage 5 -> 6: the surviving clone casts RathmaDeath (0x1036d7d0) at once
 	const int32_t other = At<int32_t>(dead, d2r::rva::UnitClassId) == BoneClone ? PoisonClone : BoneClone;
 	const int32_t clones[] = {other};

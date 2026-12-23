@@ -21,6 +21,20 @@ inline sigscan::Entry* const AiCommonEntries[] = {&d2r::sig::GameCounter, &d2r::
                                                   &d2r::sig::AiSetDelay,  &d2r::sig::SetUnitFlags, &d2r::sig::ModeCmdInit,
                                                   &d2r::sig::MissileOwner, &d2r::sig::ModeCmdRun,  &d2r::sig::ClientUnit};
 
+// For a function other parts call: `uses` gates only the AI's own part. False, logged once, when an entry is missing.
+inline auto Ready(const char* caller) noexcept -> bool {
+	for (const sigscan::Entry* e : AiCommonEntries) {
+		if (e->state != sigscan::State::Ok) {
+			static std::atomic<bool> logged {false};
+			if (!logged.exchange(true)) {
+				plog::Warn("%s skipped: engine address %s %s", caller, e->name, sigscan::StateText(e->state));
+			}
+			return false;
+		}
+	}
+	return true;
+}
+
 inline std::atomic<uint32_t> g_casts {0};
 
 inline auto Counter(Game* game, uint32_t key) noexcept -> int32_t& {
