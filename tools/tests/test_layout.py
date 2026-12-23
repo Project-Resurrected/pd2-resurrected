@@ -25,7 +25,7 @@ import layout_ratchet  # noqa: E402
 BASELINE = Path(__file__).with_name("layout_baseline.json")
 MD_MAX_BYTES = 60_000  # Git blob bytes: one read stays under roughly 15k tokens
 MD_MAX_LINE = 2_000
-SIZE_EXEMPT = {"CHANGELOG.md", "docs/deviations/10-gate-patterns.md"}  # the gate-pattern table (D4) has its own path (#2870)
+SIZE_EXEMPT = {"CHANGELOG.md"}
 ROOT_FOLDERS = ("tools", "plugin", "docs", "merge", "tests", "companions", "release", "art", ".github", "files")
 # A path in another repo is tied to it: the repo just before it ("toolkit `x`", "the toolkit's own finder (x"), the next
 # item of a list that starts so ("d2r-tools: `x` and `y`"), or a repo#issue after it before the next path ("x (harness#4)").
@@ -72,7 +72,8 @@ def dangling_paths(files, read):
 def unindexed_docs(files, read):
     return layout_ratchet.unindexed_docs(
         files, read, index_path="docs/README.md", docs_dir="docs/",
-        skip_prefixes=("docs/research/", "docs/release-notes/", "docs/adr/"),
+        # docs/deviations/10-gate-<table>.md: the name is the index (10-gate-patterns.md, #3590)
+        skip_prefixes=("docs/research/", "docs/release-notes/", "docs/adr/", "docs/deviations/10-gate-"),
     )
 
 
@@ -119,7 +120,7 @@ class LayoutRatchet(unittest.TestCase):
         long = {k: k.encode() * (MD_MAX_LINE // len(k) + 1) for k in ("gate", "after", "other", "kept", "added", "gone")}
         h = lambda f, k: f"{f}: {hashlib.sha1(long[k]).hexdigest()[:12]}"  # noqa: E731
         fake = {
-            "docs/README.md": b"[ok](ok.md) [agents](agents/) [dev](deviations/10-gate-patterns.md)[wide](wide.md) prose.md agents/ci.md\n"
+            "docs/README.md": b"[ok](ok.md) [agents](agents/) [wide](wide.md) prose.md agents/ci.md\n"
                               b"`[CI](code.md)` ![img](image.md)\n```\n[F](fenced.md)\n```\n[open](unclosed.md\n"
                               b"[a](borrow.md [b](agents/y.md) and [c](stray.md some text) end) [t](titled.md \"T\")\n"
                               b"[a](<split.md\n\ny>)\n[p](a_(b).md#c(d)) [s](<x y.md>)\n",
@@ -133,7 +134,8 @@ class LayoutRatchet(unittest.TestCase):
             "docs/split.md": b"", "docs/a_(b).md": b"", "docs/x y.md": b"",
             "docs/big.md": b"short line\n" * (MD_MAX_BYTES // 11 + 1),
             "docs/wide.md": b"y" * (MD_MAX_LINE + 1) + b"\n" + long["kept"] + b"\n" + long["added"] + b"\n" + long["kept"] + b"\n",
-            "docs/deviations/10-gate-patterns.md": b"## Gate patterns\n" + long["gate"] + b"\n" * (MD_MAX_BYTES + 1),
+            "docs/deviations/10-gate-skills.md": b"",
+            "CHANGELOG.md": long["gate"] + b"\n" * (MD_MAX_BYTES + 1),
             "docs/gate.md": b"## Gate patterns\n" + long["other"] + b"\n",
             "tools/pd2_table.py": b"def pd2_extract():\n    pass\n# tools/gone.py tools/NAME tools/pd2_25d_ tools/pd2_tabl\n"
                                   b"# tools/pd2_table.ps1 tools/pd2_table.pd2_extract tools/pd2_table.nothing\n"
@@ -153,7 +155,7 @@ class LayoutRatchet(unittest.TestCase):
         new, fixed = compare(found, known)
         self.assertEqual(new, {
             "oversized_markdown": ["docs/big.md"],
-            # a second long line in a baselined file, another file's "Gate patterns" (the gate file is SIZE_EXEMPT)
+            # a second long line in a baselined file, and another file's (CHANGELOG.md is SIZE_EXEMPT)
             "long_markdown_lines": sorted([h("docs/gate.md", "other"),
                                            h("docs/wide.md", "added"), h("docs/wide.md", "kept") + " #2",
 f"docs/wide.md: {hashlib.sha1(b'y' * (MD_MAX_LINE + 1)).hexdigest()[:12]}"]),

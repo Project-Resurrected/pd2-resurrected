@@ -18,7 +18,8 @@ Rules (`tools/tests/test_deviation_tables.py` checks all but the last two):
 - A row sits in the file its status names.
 - A deviation's name is unique across the files; the [gate patterns](10-gate-patterns.md#gate-patterns) name it word for word.
 - A **not yet** row's Work item has an issue link. Closing that issue means updating or deleting the row in the same PR.
-- A Gate row names one entry and lists at least one `table.key.column` pattern. Drop a pattern that matches no cell.
+- A Gate row names one entry and lists at least one `table.key.column` pattern of its file's table (`10-gate-<table>.md`). Drop a
+  pattern that matches no cell.
 - One deviation, one row: merge rows that describe the same difference. PD2 bugs we fixed go to
   [origin-bugs](../pd2/origin-bugs.md), not here.
 
@@ -37,4 +38,4 @@ Contents: [Features and data](01-features-cut.md#features-and-data), [Engine rul
 - [Engine rules, approximated, part 1 of 2](07-engine-approximated-1.md)
 - [Engine rules, approximated, part 2 of 2](08-engine-approximated-2.md)
 - [Data rows](09-data-rows.md)
-- [Gate patterns](10-gate-patterns.md)
+- [Gate patterns](10-gate-patterns.md): the rules; the rows are in `10-gate-<table>.md`

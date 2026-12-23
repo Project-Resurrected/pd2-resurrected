@@ -46,8 +46,9 @@ def entries() -> list[tuple[str, list[str]]]:
             if len(r) == 4 and r[1] in STATUSES]
 
 
-def gate_rows() -> list[list[str]]:
-    return rows((DOC / "10-gate-patterns.md").read_text(encoding="utf-8"))
+def gate_rows() -> list[tuple[str, list[str]]]:
+    """(table, cells) of every gate row: one file per table, 10-gate-<table>.md."""
+    return [(f.stem.removeprefix("10-gate-"), r) for f in sorted(DOC.glob("10-gate-*.md")) for r in rows(f.read_text(encoding="utf-8"))]
 
 
 def status_of(file: str) -> str | None:
@@ -78,13 +79,18 @@ class DeviationTables(unittest.TestCase):
 
     def test_gate_rows_name_one_entry_and_a_cell_pattern(self):
         names = Counter(r[0] for _, r in entries())
-        gates = Counter(g[0] for g in gate_rows())
-        self.assertGreater(len(gates), 100)
-        self.assertEqual([n for n in gates if names[n] != 1 or gates[n] != 1], [])
-        for g in gate_rows():
+        pairs = Counter()
+        for table, g in gate_rows():
             pats = re.findall(r"`([^`]+)`", g[1])
             self.assertTrue(pats, g[0])
             self.assertEqual([p for p in pats if not PATTERN.match(p)], [], g[0])
+            # #3590: a table's patterns sit in its own file; one that starts with a wildcard sits in any-table
+            self.assertEqual([p for p in pats if p.split(".")[0].lower() != ("*" if table == "any-table" else table)], [], table)
+            pairs.update((g[0], p.lower()) for p in pats)
+        gates = {name for name, _ in pairs}
+        self.assertGreater(len(gates), 100)
+        self.assertEqual([n for n in gates if names[n] != 1], [])
+        self.assertEqual([p for p, c in pairs.items() if c > 1], [])
 
     def test_automap_patterns_name_cells_not_level_types(self):
         # #2341: the automap patterns name PD2's differing cells, so an edit to any other automap.txt cell trips the gate
