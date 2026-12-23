@@ -22,8 +22,8 @@ constexpr size_t MaxChars = 500, MaxBytes = 2000;  // one message
 constexpr size_t LineBytes = 280;                  // one chat line, prefix included
 constexpr size_t MaxOutbox = 4;
 constexpr int MaxTries = 3;
-// D2R text colours. Never 2: system lines are green.
-constexpr uint32_t WhisperColour = 4, NoteColour = 8;
+// D2R text colours. 2 is the green of the game's own FONTCOLOR_WHISPER; 8 is orange.
+constexpr uint32_t WhisperColour = 2, NoteColour = 8;
 
 // ---- text ----
 
@@ -217,7 +217,7 @@ public:
 		state_ = state;
 	}
 
-	// Chat thread: /w (or /pm) and /r. Empty: queued for the launcher. Otherwise the one local reason it was not.
+	// Chat thread: a whisper or a reply. Empty: queued for the launcher. Otherwise the one local reason it was not.
 	auto Typed(bool reply, std::string_view args, std::string id) -> std::string {
 		std::lock_guard lock(lock_);
 		if (state_ != State::Ready) return Reason(state_);

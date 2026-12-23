@@ -1,7 +1,8 @@
 # Account whispers
 
 `/w Name message` sends a private message to another player, and `/r message` answers the last player whose whisper
-showed. `/pm` is the same as `/w`. The two players can be in different games (#3567).
+showed. `/whisper` and `/pm` are the same as `/w`, and `/reply` is the same as `/r`. The two players can be in
+different games (#3567).
 
 **`Name` is the PD2R username**: the name the player chose once on the website. It is not a character name, a Discord
 name or a Battle.net name. An account has one, the same across all its characters, modes and seasons, and upper or lower
@@ -13,21 +14,26 @@ pipe. It is part `whisper` of `core-ui`, which is client-only, so it never makes
 
 ## Commands
 
-- `/w`, `/pm` and `/r` are claimed at load in every mode, before the image gate and the off list. When a whisper cannot
-  be sent, the text is swallowed and one local line says why. It never goes out as ordinary game chat. With `whisper`
-  in `core-ui-off.txt` that line says whispers are switched off.
-- D2R's own `/whisper` and `/reply` keep working. The game also lists `w` and `r` as their aliases, and a game alias
-  beats a plugin command without an error, so `files/data/global/commands/whisper.json` and `reply.json` drop them.
-- A PD2R username has 3 to 16 letters, digits, `_` or `-`, starts with a letter and can be quoted. A message is up to 500
-  characters. Every line a player reads says "PD2R username".
+- `/w`, `/whisper`, `/pm`, `/r` and `/reply` are claimed at load in every mode, before the image gate and the off list.
+  When a whisper cannot be sent, the text is swallowed and one local line says why. It never goes out as ordinary game
+  chat. With `whisper` in `core-ui-off.txt` that line says whispers are switched off.
+- D2R's own `/whisper` and `/reply` need Battle.net and reach nobody here. Its `/reply` also rewrites the input to
+  `/w <last Battle.net whisperer>` while the player types, so with no whisperer `/reply Bob hi` became a whisper to Bob.
+- The game matches a command by its localized `CommandName` and by its aliases, and its own command beats a plugin's
+  without an error. So `files/data/global/commands/whisper.json` and `reply.json` name both by their description text,
+  which nobody types. The plugin also claims the Polish, Spanish and Portuguese names. A plugin command must be ASCII,
+  so the Chinese names stay in the two files. Both run `SendMessage`, which rewrites nothing and reaches nobody.
+- A PD2R username has 3 to 16 letters, digits, `_` or `-`, starts with a letter and can be quoted. A message is up to
+  500 characters. Every line a player reads says "PD2R username".
 - The reply target changes only when a whisper is on screen. It belongs to this launch and account.
 
 ## Lines
 
-`From Name: ...` and `To Name: ...` are gold, and reasons are orange. System green is not used. The "To" line
-appears once the service has the message. Lines are cut at 280 bytes between characters, each with its own prefix, so
-no part of a message can pose as another player's. Control characters become spaces and `U+00FF`, which starts every D2R
-colour code, becomes `y`.
+`From Name: ...` and `To Name: ...` are green: text colour 2, the value of the game's own `FONTCOLOR_WHISPER`. Every
+part of a split message has it. (D2R 3.4 draws its Battle.net whispers with the inline code `P` instead.) Reasons are
+orange. The "To" line appears once the service has the message. Lines are cut at 280 bytes between characters, each
+with its own prefix, so no part of a message can pose as another player's. Control characters become spaces and
+`U+00FF`, which starts every D2R colour code, becomes `y`.
 
 The lines go through D2R's own local chat push on the UI thread, with no packet and no host. Both functions are found by
 signature (`plugin/core-ui/whisper/whisper_chat.h`). If either is missing, whispers are off: the log says so once at

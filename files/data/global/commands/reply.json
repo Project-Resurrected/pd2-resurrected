@@ -1,6 +1,6 @@
 {
-    "CommandName": "D2CommandsReply",
-    "Aliases": [ "reply" ],
-    "Execute": "Reply",
+    "CommandName": "D2CommandsReplyDescription",
+    "Aliases": [ "回覆", "回复" ],
+    "Execute": "SendMessage",
     "Description": "D2CommandsReplyDescription"
 }

@@ -153,9 +153,13 @@ void Claim(const D2RL::PluginContext* context) noexcept {
 		plog::Warn("whisper: no chat command service: /w and /r are not claimed");
 		return;
 	}
-	// Success does not prove a command reaches us: D2R's own aliases win, so the mod's whisper.json and reply.json drop them.
+	// Success does not prove a command reaches us: D2R's own names win, so the mod's whisper.json and reply.json give them up.
+	// D2R rewrites its own /reply to "/w <last Battle.net whisperer>", so a player's text would become the username.
+	// The last rows are D2R's names in Polish, Spanish and Portuguese. A name must be ASCII, so the Chinese ones stay in the JSON.
 	static bool reply = true;
-	const struct { const char* name; void* user; } commands[] = {{"w", nullptr}, {"pm", nullptr}, {"r", &reply}};
+	const struct { const char* name; void* user; } commands[] = {
+		{"w", nullptr}, {"pm", nullptr}, {"whisper", nullptr}, {"r", &reply}, {"reply", &reply},
+		{"szepnij", nullptr}, {"susurrar", nullptr}, {"sussurrar", nullptr}, {"odpisz", &reply}, {"responder", &reply}};
 	for (const auto& c : commands) {
 		const auto result = g_commands->registerCommand(context, c.name, OnCommand, c.user);
 		if (result != D2RL::ChatCommands::Result::Success) plog::Warn("whisper: /%s refused (%u)", c.name, static_cast<unsigned>(result));

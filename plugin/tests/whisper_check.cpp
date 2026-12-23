@@ -66,7 +66,7 @@ void Text() {
 	check("short text is one line", Split("To Bob: ", "hi") == std::vector<std::string> {"To Bob: hi"} && Split("", std::string(280, 'a')).size() == 1);
 	check("no colour codes, no control characters",
 	      Plain("\xc3\xbf" "c1red \xff" "c2\n\x1b\xc2\x85 \xc3\xa9") == "yc1red c2    \xc3\xa9");
-	check("never system green", WhisperColour != 2 && NoteColour != 2);
+	check("whispers are the game's FONTCOLOR_WHISPER green, reasons are not", WhisperColour == 2 && NoteColour == 8);
 }
 
 void Messages() {
@@ -132,16 +132,21 @@ void Flow() {
 	check("incoming line", link.Take(shown) && shown.lines == std::vector<std::string> {"From Zoe: one"} && shown.colour == WhisperColour);
 	check("no reply target before it shows", Has(link.Typed(true, "x", "id"), "No one"));
 	link.Displayed(shown);
-	check("own line", link.Take(shown) && shown.lines == std::vector<std::string> {"To Bob: two"});
+	check("own line", link.Take(shown) && shown.lines == std::vector<std::string> {"To Bob: two"} && shown.colour == WhisperColour);
 	link.Displayed(shown);
 	check("/r goes to the last player shown", link.Typed(true, "back", "id-2").empty());
 	pipe = {};
 	pipe.replies = {R"({"error":"busy"})", R"({"lines":[{"kind":"note","seq":4,"text":"again"}]})"};
 	link.Step(true, pipe);
-	check("a full launcher queue is said once", link.Take(shown) && Has(shown.lines[0], "too many") && !link.Take(shown));
+	check("a full launcher queue is said once", link.Take(shown) && Has(shown.lines[0], "too many") && shown.colour == NoteColour && !link.Take(shown));
 	link.Step(true, pipe);
 	check("then the poll acknowledges both lines", pipe.asked.size() == 2 && Has(pipe.asked[0], R"("to":"Zoe")") && Has(pipe.asked[1], R"("ack":4)"));
 	check("a repeated line does not show again", !link.Take(shown));
+
+	pipe = {};
+	pipe.replies = {R"({"lines":[{"kind":"from","name":"Zoe","seq":5,"text":")" + std::string(600, 'a') + R"("}]})"};
+	link.Step(true, pipe);
+	check("every part of a long whisper has its colour", link.Take(shown) && shown.lines.size() == 3 && shown.colour == WhisperColour && !link.Take(shown));
 
 	link.Typed(false, "Bob lost", "id-3");
 	pipe = {};
