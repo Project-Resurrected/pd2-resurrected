@@ -51,7 +51,7 @@ parts::PartReg r270(270, "megademonai", parts::Counted<InstallMegademonAi, 1>); 
 // The map darkness' client side (level_fx.cpp, #3457): the local player's act and its eclipse
 sigscan::Entry* const MapDarknessUses[] = {&d2r::sig::ClientPlayer, &d2r::sig::LocalPlayerSlot, &d2r::sig::RecordOffsets};
 parts::PartReg r290(290, "mapdarkness", parts::Counted<InstallMapDarkness, 1>, MapDarknessUses);  // the Spire's darkness in HD (#3457)
-parts::PartReg r300(300, "soundrows", parts::Counted<InstallSoundRows, 1>);  // sounds.txt rows in the sound packet (#3574)
+parts::PartReg r310(310, "soundrows", parts::Counted<InstallSoundRows, 1>);  // sounds.txt rows in the sound packet (#3574)
 parts::PartReg r280(280, "ormusring", parts::Counted<InstallOrmusRing, 1>, OrmusRingUses);  // Ormus' Gidbinn ring is corrupted (#1950)
 parts::CountersReg c40(40, MapEventsCounters);
 parts::CountersReg c120(120, EventPortalsCounters);
