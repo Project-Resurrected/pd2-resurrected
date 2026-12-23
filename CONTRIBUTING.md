@@ -109,7 +109,7 @@ Rules for new rules, hooks and logging are in [AGENTS.md](AGENTS.md), "Plugin co
 
 ## Pull requests
 
-- Branch from and target the repository's default branch (the development branch, `default_branch` in `.d2r-project.toml`). It is `main` until the next/main cutover ([#2444](https://github.com/Project-Resurrected/pd2-resurrected/issues/2444)); after it, `next` is the default and `main` takes only release and hotfix promotions.
+- Branch from and target the repository's default branch (the development branch, `default_branch` in `.d2r-project.toml`). It is `next`; `main` takes only release and hotfix promotions.
 - Open an issue first (or name an existing one). The PR body opens with `Closes #<issue>` (or `Part of #<issue>`).
 - Add `changelog.d/<issue>-<slug>.md` (the issue number, not the PR number), one plain sentence under ~100 characters with no @mentions, for anything a player would notice. Never edit `CHANGELOG.md`.
 - Findings from one game check go in one PR.

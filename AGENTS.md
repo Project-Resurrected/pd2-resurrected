@@ -1,9 +1,9 @@
 # pd2-resurrected: agent rules
 
-Stable rules only; details live in the linked files. Toolkit paths are relative to the toolkit checkout: `D2R_TOOLKIT`
-(lanes set it to the latest toolkit main; their worktrees sit outside the repo tree), else the first `d2rAI-toolkit` folder up the tree.
-`py -3 -c "import sys, pathlib; sys.path.insert(0, 'tools'); import pd2_table; print(pd2_table.toolkit(pathlib.Path.cwd()))"` prints it. The parity gate and the tests CI runs use a worktree at the
-`toolkit.version` pin, to match CI.
+Stable rules only; details live in the linked files. Toolkit paths are relative to `D2R_TOOLKIT`: always a
+worktree at the `toolkit.version` pin. Toolkit main is only for pin bumps.
+`py -3 -c "import sys, pathlib; sys.path.insert(0, 'tools'); import pd2_table; print(pd2_table.toolkit(pathlib.Path.cwd()))"` prints it.
+`rg` skips huge data files (`.ignore`). Git: `git grep <text> -- ':!files/data/hd/texture_desc_cache.json' ':!files/data/hd/env/preset/pd2r25d'`
 
 ## Issues and PRs
 
@@ -51,7 +51,7 @@ Stable rules only; details live in the linked files. Toolkit paths are relative 
 
 - `files/data/` tables are the source (ADR 0007). Edit the table or JSON there; never add a JSON patch.
 - `install.ps1 -Data .` installs it. No `generated/` folder in a worktree.
-- Fix generated output at its source (generator, `merge/` rule or table) and regenerate in the same PR.
+- Fix generated output at its source (generator or table) and regenerate in the same PR. `merge/` is only for a PD2 re-import.
 - Say whether an id is PD2's or PD2R's (levels: `docs/features/map-system.md`). A PR that adds or moves ids gets a test
   that reads the committed tables and fails on a collision.
 - **D2R JSON keys are case-sensitive.** Key `monsters.json` by the exact monstats `Id` (`hellbovineMap`); lower-case only

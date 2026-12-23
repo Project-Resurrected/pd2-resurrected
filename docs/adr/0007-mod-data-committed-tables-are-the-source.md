@@ -7,8 +7,8 @@ unchanged and `modkit install` installs that, so installing, testing and releasi
 merge. `tools/pd2_extract.py` and `tools/pd2_merge.py`, with the rules in `merge/`, are only the import run when PD2
 itself releases a new version: its raw output is kept on the `pd2-import` branch and its change is applied to
 `files/data/` as a three-way merge, reviewed as a diff. `pd2-import.txt` lists the files the import owns. The
-table-diff gate compares the committed tables with PD2's baseline tables, which the self-hosted runner extracts
-from the PD2 install. Blizzard's own D2R install and CASC files, saves and dumps are never committed; a unit test
+`hosted-table-diff` gate compares the committed tables with PD2's baseline tables, read from committed fixtures on a
+GitHub-hosted runner (docs/process/upstream-reference-fixtures.md). Blizzard's own D2R install and CASC files, saves and dumps are never committed; a unit test
 refuses them and any path outside the allowed ones. Supersedes ADR 0002.
 
 ## Considered Options
