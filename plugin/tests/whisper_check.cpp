@@ -167,6 +167,11 @@ void Global() {
 		check("no global message without the character's mode", Has(link.Typed(Cmd("g"), "hi", "id"), "not ready") && link.Typed(Cmd("countdown"), "", "id").empty());
 	}
 
+	uint8_t save[0x15] {0x55, 0xaa, 0x55, 0xaa, 0x69};
+	const auto mode = [&](uint8_t status) { return save[0x14] = status, pd2::persistence::ModeFromSave(save); };
+	check("the mode in a save header", mode(0x20) == ProgressMode::Softcore && mode(0x24) == ProgressMode::Hardcore &&
+	                                       pd2::persistence::ModeFromSave({save, 0x14}) == ProgressMode::Unknown);
+
 	Shown shown;
 	Link link;
 	Launcher pipe;
