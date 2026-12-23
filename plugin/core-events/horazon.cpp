@@ -10,6 +10,7 @@
 
 #include "event_portals.h"
 
+#include "kill_owner.h"
 #include "log.h"
 #include "map_events.h"
 #include "maps/native_map.h"
@@ -109,11 +110,8 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 		AltarGuardianDied(game, monster);
 		return;
 	}
-	// shortcut: a kill by a missile, a pet or a console cheat rolls for the game's first player, which offline is the
-	// only one; find the missile's or pet's owner if multiplayer ever needs it
-	Unit* killer = event->killer.type == UnitType::Player
-		? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 0, event->killer.id)
-		: nullptr;
+	// A missile's or a pet's kill rolls for its owner; with no owning player (a console cheat), for the game's first one
+	Unit* killer = pd2::lan::PlayerOwner(game, event->killer);
 	auto* client = At<uint8_t*>(game, GameClients);
 	killer = killer != nullptr || client == nullptr ? killer
 		: d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(ClientUnit)(client, 0);

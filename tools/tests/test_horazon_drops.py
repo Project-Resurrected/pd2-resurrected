@@ -15,6 +15,10 @@ class HorazonDrops(unittest.TestCase):
         for old in ("DropUniqueMap", "map_stats.h", "cartographer_open_extra_v1.h", "openExtra("):
             self.assertNotIn(old, TEXT)
 
+    def test_missile_and_pet_kills_roll_for_their_owner(self):  # #3580; PlayerOwner itself: invader_owner_check
+        owner = TEXT.index("Unit* killer = pd2::lan::PlayerOwner(game, event->killer);")
+        self.assertLess(owner, TEXT.index("killer = killer != nullptr || client == nullptr ? killer"))  # then the first client
+
     def test_native_portal_on_native_levels(self):
         self.assertIn("native_map::IsNativeMapLevel(level)", TEXT)
         self.assertIn("native_open::HorazonLevel(", TEXT)
