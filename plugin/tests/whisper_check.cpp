@@ -1,11 +1,11 @@
 // Host self-check of core-ui's account whispers (#3567), global chat and notices (#3597): parsing, splitting, the pipe's
-// messages, the link's states, the banner's timing and the chat lookup. The real pipe client talks to a local pipe here; no launcher, no network, no game.
+// messages, the link's states, the toast and the chat lookup. The real pipe client talks to a local pipe here; no launcher, no network, no game.
 // With D2R_DUMP_140 set to a memory dump of the 1.4.0 image, the lookup also runs on that.
 #define _CRT_SECURE_NO_WARNINGS
 #include "pipe_client.h"
-#include "whisper/whisper_banner.h"
 #include "whisper/whisper_chat.h"
 #include "whisper/whisper_link.h"
+#include "whisper/whisper_toast.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -116,19 +116,43 @@ void Public() {
 	s = shown(R"({"seq":1,"kind":"notice","priority":"info","banner":false,"text":"Hello."})");
 	check("notice", s.lines == std::vector<std::string> {"[System] Hello."} && s.colour == NoticeColour && s.banner.empty());
 	s = shown(R"({"seq":1,"kind":"notice","priority":"important","banner":true,"text":"Soon."})");
-	check("important: gold, with a banner", s.colour == NoticeColour && s.banner == "Soon.");
+	check("important: gold, with a toast", s.colour == NoticeColour && s.banner == "Soon.");
 	s = shown(R"({"seq":1,"kind":"notice","priority":"urgent","banner":true,"text":")" + std::string(400, 'b') + R"("})");
 	check("urgent: red, one prefix per part", s.colour == UrgentColour && s.lines.size() == 2 && s.lines[1].starts_with("[System] b"));
 
-	Banner banner;
-	const Banner::Time start = std::chrono::steady_clock::now();
-	const auto next = [&](int seconds) { return banner.Next(start + std::chrono::seconds(seconds)).value_or(Banner::Notice {"-"}).text; };
-	check("no banner, nothing to do", !banner.Due(start) && next(0) == "-");
-	banner.Push({"one"});
-	banner.Push({"two"});
-	check("banners show one after the other, then hide", next(0) == "one" && next(5) == "-" && next(6) == "two" && next(11) == "-" && next(12).empty() && next(13) == "-");
-	banner.Push({"three"});
-	check("leaving the game hides it", next(14) == "three" && (banner.Clear(), next(15).empty()) && !banner.Due(start + std::chrono::hours(1)));
+	const std::string exact(ToastChars, 'a');
+	check("a toast of 56 characters is whole", Short(exact) == exact && Short("Soon.") == "Soon.");
+	check("a longer one ends at a word", Short("Maintenance starts in 1 minute. Leave your game now. Everything is saved.") == "Maintenance starts in 1 minute. Leave your game now..." &&
+	                                         Short("Maintenance starts in 30 minutes, so finish your game before then.") == "Maintenance starts in 30 minutes, so finish your game...");
+	std::string hangul;
+	for (size_t i = 0; i < ToastChars + 1; ++i) hangul += "\xec\x95\x88";
+	check("or between characters", Short(hangul) == hangul.substr(0, (ToastChars - 3) * 3) + "..." && Short(exact + "a") == std::string(ToastChars - 3, 'a') + "...");
+
+	Toast toast;
+	const Toast::Time start = std::chrono::steady_clock::now();
+	const auto tick = [&](int ms) { return toast.Tick(start + std::chrono::milliseconds(ms)); };
+	check("no toast, nothing to do", !tick(0));
+	toast.Push("one", false);
+	toast.Push("two", true);
+	auto f = tick(0);
+	check("a toast starts unseen", f && f->text == "one" && !f->urgent && f->alpha == 0 && !f->last);
+	float before = 0;
+	bool smooth = true;
+	for (int ms = 10; ms < 4000; ms += 10) {
+		f = tick(ms);
+		smooth = smooth && f && f->text.empty() && !f->last && (ms < 2000 ? f->alpha >= before : f->alpha <= before) &&
+		         f->alpha - before < 0.05f && before - f->alpha < 0.05f && (ms < 350 || ms > 3350 || f->alpha == 1);
+		before = f ? f->alpha : 0;
+	}
+	check("fades in, stays, fades out", smooth && before < 0.01f);
+	f = tick(4000);
+	check("and is gone after four seconds", f && f->last && f->alpha == 0);
+	f = tick(4010);
+	check("the next one follows", f && f->text == "two" && f->urgent && !f->last);
+	toast.Push("three", false);
+	toast.Clear();
+	f = tick(5000);
+	check("leaving the game ends them", f && f->last && !tick(5010));
 }
 
 auto Cmd(std::string_view name) -> const Command& {

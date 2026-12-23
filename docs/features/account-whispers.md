@@ -54,9 +54,13 @@ orange. Text colours of the other lines: global chat 3 (blue), notices 4 (gold),
 - Global chat: `[Global] [HC] [Genesis Founder] Ashveil: text`. `[SC]` or `[HC]` is the sender's mode; the title shows when
   this build knows its id. The badge sits before a short line, as on a player's own line: `core-rules` draws it
   (`plugin/common/chat_line.h`).
-- A notice: `[System] text`. An important or urgent one also shows for six seconds as a centred banner, the `PD2RBanner` group
-  of `hudmessagepanelhd.json`, which takes no input. Several banners show one after the other. Legacy graphics show the
-  chat line only.
+- A notice: `[System] text`. An important or urgent one also shows as a toast (#3599): one short line of small text at the
+  top centre for four seconds, fade in (0.35 s) and out (0.65 s) included, with a shadow and no box. A text over 56
+  characters ends at a word with `...`; the chat line has all of it. Several toasts follow one another.
+- The toast is one of two text boxes in `hudlevelnameshd.json`, the panel of the area names, which the game keeps centred
+  at any aspect ratio. It sits between the monster health bar and the area name and takes no input. The SDK sets no alpha,
+  so `whisper.cpp` writes the text box's own style, found by signature; without it the toast shows and hides without a
+  fade. Legacy graphics show the chat line only.
 - In global chat a player's `[` and `]` become `(` and `)`, so no part of a message looks like a system line or a title.
 
 The "To" line appears once the service has the message. Lines are cut at 280 bytes between characters, each
@@ -105,6 +109,6 @@ Version 2 keeps `send` and adds (all answered like `send`):
 - `{"error":"signed_out"}` or a pipe that no longer exists ends whispers for this launch: waiting lines, sends and the
   reply target are cleared.
 
-Tests: `plugin/tests/whisper_check.cpp` (parsing, global lines and notices, the version fallback, the banner's timing, splitting,
+Tests: `plugin/tests/whisper_check.cpp` (parsing, global lines and notices, the version fallback, the toast's text and fade, splitting,
 protocol, states, a real local pipe, and the lookup on a
 small image and, with `D2R_DUMP_140`, on a dump of the 1.4.0 image) and `tools/tests/test_whisper_commands.py`.

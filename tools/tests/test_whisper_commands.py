@@ -32,14 +32,20 @@ class WhisperCommands(unittest.TestCase):
             self.assertFalse([a for a in data["Aliases"] if a.isascii()])
             self.assertNotEqual(data["Execute"], "Reply")
 
-    def test_the_banner_starts_hidden_and_takes_no_input(self):
+    def test_the_toast_is_one_small_hidden_line(self):
         source = (ROOT / "plugin" / "core-ui" / "whisper" / "whisper.cpp").read_text(encoding="utf-8")
-        layout = json.loads((ROOT / "files/data/global/ui/layouts/hudmessagepanelhd.json").read_text(encoding="utf-8"))
-        banner, = [c for c in layout["children"] if c["name"] == "PD2RBanner"]
-        self.assertIs(banner["fields"]["visible"], False)
-        self.assertLessEqual({c["type"] for c in banner["children"]}, {"RectangleWidget", "TextBoxWidget"})
-        for name in (layout["name"], banner["name"], *(c["name"] for c in banner["children"] if c["type"] == "TextBoxWidget")):
-            self.assertIn(f'"{name}"', source)
+        layout = json.loads((ROOT / "files/data/global/ui/layouts/hudlevelnameshd.json").read_text(encoding="utf-8"))
+        self.assertIn(f'"{layout["name"]}"', source)
+        self.assertEqual(["NameText", "DesecratedText"], [c["name"] for c in layout["children"][:2]])  # the game's own
+        for box in layout["children"][2:]:
+            fields = box["fields"]
+            self.assertIn(f'"{box["name"]}"', source)
+            self.assertEqual("TextBoxWidget", box["type"])  # takes no input
+            self.assertIs(fields["visible"], False)
+            self.assertIs(fields["truncateWithEllipsis"], True)
+            self.assertNotIn("options", fields["style"])  # no line wrap
+            self.assertLessEqual(fields["rect"]["width"], 3840 / 3)
+            self.assertEqual(-fields["rect"]["width"] / 2, fields["rect"]["x"])
 
 
 if __name__ == "__main__":

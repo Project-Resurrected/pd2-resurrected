@@ -3,15 +3,17 @@
 #include "whisper.h"
 #include "chat_line.h"
 #include "pipe_client.h"
-#include "whisper_banner.h"
 #include "whisper_chat.h"
 #include "whisper_link.h"
+#include "whisper_toast.h"
 
 #include "log.h"
 #include "off_switch.h"
+#include "pad_panel.h"
 #include "part_registry.h"
 
 #include <D2RLPlugin/chat_commands.h>
+#include <D2RLPlugin/overlay.h>
 #include <D2RLPlugin/plugin_communication.h>
 #include <D2RLPlugin/threads.h>
 #include <D2RLPlugin/widgets.h>
@@ -36,7 +38,7 @@ const D2RL::WidgetService* g_widgets {};
 const D2RL::PluginCommunicationService* g_plugins {};
 Link g_link;
 Chat g_chat;
-Banner g_banner;
+Toast g_toast;
 wchar_t g_path[128] {};
 std::thread* g_worker {};
 std::mutex g_wakeLock;
@@ -68,33 +70,35 @@ void Show(const std::string& text, const Shown& shown) noexcept {
 	show(&line);
 }
 
-// Only the HD layout has the group: in legacy graphics a notice shows in chat only. None of its widgets takes input.
-void ShowBanner() noexcept {
+// A text box's own copy of its style, which it reads again on every draw: alpha of the text and of its shadow, 0 to 255.
+// The SDK sets no alpha. The signature is that read in TextBoxWidget::Draw and holds the style's offset (95032: 0x86d489).
+sigscan::Entry StyleSite {"TextBoxStyle", "whisper", sigscan::Kind::Code, 0, 0,
+    "8b 97 b0 00 00 00 4c 8d 87 b4 00 00 00 48 8d 4c 24 50 4c 89 b4 24 f8 01 00 00 e8"};
+constexpr size_t TextAlpha = 0xb4 + 0x14, ShadowAlpha = 0xb4 + 0x84;
+constexpr float Shadow = 200;  // $DefaultDropShadow
+bool g_fade = false;
+
+void SetAlpha(const char* panel, const char* name, float alpha) noexcept {
+	void* parent = g_fade ? reinterpret_cast<void* (*)(const char*) noexcept>(pad_panel::FetchPanel.address)(panel) : nullptr;
+	auto* box = parent ? reinterpret_cast<uint8_t* (*)(void*, const char*) noexcept>(pad_panel::FindChild.address)(parent, name) : nullptr;
+	if (!box) return;
+	*reinterpret_cast<int32_t*>(box + TextAlpha) = static_cast<int32_t>(255 * alpha);
+	*reinterpret_cast<int32_t*>(box + ShadowAlpha) = static_cast<int32_t>(Shadow * alpha);
+}
+
+// UI thread. The panel of the area names holds the toast, as the game keeps it centred at any size. Only the HD one does:
+// in legacy graphics a notice shows in chat only.
+void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noexcept {
 	using D2RL::Widgets::Result;
-	const auto notice = g_banner.Next(std::chrono::steady_clock::now());
-	D2RL::Widgets::WidgetHandle panel {}, group {}, gold {}, red {}, hud {};
-	if (!notice || !g_widgets || g_widgets->findPanel(g_context, "HUDMessagePanel", &panel) != Result::Success ||
-	    g_widgets->findWidget(g_context, panel, "PD2RBanner", &group) != Result::Success ||
-	    g_widgets->findWidget(g_context, panel, "PD2RBannerText", &gold) != Result::Success ||
-	    g_widgets->findWidget(g_context, panel, "PD2RBannerUrgent", &red) != Result::Success) return;
-	if (!notice->text.empty()) {
-		g_widgets->setText(g_context, notice->urgent ? red : gold, notice->text.c_str());
-		g_widgets->setWidgetVisible(g_context, gold, !notice->urgent);
-		g_widgets->setWidgetVisible(g_context, red, notice->urgent);
-		// The chat panel has no size, so nothing in it can be anchored to the centre. The HUD panel is: take it from there.
-		// Without it the layout's own place stays, the centre of a 16:9 screen.
-		D2RL::Widgets::Rect local {};
-		D2RL::Widgets::ScreenRect bar {}, own {};
-		if (g_widgets->findPanel(g_context, "HUDPanel", &hud) == Result::Success &&
-		    g_widgets->getWidgetScreenRect(g_context, hud, &bar) == Result::Success &&
-		    g_widgets->getWidgetScreenRect(g_context, group, &own) == Result::Success &&
-		    g_widgets->getWidgetRect(g_context, group, &local) == Result::Success && own.width > 0) {
-			const float centre = (bar.x + bar.width / 2 - own.x) * static_cast<float>(local.width) / own.width;
-			local.x += static_cast<int32_t>(centre) - local.width / 2;
-			g_widgets->setWidgetRect(g_context, group, &local);
-		}
-	}
-	g_widgets->setWidgetVisible(g_context, group, !notice->text.empty());
+	const auto toast = g_toast.Tick(std::chrono::steady_clock::now());
+	if (!toast) return;
+	const char *const panelName = "HUDLevelNames", *const name = toast->urgent ? "PD2RToastUrgent" : "PD2RToast";
+	D2RL::Widgets::WidgetHandle panel {}, box {};
+	if (g_widgets->findPanel(g_context, panelName, &panel) != Result::Success ||
+	    g_widgets->findWidget(g_context, panel, name, &box) != Result::Success) return;
+	SetAlpha(panelName, name, toast->alpha);
+	if (!toast->text.empty()) g_widgets->setText(g_context, box, toast->text.c_str());
+	if (!toast->text.empty() || toast->last) g_widgets->setWidgetVisible(g_context, box, !toast->last);
 }
 
 void OnUi(const D2RL::PluginContext*, void*) noexcept {
@@ -102,10 +106,9 @@ void OnUi(const D2RL::PluginContext*, void*) noexcept {
 	Shown shown;
 	while (g_inGame && g_link.Take(shown)) {  // left the game: the lines wait for the next one
 		for (const auto& line : shown.lines) Show(line, shown);
-		if (!shown.banner.empty()) g_banner.Push({shown.banner, shown.colour == UrgentColour});
+		if (!shown.banner.empty()) g_toast.Push(shown.banner, shown.colour == UrgentColour);
 		g_link.Displayed(shown);
 	}
-	if (g_inGame) ShowBanner();
 }
 
 auto Schedule() noexcept -> bool {
@@ -161,7 +164,7 @@ void Work() noexcept {
 		g_link.Step(inGame && (waited == 0 || waited > 10), [](std::string_view request, char* reply, size_t cap, bool& gone) -> size_t {
 			return pipe::Call(g_path, request.data(), static_cast<DWORD>(request.size()), reply, static_cast<DWORD>(cap), &gone);
 		});
-		if (g_inGame && (g_link.HasMail() || g_banner.Due(std::chrono::steady_clock::now()))) Schedule();
+		if (g_inGame && g_link.HasMail()) Schedule();
 	}
 }
 
@@ -171,7 +174,7 @@ void OnSession(const D2RL::PluginContext*, const life::GameplayEvent* event, voi
 		g_inGame = true;
 	} else if (event->sessionGeneration >= g_session) {  // Recreate Game can send the old game's leave late
 		g_inGame = false;
-		g_banner.Clear();
+		g_toast.Clear();
 	}
 }
 
@@ -199,8 +202,6 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	}
 	if (context->QueryService(&g_plugins) != D2RL::ServiceQueryResult::Success ||
 	    !D2RL::HasPluginCommunicationServiceField(g_plugins, D2RL::PluginCommunicationServiceRequiredSize)) g_plugins = nullptr;
-	if (context->QueryService(&g_widgets) != D2RL::ServiceQueryResult::Success ||
-	    !D2RL::HasWidgetServiceField(g_widgets, D2RL::WidgetServiceGetWidgetScreenRectFieldEnd)) g_widgets = nullptr;
 	char name[96] {};
 	const DWORD n = GetEnvironmentVariableA("PD2R_CHAT_PIPE", name, sizeof(name));
 	if (n == 0 || n >= sizeof(name) || !pipe::Path({name, n}, "pd2r-chat-", g_path)) {
@@ -216,7 +217,19 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 		std::snprintf(report, size, "on, no worker thread: /w and /r say so");
 		return;
 	}
-	std::snprintf(report, size, "%s", g_widgets ? "on" : "on, no widget service: notices show in chat only");
+	const D2RL::OverlayService* overlay {};
+	const D2RL::Overlay::CallbackRegistration frame {.structSize = D2RL::Overlay::CallbackRegistrationSize,
+	                                                 .phase = D2RL::Overlay::Phase::AfterGameUi, .callback = OnFrame};
+	D2RL::Overlay::CallbackHandle handle = D2RL::Overlay::InvalidCallbackHandle;
+	sigscan::Entry* const sites[] = {&StyleSite, &pad_panel::FetchPanel, &pad_panel::FindChild};
+	sigscan::Resolve(sites, std::size(sites), context->exeBase, nullptr, 0);
+	g_fade = std::all_of(std::begin(sites), std::end(sites), [](const auto* site) { return site->state == sigscan::State::Ok; });
+	const bool toast = context->QueryService(&g_widgets) == D2RL::ServiceQueryResult::Success &&
+	                   D2RL::HasWidgetServiceField(g_widgets, D2RL::WidgetServiceSetTextFieldEnd) &&
+	                   context->QueryService(&overlay) == D2RL::ServiceQueryResult::Success &&
+	                   D2RL::HasOverlayServiceField(overlay, D2RL::OverlayServiceRequiredSize) &&
+	                   overlay->registerFrameCallback(context, &frame, &handle) == D2RL::Overlay::Result::Success;
+	std::snprintf(report, size, "%s", !toast ? "on, no widget or overlay service: notices show in chat only" : g_fade ? "on" : "on, notices do not fade");
 }
 
 parts::PartReg g_part(170, "whisper", Install);

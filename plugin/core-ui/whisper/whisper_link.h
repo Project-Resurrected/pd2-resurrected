@@ -237,7 +237,7 @@ struct Shown {
 	uint32_t colour = NoteColour;
 	int64_t seq = 0;   // 0: local
 	std::string from;  // the sender of a received whisper: the reply target once it is on screen
-	std::string badge, banner;  // display id; the text of a notice that also shows as a banner
+	std::string badge, banner;  // display id; the text of a notice that also shows as a toast (whisper_toast.h)
 };
 
 // None for a kind this build does not know: its seq is still acknowledged.
