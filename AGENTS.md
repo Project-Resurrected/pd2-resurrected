@@ -51,7 +51,8 @@ worktree at the `toolkit.version` pin. Toolkit main is only for pin bumps.
 
 - `files/data/` tables are the source (ADR 0007). Edit the table or JSON there; never add a JSON patch.
 - `install.ps1 -Data .` installs it. No `generated/` folder in a worktree.
-- Fix generated output at its source (generator or table) and regenerate in the same PR. `merge/` is only for a PD2 re-import.
+- Fix generated output at its source (generator or table) and regenerate in the same PR. `merge/` is only for a PD2 re-import,
+  except the id lists: a new row in a table with a `merge/ids-*.tsv` gets its line there in the same edit (`merge/README.md`).
 - Say whether an id is PD2's or PD2R's (levels: `docs/features/map-system.md`). A PR that adds or moves ids gets a test
   that reads the committed tables and fails on a collision.
 - **D2R JSON keys are case-sensitive.** Key `monsters.json` by the exact monstats `Id` (`hellbovineMap`); lower-case only
