@@ -65,7 +65,6 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `solar_eclipse.py` audits the retained Wake path in CASC and rebuilds the retired Angelic particles, masks and town variant list with pinned AssetKit. Pass `--game <stock-install>` and add `--verify` to check the stock source and generated bindings without writing. See [qualification and controls](../docs/research/cosmetics/portal-vfx-variant.md#angelic-portal-readiness-3330).
 - `pd2_invaders_hd.py`: the seven Invader HD units in player-class art (#1215).
 - `pd2_sequence_states_hd.py`: D2R state machines and body motion for PD2's sequence skills.
-- `pd2_decoy_strafe_hd.py`: rebuilds Decoy's draw and release banks. No test: run once; its output is committed.
 
 ## PD2 art
 
@@ -101,11 +100,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `angelic_footsteps.py` builds the white-gold Angelic Footprints effect the same way.
 - `angelic_wings.py` builds the white-gold Angelic Wings ribbons, which take their facing from the way the unit walks.
 - `cosmetics_art.py`: renders the inventory Cosmetics tab art into `files/data` (animated previews of each option in `cosmetics.txt`, made with AssetKit like the stock Chronicle reward animations; the inset backdrop; the header tabs). It is derived from Blizzard art, so it is gitignored; `release.yml` runs it so the release package carries it, as with the 2.5D maps, and `install.ps1` runs it for every dev install. Finished art is kept once per set of inputs (game build, renderer, effect files, options) in `PD2R_CACHE\cosmetics`, so a matching install from any path only copies it; the 3 last used versions stay (#3499). Players never run it.
-- `make_legacy_stash.py`: the Legacy stash layout and its DC6 art. No test: run once; its output is committed.
-- `make_map_item_icons.py`: packs the owner-supplied map art into the map item paths (#2810). No test: run once; its output is committed.
 - `map_immunities.py`: writes each map item's immunity tooltip strings from the map monsters (#3122). Test: `test_map_immunities.py`.
-- `make_pad_stash_art.py`: the controller Maps and Bossing stash art (#1686). No test: run once; its output is committed.
-- `make_stash_glow.py`: the Maps tab's tier and base glow (#2116). No test: run once; its output is committed.
 
 ## Release
 
