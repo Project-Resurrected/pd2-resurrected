@@ -8,6 +8,8 @@
 #include "sig.h"
 
 #include <D2RLPlugin/lifecycle_events.h>
+#include <D2RLPlugin/network.h>
+#include <D2RLPlugin/server_commands.h>
 #include <D2RLPlugin/threads.h>
 
 #include <cstdio>
@@ -204,4 +206,57 @@ auto InstallMapDarkness(const D2RL::PluginContext* context, char* report, size_t
 	}
 	std::snprintf(report, reportSize, "map darkness: HD TaintedSun look at bus +0x%llx", static_cast<unsigned long long>(TaintedSunSignal));
 	return 1;
+}
+
+// --- Table sounds of the sound packet (#3574) ----------------------------------------------------------------------
+// D2R's client reads a player's packet 0x2c as a message id (0x106390, 0x106b70: up to 0x5c, its own voice lines and UI
+// sounds) and drops any other, so the sounds.txt rows PD2 sends in it were silent. This plays those rows on the client that
+// receives the packet, a TCP/IP guest too. The SDK has no sound service, so D2R's own player is called (as core-ui's hotkeys.cpp).
+
+namespace {
+
+namespace net = D2RL::Network;
+
+constexpr int LastSoundMessage = 0x5c;
+sigscan::Entry PlaySoundRow {"PlaySoundRow", "levelfx", sigscan::Kind::Code, 0, 0,
+                             "40 55 56 57 41 56 41 57 48 8d 6c 24 d1 48 81 ec 00 01 00 00 48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 45 0f 83 3d"};
+sigscan::Entry* const SoundSigs[] = {&PlaySoundRow};
+const D2RL::ThreadService* g_soundThreads = nullptr;
+
+void PlayRow(const D2RL::PluginContext*, void* row) noexcept {
+	reinterpret_cast<void (*)(int, void*, int, int, char) noexcept>(PlaySoundRow.address)(
+		static_cast<int>(reinterpret_cast<intptr_t>(row)), nullptr, 0, 0, 0);
+}
+
+void OnSoundPacket(const D2RL::PluginContext* context, const net::ServerCommandEvent* event, void*) noexcept {
+	D2RL::ServerCommands::PlaySoundCommand command {};
+	if (event->size != sizeof(command)) {
+		return;
+	}
+	std::memcpy(&command, event->bytes, sizeof(command));
+	if (command.unitType == 0 && command.soundId > LastSoundMessage) {
+		g_soundThreads->runOnUiThread(context, PlayRow, reinterpret_cast<void*>(static_cast<intptr_t>(command.soundId)));
+	}
+}
+
+}  // namespace
+
+auto InstallSoundRows(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int {
+	sigscan::Resolve(SoundSigs, std::size(SoundSigs), context->exeBase, nullptr, 0);
+	const D2RL::NetworkService* network = nullptr;
+	if (PlaySoundRow.state != sigscan::State::Ok || context->QueryService(&g_soundThreads) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasThreadServiceField(g_soundThreads, D2RL::ThreadServiceRequiredSize) ||
+	    context->QueryService(&network) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasNetworkServiceField(network, D2RL::NetworkServiceUnobserveServerCommandsFieldEnd)) {
+		std::snprintf(report, reportSize, "off: no sound player (%s) or network service", sigscan::StateText(PlaySoundRow.state));
+		return 0;
+	}
+	const net::ServerCommandObserverRegistration registration {
+		.structSize = net::ServerCommandObserverRegistrationSize,
+		.opcodes = D2RL::ServerCommands::MakeOpcodeMask(D2RL::ServerCommands::PlaySoundOpcode),
+		.callback = OnSoundPacket};
+	net::ServerCommandObserverHandle handle {};
+	const auto r = network->observeServerCommands(context, &registration, &handle);
+	std::snprintf(report, reportSize, "sounds.txt rows in packet 0x2c play (result %d)", static_cast<int>(r));
+	return r == net::Result::Success;
 }

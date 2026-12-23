@@ -12,7 +12,7 @@ zharportal_blue	portal_permanent	data/hd/vfx/particles/objects/vfx_only/town_por
 zharportal_red	portal_permanent
 # PD2R's own rows (#3573, #3575): the hub and wing travel portals, red in HD, and a seal before its tome is read
 zharportal_travel	portal_permanent
-zharportal_closed	arcane_rune_1
+zharportal_closed	diablo_seal_1
 # ZharTomeObject keeps D2R's tome token (TT): it draws the Arcane Sanctuary's tower tome
 ZharTomeObject	tower_tome
 LucionChest	consolation_chest

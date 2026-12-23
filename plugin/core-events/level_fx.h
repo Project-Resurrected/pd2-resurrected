@@ -21,3 +21,6 @@ auto PlayLevelSound(d2r::Game* game, int32_t level, int32_t sound) noexcept -> v
 // client posts only in levels 40-46. Shown while the act's eclipse is on and the player is in a map level, cleared on
 // its end, on leaving the maps and on the game's end. Returns 1 when installed.
 auto InstallMapDarkness(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int;
+// The client side of PlayLevelSound (#3574): D2R's client drops a sounds.txt row in a player's packet 0x2c, so this plays
+// it. Returns 1 when installed.
+auto InstallSoundRows(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int;

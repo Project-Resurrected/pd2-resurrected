@@ -1,5 +1,6 @@
 """plugin/core-events/maps/native_unique.h's ids (#2364): each `// <table> <name>` constant is that row of the port's
 tables. A row id counts the data rows without the `Expansion` divider, as the game loads them."""
+import json
 import re
 import struct
 import unittest
@@ -61,6 +62,20 @@ class ZharPlaceholders(unittest.TestCase):
                 self.assertEqual(ids[0], first[level] + k)
 
 
+class PortedSounds(unittest.TestCase):
+    def test_rows_find_their_files(self):
+        # #3574: IsLocal 1 looks in the voice folder, so the line is silent
+        sfx = ROOT / "files/data/hd/global/sfx"
+        names = {line.split("\t")[0] for line in (ROOT / "merge/sounds.tsv").read_text("utf-8").splitlines()
+                 if line and not line.startswith("#")}
+        rows = [r for r in data_tables.rows("sounds") if r["Sound"] in names]
+        self.assertEqual(len(rows), len(names))
+        for r in rows:
+            with self.subTest(r["Sound"]):
+                self.assertEqual(r["IsLocal"], "0")
+                self.assertTrue((sfx / r["FileName"].replace("\\", "/").lower()).is_file())
+
+
 class ZharPortals(unittest.TestCase):
     def test_objects_have_the_modes_they_are_placed_in(self):
         # the game asserts (Gfx.cpp:1554) on an object in a mode its row does not set (#3569)
@@ -82,7 +97,9 @@ class ZharPortals(unittest.TestCase):
     def test_hd_looks(self):
         folder = ROOT / "files/data/hd/objects/vfx_only"
         self.assertEqual((folder / "zharportal_travel.json").read_bytes(), (folder / "zharportal_red.json").read_bytes())
-        self.assertNotIn(b"portal", (folder / "zharportal_closed.json").read_bytes().lower())
+        closed = json.loads((folder.parent / "env_manmade/zharportal_closed.json").read_bytes())
+        self.assertEqual([p["path"].rsplit("/", 1)[1] for p in closed["dependencies"]["particles"]],
+                         ["vfx_diabloe_seal_1.particles"])
         self.assertIn("Spawn(game, room, Closed, x, y, ModeClosed, Hub)", ZHAR)
         tome = re.search(r"^auto ReadTome\(.*?^}", ZHAR, re.M | re.S).group(0)
         self.assertIn("row = blue ? BluePortal : ZharRed;", tome)
