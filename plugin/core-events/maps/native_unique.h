@@ -2,7 +2,7 @@
 // Zhar's Sanctum's seals (native_zhar.cpp). Recovered from old core-maps unique_maps.cpp and zhar.cpp (d50c5ecd^), levels
 // re-keyed to the native block. PD2 keys each rule on the game's map event (+0x1df4), which opening a unique map sets
 // to that map's value (0x10383060); here it is the open map's entry level (native_map::NativeMapLevel), the same fact.
-// Ids are named for tools/tests/test_native_unique.py: `// monstats X`, `// objects X`, `// levels X` (row ids without
+// Ids are named for tools/tests/test_native_unique.py: `// monstats X`, `// objects X`, `// levels X`, `// sounds X` (row ids without
 // the `Expansion` divider, as the game loads them).
 #pragma once
 
@@ -52,8 +52,18 @@ inline constexpr int32_t GhostlyPortal = 588;  // objects xactportal_ghostly
 inline constexpr int32_t GoldPortal = 589;     // objects xactportal_gold
 inline constexpr int32_t ZharBlue = 601;       // objects zharportal_blue
 inline constexpr int32_t ZharRed = 602;        // objects zharportal_red
+// PD2R's own copies of zharportal_blue, for their HD looks: always red, and the seal's before its tome is read
+inline constexpr int32_t ZharTravel = 634;     // objects zharportal_blue (Class zharportal_travel)
+inline constexpr int32_t ZharClosed = 635;     // objects zharportal_blue (Class zharportal_closed)
 inline constexpr int32_t ZharTome = 603;       // objects ZharTomeObject
 inline constexpr int32_t PlaceholderObjA = 604;  // objects preset_placeholder_A; B and C follow
+
+// --- Sounds ----------------------------------------------------------------------------------------------------------
+
+inline constexpr int32_t ZharIntro1 = 11917;   // sounds zhar_intro1 (PD2 4704)
+inline constexpr int32_t ZharIntro2 = 11918;   // sounds zhar_intro2 (PD2 4705)
+inline constexpr int32_t ZharIntro3 = 11919;   // sounds zhar_intro3 (PD2 4706)
+inline constexpr int32_t ZharBook = 11920;     // sounds zhar_book (PD2 4707)
 
 // The unique map a native entry level opens (PD2's values 0x1e-0x23 by entry level, 0x10383060)
 enum class Map : uint8_t { None, Zhar, Warlord, Gardens, OuterVoid, Imperial, Ureh };

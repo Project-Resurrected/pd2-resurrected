@@ -19,6 +19,8 @@ CASES = [  # (source, constant, objects.txt Class), one entry per file that name
     ("plugin/core-events/rathma.cpp", "GoldPortal", "xactportal_gold"),
     ("plugin/core-events/rathma.cpp", "GhostlyPortal", "xactportal_ghostly"),
     ("plugin/core-events/rathma_ai.cpp", "GhostlyPortal", "xactportal_ghostly"),
+    ("plugin/core-events/maps/native_unique.h", "ZharTravel", "zharportal_travel"),
+    ("plugin/core-events/maps/native_unique.h", "ZharClosed", "zharportal_closed"),
     ("plugin/core-events/uber_entry.cpp", "GreyPortal", "xactportal_grey"),
     ("plugin/core-events/uber_tristram.cpp", "RedPortal", "xactportal_red"),
 ]

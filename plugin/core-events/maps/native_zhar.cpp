@@ -1,10 +1,12 @@
 // Native PD2 maps, B5 (#2364): Zhar's Sanctum's seals (docs/pd2/map-system-dll.md, section 6). Recovered from old
 // core-maps zhar.cpp (d50c5ecd^), levels re-keyed to the native block: the library hub (native 197, PD2 176) and three
 // wings (198-200, PD2 177-179). PD2's preset rewrite 0x1038bfc0 places their portals and tomes:
-// - in the hub, placeholders A-C each get an open blue portal (`zharportal_blue`), linked both ways to a second open
-//   blue portal at spot 11 of wing 198, 199 or 200 (0x1038a1f0, 0x1038a510);
+// - in the hub, placeholders A-C each get an open portal (PD2's `zharportal_blue`; here `zharportal_travel`, its copy
+//   that is red in HD as in Legacy, #3575), linked both ways to a second one at spot 11 of wing 198, 199 or 200
+//   (0x1038a1f0, 0x1038a510);
 // - in each wing, placeholder A gets a closed portal back to the hub and placeholder B a tome (`ZharTomeObject`). The
 //   game seed (game +0x7c, mod 3) picks the wing whose portal is red (`zharportal_red`); it leads to the hub's spot 0.
+//   Until its tome is read the seal is `zharportal_closed`, which has no portal effect in HD (#3573).
 //   The two blue ones lead to `empty` markers by the hub's spot 11: (-0x19, +0xf), (-0x19, -0x19), (+0xf, -0x19).
 // PD2's object operate 0x103aa670 (operate 80, merged into D2R's free slot 64) runs them all, in Zhar's map only:
 // an open portal warps through PD2's portal operate (0x103a9780); a tome opens the portal in its rooms (blue first)
@@ -21,6 +23,7 @@
 
 #include "native_open.h"
 
+#include "level_fx.h"
 #include "log.h"
 #include "open_gate.h"
 
@@ -40,6 +43,7 @@ using native_unique::ZharRed;
 constexpr int32_t Hub = native_unique::ZharHub, FirstWing = native_unique::ZharFirstWing, Wings = native_unique::ZharWings;
 constexpr int32_t Act = 4;
 constexpr int32_t BluePortal = native_unique::ZharBlue, Tome = native_unique::ZharTome;
+constexpr int32_t Travel = native_unique::ZharTravel, Closed = native_unique::ZharClosed;
 constexpr int32_t PlaceholderA = native_unique::PlaceholderObjA, PlaceholderB = PlaceholderA + 1;
 constexpr int32_t UnitObject = 2;
 constexpr int32_t ObjectOperateZhar = 64;  // D2R's free operate slot that PD2's operate 80 takes (tools/pd2_ids.py)
@@ -51,10 +55,8 @@ constexpr int32_t WingSpot = 0xb, RedSpot = 0;
 constexpr int32_t PortalSize = 3;
 // The blue exits' offsets from the hub's spot 11, by wing
 constexpr int32_t ExitOffsets[Wings][2] = {{-0x19, 0xf}, {-0x19, -0x19}, {0xf, -0x19}};
-// PD2's sounds (sounds.txt Index) for the seal steps 1-3 and every tome: zhar_intro1-3, zhar_book. D2R's sound table
-// lacks them (docs/deviations.md, PD2 tables soundenviron and sounds), so they are logged
-constexpr const char* Taunts[] = {"zhar_intro1 (4704)", "zhar_intro2 (4705)", "zhar_intro3 (4706)"};
-constexpr const char* BookSound = "zhar_book (4707)";
+// The seal steps' sounds, 1-3; every tome plays ZharBook
+constexpr int32_t Taunts[] = {native_unique::ZharIntro1, native_unique::ZharIntro2, native_unique::ZharIntro3};
 
 // PD2's game +0x262a (native_unique.cpp reads it on the bosses' deaths) and the red wing (1-3; 0 before it is picked)
 constexpr uint32_t ProgressKey = native_unique::ZharProgressKey;
@@ -197,32 +199,28 @@ auto FindNear(Unit* player, int32_t row) noexcept -> Unit* {
 	return nullptr;
 }
 
-// The player goes to `level` and on to (x, y) there, as PD2's linked portals put a player by the partner portal or
-// marker; (0, 0) leaves the player at the level's arrival. `hint` is a room by (x, y), for a spot far from the arrival
-auto Warp(Game* game, Unit* player, int32_t level, int32_t x, int32_t y, void* hint = nullptr) noexcept -> bool {
-	using namespace d2r::rva;
-	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::WarpToLevel)(game, player, level, 0);
-	if (LevelOf(player) != level) {
-		plog::Warn("zhar: the warp to level %d left the player in %d", level, LevelOf(player));
+// The room holding (x, y) of `level`, reached from a spot next to it: RoomAtXY only sees the rooms around its start
+auto RoomBySpot(Game* game, int32_t level, int32_t spot, int32_t x, int32_t y) noexcept -> void* {
+	int32_t sx = 0, sy = 0;
+	void* near = SpawnSpot(game, level, spot, &sx, &sy);
+	return near != nullptr ? d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(near, x, y) : nullptr;
+}
+
+// The player goes to (x, y) in `level`, as PD2's linked portals put a player by the partner portal or marker. `spot` is
+// the level's spot by (x, y). No trip when (x, y) has no room: the hub's own arrival is beside Zhar (#3572).
+auto Warp(Game* game, Unit* player, int32_t level, int32_t spot, int32_t x, int32_t y) noexcept -> bool {
+	if (RoomBySpot(game, level, spot, x, y) == nullptr) {
+		plog::Warn("zhar: no trip, no room at (%d, %d) by spot %d of level %d", x, y, spot, level);
 		return false;
 	}
-	void* near = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(player);
-	void* room = x != 0 && near != nullptr ? d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(near, x, y)
-	                                       : nullptr;
-	if (room == nullptr && hint != nullptr) {
-		room = d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(hint, x, y);
-	}
+	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::WarpToLevel)(game, player, level, 0);
+	void* room = LevelOf(player) == level ? RoomBySpot(game, level, spot, x, y) : nullptr;
 	if (room == nullptr) {
-		int32_t sx = 0, sy = 0;
-		room = x != 0 ? SpawnSpot(game, level, RedSpot, &sx, &sy) : nullptr;  // builds the level's rooms
-		room = room != nullptr ? d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(room, x, y) : nullptr;
+		plog::Warn("zhar: the warp to (%d, %d) in level %d left the player in %d", x, y, level, LevelOf(player));
+		return false;
 	}
-	if (room != nullptr) {
-		d2r::Engine<void (*)(Game*, Unit*, void*, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::TeleportUnit)(
-			game, player, room, x, y, 0, 0);
-	} else if (x != 0) {
-		plog::Warn("zhar: no room at (%d, %d) in level %d, left at its arrival", x, y, level);
-	}
+	d2r::Engine<void (*)(Game*, Unit*, void*, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::TeleportUnit)(
+		game, player, room, x, y, 0, 0);
 	const auto [px, py] = Coords(player);
 	plog::Info("zhar: player to level %d at (%d, %d), aimed (%d, %d) (%u trips)", level, px, py, x, y, ++g_trips);
 	return true;
@@ -239,7 +237,7 @@ auto HubTrip(Game* game, Unit* player, Unit* portal, int link) noexcept -> bool 
 	if (FieldValue(game, link, 2) == 0) {
 		int32_t x = 0, y = 0;
 		void* room = SpawnSpot(game, wing, WingSpot, &x, &y);
-		Unit* entry = room != nullptr ? Spawn(game, room, BluePortal, x, y, ModeOpen, Hub) : nullptr;
+		Unit* entry = room != nullptr ? Spawn(game, room, Travel, x, y, ModeOpen, Hub) : nullptr;
 		if (entry == nullptr) {
 			plog::Warn("zhar: no partner portal at spot %d of level %d", WingSpot, wing);
 			return false;
@@ -250,7 +248,7 @@ auto HubTrip(Game* game, Unit* player, Unit* portal, int link) noexcept -> bool 
 		plog::Info("zhar: level %d's portal at (%d, %d), linked to the hub's at (%d, %d) (%u portals)", wing, x, y, hx,
 		           hy, ++g_portals);
 	}
-	return Warp(game, player, wing, FieldValue(game, link, 2), FieldValue(game, link, 3));
+	return Warp(game, player, wing, WingSpot, FieldValue(game, link, 2), FieldValue(game, link, 3));
 }
 
 // An exit's trip: the red one to the hub's spot 0, a blue one to its marker by the hub's spot 11
@@ -258,16 +256,16 @@ auto ExitTrip(Game* game, Unit* player, int link) noexcept -> bool {
 	const int wing = link - ExitLink;
 	const bool red = wing == RedWing(game);
 	int32_t x = 0, y = 0;
-	void* spot = SpawnSpot(game, Hub, red ? RedSpot : WingSpot, &x, &y);
-	if (spot == nullptr) {
-		plog::Warn("zhar: no spot %d in the hub", red ? RedSpot : WingSpot);
+	const int32_t spot = red ? RedSpot : WingSpot;
+	if (SpawnSpot(game, Hub, spot, &x, &y) == nullptr) {
+		plog::Warn("zhar: no spot %d in the hub", spot);
 		return false;
 	}
 	if (!red) {
 		x += ExitOffsets[wing][0];
 		y += ExitOffsets[wing][1];
 	}
-	return Warp(game, player, Hub, x, y, spot);
+	return Warp(game, player, Hub, spot, x, y);
 }
 
 auto Refuse(Unit* player) noexcept -> int32_t {
@@ -277,41 +275,54 @@ auto Refuse(Unit* player) noexcept -> int32_t {
 	return 0;
 }
 
-// PD2 0x103aa670, a tome's part: the portal in the tome's rooms opens, a blue one first
+// PD2 0x103aa670, a tome's part: the closed seal in the tome's rooms opens. PD2 sets the portal's own mode; here the
+// closed seal's object gives way to the blue or red portal's, as D2R's HD portal effect plays in every mode (#3573)
 auto ReadTome(Game* game, Unit* player, Unit* tome) noexcept -> int32_t {
 	using namespace d2r::rva;
 	if (At<int32_t>(tome, UnitMode) == ModeOpen) {
 		return 0;
 	}
-	Unit* portal = FindNear(player, BluePortal);
-	portal = portal != nullptr ? portal : FindNear(player, ZharRed);
-	if (portal == nullptr) {
-		plog::Warn("zhar: tome read with no seal portal near");
+	Unit* closed = FindNear(player, Closed);
+	const int32_t level = closed != nullptr ? LevelOf(closed) : -1;
+	const int wing = level - FirstWing;
+	if (wing < 0 || wing >= Wings) {
+		plog::Warn("zhar: tome read with no closed seal near");
 		return Refuse(player);
 	}
-	int32_t* progress = Counter(game, ProgressKey);
-	const int32_t before = progress != nullptr ? *progress : -1;
-	const bool blue = At<int32_t>(portal, UnitClassId) == BluePortal;
-	if (progress != nullptr && ((blue && *progress < 2) || (!blue && *progress < 3))) {
-		*progress = blue ? *progress + 1 : 3;
-		++g_seals;
-		// shortcut: PD2 plays the taunt to every player in the level (packet 0x2c, 0x1037f240); D2R lacks the sound
-		plog::Info("zhar: seal step %d -> %d (%s seal), sound %s", before, *progress, blue ? "blue" : "red",
-		           Taunts[*progress - 1]);
-	}
-	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetObjectMode)(tome, ModeOpen);
+	const bool blue = wing != RedWing(game);
+	const int32_t row = blue ? BluePortal : ZharRed;
+	const auto [x, y] = Coords(closed);
+	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(closed);
 	// PD2: the portal opens over its mode 1 frames (objects FrameCnt1), then event 1 sets mode 2
-	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetObjectMode)(portal, ModeOpening);
+	Unit* portal = Spawn(game, room, row, x, y, ModeOpening, Hub);
+	if (portal == nullptr) {
+		return Refuse(player);
+	}
+	SetLink(game, ExitLink + wing, portal, Hub, 0, 0);
+	// as D2R's operate 15 removes a used portal: the room's clients are told, then the unit is freed
+	d2r::Engine<void (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomUnitRemoved)(
+		room, UnitObject, static_cast<int32_t>(At<uint32_t>(closed, UnitIdField)));
+	d2r::Engine<void (*)(Game*, Unit*) noexcept>(d2r::sig::RemoveUnit)(game, closed);
+	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetObjectMode)(tome, ModeOpen);
 	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ObjectRecord)(
-		d2r::DataFlag(game), At<int32_t>(portal, UnitClassId));
+		d2r::DataFlag(game), row);
 	if (record != nullptr) {
 		const int32_t open = At<int32_t>(game, GameFrame) + 1 + static_cast<int32_t>(At<uint32_t>(record, ObjOpenFrames) >> 8);
 		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::AddUnitEvent)(
 			game, portal, UnitEventOpen, open, 0, 0, 0);
 	}
-	const auto [x, y] = Coords(portal);
-	plog::Info("zhar: tome read, %s portal at (%d, %d) opens, progress %d, sound %s (%u tomes)", blue ? "blue" : "red",
-	           x, y, progress != nullptr ? *progress : -1, BookSound, ++g_tomes);
+	int32_t* progress = Counter(game, ProgressKey);
+	const int32_t before = progress != nullptr ? *progress : -1;
+	if (progress != nullptr && *progress < (blue ? 2 : 3)) {
+		*progress = blue ? *progress + 1 : 3;
+		++g_seals;
+		PlayLevelSound(game, level, Taunts[*progress - 1]);
+		plog::Info("zhar: seal step %d -> %d (%s seal), sound %d", before, *progress, blue ? "blue" : "red",
+		           Taunts[*progress - 1]);
+	}
+	PlayLevelSound(game, level, native_unique::ZharBook);
+	plog::Info("zhar: tome read, %s portal at (%d, %d) opens, progress %d, sound %d (%u tomes)", blue ? "blue" : "red",
+	           x, y, progress != nullptr ? *progress : -1, native_unique::ZharBook, ++g_tomes);
 	return 1;
 }
 
@@ -325,7 +336,7 @@ auto OperateZhar(ObjectOperate* args) noexcept -> int32_t {
 		return 0;
 	}
 	const int32_t row = At<int32_t>(object, UnitClassId);
-	if (row != Tome && row != BluePortal && row != ZharRed) {
+	if (row != Tome && row != BluePortal && row != ZharRed && row != Travel && row != Closed) {
 		return 0;  // D2R's own operate 64 user (objects `Ancient Statue 2`) keeps the empty slot's nothing
 	}
 	if (native_unique::OpenMap(game) != native_unique::Map::Zhar) {
@@ -334,7 +345,7 @@ auto OperateZhar(ObjectOperate* args) noexcept -> int32_t {
 	if (row == Tome) {
 		return ReadTome(game, player, object);
 	}
-	if ((row != BluePortal && row != ZharRed) || At<int32_t>(object, UnitMode) != ModeOpen) {
+	if (row == Closed || At<int32_t>(object, UnitMode) != ModeOpen) {
 		return Refuse(player);
 	}
 	const int link = LinkOf(game, object);
@@ -342,7 +353,8 @@ auto OperateZhar(ObjectOperate* args) noexcept -> int32_t {
 	if (link >= HubLink && link < EntryLink) {
 		went = HubTrip(game, player, object, link);
 	} else if (link >= EntryLink && link < ExitLink) {
-		went = Warp(game, player, FieldValue(game, link, 1), FieldValue(game, link, 2), FieldValue(game, link, 3));
+		// the hub's three portals stand around its spot 11
+		went = Warp(game, player, FieldValue(game, link, 1), WingSpot, FieldValue(game, link, 2), FieldValue(game, link, 3));
 	} else if (link >= ExitLink) {
 		went = ExitTrip(game, player, link);
 	} else {
@@ -370,7 +382,7 @@ auto ZharPreset(Game* game, void* room, const uint8_t* preset) noexcept -> bool 
 	const int32_t y = At<int32_t>(room, RoomY) + At<int32_t>(preset, PresetY);
 	if (level == Hub) {
 		const int link = HubLink + (id - PlaceholderA);
-		if (Unit* portal = Spawn(game, room, BluePortal, x, y, ModeOpen, FirstWing + (id - PlaceholderA)); portal) {
+		if (Unit* portal = Spawn(game, room, Travel, x, y, ModeOpen, FirstWing + (id - PlaceholderA)); portal) {
 			SetLink(game, link, portal, FirstWing + (id - PlaceholderA), 0, 0);
 			plog::Info("zhar: hub portal %d at (%d, %d) to level %d (%u portals)", link, x, y,
 			           FirstWing + (id - PlaceholderA), ++g_portals);
@@ -380,7 +392,7 @@ auto ZharPreset(Game* game, void* room, const uint8_t* preset) noexcept -> bool 
 	const int wing = level - FirstWing;
 	if (id == PlaceholderA) {
 		const bool red = wing == RedWing(game);
-		if (Unit* portal = Spawn(game, room, red ? ZharRed : BluePortal, x, y, ModeClosed, Hub); portal) {
+		if (Unit* portal = Spawn(game, room, Closed, x, y, ModeClosed, Hub); portal) {
 			SetLink(game, ExitLink + wing, portal, Hub, 0, 0);
 			plog::Info("zhar: level %d's closed %s seal portal at (%d, %d) (%u portals)", level, red ? "red" : "blue", x,
 			           y, ++g_portals);
