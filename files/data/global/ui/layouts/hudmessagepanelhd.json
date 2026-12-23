@@ -118,12 +118,12 @@
             "type": "Widget", "name": "PD2RBanner",
             "fields": {
                 "visible": false,
-                "rect": { "x": 720, "y": 370, "width": 2400, "height": 230 }
+                "rect": { "x": 720, "y": 370, "width": 2400, "height": 280 }
             },
             "children": [
                 {
                     "type": "RectangleWidget", "name": "PD2RBannerBack",
-                    "fields": { "rect": { "x": 0, "y": 0, "width": 2400, "height": 230 }, "color": [ 0.0, 0.0, 0.0, 0.75 ] }
+                    "fields": { "rect": { "x": 0, "y": 0, "width": 2400, "height": 280 }, "color": [ 0.0, 0.0, 0.0, 0.75 ] }
                 },
                 {
                     "type": "RectangleWidget", "name": "PD2RBannerTop",
@@ -131,18 +131,19 @@
                 },
                 {
                     "type": "RectangleWidget", "name": "PD2RBannerBottom",
-                    "fields": { "rect": { "x": 0, "y": 226, "width": 2400, "height": 4 }, "color": [ 0.78, 0.67, 0.42, 0.9 ] }
+                    "fields": { "rect": { "x": 0, "y": 276, "width": 2400, "height": 4 }, "color": [ 0.78, 0.67, 0.42, 0.9 ] }
                 },
                 {
                     "type": "TextBoxWidget", "name": "PD2RBannerText",
                     "fields": {
-                        "rect": { "x": 60, "y": 10, "width": 2280, "height": 210 },
+                        "rect": { "x": 60, "y": 10, "width": 2280, "height": 260 },
                         "style": {
                             "alignment": { "h": "center", "v": "center" },
                             "options": { "lineWrap": true },
                             "fontFace": "BlizzardGlobal",
                             "fontColor": { "r": 226, "g": 194, "b": 116, "a": 255 },
-                            "pointSize": 52
+                            "spacing": { "leading": 0.8 },
+                            "pointSize": 46
                         }
                     }
                 },
@@ -150,13 +151,14 @@
                     "type": "TextBoxWidget", "name": "PD2RBannerUrgent",
                     "fields": {
                         "visible": false,
-                        "rect": { "x": 60, "y": 10, "width": 2280, "height": 210 },
+                        "rect": { "x": 60, "y": 10, "width": 2280, "height": 260 },
                         "style": {
                             "alignment": { "h": "center", "v": "center" },
                             "options": { "lineWrap": true },
                             "fontFace": "BlizzardGlobal",
                             "fontColor": { "r": 255, "g": 92, "b": 77, "a": 255 },
-                            "pointSize": 52
+                            "spacing": { "leading": 0.8 },
+                            "pointSize": 46
                         }
                     }
                 }
