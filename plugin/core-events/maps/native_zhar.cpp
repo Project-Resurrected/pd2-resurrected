@@ -12,8 +12,8 @@
 // an open portal warps through PD2's portal operate (0x103a9780); a tome opens the portal in its rooms (blue first)
 // and steps the sanctum's progress (game +0x262a, native_unique::ZharProgressKey): a blue seal 0 -> 1 -> 2, the red
 // one to 3. Each step and each tome plays one of Zhar's taunts to the players in the level (PD2 sounds 4704-4707,
-// rows 11917-11920 here). Anything else is refused with the player's "can't" sound (0x13). A trip to a wing whose DS1 is not installed is refused
-// (native_open::LevelBuilt): it would crash on entry.
+// rows 11917-11920 here). Anything else is refused with the player's "can't" sound (0x13). A trip to a wing whose DS1 is
+// not installed is refused (native_open::LevelBuilt): it would crash on entry.
 //
 // No PluginSDK service places preset objects, operates objects or moves a player between levels, so these are the
 // preset spawn hook (map_open.cpp, which then skips the placeholder) and the room populate hook (map_events.cpp, for

@@ -209,15 +209,15 @@ auto InstallMapDarkness(const D2RL::PluginContext* context, char* report, size_t
 }
 
 // --- Table sounds of the sound packet (#3574) ----------------------------------------------------------------------
-// D2R's client reads a player's packet 0x2c as a message id (0x106390, 0x106b70: up to 0x5c, its own voice lines and UI
-// sounds) and drops any other, so the sounds.txt rows PD2 sends in it were silent. This plays those rows on the client that
+// D2R's client reads a player's packet 0x2c as a message id (0x106390, 0x106b70: up to 0x68, its own voice lines, UI
+// sounds and gold) and drops any other, so the sounds.txt rows PD2 sends in it were silent. This plays those rows on the client that
 // receives the packet, a TCP/IP guest too. The SDK has no sound service, so D2R's own player is called (as core-ui's hotkeys.cpp).
 
 namespace {
 
 namespace net = D2RL::Network;
 
-constexpr int LastSoundMessage = 0x5c;
+constexpr int LastSoundMessage = 0xff;  // over D2R's last (0x65-0x68: a gold pickup), under the rows sent here (0x26d and up)
 sigscan::Entry PlaySoundRow {"PlaySoundRow", "levelfx", sigscan::Kind::Code, 0, 0,
                              "40 55 56 57 41 56 41 57 48 8d 6c 24 d1 48 81 ec 00 01 00 00 48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 45 0f 83 3d"};
 sigscan::Entry* const SoundSigs[] = {&PlaySoundRow};
