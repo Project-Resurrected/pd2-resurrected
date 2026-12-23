@@ -35,7 +35,7 @@ One build of the mod runs on D2R 3.4 (build 95032) and 3.3 (93847): D2RLoader 1.
   (without `MODKIT_RUN`, your own lock counts as another's), and need a slot number or `--all`. Under `Data` the sync mirrors slot 1 and removes the CASC files the patch dropped
   (a stale `.idx` fails with "needs repair"). It hard-links on the same drive and copies (about 30 GB) to a slot on F:.
 - A 3.3 slot: `C:\Games\Diablo II Resurrected Infernal Edition` is a 3.3 copy (also read only). Copy the config, set
-  its `install_dir` to that folder, and, with the lock and `MODKIT_RUN` as above, run `setup <N>` with `MODKIT_TESTING_CONFIG` pointing at the copy; run `setup`
+  its `install_dir` to that folder, and, with the lock and `MODKIT_RUN` as above, run `setup <N>` with `MODKIT_TESTING_CONFIG` pointing at the copy; run `setup <N>`
   with the normal config to bring the slot back to 3.4.
 - Which version a slot runs: `Version` in `<slot>\.build.info`, or the loader log's `[BUILD] D2R version` line. Our
   plugins log it too, with the image check: `core-rules: 0.3.2 loaded (mod PD2Resurrected, D2R 3.4.0, image 0x69a774a9
