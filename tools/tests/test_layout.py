@@ -2,7 +2,8 @@
 
 layout_baseline.json beside this file records today's violations. A new one fails; a fixed one fails until it is
 dropped from the baseline. `py -3 tools/tests/test_layout.py --prune` drops fixed entries only; a new entry is added
-to the JSON by hand, so the diff shows it on its own.
+to the JSON by hand, so the diff shows it on its own. `fixed_engine_calls` holds a count per plugin: it may only fall,
+and `--prune` records the lower count.
 Rules: docs/research/architecture/assessment-2026-12/plan.md section 2 (3, 4, 6, 7, 10, 11, 13).
 """
 import hashlib
@@ -11,6 +12,7 @@ import posixpath
 import re
 import sys
 import unittest
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,6 +41,8 @@ OWNER = re.compile(rf"\s*(?://|/\*|--)\s*{DLL}(?:\s*(?:,|and)\s*{DLL})*\s*:")  #
 SCRIPT = r"[^/`\s]+\.(?:py|ps1)"
 # The target roots plugin/CMakeLists.txt globs (#2866); settings-host keeps its hand list, so rule 6 skips it.
 TARGET_ROOTS = ("plugin/core-rules", "plugin/core-events", "plugin/core-ui")
+# Engine<Fn>(argument) whose argument is not spelled sig::<Name>; Fn may hold one level of nested <>.
+FIXED_CALL = re.compile(r"\bEngine<(?:[^<>;]|<[^<>;]*>)*>\((?!\s*(?:\w+::)*sig::)")
 
 
 def tracked():
@@ -98,6 +102,18 @@ RULES = {r.__name__: r for r in (oversized_markdown, long_markdown_lines, dangli
                                  common_without_owner, target_root_sources)}
 
 
+def fixed_engine_calls(files, read):
+    """The Engine<> calls on a fixed address, counted per folder in plugin/ (#1080)."""
+    return Counter(f.split("/")[1] for f in files
+                   if f.startswith("plugin/") and not f.startswith("plugin/tests/") and f.endswith((".cpp", ".h", ".hpp", ".inc"))
+                   for _ in FIXED_CALL.findall(read(f).decode("utf-8", "replace")))
+
+
+def lowered(known, found):
+    """The baseline counts after --prune: a count falls to what is found and never rises."""
+    return {p: min(n, found[p]) for p, n in known.items() if found[p]}
+
+
 def scan():
     return layout_ratchet.scan(ROOT, RULES)
 
@@ -115,6 +131,28 @@ class LayoutRatchet(unittest.TestCase):
         new, fixed = compare(scan(), json.loads(BASELINE.read_text(encoding="utf-8")))
         self.assertEqual(new, {}, "new layout violations: fix them (rules in this file's docstring)")
         self.assertEqual(fixed, {}, "fixed entries: drop them with `py -3 tools/tests/test_layout.py --prune`")
+
+    def test_fixed_engine_calls_only_fall(self):
+        known = json.loads(BASELINE.read_text(encoding="utf-8"))["fixed_engine_calls"]
+        found = fixed_engine_calls(tracked(), read)
+        rose = {p: f"{known.get(p, 0)} -> {n}" for p, n in found.items() if n > known.get(p, 0)}
+        self.assertEqual(rose, {}, "new fixed-address Engine<> call: resolve the function by signature and pass it as "
+                                   "d2r::sig::<Name>, spelled out at the call (any other argument counts as fixed)")
+        self.assertEqual(dict(found), known, "fewer fixed-address calls: record it with `py -3 tools/tests/test_layout.py --prune`")
+
+    def test_planted_fixed_engine_calls(self):
+        fake = {
+            "plugin/core-ui/a.cpp": b"d2r::Engine<int (*)(Unit*) noexcept>(d2r::rva::UnitDead)(unit);\n"
+                                    b"Engine<Fn>(\n\t\tSpawnNear)(game); Engine<Fn<int>>(0x1000)();\n"
+                                    b"Engine<void (*)()>(d2r::sig::AiIdle)(); Engine<Fn>(\n\t\tsig::GameKey)(1);\n",
+            "plugin/common/b.h": b"Engine<Fn>(sig::GameKey)(1);\n",
+            "plugin/tests/c.cpp": b"Engine<Fn>(0x1000);\n",
+            "docs/d.md": b"Engine<Fn>(0x1000)\n",
+        }
+        found = fixed_engine_calls(list(fake), fake.__getitem__)
+        self.assertEqual(found, {"core-ui": 3})
+        self.assertEqual(lowered({"core-ui": 5, "gone": 1}, found), {"core-ui": 3})
+        self.assertEqual(lowered({"core-ui": 2}, found), {"core-ui": 2})
 
     def test_planted_violations_fail(self):
         long = {k: k.encode() * (MD_MAX_LINE // len(k) + 1) for k in ("gate", "after", "other", "kept", "added", "gone")}
@@ -216,6 +254,9 @@ f"docs/wide.md: {hashlib.sha1(b'y' * (MD_MAX_LINE + 1)).hexdigest()[:12]}"]),
 
 if __name__ == "__main__":
     if "--prune" in sys.argv:
-        layout_ratchet.prune_file(BASELINE, scan())
+        known = json.loads(BASELINE.read_text(encoding="utf-8"))
+        calls = lowered(known.pop("fixed_engine_calls"), fixed_engine_calls(tracked(), read))
+        kept = {**layout_ratchet.prune(scan(), known), "fixed_engine_calls": calls}
+        BASELINE.write_text(json.dumps(kept, indent=1) + "\n", encoding="utf-8")
         sys.exit(0)
     unittest.main()
