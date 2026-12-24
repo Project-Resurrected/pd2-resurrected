@@ -6,6 +6,7 @@
 
 #include "../character_time.h"
 #include "../chat_commands.h"
+#include "../skill/registry.h"
 #include "account_appearance.h"
 #include "portal_state.h"
 #include "presentation_glue.h"
@@ -61,6 +62,7 @@ std::atomic<bool> g_ready {false};
 std::atomic<bool> g_wings {false};  // the three overlay calls resolved; without them no client draws Wings
 Mirror g_backlight, g_portal, g_footsteps;
 persistence::HomeIdentity g_bound {};
+Prints g_prints;
 
 auto LocalPlayer() noexcept -> Unit* {
 	using namespace d2r::rva;
@@ -80,6 +82,18 @@ auto MayDraw(Unit* player, Unit* local, std::string_view look, int64_t now) noex
 	return player == local ? appearance::Owns(look, now)
 	                       : presentation::link::PeerAllows(d2r::At<uint32_t>(player, d2r::rva::UnitIdField), NameOf(player), look, now);
 }
+
+// cdo 81: a print moves on as cdo 1 while it is one DrawLooks made. The host can send these rows as its own missiles, and
+// D2R steps every client missile through its row's function whoever made it, so any other one ends here (#3603).
+void CltDoPrint(Unit* missile, float partFrame) noexcept {
+	if (!missile) return;
+	if (g_prints.Has(missile, d2r::At<uint32_t>(missile, d2r::rva::UnitIdField), GetTickCount64()))
+		d2r::Engine<MissileCltDoFn>(d2r::sig::MissileCltDoDefault)(missile, partFrame);
+	else
+		d2r::Engine<void (*)(Unit*) noexcept>(d2r::sig::ClientRemoveMissile)(missile);
+}
+
+PD2R_SLOT(70, MissileCltDo, PrintDo, static_cast<MissileCltDoFn>(CltDoPrint), "account print")
 
 // Adds or removes the overlay so it matches: late proof, expiry, withdrawal, a rebuilt unit, and an overlay the host
 // put on by itself all settle within one sample.
@@ -174,8 +188,9 @@ void DrawLooks() noexcept {
 	if (!data) return;
 	// Each look needs its own state and missile row, so older tables keep whichever look they carry.
 	const auto states = d2r::At<uint64_t>(data, TablesStateCount);
-	const bool genesis = states > aura::GenesisState && d2r::ValidMissile(bank, GenesisPrint);
-	const bool angelic = states > aura::AngelicState && d2r::ValidMissile(bank, AngelicPrint);
+	const bool prints = d2r::Engine<const MissileCltDoFn*>(d2r::sig::MissileCltDoTable)[PrintDo] == CltDoPrint;  // else no slot to step one
+	const bool genesis = prints && states > aura::GenesisState && d2r::ValidMissile(bank, GenesisPrint);
+	const bool angelic = prints && states > aura::AngelicState && d2r::ValidMissile(bank, AngelicPrint);
 	const bool wings = g_wings && states > aura::WingsState && d2r::At<uint64_t>(data, TablesOverlayCount) > aura::WingsOverlay;
 	if (!genesis && !angelic && !wings) return;
 	const int64_t time = std::time(nullptr);
@@ -197,7 +212,8 @@ void DrawLooks() noexcept {
 			print.flags = MissileAtXY;
 			print.owner = unit;
 			print.missile = missile;
-			d2r::api.clientCreateMissile(&print, 0);
+			if (const auto* made = d2r::api.clientCreateMissile(&print, 0))
+				g_prints.Add(made, d2r::At<uint32_t>(made, UnitIdField), now);
 		}
 	}
 	trails = current;

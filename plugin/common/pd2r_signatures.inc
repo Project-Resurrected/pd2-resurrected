@@ -21,4 +21,5 @@ PD2R_SIG(BaseScale, Rip, 4, 8, "f3 0f 10 15 ?? ?? ?? ?? 0f 28 c1 0f 14 c1")  // 
 PD2R_SIG(ItemCells, Rip, 1, 5, "e8 ?? ?? ?? ?? 0f b6 44 24 68")  // 0x371850: (item, u8* width, u8* height, file, line), items record +0x11e/+0x11f
 PD2R_SIG(ItemPicture, Code, -19, 0, "48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 84 24 10 01 00 00 48 89 54 24 38")  // 0x15bb80: (item, y << 32 | x, scale, out)
 PD2R_SIG(TextDraw, Code, -15, 0, "0f 29 74 24 60 49 8b f0 0f 28 f3")  // 0x902e20: (text, int32 rect[4] screen px, D2WinFont*, scale), TextBoxWidget::Draw 0x86d410 calls it
+PD2R_SIG(ClientRemoveMissile, Code, -14, 0, "48 8b f9 48 89 5c 24 30 e8 ?? ?? ?? ?? 41 b8 3b 20 00 00")  // 0x1b8500: (missile) off the client at once, its own or the host's; how D2R's client do functions end one
 PD2R_SIG(InventoryGridVtable, Rip, 3, 7, "48 8d 05 ?? ?? ?? ?? 48 89 03 33 d2")  // 0x1cf3800: InventoryGridWidget's vtable

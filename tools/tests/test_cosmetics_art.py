@@ -99,13 +99,18 @@ class OptionsTable(unittest.TestCase):
 
     def test_footprints_have_the_stationary_client_do(self):
         # A blank pCltDoFunc calls the null slot 0 of the client do table when the print updates (#3538):
-        # both use 1 like the stationary client-only trails, still with no server do, hit, collision or skill.
+        # both use core-rules' 81, which steps a print this client drew as 1 does and ends any other (#3603), still with
+        # no server do, hit, collision or skill.
+        source = (ROOT / "plugin/core-rules/cosmetics/chronicle.h").read_text()
+        own = re.search(r"PrintDo = (\d+);", source)[1]
         rows = {r["Missile"]: r for r in table(ROOT / "files/data/global/excel/missiles.txt")}
         trail = rows["bonespeartrail"]
         self.assertEqual((trail["pCltDoFunc"], trail["pSrvDoFunc"], trail["Vel"]), ("1", "", ""))
-        for name in ("genesisfootprint", "angelicfootprint"):
+        prints = ["genesisfootprint", "angelicfootprint"]
+        self.assertEqual([name for name, row in rows.items() if row["pCltDoFunc"] == own], prints)
+        for name in prints:
             row = rows[name]
-            self.assertEqual((row["pCltDoFunc"], row["pCltHitFunc"], row["Vel"], row["ClientSend"]), ("1", "", "", ""))
+            self.assertEqual((row["pCltDoFunc"], row["pCltHitFunc"], row["Vel"], row["ClientSend"]), (own, "", "", ""))
             self.assertFalse(any(row[key] for key in ("pSrvDoFunc", "pSrvHitFunc", "pSrvDmgFunc", "CollideType", "Skill")))
 
 

@@ -119,6 +119,20 @@ struct Trails {
 		return entry.trail.Step(mode, x, y, now);
 	}
 };
+// The prints this client drew, by unit and id: each lives 25 frames, at most 16 walkers leave one per 160 ms.
+struct Prints {
+	struct Entry { const void* unit; uint32_t id; uint64_t until; };
+	Entry made[128] {};
+	unsigned next = 0;
+
+	void Add(const void* unit, uint32_t id, uint64_t now) noexcept { made[next++ % 128] = {unit, id, now + 2000}; }
+	auto Has(const void* unit, uint32_t id, uint64_t now) const noexcept -> bool {
+		for (const auto& e : made)
+			if (unit && e.unit == unit && e.id == id && now < e.until) return true;
+		return false;
+	}
+};
+inline constexpr int PrintDo = 81;  // the pCltDoFunc of both print rows: ends a print this client did not draw
 void DrawLooks() noexcept;  // the footprints and Wings of every visible player whose right to them this client knows
 auto WakeShown(const char* opener) noexcept -> bool;  // portal_state.h WakeService
 

@@ -33,14 +33,14 @@ void Replied(const Request& request, std::string_view text, bool ok) noexcept {
 		break;
 	}
 	case Op::Present: g_guest.Replied(request, text, ok, now, Pinned); break;
-	case Op::Account: g_account.Replied(text, ok, now); break;
+	case Op::Grant: g_account.Replied(text, ok, now, Pinned, resurrected::ProveDevice); break;
 	case Op::GameClose: break;
 	}
 }
 
 void Tick(Companion& companion) noexcept {
 	const int64_t now = std::time(nullptr);
-	if (g_account.Due(now) && !companion.Ask({Op::Account, 0, {}, {}, {}})) g_account.Replied({}, false, now);
+	if (g_account.Due(now) && !companion.Ask({Op::Grant, 0, {}, {}, {}})) g_account.Replied({}, false, now, Pinned, resurrected::ProveDevice);
 }
 
 }  // namespace

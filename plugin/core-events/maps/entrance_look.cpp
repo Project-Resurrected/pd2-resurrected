@@ -280,7 +280,7 @@ void OnPortal(const D2RL::PluginContext*, const net::ServerCommandEvent* event, 
 		uint32_t id;
 		std::memcpy(&id, event->bytes + at, sizeof(id));
 		auto* unit = d2r::Engine<uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ClientFindUnit)(id, 2);
-		if (unit && At<uint8_t>(unit, VariantByte) == Wake) unit[VariantByte] = 0;
+		if (unit && At<int32_t>(unit, d2r::rva::UnitClassId) == 59 && At<uint8_t>(unit, VariantByte) == Wake) unit[VariantByte] = 0;
 	}
 }
 

@@ -121,6 +121,13 @@ auto ChallengeRewards() -> int {
 	const Row wake[] = {R("portal", 5, "Archangel's Wake", "Owned by your account", "portal_wake")};
 	Snapshot looks {true, {}, PortalChoice {}, {}};
 	if (Grants(wake, {"milestone-6"}) || Cell(wake, looks, 0, 0).unlocked || Allows(looks, 0, wake[0])) return 212;
+	// a milestone on such a row unlocks none of the account looks (#3602)
+	const Row reserved[] = {R("portal", PortalChoice::Wake, "x", "", "x", "", "milestone-6"), R("footsteps", FootstepsChoice::Genesis, "x", "", "x", "", "milestone-6"),
+	                        R("footsteps", FootstepsChoice::Angelic, "x", "", "x", "", "milestone-6"), R("back", BackChoice::Wings, "x", "", "x", "", "milestone-6")};
+	looks.alpha = true;
+	if (Grants(reserved, {"milestone-6"}) || Allows(looks, 0, reserved[0]) || Allows(looks, 2, reserved[1]) || Allows(looks, 2, reserved[2]) ||
+	    Allows(looks, 3, reserved[3])) return 215;
+	looks.alpha = false;
 	looks.portal = {PortalChoice::Wake, false, true};
 	if (!Cell(wake, looks, 0, 0).unlocked || !Cell(wake, looks, 0, 0).equipped || !Allows(looks, 0, wake[0])) return 213;
 	// as with Black Invader, the host owns the Wake's state, so the client never asks for or removes it
@@ -262,5 +269,13 @@ int main() {
 	if (!joined.Sample({}, 7, 3, 10, 20, 100) || !joined.Sample({}, 9, 3, 20, 10, 100) ||
 	    remaining.Sample(joined, 9, 3, 21, 10, 120) || remaining.count != 1 ||
 	    !rejoined.Sample(remaining, 7, 3, 10, 20, 140) || !rejoined.Sample(remaining, 9, 3, 21, 10, 300)) return 26;
+	// Only a print this client drew is stepped: not another unit, not a reused address or id, not an old entry.
+	pd2::chronicle::Prints prints;
+	const int units[2] {};
+	prints.Add(&units[0], 5, 1000);
+	if (!prints.Has(&units[0], 5, 1000) || !prints.Has(&units[0], 5, 2999) || prints.Has(&units[0], 5, 3000) ||
+	    prints.Has(&units[1], 5, 1000) || prints.Has(&units[0], 6, 1000) || prints.Has(nullptr, 0, 0)) return 40;
+	for (uint32_t id = 6; id < 6 + 127; ++id) prints.Add(&units[1], id, 1000);
+	if (!prints.Has(&units[0], 5, 1000)) return 41;  // a second of prints from 16 walkers fits
 	return ChronicleSync();
 }

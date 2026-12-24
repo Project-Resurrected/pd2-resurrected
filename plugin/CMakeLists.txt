@@ -83,13 +83,16 @@ target_link_libraries(mod_resources PRIVATE plugin_common StormLib::storm)
 core_options(mod_resources)
 target_link_libraries(core_common INTERFACE mod_resources)
 
-# Ed25519 verification of signed player presentations (#3540): Monocypher 4.0.2's release archive (audited, BSD-2/CC0).
+# Ed25519 verification of signed player presentations (#3540) and account grants (#3602): Monocypher 4.0.2's release
+# archive (audited, BSD-2/CC0).
 FetchContent_Declare(monocypher
     URL https://github.com/LoupVaillant/Monocypher/releases/download/4.0.2/monocypher-4.0.2.tar.gz
     URL_HASH SHA256=38d07179738c0c90677dba3ceb7a7b8496bcfea758ba1a53e803fed30ae0879c)
 FetchContent_MakeAvailable(monocypher)
 add_library(monocypher STATIC "${monocypher_SOURCE_DIR}/src/monocypher.c" "${monocypher_SOURCE_DIR}/src/optional/monocypher-ed25519.c")
 target_include_directories(monocypher PUBLIC "${monocypher_SOURCE_DIR}/src" "${monocypher_SOURCE_DIR}/src/optional")
+# account_grant.h includes it wherever ownership is read; only core-rules verifies, so only it links the library.
+target_include_directories(core_common INTERFACE "${monocypher_SOURCE_DIR}/src" "${monocypher_SOURCE_DIR}/src/optional")
 if(MSVC)
     set_property(TARGET monocypher PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
     file(TO_NATIVE_PATH "${monocypher_SOURCE_DIR}" _mono_root)
@@ -130,7 +133,7 @@ file(READ "${CMAKE_CURRENT_SOURCE_DIR}/common/character_time.sql" CHARACTER_TIME
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/common/account_stats.sql" ACCOUNT_STATS_SQL)
 configure_file(common/player_identity_sql.h.in player_identity_sql.h @ONLY)
 add_library(player_store STATIC common/player_store.cpp "${sqlite_SOURCE_DIR}/sqlite3.c")
-target_include_directories(player_store PUBLIC common PRIVATE "${sqlite_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(player_store PUBLIC common "${monocypher_SOURCE_DIR}/src" "${monocypher_SOURCE_DIR}/src/optional" PRIVATE "${sqlite_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_features(player_store PUBLIC cxx_std_20)
 target_compile_definitions(player_store PRIVATE SQLITE_OMIT_LOAD_EXTENSION SQLITE_DQS=0)
 core_options(player_store)
@@ -159,7 +162,7 @@ target_sources(plugin_core_rules PRIVATE ${CORE_PLACEMENT_SOURCES})
 target_include_directories(plugin_core_rules PRIVATE "${D2R_TOOLKIT_DIR}/plugin-template/src")
 file(GLOB PD2R_CORE_RULES_OWN CONFIGURE_DEPENDS core-rules/*.cpp core-rules/alpha/*.cpp core-rules/cosmetics/*.cpp core-rules/item/*.cpp core-rules/missile/*.cpp)
 target_sources(plugin_core_rules PRIVATE ${PD2R_CORE_RULES_OWN})
-target_link_libraries(plugin_core_rules PRIVATE core_common player_store monocypher bcrypt iphlpapi ws2_32 advapi32)
+target_link_libraries(plugin_core_rules PRIVATE core_common player_store monocypher bcrypt ncrypt iphlpapi ws2_32 advapi32)
 target_include_directories(plugin_core_rules PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 
 set(CORE_EVENTS_VERSION "0.9.0")
@@ -198,6 +201,7 @@ set(PD2R_CHECK_EXTRA_altar_page_check core-events/altar_page.cpp)
 set(PD2R_CHECK_EXTRA_invader_owner_check core-events/quantity_drops.cpp)
 set(PD2R_CHECK_EXTRA_stack_split_network_check core-rules/item/stack_split_network.cpp)
 set(PD2R_CHECK_EXTRA_presentation_flow_check core-rules/cosmetics/presentation_link.cpp)
+set(PD2R_CHECK_EXTRA_account_grant_check core-rules/cosmetics/device_key.cpp)
 file(GLOB PD2R_CHECK_SOURCES CONFIGURE_DEPENDS tests/*_check.cpp)
 foreach(_source IN LISTS PD2R_CHECK_SOURCES)
 	get_filename_component(_check "${_source}" NAME_WLE)
@@ -213,6 +217,7 @@ target_include_directories(guest_receipt_check PRIVATE "${CMAKE_CURRENT_BINARY_D
 target_include_directories(player_store_check PRIVATE "${sqlite_SOURCE_DIR}")
 target_link_libraries(player_store_check PRIVATE player_store)
 target_link_libraries(presentation_check PRIVATE monocypher)
+target_link_libraries(account_grant_check PRIVATE monocypher bcrypt ncrypt)
 target_link_libraries(presentation_flow_check PRIVATE monocypher)
 target_link_libraries(lan_identity_check PRIVATE monocypher bcrypt iphlpapi ws2_32 advapi32)
 target_compile_definitions(mod_resources_check PRIVATE UNICODE _UNICODE)

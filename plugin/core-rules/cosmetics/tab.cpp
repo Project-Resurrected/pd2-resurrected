@@ -35,6 +35,7 @@
 #include "part_registry.h"
 #include "../player_persistence.h"
 #include "account_appearance.h"
+#include "presentation.h"
 
 #include <D2RLPlugin/custom_tables.h>
 #include <D2RLPlugin/lifecycle.h>
@@ -695,26 +696,23 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 	return D2RL::SharedEvents::UiMessageAction::Consume;
 }
 
-// The launcher's account appearance handoff (docs/features/cosmetic-rewards.md), read once per process. The legacy
-// PD2R_GENESIS_FOOTSTEPS=1 flag counts only without PD2R_ACCOUNT_APPEARANCE. No grant leaves every choice stored.
-auto LoadAppearance() noexcept -> const char* {
-	static char body[32768];
-	SetLastError(ERROR_SUCCESS);
-	const DWORD n = GetEnvironmentVariableA("PD2R_ACCOUNT_APPEARANCE", body, sizeof(body));
-	const bool absent = n == 0 && GetLastError() == ERROR_ENVVAR_NOT_FOUND;
-	const std::string_view text = n < sizeof(body) ? std::string_view(body, n) : std::string_view();  // too long: none
-	wchar_t grant[2] {};
-	const bool legacy = GetEnvironmentVariableW(L"PD2R_GENESIS_FOOTSTEPS", grant, 2) == 1 && grant[0] == L'1';
-	const auto account = appearance::Load(absent ? nullptr : &text, legacy);
+// The launch's account grant (docs/features/cosmetic-rewards.md#account-grant), read and checked once per process.
+// Without a valid one the account owns nothing and every stored choice stays.
+auto LoadGrant() noexcept -> const char* {
+	using namespace resurrected;
+	char text[MaxGrant + 1];
+	const DWORD n = GetEnvironmentVariableA("RESURRECTED_ACCOUNT_GRANT", text, sizeof(text));  // too long: n > MaxGrant
+	appearance::Account account;
+	const bool none = n == 0 || (n < sizeof(text) && std::string_view(text, n) == "null");
+	const auto result = none || n > MaxGrant ? GrantResult::Invalid : VerifyGrant({text, n}, presentation::Pinned, ProveDevice, account);
 	appearance::Publish(account);
-	if (account.legacy) return "account looks: legacy Genesis";
-	if (account.valid == 0) return "account looks: none";
-	return account.Current(std::time(nullptr)) ? "account looks: current" : "account looks: stale";
+	return none ? "account looks: none" : result == GrantResult::Verified ? "account looks: verified"
+	     : result == GrantResult::OtherDevice ? "account looks: grant is not for this device" : "account looks: invalid grant";
 }
 
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
 	g_context = context;
-	const char* looks = LoadAppearance();
+	const char* looks = LoadGrant();
 	g_art = ArtInstalled(context);
 	if (!g_art) plog::Warn("cosmetics tab: off, its art is not installed (run tools/cosmetics_art.py, then install)");
 	const D2RL::SharedEventService* events = nullptr;

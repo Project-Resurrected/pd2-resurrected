@@ -55,15 +55,17 @@ int main() {
 	choices.Update(std::nullopt, PortalChoice{PortalChoice::Wake, false, true}, FootstepsChoice{});
 	if (choices.Display(display) != sizeof("aura-display 6 5 0") || std::string_view(display) != "aura-display 6 5 0" ||
 	    Variant(display[15] - '0', VariantCount) != WakeVariant) return 15;
-	// A fresh local sample checks both expiry windows even without another store read.
+	// A fresh local sample checks the look's own time even without another store read.
 	namespace appearance = pd2::appearance;
 	appearance::Unpublish();
 	if (choices.LocalPortal(100) != PortalChoice::Blue) return 16;
-	auto owned = appearance::Parse(R"({"genesis_footsteps":false,"appearance":{"version":1,"revision":1,"issued_at":100,"valid_until":300,"looks":[{"id":"archangels_wake","until":200}],"title":null,"badge":null}})");
+	appearance::Account owned;
+	owned.issued = 400;
+	owned.looks[3] = {"archangels_wake", 200};  // archangels_wake from 100 (the issue less the skew) until 200
 	appearance::Publish(owned);
 	if (choices.LocalPortal(99) != PortalChoice::Blue || choices.LocalPortal(199) != PortalChoice::Wake ||
 	    choices.LocalPortal(200) != PortalChoice::Blue) return 17;
-	owned.valid = 150;
+	owned.looks[3] = {"archangels_wake", 150};
 	appearance::Publish(owned);
 	if (choices.LocalPortal(150) != PortalChoice::Blue) return 18;
 	appearance::Publish({});
@@ -79,17 +81,16 @@ int main() {
 	    PortalChoice{.invader = true}.Allows(PortalChoice::Retired)) return 13;
 	// #3539: Wings show only while the look holds, checked per sample; a lapse keeps the choice for a renewal
 	pd2::appearance::Account account;
-	account.issued = 100, account.valid = 200;
-	account.looks[2] = 150;  // angelic_wings until 150
+	account.issued = 400;
+	account.looks[2] = {"angelic_wings", 150};  // angelic_wings from 100 until 150
 	pd2::appearance::Publish(account);
 	choices.Update(std::nullopt, std::nullopt, std::nullopt, BackChoice{BackChoice::Wings, true});
 	if (!choices.Wings(149) || choices.Wings(150) || choices.Wings(99) || choices.back != BackChoice::Wings) return 21;
 	if (choices.portal != PortalChoice::Wake || choices.LocalPortal(149) != PortalChoice::Blue) return 22;
-	account.looks[2] = pd2::appearance::Permanent;  // renewed without a new choice
-	account.looks[3] = pd2::appearance::Permanent;  // Wake returns independently
+	account.looks[2] = {"angelic_wings", pd2::appearance::Permanent};  // renewed without a new choice
+	account.looks[3] = {"archangels_wake", pd2::appearance::Permanent};  // Wake returns independently
 	pd2::appearance::Publish(account);
-	if (!choices.Wings(150) || choices.Wings(200) || choices.aura != 6 || choices.LocalPortal(150) != PortalChoice::Wake ||
-	    choices.LocalPortal(200) != PortalChoice::Blue) return 23;
+	if (!choices.Wings(150) || !choices.Wings(0) || choices.aura != 6 || choices.LocalPortal(150) != PortalChoice::Wake) return 23;
 	if (choices.Display(display) != sizeof(display) || std::string_view(display) != "aura-display 6 5 0 0 1")
 		return 24;  // #3540: a guest requests Wings in the sixth field; the host checks its verified presentation
 	choices.Update(std::nullopt, std::nullopt, std::nullopt, BackChoice{});
