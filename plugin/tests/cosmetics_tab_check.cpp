@@ -273,9 +273,14 @@ int main() {
 	pd2::chronicle::Prints prints;
 	const int units[2] {};
 	prints.Add(&units[0], 5, 1000);
-	if (!prints.Has(&units[0], 5, 1000) || !prints.Has(&units[0], 5, 2999) || prints.Has(&units[0], 5, 3000) ||
+	if (!prints.Has(&units[0], 5, 1000) || !prints.Has(&units[0], 5, 3999) || prints.Has(&units[0], 5, 4000) ||
 	    prints.Has(&units[1], 5, 1000) || prints.Has(&units[0], 6, 1000) || prints.Has(nullptr, 0, 0)) return 40;
-	for (uint32_t id = 6; id < 6 + 127; ++id) prints.Add(&units[1], id, 1000);
-	if (!prints.Has(&units[0], 5, 1000)) return 41;  // a second of prints from 16 walkers fits
+	// 16 walkers, one print each per 160 ms: the first is still known through its whole life.
+	uint32_t id = 6;
+	for (uint64_t now = 1000; now < 4000; now += 160)
+		for (int walker = now == 1000; walker < 16; ++walker) {
+			if (!prints.Has(&units[0], 5, now)) return 41;
+			prints.Add(&units[1], id++, now);
+		}
 	return ChronicleSync();
 }

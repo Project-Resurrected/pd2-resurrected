@@ -89,6 +89,7 @@ void GuestGame(std::string_view game) noexcept {
 }
 
 void GuestLeft() noexcept {
+	if (g_hosting) return;  // a late event of the game before; CloseGame clears the host's own
 	g_guest.Left();
 	g_relays.Clear();
 }

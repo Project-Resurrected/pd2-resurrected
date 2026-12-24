@@ -96,9 +96,11 @@ void CltDoPrint(Unit* missile, float partFrame) noexcept {
 PD2R_SLOT(70, MissileCltDo, PrintDo, static_cast<MissileCltDoFn>(CltDoPrint), "account print")
 
 // Adds or removes the overlay so it matches: late proof, expiry, withdrawal, a rebuilt unit, and an overlay the host
-// put on by itself all settle within one sample.
+// put on by itself all settle within one sample. Never on a dying or dead player: the host marks the choice again after
+// death takes the state away.
 void DrawWings(Unit* player, bool on) noexcept {
 	if (!d2r::At<void*>(player, UnitGraphics)) return;
+	on = on && !d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(player);
 	if ((d2r::Engine<int (*)(Unit*, int) noexcept>(HasOverlay)(player, aura::WingsOverlay) != 0) == on) return;
 	if (on) d2r::Engine<void (*)(Unit*, int, int, int, int, int, int) noexcept>(AddOverlay)(player, aura::WingsOverlay, 3, 0, 0, 0, 0);
 	else d2r::Engine<void (*)(Unit*, int, int) noexcept>(RemoveOverlay)(player, 0, aura::WingsOverlay);

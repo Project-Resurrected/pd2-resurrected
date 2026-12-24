@@ -266,8 +266,13 @@ A portal that has shown the Wake on a client keeps it there for the game, also w
 comes later than its first minute stays blue or red until the client builds it again, as on returning to town.
 
 A host could also send the two print missiles (1128, 1129) itself. Their client function (`pCltDoFunc` 81) steps only the
-prints this client drew and takes any other off, however it was made. D2R runs its own plain step on a missile's first
-frame, so each such print can still show for up to two game frames (80 ms).
+prints this client drew and takes any other off, however it was made, and the effect ends with its missile
+(`hardKillOnDestroy`). D2R runs its own plain step on a missile's first frame, so each such print can still show the start
+of its burst for up to two game frames (80 ms). A print this client drew has a missile of 60 frames (2.4 s): its last
+spark is gone after 2 s, so it is never cut short.
+
+Wings come off a player who is dying or dead, and a corpse never gets them. They return within one sample once the player
+is alive again and the host's marker is back.
 
 If a check cannot be installed, that look stays off; earned looks and play are unaffected. Without the
 three overlay calls there are no Wings, without the chat rows no title or badge, and without the portal patch an observer

@@ -112,6 +112,14 @@ class OptionsTable(unittest.TestCase):
             row = rows[name]
             self.assertEqual((row["pCltDoFunc"], row["pCltHitFunc"], row["Vel"], row["ClientSend"]), (own, "", "", ""))
             self.assertFalse(any(row[key] for key in ("pSrvDoFunc", "pSrvHitFunc", "pSrvDmgFunc", "CollideType", "Skill")))
+            # The effect must end with its missile, or a print the client removes plays on. Sparks are born for 1 s and
+            # live up to 1 s, so a print that ends by itself must outlast that; the plugin must know it for longer still.
+            unit = json.loads((ROOT / f"files/data/hd/missiles/{name.replace('footprint', '_footprint')}.json").read_bytes())
+            self.assertEqual([c["hardKillOnDestroy"] for e in unit["entities"] for c in e["components"]
+                              if c["type"] == "VfxDefinitionComponent"], [True])
+            life = int(row["Range"]) * 40
+            self.assertGreater(life, 2000 + 40)
+            self.assertLess(life, int(re.search(r"LifeMs = (\d+);", source)[1]))
 
 
 class ChatBadges(unittest.TestCase):

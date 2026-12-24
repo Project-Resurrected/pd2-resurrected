@@ -50,7 +50,7 @@
           "type": "VfxDefinitionComponent",
           "name": "entity_vfx_VfxDefinitionComponent",
           "filename": "data/hd/vfx/particles/character/common/FX_Angelic_Footprint.particles",
-          "hardKillOnDestroy": false
+          "hardKillOnDestroy": true
         },
         {
           "type": "TransformDefinitionComponent",
