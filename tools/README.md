@@ -97,6 +97,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 
 - `ascendant_assets.py`: verifies the optional Ascendant assets and merges their model registrations.
 - `make_inventory_lock.py`: the inventory padlock buttons from PD2's padlock (#1578).
+- `make_unique_icons.py`: the uniques' HD inventory icons and their ground models (#3579).
 - `genesis_footsteps.py` builds the Silver Smoke effect from the installed Chronicle graph and verifies its output before the Cosmetics previews render.
 - `angelic_footsteps.py` builds the white-gold Angelic Footprints effect the same way.
 - `angelic_wings.py` builds the white-gold Angelic Wings ribbons, which take their facing from the way the unit walks.
