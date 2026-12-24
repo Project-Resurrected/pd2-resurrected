@@ -34,7 +34,9 @@ It does **not** cover, and grants no rights to:
   locally by `tools/pd2_25d_upscale.py`. The tool itself is not bundled. Generated map textures and Cosmetics sprites remain derivative game art.
 - **OpenAI image generation** (the image tool built into Codex, ImageGen): the remastered map tiles in the release's 2.5D
   textures are repaints made with it from the game's own tiles ([`docs/process/art-generation.md`](docs/process/art-generation.md)).
-  They are derived from Blizzard and PD2 art, so the MIT license does not cover them.
+  They are derived from Blizzard and PD2 art, so the MIT license does not cover them. The unique item icons in
+  [`merge/art/unique-icons/`](merge/art/unique-icons/README.md) (contributed by RuffDood) are also made with it, from Blizzard's art,
+  and the MIT license does not cover them either.
 
 | Companion | Source | Author | License |
 |---|---|---|---|
