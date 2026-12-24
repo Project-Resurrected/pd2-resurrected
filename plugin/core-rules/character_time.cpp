@@ -6,6 +6,7 @@
 #include "cosmetic_aura.h"
 #include "cosmetics/chat_rows.h"
 #include "cosmetics/choices.h"
+#include "cosmetics/chronicle.h"
 #include "cosmetics/tab.h"
 #include "cosmetics/portal.h"
 #include "lan_progress.h"
@@ -368,11 +369,11 @@ auto Start(const D2RL::PluginContext* context, const D2RL::ThreadService* thread
 				g_sampleQueued = threads->runOnGameThread(context, Sample, nullptr) == D2RL::Threads::Result::Success;
 			}
 		});
-		static constexpr portal::WakeService wake {WakeOpener};
+		static constexpr portal::WakeService wake {WakeOpener, chronicle::WakeShown};
 		const D2RL::PluginCommunicationService* comms = nullptr;
 		const D2RL::PluginCommunication::PublishServiceRequest request {
 		    .structSize = D2RL::PluginCommunication::PublishServiceRequestSize,
-		    .name = portal::WakeServiceName, .serviceVersion = 1, .tableSize = sizeof(wake), .table = &wake};
+		    .name = portal::WakeServiceName, .serviceVersion = portal::WakeServiceVersion, .tableSize = sizeof(wake), .table = &wake};
 		static constexpr chat::LineService line {CharacterMode, chat::Badged};
 		const D2RL::PluginCommunication::PublishServiceRequest lineRequest {
 		    .structSize = D2RL::PluginCommunication::PublishServiceRequestSize,

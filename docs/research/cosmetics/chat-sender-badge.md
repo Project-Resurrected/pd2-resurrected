@@ -72,7 +72,8 @@ Matching the last packet, a reporting value or a name in the text could decorate
 The SDK widget paths also have no selector for an individual recycled row.
 
 [`ForChat`](../../../plugin/core-rules/cosmetics/presentation_link.cpp) takes the player unit ID of a new
-line and the local player's unit ID. It selects the title `genesis_founder` and badges `member_1` through
+line, the name that line shows and the local player's unit ID. Another player's record must be signed for that name.
+It selects the title `genesis_founder` and badges `member_1` through
 `member_3` independently. The badge sprites keep their 128 × 128 transparent canvases and share one display
 size. Capture the result with the entry at insertion. Looking up an old line by unit ID during scrolling
 could give it a later player's prefix.

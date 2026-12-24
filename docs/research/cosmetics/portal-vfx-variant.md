@@ -319,6 +319,8 @@ Blue, explicit or the default, and anything unknown stay stock red: D2R's sender
 - Trace on 95032, loader 1.4.0, host view: the HD unit setup `0x778e00` ran for entrance unit 32 7 ms after the opening,
   with destination 177 already at object data `+0x8`. It did not run again during 13 s in town. It ran again when the
   player came back to town after 25.5 s. The linked return portal (unit 43) had destination 109.
+- Since #3603 the record also names the opener, and each client draws Archangel's Wake only for an opener it has checked
+  ([who draws a look](../../features/cosmetic-rewards.md#who-draws-a-look)).
 - The host records the look per map level before `OpenRedPortal`. It sends the game's records to every guest at
   that point and to each guest at its join. The patch at `0x77902c` gives a class 60 unit a stream only when it
   stands in Harrogath and its destination has a record.

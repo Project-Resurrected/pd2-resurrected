@@ -9,7 +9,10 @@ namespace pd2::aura {
 constexpr int MaxLevelState = 256;
 constexpr int GenesisState = 291;  // PD2R display only, synchronized with nearby and newly joined players
 constexpr int AngelicState = 292;  // PD2R display only, as GenesisState
-constexpr int WingsState = 293;    // PD2R display only: overlay angelic_wings, on its own beside every backlight
+constexpr int WingsState = 293;    // PD2R display only, as GenesisState: on its own beside every backlight
+// PD2R's overlay.txt row angelic_wings. States 291-293 carry no overlay, so the host's marker alone draws nothing: each
+// client adds the look itself, for a player it has verified (chronicle.cpp DrawLooks, #3603).
+constexpr int WingsOverlay = 367;
 struct Boss { int choice; int state; const char* name; };
 constexpr Boss Bosses[] = {{4, 255, "dclone"}, {6, 264, "rathma"}, {8, 285, "lucion"}};
 

@@ -15,8 +15,9 @@ void Reset(uint32_t local) noexcept;
 void Badged(const char* badge, void (*show)(void*) noexcept, void* arg) noexcept;  // chat_line.h
 
 // The host packs two terminated strings after the ten-byte header. +0x47 is the offset of the text
-// in the expanded structure, not in the command. Neither string is used for identity.
-inline auto Sender(std::span<const uint8_t> packet) noexcept -> uint32_t {
+// in the expanded structure, not in the command. Neither string names the unit; the sender's name (shown) only has to
+// match the one its record is signed for.
+inline auto Sender(std::span<const uint8_t> packet, std::string_view* shown = nullptr) noexcept -> uint32_t {
 	if (packet.size() < 14 || packet.size() > 327 || packet[0] != 0x26 || packet[1] != 1 || packet[3] != 0) return 0;
 	const auto strings = std::string_view(reinterpret_cast<const char*>(packet.data() + 10), packet.size() - 10);
 	const auto name = strings.find('\0');
@@ -25,6 +26,7 @@ inline auto Sender(std::span<const uint8_t> packet) noexcept -> uint32_t {
 	if (body.size() < 2 || body.size() > 256 || body.find('\0') != body.size() - 1) return 0;
 	uint32_t id;
 	std::memcpy(&id, packet.data() + 4, sizeof(id));
+	if (shown) *shown = strings.substr(0, name);
 	return id == UINT32_MAX ? 0 : id;
 }
 

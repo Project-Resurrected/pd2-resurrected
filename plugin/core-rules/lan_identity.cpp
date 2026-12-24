@@ -95,6 +95,8 @@ std::array<Request, 16> g_requests {};
 Game* g_game = nullptr;
 Unit* g_progressHost = nullptr;
 HomeIdentity g_progressHostIdentity {};
+char g_hostName[16] {};  // the host's own player, as the game names its client
+uint32_t g_hostUnit = 0;
 persistence::ProgressSession g_progressSession {};
 bool g_hadGuest = false;
 uint64_t g_epoch = 0;
@@ -668,6 +670,8 @@ void GameLeft() noexcept {
 		g_game = nullptr;
 		g_progressHost = nullptr;
 		g_progressHostIdentity = {};
+		std::memset(g_hostName, 0, sizeof(g_hostName));
+		g_hostUnit = 0;
 		g_progressSession = {};
 		g_hadGuest = false;
 		++g_epoch;
@@ -721,6 +725,8 @@ auto AfterSave(Game* game, void* client, Unit* player, const Ticket& ticket, Hom
 	if (At<uint32_t>(client, 0) == 0) {
 		if (player && g_game != game) {
 			g_game = game;
+			std::memcpy(g_hostName, static_cast<const char*>(client) + d2r::rva::ClientName, sizeof(g_hostName) - 1);
+			g_hostUnit = At<uint32_t>(player, d2r::rva::UnitIdField);
 			presentation::link::Session().Begin(g_epoch);
 			presentation::link::OpenGame(g_epoch);  // only queues: the companion answers on its own thread
 		}
@@ -872,6 +878,16 @@ void SetGuestAura(const Ticket& ticket, int choice, int footsteps, int back) noe
 void OpenPresentation(uint64_t epoch, std::string_view game, int64_t expires) noexcept {
 	std::lock_guard lock(g_lock);
 	if (g_required && g_game && epoch == g_epoch) presentation::link::Session().Opened(epoch, game, expires, std::time(nullptr));
+}
+
+void HostName(char (&out)[16]) noexcept {
+	std::lock_guard lock(g_lock);
+	std::memcpy(out, g_hostName, sizeof(out));
+}
+
+void PresentHost(std::string_view text) noexcept {
+	std::lock_guard lock(g_lock);
+	if (g_required && g_game) presentation::link::Session().Own(g_hostUnit, g_hostName, text, std::time(nullptr), presentation::Pinned);
 }
 
 void OfferPresentation(const D2RL::PluginContext* context, uint64_t, uint64_t peer, const char* text, uint32_t size) noexcept {

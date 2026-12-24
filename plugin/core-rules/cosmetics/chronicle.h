@@ -119,7 +119,8 @@ struct Trails {
 		return entry.trail.Step(mode, x, y, now);
 	}
 };
-void DrawTrails() noexcept;
+void DrawLooks() noexcept;  // the footprints and Wings of every visible player whose right to them this client knows
+auto WakeShown(const char* opener) noexcept -> bool;  // portal_state.h WakeService
 
 // The UI thread, while a character is bound: run the three rewards (chronicle.cpp).
 void Tick() noexcept;

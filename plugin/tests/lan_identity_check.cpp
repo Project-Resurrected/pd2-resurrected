@@ -33,7 +33,7 @@ void check(const char* label, bool ok) {
 }
 
 constexpr uint16_t GameId = 1;
-constexpr uint32_t GuestClient = 1, GuestUnit = 7;
+constexpr uint32_t GuestClient = 1, GuestUnit = 7, HostUnit = 6;
 constexpr net::PeerHandle Peer = 21;
 constexpr D2RL::PlayerHandle Player = 31;
 constexpr Ticket Token {1};
@@ -104,6 +104,8 @@ void Setup() {
 	Put(g_clients[1], 0, GuestClient);
 	std::memcpy(g_clients[1] + d2r::rva::ClientName, "Alpha", 6);
 	Put(g_units[1], d2r::rva::UnitIdField, GuestUnit);
+	std::memcpy(g_clients[0] + d2r::rva::ClientName, "Hosty", 6);
+	Put(g_units[0], d2r::rva::UnitIdField, HostUnit);
 
 	static D2RL::NetworkService network {};
 	network.getPeerPlayer = [](const D2RL::PluginContext*, net::ChannelHandle, net::PeerHandle peer,
@@ -167,12 +169,12 @@ auto Encode(const uint8_t* data, size_t size) -> std::string {
 
 constexpr char GameToken[] = "game-token-00000001";
 
-auto Signed(int64_t issued) -> std::string {
+auto Signed(int64_t issued, const std::string& name = "Alpha", const std::string& join = "join-token-00000001") -> std::string {
 	uint8_t secret[64], pub[32], seed[32], sig[64];
 	std::memset(seed, 42, sizeof(seed));
 	crypto_ed25519_key_pair(secret, pub, seed);
 	const std::string body = "{\"badge\":\"member_2\",\"binding\":{\"game\":\"" + std::string(GameToken) +
-	                         "\",\"player\":\"join-token-00000001\"},\"character\":\"Alpha\",\"expires_at\":" +
+	                         "\",\"player\":\"" + join + "\"},\"character\":\"" + name + "\",\"expires_at\":" +
 	                         std::to_string(issued + 600) + ",\"issued_at\":" + std::to_string(issued) +
 	                         ",\"looks\":[\"angelic_wings\"],\"title\":\"genesis_founder\",\"version\":1}";
 	const std::string text = "pd2r-presentation-v1 test lan-test-1\n" + body;
@@ -204,10 +206,31 @@ void FirstPresentation() {
 	Tick();
 	pd2::presentation::Relay relay {};
 	check("the guest's first move accepts the waiting presentation",
-	      !g_testSession.Waiting(Peer) && g_testSession.Records(&relay, 1, now) == 1 && relay.unitId == GuestUnit &&
-	      std::string_view(relay.title) == "genesis_founder" && std::string_view(relay.badge) == "member_2");
+	      !g_testSession.Waiting(Peer) && g_testSession.Records(&relay, 1, now) == 1 && relay.unitId == GuestUnit && relay.Text() == text);
 	check("accepting it shows the look chosen earlier, with no new choice", WingsShown());
 	GameLeft();
+}
+
+// The host's own player: named by its game client, checked and relayed as a guest's.
+void HostPresentation() {
+	const int64_t now = std::time(nullptr);
+	char name[16];
+	HostName(name);
+	check("no game: no host name", !name[0]);
+	pd2::persistence::HomeIdentity identity {};
+	AfterSave(TestGame(), g_clients[0], TestUnit(0), Empty, identity);
+	HostName(name);
+	check("the host's client names its player", std::string_view(name) == "Hosty");
+	OpenPresentation(g_epoch, GameToken, now + 3600);
+	PresentHost(Signed(now - 1, "Alpha", "join-token-00000002"));
+	pd2::presentation::Relay relay {};
+	check("another character's text is refused", g_testSession.Records(&relay, 1, now) == 0);
+	const auto text = Signed(now - 1, "Hosty", "join-token-00000003");
+	PresentHost(text);
+	check("the host's own is held for every peer", g_testSession.Records(&relay, 1, now) == 1 && relay.unitId == HostUnit && relay.Text() == text);
+	GameLeft();
+	HostName(name);
+	check("the next game starts without it", !name[0] && g_testSession.Records(&relay, 1, now) == 0);
 }
 
 // A guest repeats its binding request until it moves; its own command keeps the peer's one waiting slot.
@@ -246,6 +269,7 @@ int main() {
 	Setup();
 	Movement();
 	FirstPresentation();
+	HostPresentation();
 	RepeatedBinding();
 	if (!failures) std::puts("lan identity: OK");
 	return failures != 0;

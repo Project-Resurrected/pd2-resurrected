@@ -20,11 +20,6 @@ template <size_t N> void Copy(char (&out)[N], std::string_view s) noexcept {
 	out[s.copy(out, N - 1)] = '\0';
 }
 
-auto IdOk(const char (&s)[appearance::MaxIdSize + 1]) noexcept -> bool {
-	const size_t n = strnlen(s, sizeof(s));
-	return n < sizeof(s) && (n == 0 || appearance::ValidId({s, n}));
-}
-
 }  // namespace
 
 auto GameReply(std::string_view text, std::string_view& game, int64_t& expires) noexcept -> bool {
@@ -251,14 +246,22 @@ auto HostSession::Resolve(Peer peer, const Slot& slot, uint32_t unitId, std::str
 	std::lock_guard lock(lock_);
 	auto* w = std::find_if(std::begin(s_.waiting), std::end(s_.waiting), [&](const Waiting_& x) { return x.peer == peer && x.size; });
 	if (w == std::end(s_.waiting) || !unitId) return Result::Invalid;
-	const std::string_view text(w->text, w->size);
-	const Result result = s_.host.Offer(slot, name, text, now, trust);
+	const Result result = Accept(slot, unitId, name, {w->text, w->size}, now, trust);
 	w->size = 0;
+	return result;
+}
+
+auto HostSession::Own(uint32_t unitId, std::string_view name, std::string_view text, int64_t now, const Trust& trust) noexcept -> Result {
+	std::lock_guard lock(lock_);
+	return unitId ? Accept(HostSlot, unitId, name, text, now, trust) : Result::Invalid;
+}
+
+auto HostSession::Accept(const Slot& slot, uint32_t unitId, std::string_view name, std::string_view text, int64_t now,
+                         const Trust& trust) noexcept -> Result {
+	const Result result = s_.host.Offer(slot, name, text, now, trust);
 	if (result != Result::Accepted) return result;
-	const Presentation* shown = s_.host.Shown(slot, now);
-	Relay relay {unitId, ++s_.serial, shown->expires, shown->looks, {}, {}};
-	std::memcpy(relay.title, shown->title, sizeof(relay.title));
-	std::memcpy(relay.badge, shown->badge, sizeof(relay.badge));
+	Relay relay {unitId, ++s_.serial, static_cast<uint16_t>(text.size()), {}};
+	text.copy(relay.text, sizeof(relay.text));
 	Record* record = nullptr;
 	for (auto& r : s_.records) {
 		if (r.relay.unitId && r.slot == slot) record = &r;
@@ -266,7 +269,7 @@ auto HostSession::Resolve(Peer peer, const Slot& slot, uint32_t unitId, std::str
 	}
 	for (auto& r : s_.records)
 		if (!record && !r.relay.unitId) record = &r;
-	if (record) *record = {slot, relay};
+	if (record) *record = {slot, s_.host.Shown(slot, now)->expires, relay};
 	Queue(relay);
 	return result;
 }
@@ -276,7 +279,7 @@ void HostSession::Leave(const Slot& slot) noexcept {
 	s_.host.Leave(slot);
 	for (auto& r : s_.records) {
 		if (!r.relay.unitId || r.slot != slot) continue;
-		Queue({r.relay.unitId, ++s_.serial, 0, 0, {}, {}});
+		Queue({r.relay.unitId, ++s_.serial, 0, {}});
 		r = {};
 	}
 }
@@ -333,47 +336,70 @@ auto HostSession::Records(Relay* out, size_t cap, int64_t now) noexcept -> size_
 	std::lock_guard lock(lock_);
 	size_t n = 0;
 	for (const auto& r : s_.records)
-		if (r.relay.unitId && now < r.relay.expires && n < cap) out[n++] = r.relay;
+		if (r.relay.unitId && now < r.expires && n < cap) out[n++] = r.relay;
 	return n;
 }
 
 // ---- Relays ----
 
-void Relays::Apply(const Relay& relay) noexcept {
-	if (!relay.unitId || !IdOk(relay.title) || !IdOk(relay.badge) || relay.expires < 0) return;
+void Relays::Open(std::string_view game) noexcept {
+	if (!ValidToken(game)) return;
+	{
+		std::lock_guard lock(lock_);
+		if (std::string_view(game_) == game) return;
+	}
+	Clear();
 	std::lock_guard lock(lock_);
-	Relay* slot = nullptr;
-	for (auto& r : table_) {
-		if (r.unitId == relay.unitId) {
-			if (relay.serial <= r.serial) return;  // stale or duplicate
-			slot = &r;
-			break;
-		}
-	}
-	if (!slot) {
-		// A unit this table no longer (or never) held: anything at or below an evicted serial may be older than what
-		// was evicted, so it is refused rather than risk bringing back a withdrawn record.
-		if (relay.serial <= floor_) return;
-		const auto rank = [](const Relay& r) { return !r.unitId ? 0 : !r.expires ? 1 : 2; };
-		slot = &table_[0];
-		for (auto& r : table_)  // free, else the oldest withdrawal, else the oldest record
-			if (rank(r) < rank(*slot) || (rank(r) == rank(*slot) && r.serial < slot->serial)) slot = &r;
-		if (slot->unitId) floor_ = std::max(floor_, slot->serial);
-	}
-	*slot = relay;  // a withdrawal, seen or not, stays as a marker (expires 0) so an older record cannot return
+	Copy(game_, game);
 }
 
-auto Relays::Find(uint32_t unitId, int64_t now, Relay& out) noexcept -> bool {
-	// Chat runs inside a network wrapper, which must never wait for a relay update.
-	std::unique_lock lock(lock_, std::try_to_lock);
-	if (!lock) return false;
-	for (const auto& r : table_) {
-		if (unitId && r.unitId == unitId && now < r.expires) {
-			out = r;
-			return true;
+void Relays::Apply(const Relay& relay, const Trust& trust) noexcept {
+	if (!relay.unitId || relay.size > MaxText) return;
+	Entry next {relay.unitId, relay.serial, relay.size != 0, {}};
+	// Outside the lock: the signature check is the slow part, and the frame reads this table.
+	if (next.held && (!Verify(relay.Text(), trust, next.shown) || next.shown.expires - next.shown.issued > MaxLifetime)) return;
+	std::lock_guard lock(lock_);
+	if (!game_[0] || (next.held && std::string_view(next.shown.game) != game_)) return;
+	Entry* slot = nullptr;
+	for (auto& e : table_)
+		if (e.unitId == relay.unitId) slot = &e;
+	// Stale or duplicate. A unit this table no longer (or never) held: anything at or below an evicted serial may be
+	// older than what was evicted, so it is refused rather than risk bringing back a withdrawn record.
+	if (relay.serial <= (slot ? slot->serial : floor_)) return;
+	if (next.held) {
+		const std::string_view player = next.shown.player;
+		if (slot && player == slot->shown.player && next.shown.issued <= slot->shown.issued) return;  // a refresh must move forward
+		const Bound* owner = nullptr;
+		for (size_t i = 0; i < boundCount_; ++i)
+			if (player == bound_[i].player) owner = &bound_[i];
+		if (owner ? owner->unitId != relay.unitId : boundCount_ == MaxSpent) return;
+		if (!owner) {
+			Copy(bound_[boundCount_].player, player);
+			bound_[boundCount_++].unitId = relay.unitId;
 		}
+	} else if (slot) {
+		next.shown = slot->shown;  // held false: only its token and time still count
 	}
-	return false;
+	if (!slot) {
+		const auto rank = [](const Entry& e) { return !e.unitId ? 0 : !e.held ? 1 : 2; };
+		slot = &table_[0];
+		for (auto& e : table_)  // free, else the oldest withdrawal, else the oldest record
+			if (rank(e) < rank(*slot) || (rank(e) == rank(*slot) && e.serial < slot->serial)) slot = &e;
+		if (slot->unitId) floor_ = std::max(floor_, slot->serial);
+	}
+	*slot = next;  // a withdrawal, seen or not, stays as a marker so an older record cannot return
+}
+
+auto Relays::Allows(uint32_t unitId, std::string_view name, std::string_view look, int64_t now) noexcept -> bool {
+	std::lock_guard lock(lock_);
+	return std::any_of(std::begin(table_), std::end(table_),
+	                   [&](const Entry& e) { return e.unitId == unitId && e.Holds(name, now) && e.shown.Has(look); });
+}
+
+auto Relays::Allows(std::string_view name, std::string_view look, int64_t now) noexcept -> bool {
+	std::lock_guard lock(lock_);
+	return std::any_of(std::begin(table_), std::end(table_),
+	                   [&](const Entry& e) { return e.Holds(name, now) && e.shown.Has(look); });
 }
 
 auto PrefixOf(std::string_view title, std::string_view badge) noexcept -> ChatPrefix {
@@ -384,23 +410,29 @@ auto PrefixOf(std::string_view title, std::string_view badge) noexcept -> ChatPr
 	return out;
 }
 
-// The caller must have a player unit id from the game for this entry. Neither a reporting id nor a name
-// in the rendered text identifies that unit. Never take display text or a sprite path from the wire.
-auto Relays::ForChat(uint32_t sender, uint32_t local, int64_t now) noexcept -> ChatPrefix {
+// The caller must have a player unit id from the game for this entry, and the name the line shows beside it: the
+// record must be signed for that name. Never take display text or a sprite path from the wire.
+auto Relays::ForChat(uint32_t sender, std::string_view name, uint32_t local, int64_t now) noexcept -> ChatPrefix {
 	if (!sender || sender == UINT32_MAX || !local || local == UINT32_MAX) return {};
 	if (sender == local) {
 		appearance::Account account;
 		if (!appearance::TryRead(account)) return {};
 		return PrefixOf(account.Shown(account.title, now), account.Shown(account.badge, now));
 	}
-	Relay relay {};
-	if (!Find(sender, now, relay)) return {};
-	return PrefixOf(relay.title, relay.badge);
+	// Chat runs inside a network wrapper, which must never wait for a relay update.
+	std::unique_lock lock(lock_, std::try_to_lock);
+	if (!lock) return {};
+	for (const auto& e : table_)
+		if (e.unitId == sender && e.Holds(name, now)) return PrefixOf(e.shown.title, e.shown.badge);
+	return {};
 }
 
-void Relays::Clear() noexcept {  // a new game: serials start again
+void Relays::Clear() noexcept {  // serials start again with the next game
 	std::lock_guard lock(lock_);
-	for (auto& r : table_) r = {};
+	game_[0] = '\0';
+	for (auto& e : table_) e = {};
+	for (auto& b : bound_) b = {};
+	boundCount_ = 0;
 	floor_ = 0;
 }
 

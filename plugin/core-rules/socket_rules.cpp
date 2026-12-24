@@ -369,7 +369,8 @@ void SendPresentationState(const D2RL::PluginContext* context, net::PeerHandle p
 	for (size_t r = 0; r < n; ++r) g_network->sendToClient(context, g_channel, peer, MessagePresentationRelay, &records[r], sizeof(Relay));
 }
 
-// Frame: the host broadcasts a new game token and relays accepted presentations; a guest sends its presentation.
+// Frame: the host broadcasts a new game token and relays accepted presentations, its own player's included; a guest
+// sends its presentation.
 void PresentationFrame(const D2RL::PluginContext* context) noexcept {
 	static uint64_t sentGeneration = 0;
 	char game[pd2::presentation::MaxToken + 1];
@@ -378,6 +379,7 @@ void PresentationFrame(const D2RL::PluginContext* context) noexcept {
 	const bool open = link::Session().Game(game, generation, std::time(nullptr));
 	if (generation != sentGeneration) {
 		sentGeneration = generation;
+		if (open) link::HostGame(game);
 		const int count = open ? Peers(peers) : 0;  // read after the token: a peer added since got it on joining
 		for (int i = 0; i < count; ++i)
 			g_network->sendToClient(context, g_channel, peers[i], MessageGameToken, game, static_cast<uint32_t>(std::strlen(game)));
@@ -392,8 +394,10 @@ void PresentationFrame(const D2RL::PluginContext* context) noexcept {
 		}
 	}
 	char text[pd2::presentation::MaxText];
-	if (const size_t size = link::TakePresentation(text, sizeof(text)))
-		g_network->sendToHost(context, g_channel, MessagePresentation, text, static_cast<uint32_t>(size));
+	if (const size_t size = link::TakePresentation(text, sizeof(text))) {
+		if (link::Hosting()) pd2::lan::PresentHost({text, size});  // relayed to every peer like a guest's
+		else g_network->sendToHost(context, g_channel, MessagePresentation, text, static_cast<uint32_t>(size));
+	}
 }
 
 void CreditFrame(const D2RL::PluginContext* context, const D2RL::Overlay::Frame*, void*) noexcept {

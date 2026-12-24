@@ -47,6 +47,10 @@ void SetGuestAura(const Ticket& ticket, int choice, int footsteps, int back) noe
 void OpenPresentation(uint64_t epoch, std::string_view game, int64_t expires) noexcept;
 void OfferPresentation(const D2RL::PluginContext* context, uint64_t channel, uint64_t peer,
                        const char* text, uint32_t size) noexcept;
+// The host's own player: the name the game gives it (empty: none), and its presentation, checked and relayed like a
+// guest's (#3603).
+void HostName(char (&out)[16]) noexcept;
+void PresentHost(std::string_view text) noexcept;
 auto StillBound(d2r::Game* game, void* client, d2r::Unit* player, const Ticket& ticket) noexcept -> bool;
 void RequestChat(const D2RL::PluginContext* context, uint64_t channel, uint64_t peer,
                  const char* text, uint32_t size) noexcept;

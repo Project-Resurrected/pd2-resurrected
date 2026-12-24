@@ -15,6 +15,11 @@
 // VfxVariantStream, the stream's effect handle (loaded: state 4), the old effect's release and the new effect. It runs
 // only on the thread that ran the setup, only for a live entity of the same registry whose client unit is still that
 // entrance, and never asserts: anything else leaves the stock red.
+//
+// #3603: the host names the look, but this client decides about Archangel's Wake: Pick lets it through only for an opener
+// core-rules answers for (WakeService::shown), and the same refresh turns a blue or red portal over when the proof comes
+// later. With the patch off nothing here sees the setup's own read of object 59's byte, so StripWake clears a Wake from it
+// as each 0x82 command lands.
 #include "entrance_look.h"
 
 #include "event_players.h"
@@ -29,7 +34,9 @@
 #include <windows.h>
 
 #include <D2RLPlugin/threads.h>
+#include <D2RLPlugin/network.h>
 #include <D2RLPlugin/plugin_communication.h>
+#include <D2RLPlugin/server_commands.h>
 
 #include <array>
 #include <atomic>
@@ -43,6 +50,8 @@ namespace entrance_look {
 namespace {
 
 using d2r::At;
+namespace net = D2RL::Network;
+constexpr int VariantByte = 0x1bb;  // object 59's look, from packet 0x82
 
 std::mutex g_lock;
 Looks g_looks;
@@ -73,14 +82,38 @@ struct Engine {
 
 const D2RL::PluginContext* g_context = nullptr;
 
-auto WakeAllowed(d2r::Game* game, d2r::Unit* unit) noexcept -> bool {
+// core-rules' answers about Archangel's Wake; without core-rules nobody has it.
+template <class Ask> auto AskWake(Ask ask) noexcept -> bool {
 	const D2RL::PluginCommunicationService* comms = nullptr;
 	if (!g_context || g_context->QueryService(&comms) != D2RL::ServiceQueryResult::Success ||
 	    !D2RL::HasPluginCommunicationServiceField(comms, D2RL::PluginCommunicationServiceRequiredSize)) return false;
 	D2RL::PluginCommunication::ServiceLease<pd2::portal::WakeService> wake;
-	D2RL::PluginCommunication::Acquire(g_context, comms, "core-rules", pd2::portal::WakeServiceName, 1,
+	D2RL::PluginCommunication::Acquire(g_context, comms, "core-rules", pd2::portal::WakeServiceName, pd2::portal::WakeServiceVersion,
 	                                   sizeof(pd2::portal::WakeService), &wake);
-	return wake && wake->allowed && wake->allowed(game, unit);
+	return wake && wake->allowed && wake->shown && ask(*wake.Get());
+}
+auto WakeAllowed(d2r::Game* game, d2r::Unit* unit) noexcept -> bool {
+	return AskWake([&](const auto& wake) { return wake.allowed(game, unit); });
+}
+
+// A name in a player's or a town portal's unit data (the server's player units keep theirs in the same place).
+auto NameAt(const uint8_t* unit, int offset) noexcept -> Opener {
+	const char* data = At<const char*>(unit, d2r::rva::UnitData);
+	return data ? OpenerOf({data + offset, strnlen(data + offset, pd2::portal::NameSize)}) : Opener {};
+}
+
+Shown g_shown;  // under g_lock
+
+// Whether this client may draw the Wake on that portal: it already has this game, or its opener's right is known now.
+auto WakeShown(uint32_t unit, const Opener& opener) noexcept -> bool {
+	{
+		const std::lock_guard lock(g_lock);
+		if (g_shown.Has({unit, opener})) return true;
+	}
+	if (!opener[0] || !AskWake([&](const auto& wake) { return wake.shown(opener.data()); })) return false;
+	const std::lock_guard lock(g_lock);
+	g_shown.Add({unit, opener});
+	return true;
 }
 const D2RL::ThreadService* g_threads = nullptr;
 Lates g_lates;                          // under g_lock
@@ -88,7 +121,7 @@ void* g_registry = nullptr;             // under g_lock: the registry the setup 
 std::atomic<uint32_t> g_setupThread {0};
 std::atomic<bool> g_refreshQueued {false};
 std::atomic<bool> g_warnedThread {false};
-unsigned g_attempts = 0;                // UI thread
+uint64_t g_refreshAfter = 0;            // UI thread
 
 auto Ready(std::initializer_list<const sigscan::Entry*> entries) noexcept -> bool {
 	for (const auto* entry : entries)
@@ -101,11 +134,31 @@ void Push(const Looks& looks) noexcept {
 		if (peer) event_players::Send(peer, Message, &looks, sizeof looks);
 }
 
+void QueueRefresh() noexcept;
+
+// Remember a portal built without its look, for the refresh. registry and entity as Pick has them.
+void Remember(void* registry, uint32_t entity, uint32_t unit, int32_t level) noexcept {
+	{
+		const std::lock_guard lock(g_lock);
+		if (!g_engine.create) return;
+		g_lates.Add({entity, unit, level, GetTickCount64()});
+		g_registry = registry;
+		g_setupThread = GetCurrentThreadId();
+	}
+	QueueRefresh();
+}
+
 // The relay's callee: the variant for this unit, -1 for the stock skip. `registry` and `entity` are the setup's rdi
 // and r12d, the arguments of its own VFX slot call right after the site.
 auto Pick(const uint8_t* unit, void* registry, uint32_t entity) noexcept -> int32_t {
 	const int32_t objectClass = At<int32_t>(unit, d2r::rva::UnitClassId);
-	if (objectClass == 59) return At<uint8_t>(unit, 0x1bb);
+	const auto id = At<uint32_t>(unit, d2r::rva::UnitIdField);
+	if (objectClass == 59) {
+		const int32_t asked = At<uint8_t>(unit, VariantByte);
+		if (asked != Wake || WakeShown(id, NameAt(unit, pd2::portal::OwnerName))) return asked;
+		Remember(registry, entity, id, 0);
+		return 0;  // blue
+	}
 	if (objectClass != 60) return -1;
 	const uint8_t* data = At<uint8_t*>(unit, d2r::rva::UnitData);
 	void* room = data ? d2r::Engine<void* (*)(const uint8_t*) noexcept>(d2r::sig::UnitRoom)(unit) : nullptr;
@@ -113,16 +166,28 @@ auto Pick(const uint8_t* unit, void* registry, uint32_t entity) noexcept -> int3
 	const int32_t where = d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(room);
 	const int32_t level = data[8];  // the destination byte SetPortalLevel writes
 	int variant;
+	Opener opener {};
 	{
 		const std::lock_guard lock(g_lock);
-		variant = g_looks.Lookup(where, level);
-		if (!variant && where == Harrogath && native_map::IsNativeMapLevel(level) && g_engine.create) {
-			g_lates.Add({entity, At<uint32_t>(unit, d2r::rva::UnitIdField), level, GetTickCount64()});
-			g_registry = registry;
-			g_setupThread = GetCurrentThreadId();
-		}
+		variant = g_looks.Lookup(where, level, &opener);
 	}
-	return variant ? variant : -1;
+	if (variant == Wake && !WakeShown(id, opener)) variant = 0;
+	if (variant) return variant;
+	if (where == Harrogath && native_map::IsNativeMapLevel(level)) Remember(registry, entity, id, level);
+	return -1;
+}
+
+// The look a remembered portal should have by now; 0: none yet.
+auto Due(const Late& late) noexcept -> int {
+	Opener opener {};
+	int variant = Wake;
+	if (late.level) {
+		const std::lock_guard lock(g_lock);
+		variant = g_looks.Lookup(Harrogath, late.level, &opener);
+	} else if (const auto* unit = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ClientFindUnit)(late.unit, 2)) {
+		if (At<int32_t>(unit, d2r::rva::UnitClassId) == 59) opener = NameAt(unit, pd2::portal::OwnerName);
+	}
+	return variant == Wake && !WakeShown(late.unit, opener) ? 0 : variant;
 }
 
 // The setup's stream step for a remembered entrance. True: done (applied, or no longer applicable); false: try again.
@@ -133,10 +198,10 @@ auto Apply(void* registry, const Late& late, int variant) noexcept -> bool {
 	const uint64_t first = At<uint64_t>(r, 0x30), last = At<uint64_t>(r, 0x38);
 	const uint64_t at = late.entity & 0xfffff;
 	if (at >= (last - first) >> 2 || reinterpret_cast<const uint32_t*>(first)[at] != late.entity) return true;
-	// and its client unit is still that entrance
+	// and its client unit is still that portal
 	const uint8_t* unit = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ClientFindUnit)(late.unit, 2);
 	const uint8_t* data = unit ? At<uint8_t*>(unit, d2r::rva::UnitData) : nullptr;
-	if (!data || At<int32_t>(unit, d2r::rva::UnitClassId) != 60 || data[8] != late.level) return true;
+	if (!data || At<int32_t>(unit, d2r::rva::UnitClassId) != (late.level ? 60 : 59) || (late.level && data[8] != late.level)) return true;
 	uint64_t* slot = e.slot(registry, late.entity);
 	uint8_t* storage = e.storage(registry);
 	if (!slot || !storage) return true;
@@ -170,35 +235,64 @@ void QueueRefresh() noexcept {
 	}
 }
 
+// Runs each UI frame while a portal waits for its record, its opener's proof or its effect file, and works four times a
+// second. Every entry leaves by itself after Lates::MaxAge.
 void Refresh(const D2RL::PluginContext*, void*) noexcept {
 	g_refreshQueued = false;
+	const uint64_t now = GetTickCount64();
+	if (now < g_refreshAfter) return QueueRefresh();
+	g_refreshAfter = now + 250;
 	if (!g_setupThread.load() || GetCurrentThreadId() != g_setupThread.load()) {
 		// the registry belongs to the setup's thread: without proof that this is it, leave the stock red
 		if (!g_warnedThread.exchange(true)) plog::Warn("entrance look: the UI thread is not the HD setup's; no refresh");
 		return;
 	}
 	void* current = g_engine.registry(g_engine.registryKey());
-	std::array<std::pair<Late, int>, Capacity> due {};
-	size_t count = 0;
+	std::array<Late, Capacity> waiting;
 	{
 		const std::lock_guard lock(g_lock);
 		if (current != g_registry) {
 			g_lates = {};
 			return;
 		}
-		g_lates.Take(g_looks, GetTickCount64(), [&](const Late& late, int variant) {
-			due[count++] = {late, variant};
-			return true;
-		});
+		g_lates.Expire(now);
+		waiting = g_lates.slots;
 	}
-	bool again = false;
-	for (size_t i = 0; i < count; ++i) {  // outside the lock: Pick takes it on this thread
-		if (Apply(current, due[i].first, due[i].second)) continue;
-		again = true;
+	for (const Late& late : waiting) {  // outside the lock: Pick takes it on this thread
+		const int variant = late.entity ? Due(late) : 0;
+		if (!variant || !Apply(current, late, variant)) continue;
 		const std::lock_guard lock(g_lock);
-		g_lates.Add(due[i].first);
+		g_lates.Remove(late.entity);
 	}
-	if (again && ++g_attempts < 600) QueueRefresh();
+	bool again;
+	{
+		const std::lock_guard lock(g_lock);
+		again = !g_lates.Empty();
+	}
+	if (again) QueueRefresh();
+}
+
+// The fallback without the setup patch: the setup reads object 59's byte itself, later in the frame than this handler
+// writes it. An SDK observer runs right after the handler.
+void OnPortal(const D2RL::PluginContext*, const net::ServerCommandEvent* event, void*) noexcept {
+	if (!event || event->structSize < net::ServerCommandEventRequiredSize || !event->bytes || event->opcode != 0x82 || event->size < 0x4a) return;
+	for (const int at : {0x42, 0x46}) {  // the portal and its other end; -1: none
+		uint32_t id;
+		std::memcpy(&id, event->bytes + at, sizeof(id));
+		auto* unit = d2r::Engine<uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ClientFindUnit)(id, 2);
+		if (unit && At<uint8_t>(unit, VariantByte) == Wake) unit[VariantByte] = 0;
+	}
+}
+
+void StripWake(const D2RL::PluginContext* context) noexcept {
+	const D2RL::NetworkService* network = nullptr;
+	const net::ServerCommandObserverRegistration portals {.structSize = net::ServerCommandObserverRegistrationSize,
+	                                                      .opcodes = D2RL::ServerCommands::MakeOpcodeMask(0x82), .callback = OnPortal};
+	net::ServerCommandObserverHandle handle {};
+	if (d2r::sig::ClientFindUnit.state != sigscan::State::Ok || context->QueryService(&network) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasNetworkServiceField(network, D2RL::NetworkServiceObserveServerCommandsFieldEnd) ||
+	    network->observeServerCommands(context, &portals, &handle) != net::Result::Success)
+		plog::Warn("entrance look: Archangel's Wake cannot be checked on town portals");
 }
 
 constexpr size_t SiteOffset = 9, SiteSize = 18;
@@ -260,21 +354,21 @@ auto Count(int found) noexcept -> const char* {
 	return "found more than once";
 }
 
-void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
+auto Patch(const D2RL::PluginContext* context, char* report, size_t size) noexcept -> bool {
 	uint64_t match = 0, registryCalls = 0;
 	const int heads = sigscan::ScanUnique(context->exeBase, Head, 0, &match);
 	if (heads != 1) {
 		std::snprintf(report, size, "off: HD portal look block %s (%d)", Count(heads), heads);
-		return;
+		return false;
 	}
 	if (!Matches(context->exeBase + match + TailOffset, Tail)) {
 		std::snprintf(report, size, "off: HD portal look block tail differs at +0x%x", TailOffset);
-		return;
+		return false;
 	}
 	const int registries = sigscan::ScanUnique(context->exeBase, RegistryCalls, 0, &registryCalls);
 	if (registries != 1) {
 		std::snprintf(report, size, "off: HD portal look registry calls %s (%d)", Count(registries), registries);
-		return;
+		return false;
 	}
 	const uint64_t base = context->exeBase, block = base + match;
 	int32_t systemRel = 0;
@@ -299,12 +393,12 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	const uint64_t skip = site + static_cast<int64_t>(typeRel);  // the type test's jne ends at the class test
 	if (site + 10 + static_cast<int64_t>(classRel) != skip) {
 		std::snprintf(report, size, "off: HD portal look tests skip to different places");
-		return;
+		return false;
 	}
 	uint8_t* relay = AllocateRelay(context->exeBase);
 	if (!relay) {
 		std::snprintf(report, size, "off: no relay page");
-		return;
+		return false;
 	}
 	WriteRelay(relay);
 	const int64_t callReach = reinterpret_cast<int64_t>(relay) - static_cast<int64_t>(context->exeBase + site + 5);
@@ -318,7 +412,7 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	    !context->PatchBytes(site, stock, sizeof(stock), patch, sizeof(patch))) {
 		VirtualFree(relay, 0, MEM_RELEASE);
 		std::snprintf(report, size, "off: HD portal look patch refused");
-		return;
+		return false;
 	}
 	g_context = context;
 	const bool threads = context->QueryService(&g_threads) == D2RL::ServiceQueryResult::Success &&
@@ -326,6 +420,11 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	if (!threads) g_threads = nullptr;
 	if (threads) g_engine = engine;  // set last: Pick remembers late entrances only with a refresh to apply them
 	std::snprintf(report, size, "on: map entrances show their opener's portal look%s", threads ? "" : " (no late refresh)");
+	return true;
+}
+
+void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
+	if (!Patch(context, report, size)) StripWake(context);
 }
 
 // UnitStateList and ListStatValue: the host reads the opener's look (Opening)
@@ -349,7 +448,7 @@ void Opening(void* game, void* player, int32_t level) noexcept {
 		const std::lock_guard lock(g_lock);
 		if (g_game != game) g_looks = {};
 		g_game = game;
-		g_looks.Record(level, variant);
+		g_looks.Record(level, variant, variant ? NameAt(static_cast<const uint8_t*>(player), pd2::portal::PlayerName) : Opener {});
 		copy = g_looks;
 	}
 	Push(copy);
@@ -385,7 +484,6 @@ void Received(const void* data, uint32_t size) noexcept {
 			return;
 		}
 		if (g_lates.Empty()) return;
-		g_attempts = 0;
 	}
 	QueueRefresh();
 }
@@ -395,6 +493,7 @@ void Reset() noexcept {
 	g_looks = {};
 	g_game = nullptr;
 	g_lates = {};
+	g_shown = {};
 	g_registry = nullptr;
 }
 

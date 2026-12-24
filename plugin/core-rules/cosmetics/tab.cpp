@@ -426,7 +426,7 @@ void ParkInventory() noexcept {
 }
 
 void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noexcept {
-	chronicle::DrawTrails();
+	chronicle::DrawLooks();
 	if (g_panels) ParkInventory();
 	if (++g_frames % WatchFrames != 0) return;
 	// Without the tab (no art or no store) the stock Chronicle panel stays the way to toggle D2R's rewards.

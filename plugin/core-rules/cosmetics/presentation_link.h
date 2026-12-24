@@ -12,20 +12,23 @@
 #include <mutex>
 #include <string_view>
 #include <thread>
+#include <type_traits>
 
 namespace pd2::presentation {
 
-// host -> peers: one accepted presentation, or (expires 0) its withdrawal. serial orders them within one game.
+// host -> peers: one accepted presentation as the service signed it, or (size 0) its withdrawal. serial orders them
+// within one game. Always sent whole, so a message of any other size is another build's and refused.
 #pragma pack(push, 1)
 struct Relay {
 	uint32_t unitId;
 	uint64_t serial;
-	int64_t expires;
-	uint32_t looks;
-	char title[appearance::MaxIdSize + 1];
-	char badge[appearance::MaxIdSize + 1];
+	uint16_t size;
+	char text[MaxText];
+
+	auto Text() const noexcept -> std::string_view { return {text, size}; }
 };
 #pragma pack(pop)
+static_assert(sizeof(Relay) == 14 + MaxText && std::is_trivially_copyable_v<Relay>);
 
 enum class Op : uint8_t { GameOpen, GameClose, Present, Account };
 struct Request {
@@ -92,6 +95,8 @@ private:
 };
 
 // The host's side of one game: the token, offers waiting for their peer to bind, accepted slots and their relays.
+inline constexpr Slot HostSlot {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+
 class HostSession {
 public:
 	using Peer = uint64_t;
@@ -106,6 +111,8 @@ public:
 	// The bound slot of peer: check and take its waiting offer. name: the name the game gives that slot.
 	auto Resolve(Peer peer, const Slot& slot, uint32_t unitId, std::string_view name, int64_t now, const Trust& trust) noexcept
 	    -> Result;
+	// The host's own player, held under HostSlot: the same checks as a guest's.
+	auto Own(uint32_t unitId, std::string_view name, std::string_view text, int64_t now, const Trust& trust) noexcept -> Result;
 	void Leave(const Slot& slot) noexcept;  // the slot is gone: withdraw its record; its join token stays spent
 	void PeerLeft(Peer peer) noexcept;
 
@@ -124,6 +131,7 @@ private:
 	};
 	struct Record {
 		Slot slot;
+		int64_t expires;
 		Relay relay;
 	};
 	struct State {
@@ -135,6 +143,8 @@ private:
 		Relay out[MaxSlots * 2] {};
 		size_t outCount = 0;
 	};
+	auto Accept(const Slot& slot, uint32_t unitId, std::string_view name, std::string_view text, int64_t now, const Trust& trust) noexcept
+	    -> Result;
 	auto AllowsLook(const Slot& slot, uint32_t unitId, std::string_view look, int64_t now) noexcept -> bool;
 	void Queue(const Relay& relay) noexcept;
 	void Reset(uint64_t epoch, bool started) noexcept;
@@ -151,20 +161,43 @@ struct ChatPrefix {
 };
 auto PrefixOf(std::string_view title, std::string_view badge) noexcept -> ChatPrefix;  // display ids; unknown ones show nothing
 
-// The relayed records a client keeps per player, for the name display (#3542). A record older than one already held
-// for that player (by serial) is ignored; a withdrawal hides it and stays, seen or not, so an older record for that
-// unit cannot return. The table holds MaxSlots units; an evicted unit's serial raises a floor below which unknown
-// units are refused. A new game clears them all.
+// The relayed records a client keeps per player (#3542, #3603). The host only carries them: each text is checked here
+// once, when it arrives, against the pinned roots, this client's own game token and the lifetime limit, and its join
+// token belongs to the first unit that brings it. The name and the times are judged on every read, so a record that
+// comes before its unit, or was issued ahead of this clock, waits instead of being lost.
+// A record older than one already held for that player (by serial) is ignored; a withdrawal hides it and stays, seen or
+// not, so an older record for that unit cannot return. The table holds MaxSlots units; an evicted unit's serial raises
+// a floor below which unknown units are refused. Another game clears them all.
 class Relays {
 public:
-	void Apply(const Relay& relay) noexcept;
-	auto Find(uint32_t unitId, int64_t now, Relay& out) noexcept -> bool;
-	auto ForChat(uint32_t sender, uint32_t local, int64_t now) noexcept -> ChatPrefix;
-	void Clear() noexcept;
+	void Open(std::string_view game) noexcept;  // the token of the game this client is in; the same one changes nothing
+	void Clear() noexcept;                      // no game: nothing is taken until the next Open
+	void Apply(const Relay& relay, const Trust& trust) noexcept;
+	// name: what this client calls that player. Empty (not known yet) matches nothing.
+	auto Allows(uint32_t unitId, std::string_view name, std::string_view look, int64_t now) noexcept -> bool;
+	auto Allows(std::string_view name, std::string_view look, int64_t now) noexcept -> bool;  // whichever unit bears the name
+	auto ForChat(uint32_t sender, std::string_view name, uint32_t local, int64_t now) noexcept -> ChatPrefix;
 
 private:
+	struct Entry {
+		uint32_t unitId;
+		uint64_t serial;
+		bool held;  // false: withdrawn
+		Presentation shown;
+
+		auto Holds(std::string_view name, int64_t now) const noexcept -> bool {
+			return unitId && held && shown.Holds(now) && SameName(shown.character, name);
+		}
+	};
+	struct Bound {
+		char player[MaxToken + 1];
+		uint32_t unitId;
+	};
 	std::mutex lock_;
-	Relay table_[MaxSlots] {};
+	char game_[MaxToken + 1] {};
+	Entry table_[MaxSlots] {};
+	Bound bound_[MaxSpent] {};
+	size_t boundCount_ = 0;
 	uint64_t floor_ = 0;  // the highest serial evicted this game
 };
 

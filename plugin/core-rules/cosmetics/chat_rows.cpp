@@ -55,8 +55,9 @@ auto Command(const D2RL::PluginContext*, const net::ServerCommandRequest* reques
 	if (request && request->structSize >= net::ServerCommandRequestRequiredSize && request->callNext) {
 		Line line {};
 		const auto session = g_rows.Session();
-		const auto sender = request->opcode == 0x26 && request->bytes ? Sender({request->bytes, request->size}) : 0;
-		if (sender) line = {session, presentation::link::ForChat(sender, static_cast<uint32_t>(session), std::time(nullptr))};
+		std::string_view name;
+		const auto sender = request->opcode == 0x26 && request->bytes ? Sender({request->bytes, request->size}, &name) : 0;
+		if (sender) line = {session, presentation::link::ForChat(sender, name, static_cast<uint32_t>(session), std::time(nullptr))};
 		g_scope.Dispatch(line, [&] { request->callNext(request); });
 	}
 	return net::ServerCommandOutcome::PassThrough;

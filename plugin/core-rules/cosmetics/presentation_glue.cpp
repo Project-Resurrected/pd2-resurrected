@@ -7,6 +7,7 @@
 #include "../lan_identity.h"
 #include "log.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <ctime>
@@ -19,7 +20,7 @@ Guest g_guest;
 HostSession g_session;
 Relays g_relays;
 AccountRefresh g_account;
-std::atomic<bool> g_hosting {false};  // this process hosts the game: its own client ignores the broadcast
+std::atomic<bool> g_hosting {false};  // this process hosts the game: its own client takes the token from its session
 
 // The worker thread: replies and the account schedule.
 void Replied(const Request& request, std::string_view text, bool ok) noexcept {
@@ -60,12 +61,14 @@ auto Session() noexcept -> HostSession& { return g_session; }
 
 void OpenGame(uint64_t epoch) noexcept {
 	g_hosting = true;
+	g_guest.Left();
 	g_relays.Clear();
 	g_companion.Ask({Op::GameOpen, epoch, {}, {}, {}});  // dropped (no companion, full queue): no token, looks stay off
 }
 
 void CloseGame(const char* token) noexcept {
 	g_hosting = false;
+	g_guest.Left();
 	g_relays.Clear();
 	Request request {Op::GameClose, 0, {}, {}, {}};
 	const size_t n = strnlen(token, MaxToken + 1);
@@ -74,11 +77,15 @@ void CloseGame(const char* token) noexcept {
 	g_companion.Ask(request);
 }
 
+auto Hosting() noexcept -> bool { return g_hosting; }
+
+void HostGame(std::string_view game) noexcept {
+	g_relays.Open(game);
+	if (g_companion.Running()) g_guest.Game(game);
+}
+
 void GuestGame(std::string_view game) noexcept {
-	if (g_hosting || !g_companion.Running()) return;
-	const uint64_t before = g_guest.Join();
-	g_guest.Game(game);
-	if (g_guest.Join() != before) g_relays.Clear();  // another game: its records go
+	if (!g_hosting) HostGame(game);
 }
 
 void GuestLeft() noexcept {
@@ -87,14 +94,23 @@ void GuestLeft() noexcept {
 }
 
 auto TakePresentation(char* out, size_t cap) noexcept -> size_t {
-	if (g_hosting) return 0;
-	const auto replica = playtime::ReadReplicaCharacter();
-	return g_guest.Take({replica.name, strnlen(replica.name, sizeof(replica.name))}, std::time(nullptr), g_companion, out, cap);
+	char name[MaxName + 1] {};
+	if (g_hosting) {
+		lan::HostName(name);
+	} else {
+		const auto replica = playtime::ReadReplicaCharacter();
+		std::memcpy(name, replica.name, std::min(sizeof(name) - 1, sizeof(replica.name)));
+	}
+	return g_guest.Take(name, std::time(nullptr), g_companion, out, cap);
 }
 
-void Relayed(const Relay& relay) noexcept { g_relays.Apply(relay); }
-auto ForChat(uint32_t sender, uint32_t local, int64_t now) noexcept -> ChatPrefix {
-	return g_relays.ForChat(sender, local, now);
+void Relayed(const Relay& relay) noexcept { g_relays.Apply(relay, Pinned); }
+auto PeerAllows(uint32_t unitId, std::string_view name, std::string_view look, int64_t now) noexcept -> bool {
+	return g_relays.Allows(unitId, name, look, now);
+}
+auto PeerAllows(std::string_view name, std::string_view look, int64_t now) noexcept -> bool { return g_relays.Allows(name, look, now); }
+auto ForChat(uint32_t sender, std::string_view name, uint32_t local, int64_t now) noexcept -> ChatPrefix {
+	return g_relays.ForChat(sender, name, local, now);
 }
 
 }  // namespace pd2::presentation::link

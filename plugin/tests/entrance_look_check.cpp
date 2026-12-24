@@ -10,7 +10,7 @@
 using namespace entrance_look;
 using pd2::persistence::PortalChoice;
 
-static_assert(std::is_trivially_copyable_v<Looks> && sizeof(Looks) <= 224);  // one message, even for older loaders
+static_assert(std::is_trivially_copyable_v<Looks> && sizeof(Looks) == 4 + Capacity * 24);  // one message, far below the SDK's 4096 bytes
 static_assert(Variants == pd2::portal::VariantCount && Invader == pd2::portal::InvaderVariant && Retired == pd2::portal::RetiredVariant);
 
 // the opener's stat 364: gold and Black Invader carry over; blue, none, the retired Angelic (#3537) and anything unknown stay stock red
@@ -55,6 +55,31 @@ constexpr auto Host() -> bool {
 }
 static_assert(Host());
 
+// #3603: the opener's name travels with the look, whole or not at all
+constexpr auto Openers() -> bool {
+	if (OpenerOf("Alpha")[4] != 'a' || OpenerOf("Alpha")[5] || OpenerOf("FifteenLetterss")[14] != 's') return false;
+	if (OpenerOf("SixteenLettersss") != Opener {} || OpenerOf("") != Opener {}) return false;
+	Looks looks;
+	looks.Record(Map, Wake, OpenerOf("Alpha"));
+	Opener opener {};
+	if (looks.Lookup(Harrogath, Map, &opener) != Wake || opener != OpenerOf("Alpha")) return false;
+	Looks bad = looks, guest;
+	bad.entries[0].opener.back() = 'x';  // no terminator
+	if (guest.Accept(bad)) return false;
+	bad = looks;
+	bad.entries[1].opener[0] = 'x';  // past count
+	if (guest.Accept(bad) || !guest.Accept(looks) || guest.Lookup(Harrogath, Map, &opener) != Wake) return false;
+	// a portal once shown keeps its look, for that opener and unit only, and only while it is remembered
+	Shown shown;
+	shown.Add({40, OpenerOf("Alpha")});
+	shown.Add({41, {}});
+	if (!shown.Has({40, OpenerOf("Alpha")}) || shown.Has({40, OpenerOf("Beta")}) || shown.Has({42, OpenerOf("Alpha")}) || shown.Has({41, {}}) ||
+	    shown.Has({0, {}})) return false;
+	for (uint32_t u = 100; u < 100 + shown.portals.size(); ++u) shown.Add({u, OpenerOf("Alpha")});
+	return !shown.Has({40, OpenerOf("Alpha")}) && shown.Has({100, OpenerOf("Alpha")});
+}
+static_assert(Openers());
+
 constexpr auto Guest() -> bool {
 	Looks host;
 	host.Record(Map, Invader);
@@ -84,59 +109,34 @@ constexpr auto Guest() -> bool {
 }
 static_assert(Guest());
 
-// a guest's entrance built before its record: kept until the record comes, retried while its effect loads, dropped
-// when stale; one slot per entity, the oldest replaced when full
+// a portal built before its record or its opener's proof: kept until the look can be drawn, dropped when stale; one slot
+// per entity, the oldest replaced when full
 constexpr auto Lateness() -> bool {
 	Lates lates;
+	const auto waits = [&](uint32_t entity) {
+		for (const auto& late : lates.slots)
+			if (entity && late.entity == entity) return true;
+		return false;
+	};
 	lates.Add({0, 1, Map, 0});
 	if (!lates.Empty()) return false;
 	lates.Add({0x100001, 32, Map, 10});
 	lates.Add({0x100001, 32, Map, 20});  // the same entity again
-	lates.Add({0x100002, 33, Other, 10});
-	Looks looks;
-	int visits = 0;
-	lates.Take(looks, 100, [&](const auto&, int) { ++visits; return true; });
-	if (visits || lates.Empty()) return false;  // no record yet: kept
-	looks.Record(Map, Invader);
-	lates.Take(looks, 100, [&](const auto& late, int variant) { ++visits; return late.unit == 32 && variant == Invader && false; });
-	if (visits != 1) return false;  // not loaded: kept for a later try
-	lates.Take(looks, 100, [&](const auto&, int) { ++visits; return true; });
-	if (visits != 2) return false;
-	lates.Take(looks, 100, [&](const auto&, int) { ++visits; return true; });
-	if (visits != 2 || lates.Empty()) return false;  // applied once; the other entrance still waits
-	lates.Take(looks, 10 + Lates::MaxAge + 1, [&](const auto&, int) { ++visits; return true; });
-	if (visits != 2 || !lates.Empty()) return false;  // stale: dropped unseen
+	lates.Add({0x100002, 33, 0, 10});    // a town portal
+	lates.Expire(10 + Lates::MaxAge);
+	if (!waits(0x100001) || !waits(0x100002)) return false;
+	lates.Expire(11 + Lates::MaxAge);
+	if (!waits(0x100001) || waits(0x100002)) return false;  // stale: dropped
+	lates.Remove(0x100001);  // applied
+	if (!lates.Empty()) return false;
 	for (uint32_t i = 1; i <= Capacity + 1; ++i) lates.Add({i, i, Map, i});
-	int seen = 0;
-	bool first = false;
-	looks.Record(Map, Gold);
-	lates.Take(looks, 100, [&](const auto& late, int) { ++seen; first |= late.entity == 1; return true; });
-	return seen == Capacity && !first && lates.Empty();
+	return !waits(1) && waits(2) && waits(Capacity + 1);
 }
 static_assert(Lateness());
 
 // A guest's entrances set up before LocalPlayerReady survive it and take the host's record that arrives after; GameLeft
 // drops them, so the next game never applies the last game's entrances or looks.
-constexpr auto Lifecycle() -> bool {
-	Looks looks;
-	Lates lates;
-	auto session = [&](bool ready) {
-		if (ClearsOn(ready)) looks = {}, lates = {};
-	};
-	session(false);  // GameLeft of an earlier game
-	lates.Add({7, 32, Map, 10});  // the town's entrance, set up while joining
-	session(true);  // LocalPlayerReady
-	looks.Record(Map, Invader);  // the host's records, sent on Hello
-	int applied = 0;
-	lates.Take(looks, 20, [&](const Late& late, int variant) { applied += late.unit == 32 && variant == Invader; return true; });
-	if (applied != 1) return false;
-	lates.Add({8, 33, Map, 30});  // re-entry before the game ends
-	session(false);  // GameLeft
-	looks.Record(Map, Gold);  // the next game's host record for the same map level
-	lates.Take(looks, 40, [&](const Late&, int) { ++applied; return true; });
-	return applied == 1 && lates.Empty() && looks.count == 1;
-}
-static_assert(Lifecycle());
+static_assert(!ClearsOn(true) && ClearsOn(false));
 
 // The HD block signatures through the real scanner: each parses within sigscan::MaxPattern (the whole 394-byte block
 // does not, which turned the hook off at startup), Head finds only the stock copy, and Tail lines up at TailOffset.
@@ -161,4 +161,4 @@ auto Signatures() -> bool {
 	return image[At + 12] == 0x3b && headFixed[12];  // the class 60 test is a fixed byte
 }
 
-int main() { return Host() && Guest() && Lateness() && Lifecycle() && Signatures() ? 0 : 1; }
+int main() { return Host() && Guest() && Openers() && Lateness() && Signatures() ? 0 : 1; }

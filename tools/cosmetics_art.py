@@ -478,10 +478,11 @@ SHIPPED = ("global/excel/d2rloader/core-rules/cosmetics.txt", "global/ui/layouts
            "hd/overlays/common/angelic_wings.json", "hd/missiles/missiles.json", "hd/missiles/*_footprint.json",
            "hd/objects/vfx_only/town_portal.json", "hd/objects/vfx_only/portal_permanent.json",
            "hd/vfx/particles/objects/vfx_only/town_portal/*.particles", "hd/vfx/textures/archangels_wake/*.texture")
-# Display-only rows the plugin finds by index (cosmetic_aura.h, chronicle.h): table, name column, name, *ID (None: by name)
+# Display-only rows the plugin finds by index (cosmetic_aura.h, chronicle.h): table, name column, name, *ID. The game
+# counts every row but an "Expansion" marker.
 INDEXED = (("states", "state", "genesisfootsteps", 291), ("states", "state", "angelicfootsteps", 292),
            ("states", "state", "angelicwings", 293), ("missiles", "Missile", "genesisfootprint", 1128),
-           ("missiles", "Missile", "angelicfootprint", 1129), ("overlay", "overlay", "angelic_wings", None))
+           ("missiles", "Missile", "angelicfootprint", 1129), ("overlay", "overlay", "angelic_wings", 367))
 RETIRED = {("portal", "2")}  # the Angelic Portal (#3537): its stored value reads as the default, never offered again
 
 
@@ -542,11 +543,9 @@ def package_problems(data: Path, source: Path = DATA) -> list[str]:
                 problems.append(f"no {bank}/{name}.txt")
                 continue
             with path.open(encoding="latin-1", newline="") as f:
-                found = [(i, r) for i, r in enumerate(csv.DictReader(f, delimiter="\t"))
-                         if r[column] == key or (index is not None and r.get("*ID") == str(index))]
-            if index is None and len(found) != 1:
-                problems.append(f"{bank}/{name}.txt: {key} on {len(found)} rows, not 1")
-            elif index is not None and [(i, r[column], r["*ID"]) for i, r in found] != [(index, key, str(index))]:
+                records = [r for r in csv.DictReader(f, delimiter="\t") if r[column] != "Expansion"]
+            found = [(i, r) for i, r in enumerate(records) if r[column] == key or r.get("*ID") == str(index)]
+            if [(i, r[column], r["*ID"]) for i, r in found] != [(index, key, str(index))]:
                 problems.append(f"{bank}/{name}.txt: {key} is not the one row {index}")
     return problems
 

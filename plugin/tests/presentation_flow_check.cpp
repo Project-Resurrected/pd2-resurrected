@@ -77,11 +77,12 @@ struct Service {
 		std::snprintf(token, sizeof(token), "%s-token-%08d", kind, ++minted);
 		return token;
 	}
-	auto Sign(const std::string& game, const std::string& player, const std::string& name, int64_t issued) -> std::string {
-		const std::string body = "{\"badge\":\"member_2\",\"binding\":{\"game\":\"" + game + "\",\"player\":\"" + player +
+	auto Sign(const std::string& game, const std::string& player, const std::string& name, int64_t issued,
+	          const std::string& title = "genesis_founder", const std::string& badge = "member_2") -> std::string {
+		const std::string body = "{\"badge\":\"" + badge + "\",\"binding\":{\"game\":\"" + game + "\",\"player\":\"" + player +
 		                         "\"},\"character\":\"" + name + "\",\"expires_at\":" + std::to_string(issued + lifetime) +
 		                         ",\"issued_at\":" + std::to_string(issued) + ",\"looks\":[" + looks +
-		                         "],\"title\":\"genesis_founder\",\"version\":1}";
+		                         "],\"title\":\"" + title + "\",\"version\":1}";
 		const std::string text = "pd2r-presentation-v1 test flow-test-1\n" + body;
 		uint8_t sig[64];
 		crypto_ed25519_sign(sig, secret, reinterpret_cast<const uint8_t*>(text.data()), text.size());
@@ -243,12 +244,20 @@ struct HostSide {
 			for (Player* p : peers) {
 				Relay copy;  // as the wire does it
 				std::memcpy(&copy, &relays[r], sizeof(copy));
-				p->relays.Apply(copy);
+				p->relays.Apply(copy, g_service.trust);
 			}
 	}
 };
 
-constexpr uint32_t AngelicBit = 1u << 1;  // appearance::Looks[1]
+// What a client draws on that player: the look, by unit and by name.
+auto Drawn(Relays& relays, uint32_t unit, std::string_view name, int64_t now, std::string_view look = pd2::appearance::AngelicFootprints) -> bool {
+	return relays.Allows(unit, name, look, now) && relays.Allows(name, look, now);
+}
+auto R(uint32_t unit, uint64_t serial, std::string_view text) -> Relay {  // no text: a withdrawal
+	Relay r {unit, serial, static_cast<uint16_t>(text.size()), {}};
+	text.copy(r.text, sizeof(r.text));
+	return r;
+}
 
 void WakePortals() {
 	using pd2::persistence::PortalChoice;
@@ -329,6 +338,8 @@ void Flow() {
 	check("host gets a game token over the pipe", ValidToken(game));
 	alpha.guest.Game(game);
 	beta.guest.Game(game);
+	alpha.relays.Open(game);
+	beta.relays.Open(game);
 
 	// a newly equipped guest look appears on the correct player
 	const std::string a1 = alpha.Next();
@@ -337,11 +348,12 @@ void Flow() {
 	check("A's look on A", host.session.Shows(alpha.slot, FootstepsChoice::Angelic, g_now));
 	check("not on B", !host.session.Shows(beta.slot, FootstepsChoice::Angelic, g_now));
 	check("not an unlisted look", !host.session.Shows(alpha.slot, FootstepsChoice::Genesis, g_now));
-	Relay seen {};
-	check("B's client sees A's record", beta.relays.Find(alpha.unit, g_now, seen) && (seen.looks & AngelicBit) &&
-	                                    std::string_view(seen.title) == "genesis_founder");
-	check("B's client has nothing for B", !beta.relays.Find(beta.unit, g_now, seen));
-	const auto line = beta.relays.ForChat(alpha.unit, beta.unit, g_now);
+	check("B's client sees A's record", Drawn(beta.relays, alpha.unit, "Alpha", g_now));
+	check("and only the looks it lists", !Drawn(beta.relays, alpha.unit, "Alpha", g_now, pd2::appearance::AngelicWings));
+	check("B's client has nothing for B", !beta.relays.Allows(beta.unit, "Beta", pd2::appearance::AngelicFootprints, g_now));
+	check("nor for A's unit under another name", !beta.relays.Allows(alpha.unit, "Beta", pd2::appearance::AngelicFootprints, g_now) &&
+	                                             !beta.relays.Allows(alpha.unit, "", pd2::appearance::AngelicFootprints, g_now));
+	const auto line = beta.relays.ForChat(alpha.unit, "Alpha", beta.unit, g_now);
 	check("A's signed title and badge together on B's client",
 	      line.title == "[Genesis Founder] " && line.badgeSprite == "PANEL\\pd2r\\member_2");
 
@@ -352,17 +364,18 @@ void Flow() {
 	check("A's replayed presentation from B refused", host.Deliver(beta, a1, "Alpha", {&alpha, &beta}, 3000) == Result::Reused);
 	check("one offer a second per peer", !host.session.Offer(beta.peer, a1, 3500));
 	check("spoof shows nothing", !host.session.Shows(beta.slot, FootstepsChoice::Angelic, g_now));
-	const auto refused = alpha.relays.ForChat(beta.unit, alpha.unit, g_now);
+	const auto refused = alpha.relays.ForChat(beta.unit, "Beta", alpha.unit, g_now);
 	check("the spoof cannot put A's prefix on B", refused.title.empty() && refused.badgeSprite.empty());
 
 	// a late joiner gets the held records with the token
 	gamma.guest.Game(game);
+	gamma.relays.Open(game);
 	Relay records[16];
 	const size_t held = host.session.Records(records, std::size(records), g_now);
-	for (size_t r = 0; r < held; ++r) gamma.relays.Apply(records[r]);
-	check("late joiner sees A", held == 1 && gamma.relays.Find(alpha.unit, g_now, seen));
-	gamma.relays.Apply(records[0]);
-	check("a duplicate relay changes nothing", gamma.relays.Find(alpha.unit, g_now, seen) && seen.serial == records[0].serial);
+	for (size_t r = 0; r < held; ++r) gamma.relays.Apply(records[r], g_service.trust);
+	check("late joiner sees A", held == 1 && Drawn(gamma.relays, alpha.unit, "Alpha", g_now));
+	gamma.relays.Apply(records[0], g_service.trust);
+	check("a duplicate relay changes nothing", Drawn(gamma.relays, alpha.unit, "Alpha", g_now));
 
 	// refresh keeps the join token and moves forward
 	g_now += 451;
@@ -370,9 +383,11 @@ void Flow() {
 	const std::string a2 = alpha.Next();
 	check("refresh asks with the join token", g_service.presents == before + 1 && g_service.lastPresent.find("\"player\"") != std::string::npos);
 	check("refresh accepted", host.Deliver(alpha, a2, "Alpha", {&alpha, &beta}, 5000) == Result::Accepted);
-	check("refreshed record supersedes", beta.relays.Find(alpha.unit, g_now, seen) && seen.expires == g_now + 600);
-	beta.relays.Apply(records[0]);  // the first record, arriving late
-	check("a stale relay cannot replace a newer one", beta.relays.Find(alpha.unit, g_now, seen) && seen.expires == g_now + 600);
+	check("refreshed record supersedes", Drawn(beta.relays, alpha.unit, "Alpha", g_now + 599));
+	beta.relays.Apply(records[0], g_service.trust);  // the first record, arriving late
+	records[0].serial += 100;
+	beta.relays.Apply(records[0], g_service.trust);  // and again under a newer serial
+	check("a stale relay cannot replace a newer one", Drawn(beta.relays, alpha.unit, "Alpha", g_now + 599));
 
 	// a refresh that does not move forward is refused, and the next try waits RetryAfter
 	{
@@ -402,7 +417,7 @@ void Flow() {
 	// expiry: the look goes without another message, everywhere
 	g_now += 140;
 	check("expired: off on the host", !host.session.Shows(alpha.slot, FootstepsChoice::Angelic, g_now));
-	check("expired: off on peers", !beta.relays.Find(alpha.unit, g_now, seen));
+	check("expired: off on peers", !Drawn(beta.relays, alpha.unit, "Alpha", g_now));
 
 	// a late reply from before a rejoin of the same game never brings back the spent token
 	g_now += Guest::RetryAfter;
@@ -419,7 +434,7 @@ void Flow() {
 	alpha.guest.Left();
 	host.session.Leave(alpha.slot);  // the host retires A's slot
 	host.Flush({&alpha, &beta});
-	check("withdrawn from peers", !beta.relays.Find(alpha.unit, g_now + 1, seen));
+	check("withdrawn from peers", !Drawn(beta.relays, alpha.unit, "Alpha", g_now + 1));
 	alpha.guest.Game(game);  // the same game again
 	Await([&] { return alpha.replies > replies; });
 	check("the late reply is dropped", alpha.guest.Take("Alpha", g_now, alpha.companion, out, sizeof(out)) == 0);
@@ -625,14 +640,6 @@ void Snapshots() {
 	check("unpublished owns nothing", !pd2::appearance::Read(last) && !pd2::appearance::Owns(pd2::appearance::AngelicFootprints, 5));
 }
 
-auto R(uint32_t unit, uint64_t serial, int64_t expires) -> Relay {
-	Relay r {};
-	r.unitId = unit;
-	r.serial = serial;
-	r.expires = expires;
-	return r;
-}
-
 void Chat() {
 	using namespace pd2::appearance;
 	const auto plain = [](ChatPrefix p) { return p.title.empty() && p.badgeSprite.empty(); };
@@ -641,31 +648,39 @@ void Chat() {
 	const auto account = Parse(R"({"genesis_footsteps":false,"appearance":{"version":1,"revision":1,"issued_at":100,"valid_until":150,)"
 	                           R"("looks":[],"title":{"id":"genesis_founder","until":125},"badge":{"id":"member_1","until":null}}})");
 	Publish(account);
-	Relay record {remote, 1, 140, 0, "future_title", "member_3"};
-	peers.Apply(record);
-	const auto mine = peers.ForChat(local, local, 100);
+	constexpr std::string_view game = "game-token-chat0001", join = "join-token-chat0001";
+	peers.Open(game);
+	Service service;
+	service.lifetime = 140;
+	const auto text = [&](int64_t issued, const char* title, const char* badge) {
+		return service.Sign(std::string(game), std::string(join), "Remote", issued, title, badge);
+	};
+	const auto apply = [&](const Relay& r) { peers.Apply(r, service.trust); };
+	const auto chat = [&](uint32_t sender, int64_t now) { return peers.ForChat(sender, sender == local ? "Local" : "Remote", local, now); };
+	apply(R(remote, 1, text(0, "future_title", "member_3")));
+	const auto mine = chat(local, 100);
 	check("local line uses both snapshot grants", mine.title == "[Genesis Founder] " && mine.badgeSprite == "PANEL\\pd2r\\member_1");
-	const auto later = peers.ForChat(local, local, 125);
+	const auto later = chat(local, 125);
 	check("local title lapses independently", later.title.empty() && later.badgeSprite == mine.badgeSprite);
-	check("snapshot window gates the whole prefix", plain(peers.ForChat(local, local, 99)) && plain(peers.ForChat(local, local, 150)));
-	const auto theirs = peers.ForChat(remote, local, 100);
+	check("snapshot window gates the whole prefix", plain(chat(local, 99)) && plain(chat(local, 150)));
+	const auto theirs = chat(remote, 100);
 	check("unknown title stays hidden without borrowing the local one",
 	      theirs.title.empty() && theirs.badgeSprite == "PANEL\\pd2r\\member_3");
 	check("no prefix without a known player and local session",
-	      plain(peers.ForChat(0, local, 100)) && plain(peers.ForChat(UINT32_MAX, local, 100)) &&
-	      plain(peers.ForChat(9, local, 100)) && plain(peers.ForChat(remote, UINT32_MAX, 100)));
-	check("expired relay has no prefix", plain(peers.ForChat(remote, local, 140)));
-	record = {remote, 2, 140, 0, "genesis_founder", "member_30"};
-	peers.Apply(record);
-	const auto replaced = peers.ForChat(remote, local, 110);
+	      plain(chat(0, 100)) && plain(chat(UINT32_MAX, 100)) && plain(chat(9, 100)) && plain(peers.ForChat(remote, "Remote", UINT32_MAX, 100)));
+	check("a line under another name has no prefix", plain(peers.ForChat(remote, "Local", local, 100)) && plain(peers.ForChat(remote, "", local, 100)));
+	check("expired relay has no prefix", plain(chat(remote, 140)));
+	const Relay record = R(remote, 2, text(1, "genesis_founder", "member_30"));
+	apply(record);
+	const auto replaced = chat(remote, 110);
 	check("unknown badge never becomes a path", replaced.title == mine.title && replaced.badgeSprite.empty());
-	peers.Apply(R(remote, 3, 0));
-	peers.Apply(record);
-	check("withdrawal suppresses even a delayed record", plain(peers.ForChat(remote, local, 110)));
+	apply(R(remote, 3, {}));
+	apply(record);
+	check("withdrawal suppresses even a delayed record", plain(chat(remote, 110)));
 	Unpublish();
-	record.unitId = local;
-	peers.Apply(record);
-	check("an absent snapshot never falls back to a relay for this unit", plain(peers.ForChat(local, local, 110)));
+	apply(R(local, 4, service.Sign(std::string(game), "join-token-chat0002", "Local", 2)));
+	check("an absent snapshot never falls back to a relay for this unit", plain(chat(local, 110)) &&
+	      peers.Allows(local, "Local", AngelicFootprints, 110));
 }
 
 void ChatRows() {
@@ -673,7 +688,8 @@ void ChatRows() {
 	// The name and a name-looking message do not supply the ID. The wire form is shorter than
 	// the expanded structure even for a normal player message.
 	uint8_t packet[] {0x26, 1, 0, 0, 8, 1, 0, 0, 0, 4, 'A', 0, 'B', ':', ' ', 'x', 0};
-	check("packed player line uses the header", Sender(packet) == 264);
+	std::string_view shown;
+	check("packed player line uses the header", Sender(packet) == 264 && Sender(packet, &shown) == 264 && shown == "A");
 	for (size_t n = 0; n < sizeof(packet); ++n) check("truncated chat", !Sender({packet, n}));
 	for (uint8_t type : std::array<uint8_t, 3> {4, 5, 0xd2}) {
 		packet[1] = type;
@@ -744,32 +760,134 @@ void ChatRows() {
 // Relays out of order, through the production table.
 void RelayOrder() {
 	Relays relays;
-	Relay seen;
-	const int64_t later = g_now + 600;
-	relays.Apply(R(7, 2, 0));      // a withdrawal for a unit never seen
-	relays.Apply(R(7, 1, later));  // its older record, delayed
-	check("an unseen withdrawal still blocks the older record", !relays.Find(7, g_now, seen));
-	relays.Apply(R(7, 3, later));
-	check("a newer record shows", relays.Find(7, g_now, seen) && seen.serial == 3);
-	relays.Apply(R(7, 4, 0));
-	relays.Apply(R(7, 3, later));
-	check("a withdrawn record cannot return by repeat", !relays.Find(7, g_now, seen));
-	relays.Apply(R(8, 10, later));
-	relays.Apply(R(8, 12, later + 1));  // the unit id reused by a newer slot
-	relays.Apply(R(8, 10, later));
-	check("a reused unit keeps the newer slot's record", relays.Find(8, g_now, seen) && seen.serial == 12);
+	const std::string game = "game-token-order001";
+	const int64_t now = g_now;
+	relays.Open(game);
+	const auto apply = [&](const Relay& r) { relays.Apply(r, g_service.trust); };
+	// one player per unit, its token from its join
+	const auto record = [&](uint32_t unit, uint64_t serial, int64_t issued, int join = 0) {
+		return R(unit, serial, g_service.Sign(game, "join-token-" + std::to_string(100000 + unit * 10 + join), "U" + std::to_string(unit * 10 + join), issued));
+	};
+	const auto shown = [&](uint32_t unit, int64_t at, int join = 0) {
+		return relays.Allows(unit, "U" + std::to_string(unit * 10 + join), pd2::appearance::AngelicFootprints, at);
+	};
+	apply(R(7, 2, {}));                // a withdrawal for a unit never seen
+	apply(record(7, 1, now));          // its older record, delayed
+	check("an unseen withdrawal still blocks the older record", !shown(7, now));
+	apply(record(7, 3, now));
+	check("a newer record shows", shown(7, now));
+	apply(R(7, 4, {}));
+	apply(record(7, 3, now));
+	check("a withdrawn record cannot return by repeat", !shown(7, now));
+	apply(record(7, 5, now));
+	check("nor by the same text under a newer serial", !shown(7, now));
+	apply(record(8, 10, now));
+	apply(record(8, 12, now, 1));  // the unit id reused by a newer slot
+	apply(record(8, 10, now));
+	check("a reused unit keeps the newer slot's record", shown(8, now, 1) && !shown(8, now));
 	// the table is bounded: evictions raise a floor, so an evicted unit's older record still cannot return
-	for (uint32_t u = 100; u < 100 + MaxSlots; ++u) relays.Apply(R(u, 20 + u, later));
-	relays.Apply(R(7, 1, later));
-	relays.Apply(R(8, 11, later));
-	check("evicted units' older records stay out", !relays.Find(7, g_now, seen) && !relays.Find(8, g_now, seen));
-	check("newer units still show", relays.Find(100 + MaxSlots - 1, g_now, seen));
-	relays.Apply(R(500, 1000, later));
-	check("a new unit after evictions shows", relays.Find(500, g_now, seen));
-	relays.Clear();  // a new game
-	relays.Apply(R(7, 1, later));
-	check("a new game starts its serials again", relays.Find(7, g_now, seen) && seen.serial == 1);
-	check("expired records do not show", !relays.Find(7, later, seen));
+	for (uint32_t u = 100; u < 100 + MaxSlots; ++u) apply(record(u, 20 + u, now));
+	apply(record(7, 1, now + 1));
+	apply(record(8, 11, now + 1, 1));
+	check("evicted units' older records stay out", !shown(7, now + 1) && !shown(8, now + 1, 1));
+	check("newer units still show", shown(100 + MaxSlots - 1, now));
+	apply(record(500, 1000, now));
+	check("a new unit after evictions shows", shown(500, now));
+	apply(record(100, 1001, now + 1));
+	check("an evicted unit's refresh shows again", shown(100, now + 1));
+	relays.Open(game);  // the host repeats its token
+	check("the same token changes nothing", shown(500, now));
+	relays.Open("game-token-order002");  // a new game
+	check("a new game drops every record", !shown(500, now));
+	apply(R(7, 1, g_service.Sign("game-token-order002", "join-token-next0001", "Next", now)));
+	check("and starts its serials again", relays.Allows(7, "Next", pd2::appearance::AngelicFootprints, now) &&
+	                                      !relays.Allows(7, "Next", pd2::appearance::AngelicFootprints, now + 600));
+	relays.Clear();
+	apply(R(7, 2, g_service.Sign("game-token-order002", "join-token-next0001", "Next", now + 1)));
+	check("outside a game nothing is taken", !relays.Allows(7, "Next", pd2::appearance::AngelicFootprints, now + 1));
+}
+
+// A host that sends whatever it likes: only the service's own text for this game and this player's name draws a look.
+void ForgedRelays() {
+	using namespace pd2::appearance;
+	const std::string game = "game-token-forge001", join = "join-token-forge001";
+	const int64_t now = g_now;
+	Service service;
+	service.looks = R"("angelic_wings")";
+	const std::string good = service.Sign(game, join, "Alpha", now);
+	const auto drawn = [&](const std::string& text, std::string_view name = "Alpha", int64_t at = 0) {
+		Relays relays;
+		relays.Open(game);
+		relays.Apply(R(5, 1, text), service.trust);
+		return Drawn(relays, 5, name, at ? at : now, AngelicWings);
+	};
+	check("the service's text draws its look", drawn(good) && drawn(good, "ALPHA"));
+	check("no other name", !drawn(good, "Beta") && !drawn(good, "Alph") && !drawn(good, ""));
+	auto text = good;
+	text.replace(text.find("angelic_wings"), 13, "archangels_wake");
+	check("a look the host adds breaks the proof", !drawn(text) && !drawn("{}") && !drawn("angelic_wings"));
+	text = good;
+	text.replace(text.find("Alpha"), 5, "Gamma");
+	check("so does another name", !drawn(text, "Gamma"));
+	check("another game's text", !drawn(service.Sign("game-token-forge002", join, "Alpha", now)));
+	Service stranger;
+	stranger.secret[0] ^= 1;  // not the pinned key
+	stranger.looks = service.looks;
+	check("another signer", !drawn(stranger.Sign(game, join, "Alpha", now)));
+	service.lifetime = MaxLifetime + 1;
+	check("a longer life than the service gives", !drawn(service.Sign(game, join, "Alpha", now)));
+	service.lifetime = MaxLifetime;
+	check("expired on this clock", !drawn(good, "Alpha", now + 600) && drawn(good, "Alpha", now + 599));
+	check("issued ahead of this clock: kept, and shown once it holds",
+	      !drawn(service.Sign(game, join, "Alpha", now + 90)) && drawn(service.Sign(game, join, "Alpha", now + 90), "Alpha", now + 90));
+
+	// one token, one unit: the player's own text beside another player of the same name
+	Relays relays;
+	relays.Open(game);
+	relays.Apply(R(5, 1, good), service.trust);
+	relays.Apply(R(6, 2, good), service.trust);
+	relays.Apply(R(6, 3, service.Sign(game, join, "Alpha", now + 1)), service.trust);
+	check("another unit cannot carry the token", Drawn(relays, 5, "Alpha", now, AngelicWings) && !relays.Allows(6, "Alpha", AngelicWings, now + 1));
+	relays.Apply(R(5, 4, {}), service.trust);
+	relays.Apply(R(6, 5, good), service.trust);
+	check("nor after its owner left", !relays.Allows("Alpha", AngelicWings, now));
+	// a refused text leaves what is held
+	relays.Apply(R(7, 6, service.Sign(game, "join-token-forge007", "Gamma", now)), service.trust);
+	relays.Apply(R(7, 7, "garbage"), service.trust);
+	Relay wild = R(7, 8, {});
+	wild.size = MaxText + 1;
+	relays.Apply(wild, service.trust);
+	check("a refused message leaves the held record", Drawn(relays, 7, "Gamma", now, AngelicWings));
+	// a refresh can take a look away
+	service.looks = "";
+	relays.Apply(R(7, 9, service.Sign(game, "join-token-forge007", "Gamma", now + 1)), service.trust);
+	check("a refresh without the look takes it off", !relays.Allows(7, "Gamma", AngelicWings, now + 1));
+}
+
+// The host's own player goes the way a guest's does: its text, its record, every peer's own check.
+void HostRecord() {
+	const std::string game = "game-token-host0001", join = "join-token-host0001";
+	const int64_t now = g_now;
+	HostSession host;
+	host.Begin(1);
+	const auto text = g_service.Sign(game, join, "Host", now);
+	check("no token yet: no record", host.Own(1, "Host", text, now, g_service.trust) == Result::NoGame);
+	check("host game", host.Opened(1, game, now + 3600, now));
+	check("its own name only", host.Own(1, "Other", text, now, g_service.trust) == Result::Forged && host.Own(0, "Host", text, now, g_service.trust) == Result::Invalid);
+	check("the host's record is taken", host.Own(1, "Host", text, now, g_service.trust) == Result::Accepted);
+	Relay out[4];
+	Relays peer;
+	peer.Open(game);
+	check("and relayed whole", host.TakeRelays(out, 4) == 1 && out[0].unitId == 1 && out[0].Text() == text);
+	peer.Apply(out[0], g_service.trust);
+	check("a peer draws the host's look", Drawn(peer, 1, "Host", now));
+	check("a joining peer gets it", host.Records(out, 4, now) == 1 && host.Records(out, 4, now + 600) == 0);
+	check("a guest cannot offer the host's text", host.Offer(9, text, 5000) &&
+	      host.Resolve(9, {7}, 2, "Host", now, g_service.trust) == Result::Reused);
+	check("it refreshes", host.Own(1, "Host", g_service.Sign(game, join, "Host", now + 450), now + 450, g_service.trust) == Result::Accepted &&
+	                      host.TakeRelays(out, 4) == 1);
+	peer.Apply(out[0], g_service.trust);
+	check("and stays drawn", Drawn(peer, 1, "Host", now + 700));
 }
 
 }  // namespace
@@ -782,6 +900,8 @@ int main() {
 	Chat();
 	ChatRows();
 	RelayOrder();
+	ForgedRelays();
+	HostRecord();
 	if (failures) return 1;
 	std::printf("presentation_flow_check: ok\n");
 	return 0;

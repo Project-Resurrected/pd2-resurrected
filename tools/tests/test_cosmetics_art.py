@@ -390,8 +390,24 @@ class AngelicWings(unittest.TestCase):
         index = int(re.search(r"WingsState = (\d+);", (ROOT / "plugin/common/cosmetic_aura.h").read_text())[1])
         # a new PD2R id: no other row claims its name or number, and it follows #3548's 292
         self.assertEqual([i for i, r in enumerate(rows) if r["state"] == "angelicwings" or r["*ID"] == str(index)], [index])
-        self.assertEqual((rows[index]["*ID"], rows[index]["overlay1"]), ("293", "angelic_wings"))
+        self.assertEqual(rows[index]["*ID"], "293")
         self.assertEqual(len({r["*ID"] for r in rows}), len(rows))
+
+    def test_marker_states_draw_nothing_by_themselves(self):
+        # the host sets PD2R's states 291-293 on a player; each client draws the look only for one it verified (#3603)
+        header = (ROOT / "plugin/common/cosmetic_aura.h").read_text()
+        rows = table(ROOT / "files/data/global/excel/states.txt")
+        for name in ("GenesisState", "AngelicState", "WingsState"):
+            row = rows[int(re.search(rf"{name} = (\d+);", header)[1])]
+            drawn = {k: v for k, v in row.items() if k not in ("state", "*ID", "*eol") and v not in ("", None)}
+            self.assertEqual(drawn, {}, name)
+        # so no table row may name PD2R's wings overlay either: the plugin adds it by row number
+        overlays = [r["overlay"] for r in table(ROOT / "files/data/global/excel/overlay.txt") if r["overlay"] != "Expansion"]
+        index = int(re.search(r"WingsOverlay = (\d+);", header)[1])
+        self.assertEqual([i for i, name in enumerate(overlays) if name.lower() == "angelic_wings"], [index])
+        for path in (ROOT / "files/data/global/excel").glob("*.txt"):
+            if path.name != "overlay.txt":
+                self.assertNotIn("angelic_wings", path.read_text(encoding="latin-1").lower().replace("\n", "\t").split("\t"), path.name)
 
     def test_overlay_row_and_world_space_definition(self):
         rows = table(ROOT / "files/data/global/excel/overlay.txt")
@@ -403,7 +419,7 @@ class AngelicWings(unittest.TestCase):
         self.assertEqual(unit["dependencies"]["particles"], [{"path": angelic_wings.TARGET}])
         components = {c["type"]: c for e in unit["entities"] for c in e["components"]}
         self.assertEqual(components["VfxDefinitionComponent"]["filename"], angelic_wings.TARGET)
-        # its particles never age out: clearing state 293 or tearing the overlay down must remove them at once
+        # its particles never age out: taking the overlay off or tearing it down must remove them at once
         self.assertIs(components["VfxDefinitionComponent"]["hardKillOnDestroy"], True)
         # No overlay in the game attaches to a bone; the root-bone try drew a broken frame in game (#3539)
         self.assertNotIn("EntityAttachmentDefinitionComponent", components)
@@ -636,7 +652,7 @@ class PackageCheck(unittest.TestCase):
         tables = {}
         for name, column, key, index in cosmetics_art.INDEXED:
             lines = tables.setdefault(name, [f"{column}\t*ID"] + [f"filler{i}\t{i}" for i in range(1200)])
-            lines[1 + (index if index is not None else 1199)] = f"{key}\t{index if index is not None else 1199}"
+            lines[1 + index] = f"{key}\t{index}"
         for bank in ("global/excel", "global/excel/base"):
             for name, lines in tables.items():
                 self.put(f"{bank}/{name}.txt", ("\n".join(lines) + "\n").encode())
@@ -677,8 +693,8 @@ class PackageCheck(unittest.TestCase):
 
     def test_indexes_match_the_plugin(self):
         source = "".join((ROOT / "plugin" / h).read_text() for h in ("common/cosmetic_aura.h", "core-rules/cosmetics/chronicle.h"))
-        values = {int(v) for v in re.findall(r"(?:GenesisState|AngelicState|WingsState|GenesisPrint|AngelicPrint) = (\d+);", source)}
-        self.assertEqual(values, {i for *_, i in cosmetics_art.INDEXED if i is not None})
+        values = {int(v) for v in re.findall(r"(?:GenesisState|AngelicState|WingsState|WingsOverlay|GenesisPrint|AngelicPrint) = (\d+);", source)}
+        self.assertEqual(values, {i for *_, i in cosmetics_art.INDEXED})
         store = (ROOT / "plugin/common/player_store.h").read_text()
         self.assertEqual(cosmetics_art.RETIRED, {("portal", re.search(r"Retired = (\d+)", store)[1])})
 

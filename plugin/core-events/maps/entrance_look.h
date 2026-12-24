@@ -2,13 +2,19 @@
 // the town portal's index space (core-rules cosmetics/portal.h). Other red portals, the entrance's linked return
 // portal and an opener without a portal cosmetic (stock blue, explicit or not) keep index 0, the stock red.
 //
-// The host records the look keyed by the map level before D2R creates the entrance, and sends the game's records to
-// each guest at its join and at every opening. D2R's HD unit setup reads the look when it builds the portal on a client,
-// 7 ms after the opening and again at each re-entry, with the destination already set (#3523 trace on 95032).
+// The host records the look and its opener's name keyed by the map level before D2R creates the entrance, and sends the
+// game's records to each guest at its join and at every opening. D2R's HD unit setup reads the look when it builds the
+// portal on a client, 7 ms after the opening and again at each re-entry, with the destination already set (#3523 trace
+// on 95032).
+//
+// Archangel's Wake, on an entrance or a town portal (object 59, whose look the engine carries itself), is drawn only when
+// this client may show it for the opener (portal_state.h WakeService::shown, #3603); until then the portal stays red or
+// blue. One it has shown keeps its look for the game, whatever happens to its opener's proof later.
 #pragma once
 
 #include <array>
 #include <cstdint>
+#include <string_view>
 
 namespace entrance_look {
 
@@ -31,10 +37,21 @@ constexpr auto OpeningVariant(bool hasState, int stat, bool wakeAllowed) noexcep
 }
 
 constexpr int Capacity = 16;
+constexpr int MaxOpener = 16;  // a D2R character name and its terminator
+using Opener = std::array<char, MaxOpener>;
+
+// Empty when the name does not fit: no character has it.
+constexpr auto OpenerOf(std::string_view name) noexcept -> Opener {
+	Opener out {};
+	if (name.size() < out.size())
+		for (size_t i = 0; i < name.size(); ++i) out[i] = name[i];
+	return out;
+}
 
 struct Entry {
 	int32_t level;     // the map level the entrance leads to
 	uint32_t variant;  // Gold, Invader or Wake
+	Opener opener;     // whose look it is
 };
 
 // The table and the host-to-guest payload: fixed size and trivially copyable.
@@ -43,7 +60,7 @@ struct Looks {
 	std::array<Entry, Capacity> entries {};
 
 	// Host: the entrance to `level` is about to open. Variant 0 records nothing; the newest record per level wins.
-	constexpr void Record(int32_t level, int variant) noexcept {
+	constexpr void Record(int32_t level, int variant, const Opener& opener = {}) noexcept {
 		if (level <= 0) return;
 		Forget(level);
 		if (OpenerVariant(true, variant) == 0) return;
@@ -51,7 +68,7 @@ struct Looks {
 			for (uint32_t i = 1; i < count; ++i) entries[i - 1] = entries[i];
 			--count;
 		}
-		entries[count++] = {level, static_cast<uint32_t>(variant)};
+		entries[count++] = {level, static_cast<uint32_t>(variant), opener};
 	}
 
 	constexpr void Forget(int32_t level) noexcept {
@@ -63,10 +80,14 @@ struct Looks {
 	}
 
 	// Renderer: the look of a red portal standing in `where` and leading to `level`; 0 for anything not recorded.
-	constexpr auto Lookup(int32_t where, int32_t level) const noexcept -> int {
+	// opener: whose it is, for the Wake check.
+	constexpr auto Lookup(int32_t where, int32_t level, Opener* opener = nullptr) const noexcept -> int {
 		if (where != Harrogath || level <= 0) return 0;
-		for (uint32_t i = 0; i < count && i < Capacity; ++i)
-			if (entries[i].level == level) return OpenerVariant(true, static_cast<int>(entries[i].variant));
+		for (uint32_t i = 0; i < count && i < Capacity; ++i) {
+			if (entries[i].level != level) continue;
+			if (opener) *opener = entries[i].opener;
+			return OpenerVariant(true, static_cast<int>(entries[i].variant));
+		}
 		return 0;
 	}
 
@@ -76,10 +97,10 @@ struct Looks {
 		for (uint32_t i = 0; i < Capacity; ++i) {
 			const Entry& e = host.entries[i];
 			if (i >= host.count) {
-				if (e.level || e.variant) return false;
+				if (e.level || e.variant || e.opener != Opener {}) return false;
 				continue;
 			}
-			if (e.level <= 0 || OpenerVariant(true, static_cast<int>(e.variant)) == 0) return false;
+			if (e.level <= 0 || e.opener.back() || OpenerVariant(true, static_cast<int>(e.variant)) == 0) return false;
 			for (uint32_t j = 0; j < i; ++j)
 				if (host.entries[j].level == e.level) return false;
 		}
@@ -89,11 +110,12 @@ struct Looks {
 };
 
 // Client: a map entrance the HD setup built before its record arrived (a guest at the opening, a guest opener, a late
-// joiner). The refresh redoes the setup's stream step for it once the record is in; an entry lives at most MaxAge ms.
+// joiner), or either portal before its opener's proof did. The refresh redoes the setup's stream step for it once both
+// are in; an entry lives at most MaxAge ms, and a later one waits for the next time the portal is built.
 struct Late {
 	uint32_t entity;  // the HD entity (entt id with its version), 0 for a free slot
 	uint32_t unit;    // the client object's unit id
-	int32_t level;    // its destination
+	int32_t level;    // an entrance's destination; 0 for a town portal
 	uint64_t since;   // tick of the setup
 };
 
@@ -114,26 +136,39 @@ struct Lates {
 		*oldest = late;
 	}
 
-	// Hands each entry whose record is in now to `visit`, which returns false to keep it for a later try (its effect
-	// file not loaded yet). Entries past MaxAge are dropped.
-	template <class Visit>
-	constexpr void Take(const Looks& looks, uint64_t now, Visit visit) noexcept {
-		for (auto& slot : slots) {
-			if (!slot.entity) continue;
-			if (now - slot.since > MaxAge) {
-				slot = {};
-				continue;
-			}
-			if (const int variant = looks.Lookup(Harrogath, slot.level)) {
-				if (visit(slot, variant)) slot = {};
-			}
-		}
+	constexpr void Expire(uint64_t now) noexcept {
+		for (auto& slot : slots)
+			if (now - slot.since > MaxAge) slot = {};
+	}
+	constexpr void Remove(uint32_t entity) noexcept {
+		for (auto& slot : slots)
+			if (slot.entity == entity) slot = {};
 	}
 
 	constexpr auto Empty() const noexcept -> bool {
 		for (const auto& slot : slots)
 			if (slot.entity) return false;
 		return true;
+	}
+};
+
+// Client: the portals this game has shown with the Wake, by unit and opener, so a rebuilt one keeps it.
+struct Shown {
+	struct Portal {
+		uint32_t unit;
+		Opener opener;
+		constexpr auto operator==(const Portal&) const noexcept -> bool = default;
+	};
+	std::array<Portal, 64> portals {};
+	size_t next = 0;
+
+	constexpr auto Has(const Portal& p) const noexcept -> bool {
+		for (const auto& portal : portals)
+			if (p.opener[0] && portal == p) return true;
+		return false;
+	}
+	constexpr void Add(const Portal& p) noexcept {
+		if (p.opener[0] && !Has(p)) portals[next++ % portals.size()] = p;  // the oldest goes when full
 	}
 };
 

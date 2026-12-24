@@ -92,6 +92,28 @@ changes along the curve so elongated particles stay tangent to a bending ribbon 
 same motion with a fixed facing. Its simulation checks the generated preview file for a moving crest and a pulse
 that peaks at three successive points along it.
 
+## How the client draws a state's overlay (#3603)
+
+Static, from the 1.4.0 game image (stamp `0x69a774a9`) and the D2RCore 1.4.0 that runs with it; RVAs are the image's.
+
+- D2RCore's two state handlers (`0x4448a0`, and its wide-state sync `0x4cadd0` for ids over 255) call D2R's client
+  state-on `0x21a880(unit, state)`; its removal `0x4449c0` calls state-off `0x21ac50(unit, state)`.
+- State-on sets the state bit (`0x3354c0`), then `0x21b640` reads the states.txt record (0x44 bytes: `overlay1` at +2,
+  `overlay2` +4, `castoverlay` +0xa) and, for a state without a cast overlay, calls
+  `0x150280(unit, overlay, 3, 0, 0, 0, 0)`. State-off takes the overlays away through `0x21b400`, which calls
+  `0x152090(unit, 0, overlay)`.
+- The overlays sit in a list on the unit's graphics block (unit +0x78, list +0x440: row at +4, next at +0xb0).
+  `0x152650(unit, overlay)` searches it.
+
+So a state row without an overlay is a bare marker, as 291 and 292 already were, and a plugin can add the same overlay
+with the same call the state would have made. State 293 is now such a marker. `chronicle.cpp` `DrawLooks` compares the
+overlay with the marker and its own check every 60 ms and calls add or remove only when they differ, so nothing is kept
+per unit and a rebuilt unit, a late proof and an overlay the host sent all come right by themselves.
+
+The names it checks are the client's own: the assign-player handler (packet `0x59`, D2RCore `0x442580` -> `0x995c0` ->
+`0x34eba0`) copies the player's name to the start of its unit data, and packet `0x82`'s handler (D2RCore `0x461370` ->
+`0x1cb070`) copies a town portal owner's name to the portal's unit data +0x34.
+
 ## Runtime payload checks
 
 A fixed-facing picker and an offline simulation both showed the intended ribbons while the game showed gold

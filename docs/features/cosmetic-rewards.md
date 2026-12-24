@@ -25,6 +25,7 @@ choice and variant 2 are never reused. Without ownership a stored Wake shows the
 the player picks another one. The host checks its local account grant at every player sample. A guest sends choice 5
 with its aura. That request only shows Wake while the host holds a [verified presentation](#verified-presentation)
 listing `archangels_wake` for that admission and player unit. Expiry or withdrawal restores blue for new town portals.
+Each client then decides by itself whether to draw it (see [drawing](#who-draws-a-look)).
 Renewal restores the selection without another equip. A map entrance takes the opener's current look after a fresh
 Wake check at opening time. If that check fails the entrance stays stock red. Existing portals keep their opening look.
 `tools/archangels_wake.py` builds the effect, its
@@ -54,14 +55,15 @@ and later leagues. It is separate from the Black Invader Portal and its six Seas
 Choose None, Chronicle Footsteps or Genesis Footsteps under Inventory > Cosmetics > Footsteps for each character.
 Chronicle still requires the Sets category. In multiplayer, the guest sends only the selected look alongside
 its aura and portal. The host mirrors it with PD2R state 291. Each client draws a short-lived visual
-(PD2R missile 1128) at moving players' positions. A late joiner can read the current state without replaying steps.
+(PD2R missile 1128) at the positions of moving players whose look it has [verified](#who-draws-a-look). A late joiner can read the current state without replaying steps.
 
 ## Angelic Footprints
 
 An account that owns the `angelic_footprints` look can pick Angelic Footprints under Inventory > Cosmetics > Footsteps.
 It is its own choice: owning it neither needs nor grants Genesis or Chronicle. Each step leaves a white core in a gold
 halo whose sparks rise as they fade. `tools/angelic_footsteps.py` derives it from the stock Chronicle print and checks
-the output per game build. The host marks the wearer with PD2R state 292, and each client draws PD2R missile 1129.
+the output per game build. The host marks the wearer with PD2R state 292, and each client that has
+[verified](#who-draws-a-look) the look draws PD2R missile 1129.
 A guest's choice reaches the host through the verified presentation flow below (#3540).
 If the look lapses, the saved choice shows as None and stays stored.
 
@@ -72,10 +74,12 @@ its own: the chosen backlight, footsteps and portal stay as they are. Layered ri
 the shoulder blades, breathe and trail, sweep back at a run and lag a turn before they settle.
 `tools/angelic_wings.py` derives the effect from the stock Chronicle backlight (3.3 and 3.4) and checks the output per
 game build. An overlay draws at world yaw 0, so the effect takes its facing from the way the character walks: the
-wings show from the first step, stay behind the walking direction and keep it at rest. Clearing the state removes
+wings show from the first step, stay behind the walking direction and keep it at rest. Taking the overlay off removes
 them at once. Turning on the spot without a
 step, as when casting, does not turn them ([prototype notes](../research/cosmetics/wings-prototype.md)). The host marks
 the wearer with PD2R state 293 and checks the owned look on every sample, so a lapse mid-session hides the wings at once.
+The state carries no overlay: each client adds PD2R overlay row 367 (`angelic_wings`) itself once it has
+[verified](#who-draws-a-look) the look.
 HD only: the Legacy (G) view has no Back tile. A guest's Wings reach the host through the verified presentation flow
 below (#3540).
 If the look lapses, the saved choice shows as None and stays stored.
@@ -127,9 +131,9 @@ Cosmetics tab line ends with `account looks: none`, `legacy Genesis`, `current` 
 
 ## Verified presentation
 
-In a hosted game a guest's account looks reach the host, and so every peer, only through a presentation the account
-service signed for that game, that join and that character (#3540). Earned and ordinary choices (backlights, boss
-auras, portals) travel as before. Offline and single-player games keep the launcher handoff above.
+In a hosted game a player's account looks reach the other players, the host's among them, only through a presentation
+the account service signed for that game, that join and that character (#3540). The host carries it and every client
+checks it (#3603). Earned and ordinary choices (backlights, boss auras, portals) travel as before. Offline and single-player games keep the launcher handoff above.
 
 Each launch may have a companion, started by the launcher, that holds the account session. The game never sees
 account credentials. It talks to the companion over one named pipe whose name the launcher passes in
@@ -145,7 +149,7 @@ on one worker thread with a queue of four requests, so the game, UI and frame th
 | --- | --- | --- |
 | `{"op":"game_open","version":1}` | the host's game starts | `{"game":"<token>","expires_at":<s>}` |
 | `{"op":"game_close","version":1,"game":"<token>"}` | the host's game ends | ignored |
-| `{"op":"presentation","version":1,"game":"<token>","character":"<name>"}` | a guest learns the game token | a presentation |
+| `{"op":"presentation","version":1,"game":"<token>","character":"<name>"}` | a guest learns the game token, or the host's own is open | a presentation |
 | the same plus `"player":"<token>"` | refresh, at three quarters of its lifetime | a presentation with that player token |
 | `{"op":"account","version":1}` | at three quarters of the account window, or at its end when that comes within 30 s (every 5 minutes without one) | the `PD2R_ACCOUNT_APPEARANCE` body |
 
@@ -188,6 +192,8 @@ A presentation:
   base64url characters). Any other value stops configuration. That build trusts test mode only, warns in its log,
   and its DLL carries a mark `plugin_repro_check` refuses, so it never ships. No private key is ever needed or kept.
 - It holds while `issued_at <= now < expires_at`, for at most 600 seconds.
+- The `pd2r-presentation-v1` prefix keeps a presentation to this mod. Another Resurrected mod would sign under its own
+  `<project>-presentation-v1` domain.
 
 Network (core-rules channel 1): the host sends its game token to each guest that names its player (message 9) and
 again when it changes. A guest sends its presentation to the host (message 10, at most 1024 bytes, one a second per
@@ -207,16 +213,59 @@ wants (`P=5` requests Archangel's Wake, `aura-display A P 0 1` Genesis, `... 0 2
 `aura-display A P 0 F 1` Angelic Wings, with `F` 0 for no account footsteps). A guest sends the sixth field only while
 Wings is chosen, so removing it sends a shorter form and clears it; a host without this field refuses that display
 whole. Without proof the rest of that display
-still applies. The host relays each accepted presentation to its peers (message 11: unit id, serial, expiry, look
-bits, title, badge), which keep it per player for the name display (#3542). A slot that leaves is withdrawn with the
-same message and expiry 0. A joining peer gets the token and every held record. Serials grow within a game: a
-client keeps the newest per unit id and ignores a stale or repeated one, and keeps a withdrawal even for a unit it
-never saw, so an older record arriving late stays hidden. A newer slot on a reused unit id replaces the old record.
-The client holds 16 units; evicting one raises a serial floor below which unknown units are refused. A new game
-clears them.
+still applies.
+
+The host's own player gets a presentation too, for the game its companion opened. It passes the same checks under a slot
+of its own, refreshes like a guest's and is relayed like one.
+
+The host relays each accepted presentation to its peers as the service signed it (message 11, always 1038 bytes: unit
+id, serial, text size, text). A message of any other size is refused, so a build with the older summary record and this
+one never misread each other. A slot that leaves is withdrawn with the same message and size 0. A joining peer gets the
+token and every held record.
+
+Each client, the host's own included, checks a relayed text once, when it arrives: the proof under its own pinned
+roots, the token of the game it is in, a life of at most 600 seconds, and a join token no other unit has brought in this
+game. The character name and the times are judged on every read. A record that comes before its unit, or was issued ahead
+of this clock, therefore waits instead of being lost. A text that fails changes nothing.
+
+Serials grow within a game: a client keeps the newest per unit id and ignores a stale or repeated one, and keeps a
+withdrawal even for a unit it never saw, so an older record arriving late stays hidden. A newer slot on a reused unit id
+replaces the old record. The client holds 16 units; evicting one raises a serial floor below which unknown units are
+refused. Another game clears them.
+
+### Who draws a look
+
+The host's markers (states 291 to 293), portal byte and entrance record say which look a player chose. They draw nothing
+by themselves. A client draws an account look for its own player from its own account, and for any other player only
+while it holds a checked record that lists the look and is signed for the name this client has for that player:
+
+| Look | Where the client checks | When the proof comes or goes |
+| --- | --- | --- |
+| Footprints | before each print, 60 ms samples | the next print follows it; prints fade by themselves |
+| Angelic Wings | the same sample adds or removes the overlay to match | on or off within one sample, also an overlay the host put on by itself |
+| Archangel's Wake, town portal | D2R's HD setup of object 59, by the owner name in packet `0x82` | blue until then; turned over within 250 ms of a proof that comes in the portal's first minute |
+| Archangel's Wake, map entrance | the setup of object 60, by the opener's name in the entrance record | stock red until then; as above |
+| Title and badge | a new chat line, by the name on that line | the next line follows it |
+
+A portal that has shown the Wake on a client keeps it there for the game, also when it is built again. One whose proof
+comes later than its first minute stays blue or red until the client builds it again, as on returning to town.
+
+If a check cannot be installed, that look stays off; earned looks and play are unaffected. Without the
+three overlay calls there are no Wings, without the chat rows no title or badge, and without the portal patch an observer
+of packet `0x82` clears the Wake from every town portal and entrances stay red.
+
+### Accepted limits
+
+- A modified game on a player's own PC can draw anything on that PC.
+- Within its at most 600 seconds, a presentation can be shown again in the same game for the same character name.
+- A host decides what its game tells the clients. It can withhold a record, and it can place D2R's ordinary effects and
+  missiles where it likes. It cannot make a client's own checks pass.
+- A build of the game the plugins do not know turns all of them off, these checks included.
 
 Code: `plugin/core-rules/cosmetics/presentation.h` (`Verify`, `Host`), `presentation_link.cpp` (companion pipe over `plugin/common/pipe_client.h`, guest,
 host session, relays, account refresh), `presentation_glue.cpp` (this process's instances),
-`plugin/core-rules/lan_identity.cpp` (binding to the slot). Monocypher 4.0.2 checks the signatures.
+`plugin/core-rules/lan_identity.cpp` (binding to the slot, the host's own player), `chronicle.cpp` (`DrawLooks`,
+`WakeShown`), `plugin/core-events/maps/entrance_look.cpp` (portals). Monocypher 4.0.2 checks the signatures.
 `plugin/tests/presentation_flow_check.cpp` runs those parts over real local pipes against a simulated service with a
-throwaway test key: simulated, not a game; the slot binding to game memory needs an in-game LAN check.
+throwaway test key, a host that forges its relays included: simulated, not a game; the slot binding to game memory and
+the drawing need an in-game LAN check.
