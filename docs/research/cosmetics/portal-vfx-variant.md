@@ -310,6 +310,17 @@ Repeat the cold cast and late-join checks above with index 4 and the white-gold 
 opening. Check both portal ends, travel, closure and a fresh map entrance. Inspect both logs for
 readiness assertions even if the effect is visible.
 
+### Only one Wake drawn (#3603)
+
+With two Wakes in one area only the older one was drawn, on every client and whoever owned them. When it closed, the other
+appeared. D2R keeps the cards of all Wakes in shared particle pages, and in a page read from the running game the second
+card stood at x 22540.05: its portal's 11268.06, added twice, plus the card's own 3.92. Everything else in the row was
+right. AssetKit's script compiler had given `xform_l2w_f_masked` its result in the register of its argument. That
+fits a transform that writes four floats per particle, so in place the next particle's x is moved early (read from the
+result, not from the kernel's code). None of the 47,095 transform calls in the 2,206 stock effects runs in place.
+`tools/archangels_wake.py` now keeps the argument in use past the call, and a test refuses such a call in the effect. The
+retired Eclipse effect and three direction transforms in `pd2r_warcry_shockwave.particles` still have it.
+
 ## Map entrances (#3523)
 
 A map entrance is red portal 60 in Harrogath to the map level just opened. Its look follows the opener's portal choice
@@ -333,7 +344,13 @@ Blue, explicit or the default, and anything unknown stay stock red: D2R's sender
 - Guests get the records over the plugin channel, which is separate from the game's object packets. A two-client trace
   (guest present: first setup 71 ms after the opening, destination already set; no repeat while watching) showed that the
   look is set once, when the client builds the portal. So the relay also remembers an entrance built before its record,
-  with its HD entity (the setup's `r12d`) and registry (`rdi`). When the record arrives, a UI-thread refresh repeats the
-  setup's stream step with the setup's own calls, decoded from the same unique block: VFX slot, stream storage and index,
-  effect handle (state 4), release, create. It runs only on the setup's thread, for a live entity of the same registry
-  whose client unit is still that entrance. If the UI thread is not the setup's, it logs once and the entrance stays red.
+  with its HD entity (the setup's `r12d`). When the record arrives, a refresh repeats the setup's stream step with the
+  setup's own calls, decoded from the same unique block: VFX slot, stream storage and index, effect handle (state 4),
+  create, release. It works only for a live entity whose client unit is still that entrance. The new effect is made before
+  the old one goes, so a failure leaves the blue or red portal.
+- The refresh must run while D2R's entity registry is open (byte `+0x110`, asserted by its getter `0x9125c0` as
+  `m_registryIsMutable`). The HD frame step `0x780120` waits for the VFX jobs, which opens the registry (`0x913df0`), then
+  closes it (`0x7804c3`, `0x912c90(registry, false)`) and starts the next jobs. Every loader UI-thread callback lands in
+  the closed part: in two clients none saw it open during ten minutes of play, while samples from outside found it open
+  27% of the time, always held by the thread that ran the setup. So the refresh takes the place of that closing call
+  (#3603). With a proof held back for 4 s, a town portal opened blue and became the Wake without an assertion.
