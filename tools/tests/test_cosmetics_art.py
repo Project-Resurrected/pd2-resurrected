@@ -111,6 +111,7 @@ class OptionsTable(unittest.TestCase):
         for name in prints:
             row = rows[name]
             self.assertEqual((row["pCltDoFunc"], row["pCltHitFunc"], row["Vel"], row["ClientSend"]), (own, "", "", ""))
+            self.assertEqual(row["Town"], "1")  # else the client removes it at its first step in a town
             self.assertFalse(any(row[key] for key in ("pSrvDoFunc", "pSrvHitFunc", "pSrvDmgFunc", "CollideType", "Skill")))
             # The effect must end with its missile, or a print the client removes plays on. Sparks are born for 1 s and
             # live up to 1 s, so a print that ends by itself must outlast that; the plugin must know it for longer still.

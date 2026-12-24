@@ -141,12 +141,14 @@ static_assert(!ClearsOn(true) && ClearsOn(false));
 // The HD block signatures through the real scanner: each parses within sigscan::MaxPattern (the whole 394-byte block
 // does not, which turned the hook off at startup), Head finds only the stock copy, and Tail lines up at TailOffset.
 auto Signatures() -> bool {
-	uint8_t head[sigscan::MaxPattern], tail[sigscan::MaxPattern], registry[sigscan::MaxPattern];
+	uint8_t head[sigscan::MaxPattern], tail[sigscan::MaxPattern], close[sigscan::MaxPattern];
 	bool headFixed[sigscan::MaxPattern], tailFixed[sigscan::MaxPattern], fixed[sigscan::MaxPattern];
 	const int headSize = sigscan::Parse(Head, head, headFixed), tailSize = sigscan::Parse(Tail, tail, tailFixed);
 	if (headSize != TailOffset || tailSize <= 0 || headSize + tailSize != BlockSize) return false;
-	if (sigscan::Parse(RegistryCalls, registry, fixed) <= 0) return false;
-	if (sigscan::Parse((std::string(Head) + " " + Tail).c_str(), registry, fixed) != -1) return false;
+	// the frame step's end: "xor edx,edx; mov rcx,rax" right before the call taken over, whose target stays open
+	if (sigscan::Parse(FrameClose, close, fixed) <= CloseCall + 5 || close[CloseCall] != 0xe8 || fixed[CloseCall + 1]) return false;
+	if (close[CloseCall - 5] != 0x33 || close[CloseCall - 4] != 0xd2 || close[CloseCall - 1] != 0xc8) return false;
+	if (sigscan::Parse((std::string(Head) + " " + Tail).c_str(), close, fixed) != -1) return false;
 	static uint8_t image[0x1000];
 	constexpr size_t At = 0x400, Decoy = 0x100;
 	std::memcpy(image + At, head, headSize);

@@ -2,6 +2,7 @@
 art keeps its violet opening clear of the wings."""
 import json
 from pathlib import Path
+import re
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -38,6 +39,21 @@ class ArchangelsWake(unittest.TestCase):
             self.assertEqual(len(written), len(self.masks) + 1)
             for path in written:
                 self.assertEqual(path.read_bytes(), (wake.DATA / path.relative_to(out)).read_bytes(), str(path))
+
+    def test_no_transform_runs_in_place(self):
+        # A page holds the cards of every Wake in view. D2R's xform_* with its result in the argument's register adds the
+        # position twice to all but the first; none of the stock effects' 47,000 calls does it.
+        from assetkit.fx import api
+
+        calls = 0
+        for script in api.cb.scripts(api.parse_file(wake.OUTPUT.read_bytes())):
+            text = api.cb.script_text(script)
+            names = dict(re.findall(r"^\.fn (\d+) (\S+)$", text, re.M))
+            for index, result, args in re.findall(r"^call\S* #(\d+) (\w+)\.\w+ <- ([^;\n]*)", text, re.M):
+                if names[index].startswith("xform_"):
+                    calls += 1
+                    self.assertNotRegex(args, rf"\b{result}\.", f"object {script.obj}")
+        self.assertGreaterEqual(calls, 2 * len(list(wake.layers())))  # both evolve kinds of every card
 
     def test_every_layer_draws_its_own_mask(self):
         names = [spec[0] for spec in wake.layers()]

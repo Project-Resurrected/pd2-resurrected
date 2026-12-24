@@ -626,6 +626,9 @@ def evolve(kind, spec):
     x = rect[2] - CX if len(rect) == 3 else 0
     # Construct screen right from the forward and up axes. This also avoids
     # the opposite view.axisSide convention in the offline camera.
+    # _B's zero term keeps `local` in its register until after the transform. The compiler otherwise puts the result in
+    # the same one, and D2R's transform run in place moves every particle of a page but the first by its position again:
+    # with two Wakes in view only one was drawn.
     return f"""#kind {kind}
 {eclipse.EXTERNS}
 float t = effect.age();
@@ -637,11 +640,12 @@ float w = ObjectState == 2 ? 1.0 : saturate((t-0.32)*1.52);
 float wing = w*w*(3.0-2.0*w);
 float scale = {eclipse.PORTAL_SCALE}*(0.055+0.945*opening)*(1.0-close*close);
 {motion}
+float3 local = self._4;
 float3 right = cross(view.axisForward(0), view.axisUp(0));
 float3 offset = right*({x:.6f}+({dx}))*{S} + view.axisUp(0)*({height(rect):.6f}+({dy})*{S});
-self._9 = xform_l2w_f_masked(self._4, 17) + (offset - view.axisForward(0)*{near})*scale;
+self._9 = xform_l2w_f_masked(local, 17) + (offset - view.axisForward(0)*{near})*scale;
 self._A = {rect[1]*S:.6f}*({size})*scale;
-self._B = {rotation};
+self._B = {rotation}+0.0*local.x;
 self._C = float4({red}, {green}, {blue}, 1.0);
 self._D = ({gain})*(1.0-saturate((close-0.86)*7.15));
 self._E = effect.isRenderingEnabled();
