@@ -9,8 +9,8 @@ rewards, with the mouse, the controller menu's Cosmetics tab or the Legacy (G) v
 [the tab notes](research/cosmetics/inventory-tab-prototype.md). The HD panel also has a Back category for wings. Each character keeps one choice per category
 (`cosmetic_portal`, `cosmetic_aura` and, from schema 9, `cosmetic_footsteps`: None or Chronicle Footsteps).
 Schema 10 adds Black Invader Portal as choice 4 and keeps all earlier portal choices.
-Schema 11 preserves both earlier footsteps choices and adds Genesis Footsteps as choice 3. The launcher supplies
-the account unlock for this session ([handoff](features/cosmetic-rewards.md#account-appearance-handoff)). Without it, a saved Genesis choice displays as None and stays stored until
+Schema 11 preserves both earlier footsteps choices and adds Genesis Footsteps as choice 3. The signed
+[account grant](features/cosmetic-rewards.md#account-grant) unlocks it. Without one, a saved Genesis choice displays as None and stays stored until
 the player chooses another option. Schema 12 adds Angelic Footprints as choice 4, owned the same way
 (`angelic_footprints`). Schema 13 keeps all earlier portal choices and adds Archangel's Wake as choice 5.
 A saved Wake the account no longer owns displays as Default and stays stored. Schema 14 moves every category

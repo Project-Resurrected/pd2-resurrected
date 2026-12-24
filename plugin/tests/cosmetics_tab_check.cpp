@@ -121,6 +121,13 @@ auto ChallengeRewards() -> int {
 	const Row wake[] = {R("portal", 5, "Archangel's Wake", "Owned by your account", "portal_wake")};
 	Snapshot looks {true, {}, PortalChoice {}, {}};
 	if (Grants(wake, {"milestone-6"}) || Cell(wake, looks, 0, 0).unlocked || Allows(looks, 0, wake[0])) return 212;
+	// a milestone on such a row unlocks none of the account looks (#3602)
+	const Row reserved[] = {R("portal", PortalChoice::Wake, "x", "", "x", "", "milestone-6"), R("footsteps", FootstepsChoice::Genesis, "x", "", "x", "", "milestone-6"),
+	                        R("footsteps", FootstepsChoice::Angelic, "x", "", "x", "", "milestone-6"), R("back", BackChoice::Wings, "x", "", "x", "", "milestone-6")};
+	looks.alpha = true;
+	if (Grants(reserved, {"milestone-6"}) || Allows(looks, 0, reserved[0]) || Allows(looks, 2, reserved[1]) || Allows(looks, 2, reserved[2]) ||
+	    Allows(looks, 3, reserved[3])) return 215;
+	looks.alpha = false;
 	looks.portal = {PortalChoice::Wake, false, true};
 	if (!Cell(wake, looks, 0, 0).unlocked || !Cell(wake, looks, 0, 0).equipped || !Allows(looks, 0, wake[0])) return 213;
 	// as with Black Invader, the host owns the Wake's state, so the client never asks for or removes it

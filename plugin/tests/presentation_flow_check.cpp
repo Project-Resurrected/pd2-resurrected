@@ -48,7 +48,7 @@ auto Encode(const uint8_t* data, size_t size) -> std::string {
 
 std::atomic<int64_t> g_now {1800000000};
 
-// The simulated account service: mints tokens, signs presentations, answers account reads.
+// The simulated account service: mints tokens, signs presentations and grants, answers grant reads.
 struct Service {
 	uint8_t secret[64], pub[32];
 	std::string pubText;
@@ -60,7 +60,7 @@ struct Service {
 	int64_t lifetime = 600, backdate = 0, sameIssued = -1;  // sameIssued >= 0: every presentation is issued then
 	int delayMs = 0;
 	bool oversize = false;
-	std::string account = "null";
+	std::string grant = "null";
 	std::string lastPresent, lastOp;
 	int presents = 0, closes = 0;
 
@@ -82,7 +82,16 @@ struct Service {
 		                         "\"},\"character\":\"" + name + "\",\"expires_at\":" + std::to_string(issued + lifetime) +
 		                         ",\"issued_at\":" + std::to_string(issued) + ",\"looks\":[" + looks +
 		                         "],\"title\":\"genesis_founder\",\"version\":1}";
-		const std::string text = "pd2r-presentation-v1 test flow-test-1\n" + body;
+		return Prove("pd2r-presentation-v1", body);
+	}
+	// entries: compact grant looks; badge: an entry or null
+	auto Grant(int revision, int64_t issued, const std::string& entries, const std::string& badge = "null") const -> std::string {
+		return Prove("resurrected-grant-v1", "{\"badge\":" + badge + ",\"device\":\"" + std::string(85, 'A') + "A\",\"issued_at\":" +
+		                                  std::to_string(issued) + ",\"looks\":[" + entries + "],\"revision\":" + std::to_string(revision) +
+		                                  ",\"title\":{\"id\":\"genesis_founder\",\"until\":null},\"version\":1}");
+	}
+	auto Prove(const std::string& domain, const std::string& body) const -> std::string {
+		const std::string text = domain + " test flow-test-1\n" + body;
 		uint8_t sig[64];
 		crypto_ed25519_sign(sig, secret, reinterpret_cast<const uint8_t*>(text.data()), text.size());
 		return body.substr(0, body.size() - 1) + ",\"proof\":\"flow-test-1." + Encode(sig, sizeof(sig)) + "\"}";
@@ -106,8 +115,8 @@ struct Service {
 			} else if (lastOp == "game_close") {
 				++closes;
 				reply = "{}";
-			} else if (lastOp == "account") {
-				reply = account;
+			} else if (lastOp == "grant") {
+				reply = grant;
 			} else if (lastOp == "presentation") {
 				++presents;
 				lastPresent = request;
@@ -481,110 +490,108 @@ void Flow() {
 	check("a stale epoch cannot open", !host.session.Opened(host.epoch - 1, "game-token-zzzzzzzz", g_now + 100, g_now));
 }
 
-void Account() {
+void Grants() {
+	using namespace pd2::appearance;
+	using resurrected::DeviceKey, resurrected::DeviceProof, resurrected::GrantResult, resurrected::MaxGrant;
 	FakeCompanion pipe(PipeName("account"));
+	static bool ours = true;  // the device proof is its own check (account_grant_check): here it answers this
+	ours = true;
+	const DeviceProof device = [](const DeviceKey&) noexcept -> bool { return ours; };
 	AccountRefresh refresh;
+	const auto replied = [&](std::string_view text, bool ok, int64_t now) { refresh.Replied(text, ok, now, g_service.trust, device); };
 	Companion companion;
 	std::atomic<int> replies {0};
 	companion.Start(pipe.Name(), [&](const Request& request, std::string_view text, bool ok) {
-		if (request.op == Op::Account) refresh.Replied(text, ok, g_now);
+		if (request.op == Op::Grant) replied(text, ok, g_now);
 		++replies;
 	});
+	const auto ask = [&](const std::string& reply) {  // one round trip over the pipe
+		{
+			std::lock_guard l(g_service.lock);
+			g_service.grant = reply;
+		}
+		const int before = replies;
+		companion.Ask({Op::Grant, 0, {}, {}, {}});
+		check("the companion answered", Await([&] { return replies > before; }) && g_service.lastOp == "grant");
+	};
+	const std::string steps = R"({"id":"angelic_footprints","until":null})", wings = R"({"id":"angelic_wings","until":null})";
 	const int64_t now = g_now;
-	const auto body = [&](int64_t issued) {
-		return "{\"genesis_footsteps\":false,\"appearance\":{\"version\":1,\"revision\":1,\"issued_at\":" + std::to_string(issued) +
-		       ",\"valid_until\":" + std::to_string(issued + 900) +
-		       ",\"looks\":[{\"id\":\"angelic_footprints\",\"until\":null}],\"title\":null,\"badge\":null}}";
-	};
-	check("nothing to refresh before the handoff", !refresh.Due(now));
-	pd2::appearance::Publish(pd2::appearance::Parse(body(now)));
-	check("launch handoff owns Angelic", pd2::appearance::Owns(pd2::appearance::AngelicFootprints, now));
-	check("not due early", !refresh.Due(now + 600));
-	const uint64_t revision = pd2::appearance::Revision;
-	{
-		std::lock_guard l(g_service.lock);
-		g_service.account = body(now + 675);
-	}
-	g_now = now + 675;
-	check("due at three quarters", refresh.Due(g_now) && !refresh.Due(g_now));
-	companion.Ask({Op::Account, 0, {}, {}, {}});
-	Await([&] { return replies == 1; });
-	check("renewed past the old window", pd2::appearance::Revision > revision &&
-	                                     pd2::appearance::Owns(pd2::appearance::AngelicFootprints, now + 1000));
-	{
-		std::lock_guard l(g_service.lock);
-		g_service.account = "null";
-	}
-	g_now = now + 675 + 675;
-	check("due again", refresh.Due(g_now));
-	companion.Ask({Op::Account, 0, {}, {}, {}});
-	Await([&] { return replies == 2; });
-	check("signed out clears the looks", !pd2::appearance::Owns(pd2::appearance::AngelicFootprints, g_now));
-	// an error object from the companion, over the pipe, during an active window: the snapshot stays, retry in 30 s
-	pd2::appearance::Publish(pd2::appearance::Parse(body(g_now)));
-	{
-		std::lock_guard l(g_service.lock);
-		g_service.account = R"({"error":"unavailable"})";
-	}
-	const uint64_t active = pd2::appearance::Revision;
-	g_now += 675;
-	check("due in the active window", refresh.Due(g_now));
-	companion.Ask({Op::Account, 0, {}, {}, {}});
-	Await([&] { return replies == 3; });
-	check("an error reply keeps the active snapshot", pd2::appearance::Revision == active &&
-	                                                pd2::appearance::Owns(pd2::appearance::AngelicFootprints, g_now));
-	check("and retries after 30 s, not 5 minutes", !refresh.Due(g_now + Guest::RetryAfter - 1) && refresh.Due(g_now + Guest::RetryAfter));
-	refresh.Replied({}, false, g_now);
-	pd2::appearance::Publish(pd2::appearance::Parse("null"));
-	const uint64_t kept = pd2::appearance::Revision;
-	refresh.Replied({}, false, g_now + 300);  // a failed call
-	check("a failed call keeps the snapshot", pd2::appearance::Revision == kept && !refresh.Due(g_now + 301) &&
-	                                          refresh.Due(g_now + 300 + Guest::RetryAfter));
+	constexpr int64_t Every = AccountRefresh::Every, Retry = Guest::RetryAfter;
 
-	// a refresh never takes the legacy grant: a malformed or incomplete block with "genesis_footsteps": true fails
-	pd2::appearance::Publish(pd2::appearance::Parse(body(g_now)));
-	for (const char* bad : {R"({"error":"unavailable"})", R"({"genesis_footsteps":true})", R"({"genesis_footsteps":true,"appearance":{"version":1}})",
-	                        R"({"genesis_footsteps":true,"appearance":null})", "", "nul", R"({"appearance":{}})"}) {
-		const uint64_t before = pd2::appearance::Revision;
-		refresh.Due(g_now + 100000);
-		refresh.Replied(bad, true, g_now);
-		check("a malformed refresh changes nothing", pd2::appearance::Revision == before &&
-		                                             !pd2::appearance::Owns(pd2::appearance::GenesisFootsteps, g_now + 100000));
-	}
-	// a badge sets the window's end: a refresh just before it repeats that cutoff, so the next one comes at the cutoff
-	const auto badged = [](int64_t issued, int64_t valid, bool badge) {
-		return "{\"genesis_footsteps\":false,\"appearance\":{\"version\":1,\"revision\":2,\"issued_at\":" + std::to_string(issued) +
-		       ",\"valid_until\":" + std::to_string(valid) + ",\"looks\":[],\"title\":{\"id\":\"genesis_founder\",\"until\":null}," +
-		       (badge ? "\"badge\":{\"id\":\"member_2\",\"until\":" + std::to_string(valid) + "}}}" : std::string("\"badge\":null}}"));
-	};
-	const int64_t cut = g_now + 200005;
-	pd2::appearance::Account seen;
-	AccountRefresh edge;
-	pd2::appearance::Publish(pd2::appearance::Parse(badged(cut - 900, cut, true)));
-	check("due before the cutoff", !edge.Due(cut - 900) && edge.Due(cut - 5));
-	edge.Replied(badged(cut - 5, cut, true), true, cut - 5);
-	check("the badge shows to its cutoff", pd2::appearance::Read(seen) && seen.Shown(seen.badge, cut - 1) == "member_2" &&
-	                                       seen.Shown(seen.title, cut - 1) == "genesis_founder" && seen.Shown(seen.badge, cut).empty());
-	check("no loop before the cutoff", !edge.Due(cut - 5) && !edge.Due(cut - 1));
-	check("renewal at the cutoff, not 30 s on", edge.Due(cut));
-	edge.Replied({}, false, cut);
-	check("a failed call still waits 30 s", !edge.Due(cut + Guest::RetryAfter - 1) && edge.Due(cut + Guest::RetryAfter));
-	edge.Replied(badged(cut, cut + 900, false), true, cut + Guest::RetryAfter);
-	check("the newer snapshot keeps the title without the badge", pd2::appearance::Read(seen) &&
-	                                                              seen.Shown(seen.title, cut + 31) == "genesis_founder" && seen.Shown(seen.badge, cut + 31).empty());
-	// a reply that repeats an ended cutoff is never revived and waits the retry delay
-	AccountRefresh late;
-	pd2::appearance::Publish(pd2::appearance::Parse(badged(cut - 900, cut, true)));
-	check("an ended snapshot is due", !late.Due(cut - 900) && late.Due(cut));
-	late.Replied(badged(cut - 900, cut, true), true, cut);
-	check("an ended snapshot is not revived", pd2::appearance::Read(seen) && seen.Shown(seen.badge, cut).empty() && seen.Shown(seen.title, cut).empty());
-	check("and is not polled in a loop", !late.Due(cut + Guest::RetryAfter - 1) && late.Due(cut + Guest::RetryAfter));
-	late.Replied({}, false, cut);
+	Unpublish();
+	check("nothing to refresh before the launch grant", !refresh.Due(now));
+	Account launch;
+	check("the launch grant", VerifyGrant(g_service.Grant(5, now, steps), g_service.trust, device, launch) == GrantResult::Verified);
+	Publish(launch);
+	check("due after ten minutes, once", !refresh.Due(now) && !refresh.Due(now + Every - 1) && refresh.Due(now + Every) &&
+	                                         !refresh.Due(now + Every));
+	g_now = now + Every;
+	ask(g_service.Grant(6, g_now, steps + "," + wings));
+	check("a newer grant replaces it", Owns(AngelicFootprints, g_now) && Owns(AngelicWings, g_now));
+	check("and the next is ten minutes on", !refresh.Due(g_now + Every - 1) && refresh.Due(g_now + Every));
+	ask(g_service.Grant(6, g_now, steps));
+	check("the same revision is taken", Owns(AngelicFootprints, g_now) && !Owns(AngelicWings, g_now));
 
-	pd2::appearance::Account legacy;
-	check("legacy stays a launch-only grant", pd2::appearance::Parse(R"({"genesis_footsteps":true})").legacy &&
-	                                          !AccountRefresh::Accepts(R"({"genesis_footsteps":true})", legacy) &&
-	                                          AccountRefresh::Accepts(" null\n", legacy) && AccountRefresh::Accepts(body(g_now), legacy));
+	// failed calls keep the snapshot and ask again in 30 s
+	const std::string newer = g_service.Grant(7, g_now, wings);
+	const auto bent = [&](const std::string& from, const std::string& to) { return std::string(newer).replace(newer.find(from), from.size(), to); };
+	const std::string wide = R"({"version":1,"padding":")" + std::string(MaxGrant, 'x') + "\"}";
+	uint64_t kept = Revision;
+	const auto failed = [&](const char* label) {
+		check(label, Revision == kept && Owns(AngelicFootprints, g_now) && !Owns(AngelicWings, g_now));
+		check("a failed call waits 30 s", !refresh.Due(g_now + Retry - 1) && refresh.Due(g_now + Retry));
+	};
+	ask(g_service.Grant(5, g_now, wings));
+	failed("a lower revision");
+	for (const std::string& bad : {std::string(R"({"error":"unavailable"})"), std::string(R"({"genesis_footsteps":true})"), std::string("nul"),
+	                               std::string(" null"), bent("angelic_wings", "angelic_wingz"), bent("\"revision\":7", "\"revision\":8"), wide}) {
+		ask(bad);
+		failed(("no grant: " + bad.substr(0, 40)).c_str());
+	}
+	ours = false;
+	ask(newer);
+	failed("a grant for another device");
+	ours = true;
+	replied({}, false, g_now);
+	failed("no reply");
+
+	ask("null");
+	check("signed out owns nothing", Revision > kept && !Owns(AngelicFootprints, g_now));
+	ask(g_service.Grant(1, g_now, wings));
+	check("then another account's grant starts over", Owns(AngelicWings, g_now) && !Owns(AngelicFootprints, g_now));
+
+	// a full-size grant is longer than a presentation may be
+	std::string many;
+	for (int n = 0; n < 15; ++n) many += "{\"id\":\"a_look_unknown_here_padded_x_" + std::string(1, static_cast<char>('a' + n)) + "\",\"until\":1900000000},";
+	const std::string large = g_service.Grant(2, g_now, many + steps);
+	ask(large);
+	check("a grant over 1024 bytes", large.size() > MaxText && large.size() <= MaxGrant && Owns(AngelicFootprints, g_now));
+
+	// timed entries: asked again at the next end, never sooner than 30 s, and each lapses alone
+	const auto timed = [&](int revision, int64_t end) {
+		return g_service.Grant(revision, g_now, "{\"id\":\"angelic_wings\",\"until\":" + std::to_string(end) + "}," + steps,
+		                       "{\"id\":\"member_2\",\"until\":" + std::to_string(end + 100) + "}");
+	};
+	Account seen;
+	const int64_t end = g_now + 90;
+	ask(timed(3, end));
+	check("a timed look lapses alone", Read(seen) && seen.Owns(AngelicWings, end - 1) && !seen.Owns(AngelicWings, end) && seen.Owns(AngelicFootprints, end) &&
+	                                       seen.Shown(seen.badge, end) == "member_2" && seen.Shown(seen.badge, end + 100).empty() &&
+	                                       seen.Shown(seen.title, end + 100) == "genesis_founder");
+	check("due at the first end", !refresh.Due(end - 1) && refresh.Due(end));
+	replied(timed(4, end), true, end);
+	check("an ended look sets no loop: the badge's end is next", !refresh.Due(end + 99) && refresh.Due(end + 100));
+	replied(timed(5, end + 105), true, end + 100);
+	check("an end within 30 s waits the 30 s", !refresh.Due(end + 129) && refresh.Due(end + 130));
+
+	// a choice survives losing the look and shows again with the next grant
+	pd2::playtime::CosmeticChoices choices;
+	choices.Update(std::nullopt, std::nullopt, std::nullopt, pd2::persistence::BackChoice {pd2::persistence::BackChoice::Wings, true});
+	ask(g_service.Grant(6, g_now, steps));
+	check("without the look the choice stays and is not worn", !choices.Wings(g_now) && choices.back == pd2::persistence::BackChoice::Wings);
+	ask(g_service.Grant(7, g_now, wings));
+	check("and is worn again", choices.Wings(g_now));
+	Unpublish();
 	g_now = now;
 }
 
@@ -595,8 +602,8 @@ void Snapshots() {
 	const auto make = [](int64_t k) {
 		pd2::appearance::Account a;
 		a.issued = k;
-		a.valid = k + 900;
-		for (auto& look : a.looks) look = k + 1000;
+		a.revision = k + 900;
+		for (auto& look : a.looks) look.until = k + 1000;
 		a.title.until = k + 2000;
 		return a;
 	};
@@ -607,8 +614,8 @@ void Snapshots() {
 			while (!done) {
 				pd2::appearance::Account a;
 				if (pd2::appearance::Read(a)) {
-					bool same = a.valid == a.issued + 900 && a.title.until == a.issued + 2000;
-					for (const auto look : a.looks) same = same && look == a.issued + 1000;
+					bool same = a.revision == a.issued + 900 && a.title.until == a.issued + 2000;
+					for (const auto& look : a.looks) same = same && look.until == a.issued + 1000;
 					if (!same) ++torn;
 					++reads;
 				}
@@ -638,8 +645,10 @@ void Chat() {
 	const auto plain = [](ChatPrefix p) { return p.title.empty() && p.badgeSprite.empty(); };
 	Relays peers;
 	constexpr uint32_t local = 7, remote = 8;
-	const auto account = Parse(R"({"genesis_footsteps":false,"appearance":{"version":1,"revision":1,"issued_at":100,"valid_until":150,)"
-	                           R"("looks":[],"title":{"id":"genesis_founder","until":125},"badge":{"id":"member_1","until":null}}})");
+	Account account;  // the title from 100 (the issue less the skew) until 125, a permanent badge
+	account.issued = 400;
+	account.title = {"genesis_founder", 125};
+	account.badge = {"member_1", Permanent};
 	Publish(account);
 	Relay record {remote, 1, 140, 0, "future_title", "member_3"};
 	peers.Apply(record);
@@ -647,7 +656,7 @@ void Chat() {
 	check("local line uses both snapshot grants", mine.title == "[Genesis Founder] " && mine.badgeSprite == "PANEL\\pd2r\\member_1");
 	const auto later = peers.ForChat(local, local, 125);
 	check("local title lapses independently", later.title.empty() && later.badgeSprite == mine.badgeSprite);
-	check("snapshot window gates the whole prefix", plain(peers.ForChat(local, local, 99)) && plain(peers.ForChat(local, local, 150)));
+	check("a timed title waits for its grant; a permanent badge does not", peers.ForChat(local, local, 99).title.empty() && peers.ForChat(local, local, 99).badgeSprite == mine.badgeSprite);
 	const auto theirs = peers.ForChat(remote, local, 100);
 	check("unknown title stays hidden without borrowing the local one",
 	      theirs.title.empty() && theirs.badgeSprite == "PANEL\\pd2r\\member_3");
@@ -777,7 +786,7 @@ void RelayOrder() {
 int main() {
 	WakePortals();
 	Flow();
-	Account();
+	Grants();
 	Snapshots();
 	Chat();
 	ChatRows();

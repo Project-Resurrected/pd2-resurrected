@@ -27,7 +27,7 @@ struct Relay {
 };
 #pragma pack(pop)
 
-enum class Op : uint8_t { GameOpen, GameClose, Present, Account };
+enum class Op : uint8_t { GameOpen, GameClose, Present, Grant };
 struct Request {
 	Op op;
 	uint64_t tag;  // GameOpen: the host's game epoch; Present: the guest's join
@@ -40,8 +40,8 @@ struct Request {
 auto GameReply(std::string_view text, std::string_view& game, int64_t& expires) noexcept -> bool;
 
 // The per-launch companion pipe: one worker, at most four queued requests, one connection per request, 2 s per read
-// or write, replies of at most MaxText bytes. Replies (empty: failed) and idle ticks (about every 5 s) run on the
-// worker thread; callers never wait on the pipe.
+// or write, replies of at most MaxText bytes (MaxGrant for a grant). Replies (empty: failed) and idle ticks (about
+// every 5 s) run on the worker thread; callers never wait on the pipe.
 class Companion {
 public:
 	using Reply = std::function<void(const Request&, std::string_view reply, bool ok)>;
@@ -168,12 +168,15 @@ private:
 	uint64_t floor_ = 0;  // the highest serial evicted this game
 };
 
-// The running account's looks: the companion's `account` reply replaces the launch handoff before it lapses.
+// The running account's looks: the companion's `grant` reply replaces the launch grant (#3602). Only a grant that
+// verifies, for this device, with a revision not lower than the held one, or exactly `null` (signed out) is taken;
+// anything else is a failed call and keeps the snapshot. Worker thread: the device proof blocks.
 class AccountRefresh {
 public:
 	auto Due(int64_t now) noexcept -> bool;  // false while one is in flight or not yet due
-	void Replied(std::string_view text, bool ok, int64_t now) noexcept;
-	static auto Accepts(std::string_view text, appearance::Account& out) noexcept -> bool;
+	void Replied(std::string_view text, bool ok, int64_t now, const Trust& trust, resurrected::DeviceProof device) noexcept;
+
+	static constexpr int64_t Every = 600;
 
 private:
 	std::mutex lock_;

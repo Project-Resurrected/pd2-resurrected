@@ -14,7 +14,7 @@ portal variant list only so Black Invader keeps variant 3.
 ## Archangel's Wake
 
 Archangel's Wake (#3541) is a town portal look the account owns (`archangels_wake` in the
-[handoff](#account-appearance-handoff)). A pointed arch of flame-like gold strands flares from bright roots into a fine
+[account grant](#account-grant)). A pointed arch of flame-like gold strands flares from bright roots into a fine
 crown tuft. From the crown a long silk sweep per side cascades down, then rises in an S that curls back inward, and a
 lower sweep runs out from under each root: grey-lilac gauze led by white threads with sparse gold strands. The deep
 violet doorway holds rising nebula filaments, stars and a dim eddy on its floor; broken gold rings sit behind the
@@ -80,56 +80,74 @@ HD only: the Legacy (G) view has no Back tile. A guest's Wings reach the host th
 below (#3540).
 If the look lapses, the saved choice shows as None and stays stored.
 
-## Account appearance handoff
+## Account grant
 
 Account looks are owned by the account. What a character wears is that character's preference (#3536).
-The launcher hands core-rules the signed-in account's response once per launch, and the game reads it at start:
-
-- `PD2R_ACCOUNT_APPEARANCE`: the account response body, verbatim JSON. Set to `null` when signed out.
-- `PD2R_GENESIS_FOOTSTEPS=1`: the older launcher's flag. It counts only when `PD2R_ACCOUNT_APPEARANCE` is not set
-  at all; any value of that variable, even empty, `null`, invalid or stale, overrides it.
-
-The body is the legacy `{"genesis_footsteps":true}` or version 1:
+Every permanent account look belongs to the account in all Resurrected mods, wherever it was earned.
+The account service signs what an account owns as a grant for one device (#3602). The launcher hands it to core-rules
+in `RESURRECTED_ACCOUNT_GRANT`, which the game reads once at start: the grant's JSON text, or `null` when signed out or
+without one. Checking it needs no connection.
 
 ```json
-{"genesis_footsteps":true,"appearance":{"version":1,"revision":12,"issued_at":1797789600,"valid_until":1797790500,
- "looks":[{"id":"genesis_footsteps","until":null},{"id":"angelic_wings","until":null}],
- "title":{"id":"genesis_founder","until":null},"badge":{"id":"member_2","until":1800381600}}}
+{"version":1,"device":"<86 characters>","revision":12,"issued_at":1797789600,
+ "looks":[{"id":"genesis_footsteps","until":null},{"id":"angelic_wings","until":1800381600}],
+ "title":{"id":"genesis_founder","until":null},"badge":{"id":"member_2","until":1800381600},
+ "proof":"<key_id>.<signature>"}
 ```
 
 Rules:
 
-- Not valid JSON (RFC 8259, strictly), not an object, `null`, empty, or a top-level known member repeated or any
-  top-level member name with an escape: owns nothing.
-- A valid version 1 block grants rights only while `issued_at <= now < valid_until`. The game checks this on every
-  read and equip, for looks, title and badge. Outside the window it owns nothing at all, Genesis included,
-  whatever the legacy bool says. An entry's `until` is exclusive; `null` means the account owns it permanently,
-  which still shows only inside the window.
-- A valid block has each of `version` (1), `revision`, `issued_at`, `valid_until`, `looks`, `title` and `badge`
-  exactly once, and no member name in the block or its entries has an escape. Numbers are nonnegative integers and `valid_until > issued_at`. `looks` is an array of at most
-  256 entries; `title` and `badge` are an entry or `null`. An entry has `id` and `until` (`null` or a nonnegative
-  integer). Ids match `[a-z][a-z0-9_]{0,31}` and look ids are unique. The top-level `genesis_footsteps` is a bool
-  and is `true` exactly when `looks` has `genesis_footsteps` with `until: null`.
-- Unknown members are skipped and unknown well-formed look ids are ignored.
-- A missing, `null`, incomplete, inconsistent or ill-typed block, or another `version`, grants nothing from the block.
-  The body then counts as legacy: only `"genesis_footsteps": true` grants Genesis Footsteps, permanently.
-- Ownership never writes a choice. A saved look the account does not own now (signed out, offline, stale, expired
-  or lost) displays as the category's default and stays stored, so it returns when the account owns it again.
-  Only owned looks can be equipped.
+- At most 2048 bytes. Each member appears exactly once, nothing else, with no escapes. Numbers are nonnegative
+  integers. `looks` has at most 16 entries with unique ids; `title` and `badge` are an entry or `null`. An entry has
+  `id` (`[a-z][a-z0-9_]{0,31}`) and `until` (`null` or Unix seconds). Look ids this build does not know are ignored.
+- `proof` is the key id, a dot and an Ed25519 signature (unpadded base64url, 64 bytes) over the ASCII
+  `resurrected-grant-v1 <mode> <key_id>`, a line feed, and the grant without `proof` as compact JSON with sorted keys at
+  every level. The game rebuilds that text from the parsed fields. Keys and mode are the build's own pinned ones, the
+  same as for a [presentation](#verified-presentation); the first word keeps one from standing in for the other.
+- `device` is an ECDSA P-256 public key (X then Y, 64 bytes, unpadded base64url). Its private half is a Windows key
+  of the current user, `Project Resurrected account device`, that the launcher creates and Windows does not export.
+  The game never creates one: it signs 32 fresh random bytes with it and checks the signature under `device`.
+- An entry with `until: null` holds whatever the clock says. Any other holds while `issued_at - 300 <= now < until`,
+  each on its own. The game checks this on every read and equip, for looks, title and badge.
+- A missing, `null` or invalid grant, or one for another device, owns nothing.
+- Looks unlocked by this PC's own play records (boss backlights, challenge looks) keep their own rules: they never
+  come from the grant or go into it, and no play record unlocks a look that needs the grant. The service could list
+  them later, once it records them itself; the format would not change.
+- Ownership never writes a choice. A saved look the account does not own now displays as the category's default and
+  stays stored, so it returns when the account owns it again. Only owned looks can be equipped: the picker and the
+  chat commands both write through the player store, which checks the look again.
 
-Code: `plugin/common/account_appearance.h` (`Parse`, `Load`, `Owns`). A new look adds its id to `Looks` and its choice
+What this guarantees without a connection: a grant that verified once keeps working on that device, its permanent
+looks for good and each timed one to its own end. Edited saves, launcher files or environment values grant nothing,
+and neither does a grant copied to another PC or Windows user.
+
+Limits:
+
+- The check runs on the player's own PC, so a changed game or plugin file can skip it. A host checks each guest itself
+  ([below](#verified-presentation)).
+- A device that never connects again keeps its last grant. A later change reaches it the next time it is online.
+- The end of a timed entry follows the PC's clock.
+- The device key is as safe as Windows' own key storage for that user.
+
+Code: `plugin/common/account_grant.h` (`VerifyGrant`) takes the trusted keys and the device check and knows neither
+game code nor look ids, so another mod can take it unchanged with `plugin/core-rules/cosmetics/device_key.cpp`
+(`ProveDevice`). A [presentation](#verified-presentation) belongs to one game of this mod: another mod would sign the
+same account looks under its own first word, `<project>-presentation-v1`.
+
+This mod's ids and the running account are in `plugin/common/account_appearance.h` (`Looks`, `Owns`). A new look adds its id to `Looks` and its choice
 to its category's `Allows` in `plugin/common/player_store.h`, gated by `appearance::Owns(<id>, now)` as Genesis is.
+
 Short player messages in the HD HUD can show a title and badge before the name. The
 [sender binding](../research/cosmetics/chat-sender-badge.md#binding-a-row-to-a-player) uses the local account
 snapshot or the host relay at insertion. Messages with item links, wrapped text or too little space for the
 prefix keep the stock presentation. The plugin log's
-Cosmetics tab line ends with `account looks: none`, `legacy Genesis`, `current` or `stale`.
+Cosmetics tab line ends with `account looks:` and `none`, `verified`, `invalid grant` or `grant is not for this device`.
 
 ## Verified presentation
 
 In a hosted game a guest's account looks reach the host, and so every peer, only through a presentation the account
 service signed for that game, that join and that character (#3540). Earned and ordinary choices (backlights, boss
-auras, portals) travel as before. Offline and single-player games keep the launcher handoff above.
+auras, portals) travel as before. Offline and single-player games use the account grant above.
 
 Each launch may have a companion, started by the launcher, that holds the account session. The game never sees
 account credentials. It talks to the companion over one named pipe whose name the launcher passes in
@@ -138,7 +156,7 @@ companion answering, account looks stay off for guests and gameplay is unaffecte
 
 Pipe protocol, version 1. The companion is the server: local clients of the same Windows user only, message mode.
 core-rules opens one connection per request, writes one UTF-8 JSON request (at most 256 bytes), reads one reply
-(at most 1024 bytes; a larger one fails), then closes. Each read and write waits at most 2 seconds. All calls run
+(at most 1024 bytes, 2048 for a grant; a larger one fails), then closes. Each read and write waits at most 2 seconds. All calls run
 on one worker thread with a queue of four requests, so the game, UI and frame threads never wait on the pipe.
 
 | Request | When | Reply |
@@ -147,7 +165,7 @@ on one worker thread with a queue of four requests, so the game, UI and frame th
 | `{"op":"game_close","version":1,"game":"<token>"}` | the host's game ends | ignored |
 | `{"op":"presentation","version":1,"game":"<token>","character":"<name>"}` | a guest learns the game token | a presentation |
 | the same plus `"player":"<token>"` | refresh, at three quarters of its lifetime | a presentation with that player token |
-| `{"op":"account","version":1}` | at three quarters of the account window, or at its end when that comes within 30 s (every 5 minutes without one) | the `PD2R_ACCOUNT_APPEARANCE` body |
+| `{"op":"grant","version":1}` | every 10 minutes and at the next timed `until`, never sooner than 30 s | the `RESURRECTED_ACCOUNT_GRANT` text |
 
 Tokens are opaque, 16 to 64 of `[A-Za-z0-9_-]`, and carry no account or character id. A game token holds at most
 24 hours. Any other reply, such as `{"error":"..."}`, counts as none: the guest retries after 30 seconds.
@@ -156,16 +174,14 @@ The guest numbers each join: entering a game, leaving it, or a new character sta
 earlier join is dropped, so a late reply can never bring back a join token already spent. A refresh must have a later
 `issued_at` than the presentation it replaces, and the next one is never asked sooner than 30 seconds later.
 
-The `account` reply bridges the launcher's running-account refresh ([resurrected-launcher#399](https://github.com/synpoox/resurrected-launcher/issues/399),
-[#400](https://github.com/synpoox/resurrected-launcher/issues/400)). Only a body with a valid version 1 block, or
-exactly `null` (signed out, owns nothing), replaces this process's account snapshot. Anything else counts as a failed
-call, including `{"error":"..."}`, malformed JSON and a body whose block is missing or invalid but whose legacy
-`genesis_footsteps` is `true`: the legacy grant comes only from the launch handoff. A failed call keeps the snapshot,
-which still lapses at its own `valid_until`, and retries after 30 seconds. Readers copy the snapshot under a shared
-lock, so a renewal never changes one in use. Without a companion the launch handoff is the only snapshot, as before. On the host
-and in single-player, the local character's account looks follow the snapshot on every sample, so they stop at
-`valid_until` and return, with the stored choice untouched, when a renewed snapshot grants them again; a new
-snapshot also reads the stored choices again, off the game thread.
+The `grant` reply renews the running account. A grant that verifies, for this device, with a `revision` not lower than
+the held one, or exactly `null` (signed out or another account, owns nothing), replaces this process's account
+snapshot. Anything else is a failed call, including `{"error":"..."}`: it keeps the snapshot, whose entries still end
+at their own `until`, and retries after 30 seconds. The proof and the device check run on the worker thread. Readers
+copy the snapshot under a shared lock, so a renewal never changes one in use. Without a companion the launch grant is
+the only snapshot. On the host and in single-player, the local character's account looks follow the snapshot on every
+sample, so each stops at its `until` and returns, with the stored choice untouched, when a renewed snapshot grants it
+again; a new snapshot also reads the stored choices again, off the game thread.
 
 A presentation:
 
