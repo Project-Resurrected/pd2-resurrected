@@ -51,14 +51,3 @@ Part of the [deviation list](README.md) index.
 | Controller: multi-buy a full stack in a shop | cut | owner decision (2026-12-10): retain D2R's native bulk-buy for supported items; no additional PD2-style bind or expanded functionality ([controller](../controller.md)) | [#3180](https://github.com/synpoox/pd2-resurrected/issues/3180) |
 | Dark Wanderer's boss drops 4-6 Worldstone Shards, not 4-10 | cut | PD2 drops seed % 7 + 4 shards (4-10). The owner chose 4-6 | [#1064](https://github.com/synpoox/pd2-resurrected/issues/1064) |
 | PD2 map affixes, monster absorb stats: PD2's `map-mon-abs-fire%`, `-ltng%`, `-mag%`, `-cold%` properties point at another element's absorb stat (fire at cold, and so on) | cut | owner decision: the colour names win (Crimson = fire, Tangerine, Opal, Azure by their colour), so each property points at its own element's `map_mon_absorb*_percent` stat ([map-affixes](../features/map-affixes.md)) | [#1311](https://github.com/synpoox/pd2-resurrected/issues/1311) |
-| PD2 missile LevRange | cut | PD2 sets missile lifetime from signed `Range + LevRange * lvl` unless missile creation specifies a lifetime. PD2R deliberately keeps the existing constant `Range` values for the 15 affected missiles instead of restoring the level term. | [#3228](https://github.com/synpoox/pd2-resurrected/issues/3228) |
-
-### Level-scaled missile lifetimes
-
-The Season 14 `skills.txt` missile references and `missiles.txt` child references identify these owners for the nonzero `LevRange` cells.
-
-- Sorceress Blaze and Uber Talic Blaze use `blaze2dotfiremedium` and `blaze2dotfiresmall` (1 per level).
-- `Meteor` and `A3 Merc Meteor` use `firesmallmeteor` and `firemediummeteor` (25 per level) through `meteorcenter` and `A3 Merc meteorcenter`. The same children appear on `meteorcenter2`, which has no direct skill-table reference.
-- `MegademonBlazeBoss` uses `megademonblazeMapBoss` (25 per level). `KanemithBossBlaze` and `KanemithFirestorm` use `kanemithblaze2dotfiremedium` and `kanemithblaze2dotfiresmall` (1 per level). The Firestorm parent `kanemithfirestormmaker` sets the term to zero.
-- `RathmaDeath` uses `rathmafiremedium` and `rathmafiresmall` through `rathmacenter` and `rathmafireexplode` (1 per level). `RathmaBoneSpear` and `RathmaTeethNova` add `rathmafiredot` (1 per level). `NihlathakMapMobSpawn` uses `rathmafiremedium_short` (1 per level).
-- `UberMadawcCursedAxe` uses `ubermadawccurseapply` and `UberMadawcOWAxe` uses `ubermadawcowapply` (25 per level). `BruteMoltenBoulder` uses `brutemoltenboulder` (-1 per level). `IskatuBlizzard` uses `iskatublizcenter` (15 per level).
