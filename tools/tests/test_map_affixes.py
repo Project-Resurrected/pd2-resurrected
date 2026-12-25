@@ -62,7 +62,7 @@ class MapAffixes(unittest.TestCase):
         self.assertLessEqual(EXPECTED_ROLLING, rolling)
 
     def test_splashing_rows_use_the_splash_mods(self):
-        """#2374: the six Splashing rows carry PD2's map-mon-splash: param is proc_SplashDamage's skill id, max the splash level."""
+        """#2374: the six Splashing affixes and the dungeon map recipes carry PD2's map-mon-splash: param is proc_SplashDamage's skill id, max the splash level."""
         skill = next(r for r in data_tables.rows("skills") if r["skill"] == "proc_SplashDamage")
         rows = [r for t in ("magicprefix", "magicsuffix") for r in data_tables.rows(t) if r["Name"] == "Splashing"]
         got = sorted(
@@ -80,6 +80,9 @@ class MapAffixes(unittest.TestCase):
             ("map-mon-splash", s, "150", "2", "map-glob-density", "46", "50", "map-play-mag-gold%", "70", "80", "t3m", "t4m", "", "1", "", "120"),
         ])
         self.assertEqual(got, want)
+        cube = [r[f"mod {n} param"] for r in data_tables.rows("cubemain") for n in range(1, 6)
+                if r[f"mod {n}"] == "map-mon-splash"]
+        self.assertEqual(cube, [s] * 4)  # the dungeon upgrade and reroll rows (#3608)
 
     def test_pd2_map_properties_and_unique_maps(self):
         """#2374: PD2's map mods are back on the affix and unique rows, and every code is a property on a real stat."""
