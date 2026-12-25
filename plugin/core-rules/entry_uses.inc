@@ -60,6 +60,7 @@ PD2R_USES("rule", "InstallInfernalDescent", &sig::AiTable, &sig::AiUseSkill, &si
 PD2R_USES("rule", "InstallInfernoStart", &sig::GetSkillRecord, &sig::SrvDoTable, &sig::UnitHasState)
 PD2R_USES("rule", "InstallKickBase", &sig::GetSkillRecord, &sig::ItemIsType, &sig::MonStatsRecord, &sig::UnitDataFlag, &sig::UnitInventory, &sig::UnitSeed, &sig::UnitStat)
 PD2R_USES("rule", "InstallMeleeReach", &sig::CurrentSkill, &sig::UnitInReach, &sig::UnitReach, &sig::UnitRoom, &sig::UnitSkillId)
+PD2R_USES("rule", "InstallMercClassTabSkills", &sig::HirelingClass)
 PD2R_USES("rule", "InstallMindBlast", &sig::EvalSkillCalc, &sig::GetSkillRecord, &sig::ListStatValue, &sig::NewStateList, &sig::SetListStat, &sig::SetStateGfxFlag, &sig::SkillStateExpired, &sig::UnitStateList)
 PD2R_USES("rule", "InstallMonsterCurse", &sig::DataTables, &sig::EvalSkillCalc, &sig::GetSkillRecord, &sig::TcIndexByName, &sig::UnitSeed)
 PD2R_USES("rule", "InstallNoExp", &sig::UnitDataFlag)

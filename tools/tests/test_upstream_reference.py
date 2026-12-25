@@ -152,7 +152,7 @@ class UpstreamReferenceTests(unittest.TestCase):
             self.assertGreaterEqual(len(report.tables), 79)
             self.assertIn("base/inventory", report.tables)
             self.assertEqual(len(report.plugin), 327)  # 327: the two account prints' client do 81 (#3603)
-            self.assertEqual(len(report.warnings), 208)  # The explicit base monstats override adds four warnings.
+            self.assertEqual(len(report.warnings), 207)  # The base monstats override adds four; #3611 removed one (an unclosed calc).
             self.assertTrue(any(f.table == "base/monstats" and f.column == "NameStr"
                                 and "CHECKOUT_MISSING_STRING_3244" in f.message for f in report.errors))
             for missing in ("bank", "table"):

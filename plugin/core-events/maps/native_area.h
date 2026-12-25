@@ -8,6 +8,8 @@
 // port's monstats rows, unchanged since. PD2's ids are in the comments.
 #pragma once
 
+#include "boss_sets.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -165,34 +167,7 @@ constexpr auto OtherLevels(int32_t entry) noexcept -> const int16_t* {
 	return nullptr;
 }
 
-// --- Map bosses and the death drops (PD2 0x103799d0) ----------------------------------------------------------------
-
-// PD2's six id sets (0x105de938...) and 1061 (lernaeanhydra1): the map bosses and their minions, port monstats ids
-inline constexpr int16_t ExtraBossIds[] = {
-	247,  248,  249,  760,  763,  764,  767,  817,  841,  899,  901,  911,  932,  940,  941,  943,
-	944,  980,  985,  986,  987,  988,  989,  990,  1013, 1014, 1017, 1042, 1043, 1061, 1120, 1121,
-	1122, 1123, 1124, 1166, 1181, 1183, 1191, 1192, 1200, 1201, 1202, 1203, 1257, 1259, 1260,
-};
-inline constexpr int32_t LernaeanHydra1 = 1061;  // only in the extra boss test
-constexpr auto IsExtraBoss(int32_t id) noexcept -> bool {
-	for (const int16_t b : ExtraBossIds) {
-		if (b == id) {
-			return true;
-		}
-	}
-	return false;
-}
-// PD2's boss test in 0x103760a0: the same sets without lernaeanhydra1
-constexpr auto IsMapBoss(int32_t id) noexcept -> bool {
-	return id != LernaeanHydra1 && IsExtraBoss(id);
-}
-
-// PD2's flags at +0x20, +0x28, +0x30 and +0x38 in 0x103760a0.
-// The first three lists also drive Outer Void spawns, in ascending PD2 class ID order.
-inline constexpr int32_t MaterialBossesA[] = {763, 767, 878, 887, 896, 910, 932, 1013, 1014, 1259};
-inline constexpr int32_t MaterialBossesB[] = {817, 899, 901, 911, 980, 1042, 1043, 1166, 1257, 1260};
-inline constexpr int32_t MaterialBossesC[] = {772, 826, 843, 900, 981, 1015, 1138, 1139};
-inline constexpr int32_t MaterialBossesD[] = {764, 1017, 1120};  // fingermageboss, siegebeastMapBoss, KanemithBoss
+// --- The death drops (PD2 0x103799d0); the boss sets are common/boss_sets.h ------------------------------------------
 
 // 0x10379400 takes the first matching set and rolls once from the dead monster's seed.
 constexpr auto EssenceDropOdds(int32_t monsterClass) noexcept -> uint32_t {
@@ -219,9 +194,10 @@ constexpr auto RollsEssence(int32_t level, int32_t monsterClass, auto rollBelow)
 	return odds != 0 && rollBelow(odds) == 0;
 }
 
-// PD2's level set 0x105dea8c and Djinn's Domain: each kill there drops once more. Its Uber Diablo, Necropolis and
-// Lucion levels are not native map levels (the death step runs only in 171-223): Zhar's Sanctum and Djinn's Domain.
-inline constexpr int16_t ExtraDropLevels[] = {197, 198, 199, 200, 215, 216, 217};
+// PD2's level set 0x105dea8c (0x10199570: the dungeons 152, 153, 164, 165, 171, 172, 186, 187) and its Djinn's Domain
+// test (197-199): each kill there drops once more. Not listed: 153 is cut, and no map item opens 152 (231 here), which
+// is outside the native map block MapDeathDrops runs in.
+inline constexpr int16_t ExtraDropLevels[] = {189, 190, 194, 195, 206, 207, 215, 216, 217};
 
 // PD2's map-stat drops: a monster stat (port id) and the TC its v% chance drops from
 struct StatDrop {

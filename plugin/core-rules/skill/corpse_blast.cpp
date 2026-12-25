@@ -96,4 +96,4 @@ auto InstallCorpseBlast(const D2RL::PluginContext* context, char* report, size_t
 	return on;
 }
 
-PD2R_RULE(InstallCorpseBlast, 700)
+PD2R_RULE(InstallCorpseBlast, 710)
