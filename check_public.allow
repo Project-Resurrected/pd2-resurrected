@@ -101,3 +101,6 @@ files/data/hd/character/enemy/rathmabone/glow_s1_lod2.model :: ^L5L9L0L3L1L@L\.L
 
 # Spirit Shroud (#3481): one address-shaped match in raw RGBA pixels.
 files/data/hd/global/ui/items/armor/armor/pd2r_alt_spirit_shroud.sprite :: ^BDIMSUYEKNIHMN\x40INO\.GOP$
+
+# Stalker's Cull (#3579): one address-shaped match in raw RGBA pixels.
+files/data/hd/global/ui/items/weapon/h2h/unique_stalkers_cull.sprite :: ^28D@\-\.4$
