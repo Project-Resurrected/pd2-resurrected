@@ -12,7 +12,7 @@
 //   last argument into the request flags) is hooked on the toolkit's signature. A unit dropping in a native map level
 //   gets slot 13's chance of the ethereal flag, then the item slot 6's chance to corrupt and slot 11's to socket.
 // - Bosses: map_open.cpp's OnPresetSpawn calls MapBossPreset and ExtraBossPreset (one owner per hook site).
-// - Death drops: key_drops.cpp's death listener calls MapBossEssenceDrop, MapBossShower and MapDeathDrops.
+// - Deaths: key_drops.cpp's death listener calls MapBossEssenceDrop, MapBossShower, FortifiedXp and MapDeathDrops.
 // No PluginSDK service changes a level's monster region, its monster level or a drop request.
 #include "require_entries.h"
 #include "native_area.h"
@@ -23,6 +23,7 @@
 
 #include "corruption_roll.h"
 #include "death_steps.h"
+#include "kill_owner.h"
 #include "quantity_drops.h"
 #include "log.h"
 #include "tc_roll.h"
@@ -41,6 +42,15 @@ using d2r::Unit;
 
 constexpr int32_t StatLevel = 12;
 constexpr int MaxEntries = 64;  // native_stats.cpp's list size
+// PD2 0x10381580's eight unique maps in its pick order: the item and its uniqueitems row
+constexpr struct {
+	uint32_t code;
+	int32_t row;
+} UniqueMaps[] = {{D2RL::Items::MakeItemCode("m33"), 469}, {D2RL::Items::MakeItemCode("m34"), 470},
+                  {D2RL::Items::MakeItemCode("m35"), 473}, {D2RL::Items::MakeItemCode("m37"), 490},
+                  {D2RL::Items::MakeItemCode("m36"), 489}, {D2RL::Items::MakeItemCode("m38"), 509},
+                  {D2RL::Items::MakeItemCode("m39"), 515}, {D2RL::Items::MakeItemCode("m40"), 519}};
+constexpr int32_t UniqueMapItemLevel = 131;
 // The toolkit's AreaMonsterLevelFn entry, named for test_hook_owners.py's site
 sigscan::Entry& AreaMonsterLevel = d2r::sig::AreaMonsterLevelFn;
 // mov r11,rsp / push rbp / push rbx / push rsi / push rdi / push r14 / lea rbp,[rsp-0x60] (the signature's 14 bytes before)
@@ -53,6 +63,7 @@ std::atomic<int32_t> g_lastLevel {0}, g_denBefore {0}, g_denAfter {0}, g_groupsB
 std::atomic<int32_t> g_uMaxBefore {0}, g_uMaxAfter {0};
 std::atomic<uint32_t> g_swapped {0}, g_dropped {0}, g_extraBosses {0}, g_lastBoss {0};
 std::atomic<uint32_t> g_ethereal {0}, g_corrupted {0}, g_socketed {0}, g_extraDrops {0}, g_statDrops {0}, g_showered {0};
+std::atomic<uint32_t> g_uniqueMaps {0}, g_secondXp {0};
 
 using AreaLevelFn = uint64_t (*)(Game* game, int32_t level, uint8_t difficulty, bool expansion) noexcept;
 AreaLevelFn g_areaLevelOriginal = nullptr;
@@ -209,17 +220,19 @@ void NativeAreaCounters(char* out, size_t size) noexcept {
 	std::snprintf(out, size,
 	              "native map area: %u levels, %u repeats skipped (last %d: density %d -> %d, unique packs max %d -> %d, groups %d -> %d), %u "
 	              "groups added, %u monster levels raised; bosses: %u swapped (last %u), %u dropped, %u extra; drops: %u "
-	              "ethereal, %u corrupted, %u socketed, %u extra, %u from drop stats, %u from boss showers",
+	              "ethereal, %u corrupted, %u socketed, %u extra, %u from drop stats, %u from boss showers, %u unique maps; %u second XP awards",
 	              g_areas.load(), g_areaSkips.load(), g_lastLevel.load(), g_denBefore.load(), g_denAfter.load(), g_uMaxBefore.load(),
 	              g_uMaxAfter.load(), g_groupsBefore.load(), g_groupsAfter.load(), g_groups.load(), g_raised.load(),
 	              g_swapped.load(), g_lastBoss.load(), g_dropped.load(), g_extraBosses.load(), g_ethereal.load(),
-	              g_corrupted.load(), g_socketed.load(), g_extraDrops.load(), g_statDrops.load(), g_showered.load());
+	              g_corrupted.load(), g_socketed.load(), g_extraDrops.load(), g_statDrops.load(), g_showered.load(),
+	              g_uniqueMaps.load(), g_secondXp.load());
 }
 
 sigscan::Entry* const Uses[] = {&d2r::sig::AreaMonsterLevelFn, &d2r::sig::DropItemAt, &d2r::sig::GameCounter,
                                 &d2r::sig::DataTables, &d2r::sig::TcIndexByName, &d2r::sig::TcRecord,
                                 &d2r::sig::TcDrop, &d2r::sig::MonsterTcDrop, &d2r::sig::ItemRowByCode,
-                                &d2r::sig::SetUnitStat, &d2r::sig::ItemQuality, &d2r::sig::ItemLevel};
+                                &d2r::sig::SetUnitStat, &d2r::sig::ItemQuality, &d2r::sig::ItemLevel,
+                                &d2r::sig::AwardKillXp};
 // Order 8: after nativestats (7), whose lists it reads
 parts::PartReg r8(8, "nativearea", InstallNativeAreaPart, Uses);
 parts::CountersReg c8(8, NativeAreaCounters);
@@ -322,7 +335,31 @@ void MapBossShower(const DeathContext& death) noexcept {
 	}
 }
 
-// PD2's map block of 0x103799d0, for a monster that is not a minion dying in a native map level. Extra drops (the
+// PD2 0x10379990. The no-experience flag is checked here because D2R checks it in the award's caller (0x588b00)
+void FortifiedXp(const DeathContext& death) noexcept {
+	using namespace d2r::rva;
+	Unit* monster = death.monster;
+	if (!g_on || death.game == nullptr || monster == nullptr ||
+	    !AwardsTwice(LevelOf(monster), d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(monster, SkirmishStat, 0),
+	                 At<int32_t>(monster, UnitClassId), (At<uint32_t>(monster, UnitMainFlags) & UnitNoExperience) != 0)) {
+		return;
+	}
+	if (Unit* killer = pd2::lan::PlayerOwner(death.game, death.event->killer); killer != nullptr) {
+		d2r::Engine<void (*)(Game*, Unit*, Unit*) noexcept>(d2r::sig::AwardKillXp)(death.game, killer, monster);
+		++g_secondXp;
+	}
+}
+
+void DropUniqueMap(Game* game, Unit* monster) noexcept {
+	auto* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(monster);
+	const auto& map = UniqueMaps[d2r::RandomBelow(seed, static_cast<uint32_t>(std::size(UniqueMaps)))];
+	// As PD2 does: D2R refuses a forced row whose bit in the game's dropped-uniques mask is set
+	reinterpret_cast<uint32_t*>(reinterpret_cast<uint8_t*>(game) + d2r::rva::GameUniquesDropped)[map.row >> 5] &= ~(1u << (map.row & 31));
+	g_uniqueMaps += DropUniqueAt(game, monster, map.code, map.row, UniqueMapItemLevel) ? 1 : 0;
+}
+
+// The unique map roll comes first, for minions and any killer too. The rest is PD2's map block of 0x103799d0, for a
+// monster that is not a minion dying in a native map level. Extra drops (the
 // monster's own TC once more, 0x103843d0): fortify (skirmish on the monster) always, or 25% for a map boss; the levels
 // above; map_glob_dropbonus's v%. Then each drop stat's v x 2 (fortify, not a map boss) or v % drops its TC at the
 // monster's level. Rolls use the monster's seed, as PD2's 0x1036f320 does.
@@ -330,8 +367,21 @@ void MapDeathDrops(const DeathContext& death) noexcept {
 	using namespace d2r::rva;
 	Game* game = death.game;
 	Unit* monster = death.monster;
+	if (!g_on || game == nullptr || monster == nullptr || death.seed == nullptr) {
+		return;
+	}
 	const int32_t level = LevelOf(monster);
-	if (!g_on || game == nullptr || monster == nullptr || death.seed == nullptr || !native_map::IsNativeMapLevel(level)) {
+	const int32_t classId = At<int32_t>(monster, UnitClassId);
+	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
+	const int32_t skirmish = stat(monster, SkirmishStat, 0);
+	const int32_t mult = DropRollMultiplier(skirmish, classId);
+	if (const char* tc = UniqueMapTc(level, classId); tc != nullptr && (At<uint32_t>(monster, UnitMainFlags) & UnitNoTreasure) == 0) {
+		const int64_t odds = TcOdds(static_cast<uint8_t>(d2r::DataFlag(game)), tc, death.players);
+		if (odds > 0 && d2r::RandomBelow(death.seed, static_cast<uint32_t>(odds)) < static_cast<uint32_t>(mult)) {
+			DropUniqueMap(game, monster);
+		}
+	}
+	if (!native_map::IsNativeMapLevel(level)) {
 		return;
 	}
 	const auto* data = At<const uint8_t*>(monster, UnitData);
@@ -342,7 +392,6 @@ void MapDeathDrops(const DeathContext& death) noexcept {
 	if (killer == nullptr) {
 		return;
 	}
-	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	struct {
 		void* unused;
 		Unit* monster;
@@ -352,8 +401,6 @@ void MapDeathDrops(const DeathContext& death) noexcept {
 		d2r::Engine<void (*)(Game*, Unit*, int32_t, void*) noexcept>(d2r::sig::MonsterTcDrop)(game, monster, 0, &drop);
 		++g_extraDrops;
 	};
-	const int32_t classId = At<int32_t>(monster, UnitClassId);
-	const int32_t skirmish = stat(monster, SkirmishStat, 0);
 	if (skirmish > 0 && (!IsMapBoss(classId) || d2r::RandomBelow(death.seed, 100) < 25)) {
 		again();
 	}
@@ -368,7 +415,6 @@ void MapDeathDrops(const DeathContext& death) noexcept {
 	}
 	// shortcut: the item level is the monster's level (PD2 reads it through an import, 0x103a1b00, not traced)
 	const int32_t ilvl = stat(monster, StatLevel, 0);
-	const int32_t mult = DropRollMultiplier(skirmish, classId);
 	for (const StatDrop& d : StatDrops) {
 		const int32_t v = stat(monster, d.stat, 0);
 		if (v <= 0 || static_cast<int32_t>(d2r::RandomBelow(death.seed, 100)) >= v * mult) {

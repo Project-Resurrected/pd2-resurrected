@@ -12,7 +12,7 @@ class HorazonDrops(unittest.TestCase):
         self.assertNotIn("Cartographer Maps", TEXT)
 
     def test_no_old_paths(self):  # Cartographer's open-extra is retired (#2367)
-        for old in ("DropUniqueMap", "map_stats.h", "cartographer_open_extra_v1.h", "openExtra("):
+        for old in ("map_stats.h", "cartographer_open_extra_v1.h", "openExtra("):
             self.assertNotIn(old, TEXT)
 
     def test_missile_and_pet_kills_roll_for_their_owner(self):  # #3580; PlayerOwner itself: invader_owner_check

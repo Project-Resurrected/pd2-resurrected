@@ -147,7 +147,7 @@ repo. Table, row and string names below are short identifiers.
 | Diablo's Horn, Baal's Eye, Mephisto's Brain | `dhn`, `bey`, `mbr` | Lilith, Uber Duriel, Uber Izual (one each, 100%) | code: in no TC |
 | Hellfire Torch | unique row 401 on `cm2` | when the last prime dies | code: rarity 0, in no TC |
 | Black Soulstone | `dcho` (misc 213, "Uber Horn") | with the Torch; Season 5 patch 6 "+20%" | code: in no TC |
-| Prime Evil Soul | `dcso` (misc 214, "Uber Soul") | Hell Mephisto, Diablo (~1:21) and Baal (~1:13) | code ([#147](https://github.com/synpoox/pd2-resurrected/issues/147)); the primes' TC columns name "Uber Soul", which is the misc name, not a TC |
+| Prime Evil Soul | `dcso` (misc 214, "Uber Soul") | Hell Mephisto (1:56, `0x10377b90`), Diablo (1:21) and Baal (1:13) | code ([#147](https://github.com/synpoox/pd2-resurrected/issues/147)); the port rolls Mephisto's in core-events ([#3623](https://github.com/Project-Resurrected/pd2-resurrected/issues/3623)) and has Diablo's and Baal's in their TCs; the primes' TC columns name "Uber Soul", which is the misc name, not a TC |
 | Hellfire Ashes | `cm2f` (misc 265, "Torch Fragment") | cube 1-7 Torches, with a key (rows 1955-1961) or without (rows 2260-2266) | data |
 
 - **The primes' TC.** `ubermephisto`, `uberdiablo` and `uberbaal` have `Uber Soul` in all three Hell TC columns. No TC has

@@ -19,6 +19,7 @@
 
 #include "log.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <utility>
@@ -116,11 +117,12 @@ auto SetExtra(uint32_t dataFlag, void* list, Unit* monster, const Extra& e, int3
 	}
 }
 
-// PD2's 0x1038aa00: the unit's state-`map` stat list from a routed list, unless it has one.
-auto Apply(Game* game, Unit* unit, char which) noexcept -> bool {
+// PD2's 0x1038aa00: the unit's state-`map` stat list from a routed list, unless it has one. `clearResists` needs the list
+// even when the map routes no stat.
+auto Apply(Game* game, Unit* unit, char which, bool clearResists = false) noexcept -> bool {
 	using namespace d2r::rva;
 	const int32_t count = Count(game, which);
-	if (count <= 0 || d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, native_map::MapState) != nullptr) {
+	if ((count <= 0 && !clearResists) || d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, native_map::MapState) != nullptr) {
 		return false;
 	}
 	const int32_t type = At<int32_t>(unit, UnitType);
@@ -159,6 +161,16 @@ auto Apply(Game* game, Unit* unit, char which) noexcept -> bool {
 			set(dataFlag, list, MaxHpScaledMark, 1, 0);
 		} else {
 			set(dataFlag, list, stat, value != 0 ? value : 1, layer);
+		}
+	}
+	if (clearResists) {
+		for (const int32_t stat : native_stats::ClearedResists) {
+			// The list is not attached yet, so this is the monster's own resist; the entry replaces a map's
+			const int32_t offset = native_stats::ResistOffset(
+				d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, stat, 0));
+			if (offset != 0) {
+				set(dataFlag, list, stat, offset, 0);
+			}
 		}
 	}
 	d2r::Engine<void (*)(Unit*, void*, int32_t) noexcept>(d2r::sig::AttachStatList)(unit, list, 1);
@@ -286,13 +298,25 @@ void RouteMapStats(Game* game, Unit* item, int32_t level) noexcept {
 // shortcut: an aligned monster gets no list and no state; upgrade if something reads the map state on minions
 void MonsterSpawned(Game* game, Unit* monster) noexcept {
 	using namespace d2r::rva;
-	if (!g_on || !native_map::IsNativeMapLevel(LevelOf(monster))) {
+	const int32_t level = LevelOf(monster);
+	if (!g_on || !native_map::IsNativeMapLevel(level)) {
 		return;
 	}
 	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(
 		d2r::DataFlag(game), At<int32_t>(monster, UnitClassId));
-	if (record != nullptr && At<uint8_t>(record, MonAlign) == 0 && Apply(game, monster, 'm')) {
-		++g_monsters;
+	if (record != nullptr && At<uint8_t>(record, MonAlign) == 0) {
+		AreaValue area[MaxEntries];
+		const int n = AreaEntries(game, area, MaxEntries);
+		const bool clear = std::any_of(area, area + n, [level](const AreaValue& a) noexcept {
+			return a.slot == native_area::NoResists && a.value == level;
+		});
+		g_monsters += Apply(game, monster, 'm', clear) ? 1 : 0;
+	}
+}
+
+void ClearResists(Game* game, int32_t level) noexcept {
+	if (g_on && game != nullptr) {
+		Push(game, 'r', native_area::NoResists, 0, level);
 	}
 }
 

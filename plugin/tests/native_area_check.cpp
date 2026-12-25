@@ -104,6 +104,20 @@ int main() {
 	check("PD2's map death areas include shipped Uber areas and bonus maps",
 	      IsMaterialDropLevel(170) && IsMaterialDropLevel(224) && IsMaterialDropLevel(228) &&
 	          IsMaterialDropLevel(229) && IsMaterialDropLevel(230) && IsMaterialDropLevel(231));
+	// #3623: PD2 0x10379990 and 0x10379e3c
+	check("a fortified kill gives its experience twice", AwardsTwice(201, 50, 247, false) && AwardsTwice(201, 50, LernaeanHydra1, false));
+	bool once = !AwardsTwice(201, 0, 247, false) && !AwardsTwice(201, 50, 247, true) && !AwardsTwice(169, 50, 247, false);
+	bool uniqueTc = std::string_view(UniqueMapTc(201, 247)) == "Unique Map Monsters" &&
+	                UniqueMapTc(169, 763) == nullptr && UniqueMapTc(232, 763) == nullptr;
+	size_t setBosses = 0;
+	for (int32_t id = 0; id < 2000; ++id) {
+		once = once && !(IsMapBoss(id) && AwardsTwice(201, 50, id, false));
+		const bool set = In(MaterialBossesA, id) || In(MaterialBossesB, id) || In(MaterialBossesC, id) || In(MaterialBossesD, id);
+		setBosses += set ? 1 : 0;
+		uniqueTc = uniqueTc && std::string_view(UniqueMapTc(201, id)) == (set ? "Unique Map MapBoss" : "Unique Map Monsters");
+	}
+	check("a plain kill, a map boss, a no-experience monster and a kill outside the maps give it once", once);
+	check("only set A-D bosses roll the boss odds for a unique map", uniqueTc && setBosses == 31);
 	check("Zhar's Sanctum has three more levels", OtherLevels(197) != nullptr && OtherLevels(197)[2] == 200);
 	check("a one-level map has none", OtherLevels(171) == nullptr);
 	check("density +50%", Scaled(1000, Plus(50)) == 1500);

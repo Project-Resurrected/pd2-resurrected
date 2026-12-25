@@ -136,6 +136,13 @@ constexpr auto RouteOf(int32_t stat, int32_t layer, int32_t value) noexcept -> O
 	return {stat < Pd2First ? Route::Player : Route::Elsewhere, stat, layer, value};
 }
 
+// PD2 0x1038ae69: a monster spawning in Horazon's second map loses its positive resists (fire, cold, lightning, poison,
+// physical, magic). PD2 gives a resist of 0 or less the entry of the stat before it; that slip is not copied.
+inline constexpr int32_t ClearedResists[] = {39, 43, 41, 45, 36, 37};
+constexpr auto ResistOffset(int32_t resist) noexcept -> int32_t {
+	return resist > 0 ? -resist : 0;
+}
+
 }  // namespace native_stats
 
 namespace d2r {
@@ -150,6 +157,8 @@ namespace native_stats {
 void RouteMapStats(d2r::Game* game, d2r::Unit* item, int32_t level) noexcept;
 // map_open.cpp's OnSpawnCore: a hostile monster spawning in a native map level gets the monster list
 void MonsterSpawned(d2r::Game* game, d2r::Unit* monster) noexcept;
+// horazon.cpp, before its portal opens: monsters that spawn in `level` lose their positive resists
+void ClearResists(d2r::Game* game, int32_t level) noexcept;
 // native_area.cpp (B3): the open map's area entries ('r'), in the map's stat order; returns how many it wrote
 struct AreaValue {
 	int32_t slot, value;

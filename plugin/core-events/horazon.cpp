@@ -3,7 +3,8 @@
 // map's tier (#2362) and opens a red portal to a second map. On a native map (171-223) the portal is D2R's red portal
 // pair at the body to a tiered map of the same or the next tier (native_open.h HorazonLevel); a level whose DS1 is not
 // installed is refused, as its open would crash; off a native map no portal opens (#2367). The second map gets the
-// open map's area stats (native_map.h ApplyMapArea, #2363).
+// open map's area stats (native_map.h ApplyMapArea, #2363), and its
+// monsters lose their positive resists. One death in ten also drops a unique map (#3623).
 // The trigger is the SDK's monster-death listener; the TC drop is an engine call, as no SDK service rolls a TC. The
 // listener also hands the Altar of the Catalyst's guardian to map_events.cpp.
 #include "horazon.h"
@@ -14,9 +15,11 @@
 #include "kill_owner.h"
 #include "log.h"
 #include "map_events.h"
+#include "maps/native_area.h"
 #include "maps/native_map.h"
 #include "maps/native_map_panel.h"
 #include "maps/native_open.h"
+#include "maps/native_stats.h"
 
 #include <D2RLPlugin/lifecycle_events.h>
 
@@ -78,6 +81,7 @@ auto OpenNativePortal(Game* game, Unit* monster, int32_t level) noexcept -> void
 		plog::Info("horazon: no portal from level %d (no built map of tier %d or the next)", level, tier);
 		return;
 	}
+	native_stats::ClearResists(game, to);  // before the portal, which may already fill the arrival room
 	int32_t xy[2] = {0, 0};
 	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(monster, xy);
 	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(monster);
@@ -135,6 +139,9 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	const bool native = native_map::IsNativeMapLevel(level);
 	if (native) {
 		OpenNativePortal(game, monster, level);
+	}
+	if (std::rand() % 10 < 1) {  // PD2 0x10377fbc
+		native_area::DropUniqueMap(game, monster);
 	}
 	const int32_t dropped = DropMaps(game, monster, killer, native ? native_map::NativeMapTier(level) : MapTier(game));
 	g_drops += static_cast<uint32_t>(dropped);

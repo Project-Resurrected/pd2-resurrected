@@ -23,3 +23,4 @@ PD2R_SIG(ItemPicture, Code, -19, 0, "48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 84 24 1
 PD2R_SIG(TextDraw, Code, -15, 0, "0f 29 74 24 60 49 8b f0 0f 28 f3")  // 0x902e20: (text, int32 rect[4] screen px, D2WinFont*, scale), TextBoxWidget::Draw 0x86d410 calls it
 PD2R_SIG(ClientRemoveMissile, Code, -14, 0, "48 8b f9 48 89 5c 24 30 e8 ?? ?? ?? ?? 41 b8 3b 20 00 00")  // 0x1b8500: (missile) off the client at once, its own or the host's; how D2R's client do functions end one
 PD2R_SIG(InventoryGridVtable, Rip, 3, 7, "48 8d 05 ?? ?? ?? ?? 48 89 03 33 d2")  // 0x1cf3800: InventoryGridWidget's vtable
+PD2R_SIG(AwardKillXp, Code, -9, 0, "55 56 57 48 81 ec f0 00 00 00 48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 84 24 b0 00 00 00 49 8b e8 48 8b fa 48 8b f1")  // 0x44a3b0: (game, killer, monster) kill experience to the party and the mercenary; the caller checks UnitNoExperience

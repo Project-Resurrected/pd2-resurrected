@@ -238,7 +238,8 @@ T2 set (`0x105debf4`) or the T3 set (`0x105deb08`), the same sets the pool is bu
 runs only while the event is Horazon's and `game+0x2628` is 1, which its portal raises, so once per game. It draws a
 level other than the current one, adds an area entry (slot 10, value = the level), applies the area stats to that
 level (`0x38b4d0` with first = 0, so no monster stats are added again), and opens a red portal (object 60) to it at
-the monster (`0x38a300`). With a 10% roll it calls `0x381510`. Then it drops from treasureclassex rows 54-56 (`Map Tier
+the monster (`0x38a300`). With a 10% roll it calls `0x381510`, the unique map drop
+([ms4-area-map-stats.md](../research/maps/ms4-area-map-stats.md)). Then it drops from treasureclassex rows 54-56 (`Map Tier
 1`, `Map Tier 2`, `Map Tier 3`; `0x37f430` adds the row to the compiled TC base): 3, 2 and 1 picks in a T1 map, 1, 3
 and 2 in T2, 1, 2 and 3 in T3, through 1.13c's TC drop (`0x30f120`).
 
@@ -362,12 +363,17 @@ does not advance the step.
 guaranteed pool draw and has no effect on base eligibility or odds. The port retains the routed stat
 and derives the reward from the active Outer Void map and step.
 
+## Horazon's second map: the resist rewrite
+
+`0x1038aa70` (`0x1038ae69`), which gives a spawning monster its map stat list, looks for the area entry of slot 10. When
+its value is the monster's level, the list gets minus the monster's base resist for stats 39, 43, 41, 45, 36 and 37, so
+each positive resist ends at 0 and no monster there is immune. Horazon's handler writes that entry (`0x10377f43`). For a resist
+of 0 or less PD2 writes the value of the stat before it, a slip the port does not copy ([#3623](https://github.com/Project-Resurrected/pd2-resurrected/issues/3623): owner decision): there
+such a resist stays as it is.
+
 ## Not settled here
 
-- What `0x381510` does (Horazon's 10% roll).
 - Slot 5's spawn in D2R terms. [MS4](https://github.com/synpoox/pd2-resurrected/issues/219) found no reader of slots 7, 8 or 15, and slot 10 only in `0x38aa00` (Horazon) ([ms4-area-map-stats.md](../research/maps/ms4-area-map-stats.md)).
-- A resist rewrite in `0x38aa00` for players, keyed to an area entry whose value is the current level (it may belong to
-  Horazon's slot-10 entry). Not decoded.
 
 ## Game check
 

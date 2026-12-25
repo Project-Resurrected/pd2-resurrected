@@ -739,10 +739,10 @@ Flying Scimitar (N)			1					95	Act 2 (N) Good	45	scm	376	9sm	482																
 Flying Scimitar (H)			1					95	Act 2 (H) Good	45	scm	105	9sm	271	7sm	482																						0
 Mephisto			7	983	983	983	1024	0	gld,mul=1280	76	Act 4 Equip A	799	Act 4 Junk	76	Act 4 Good	46																						0
 Mephisto (N)			7	983	983	983	1024	0	gld,mul=1536	76	Act 4 (N) Equip A	799	Act 4 (N) Junk	76	Act 4 (N) Good	46	ceh	15																				0
-Mephisto (H)			7	983	983	983	1024	0	gld,mul=2048	75	Act 4 (H) Equip A	787	Act 4 (H) Junk	75	Act 4 (H) Good	45	ceh	15	dcso	7																		0
+Mephisto (H)			7	983	983	983	1024	0	gld,mul=2048	75	Act 4 (H) Equip A	787	Act 4 (H) Junk	75	Act 4 (H) Good	45	ceh	15																				0
 Mephistoq			7	993	993	1024	1024	0	Act 4 Equip A	945	Act 4 Good	54																										0
 Mephistoq (N)			7	993	993	1024	1024	0	Act 4 (N) Equip A	945	Act 4 (N) Good	54	ceh	17																								0
-Mephistoq (H)			7	993	993	1024	1024	0	Act 4 (H) Equip A	928	Act 4 (H) Good	53	ceh	17	dcso	7																						0
+Mephistoq (H)			7	993	993	1024	1024	0	Act 4 (H) Equip A	928	Act 4 (H) Good	53	ceh	17																								0
 Diablo			7	983	983	983	1024	0	gld,mul=1280	76	Act 5 Equip A	799	Act 5 Junk	76	Act 5 Good	46																						0
 Diablo (N)			7	983	983	983	1024	0	gld,mul=1536	76	Act 5 (N) Equip A	799	Act 5 (N) Junk	76	Act 5 (N) Good	46	bet	15																				0
 Diablo (H)			7	983	983	983	1024	0	gld,mul=2048	75	Act 5 (H) Equip A	787	Act 5 (H) Junk	75	Act 5 (H) Good	45	bet	15	dcso	7																		0
@@ -1298,10 +1298,10 @@ Mephisto Desecrated C	22	48	7	983	983	983	1024	15	"gld,mul=1280"	5	Act 3 (N) Equ
 Mephisto (N) Desecrated A	22	59	7	983	983	983	1024	15	"gld,mul=1536"	5	Act 4 (N) Equip B	52	Act 4 (N) Junk	5	Act 4 (N) Good	3																						0
 Mephisto (N) Desecrated B	22	66	7	983	983	983	1024	15	"gld,mul=1536"	5	Act 5 (N) Equip C	52	Act 5 (N) Junk	5	Act 5 (N) Good	3																						0
 Mephisto (N) Desecrated C	22	73	7	983	983	983	1024	15	"gld,mul=1536"	5	Act 3 (H) Equip A	52	Act 3 (H) Junk	5	Act 3 (H) Good	3																						0
-Mephisto Item (H) Desecrated A			7	983	983	983	1024	33	"gld,mul=2048"	11	Act 4 (H) Equip B	110	Act 4 (H) Junk	11	Act 4 (H) Good	6	ceh	3	Ancient Statue 3	2	dcso	1																0
-Mephisto Item (H) Desecrated B			7	983	983	983	1024	33	"gld,mul=2048"	11	Act 5 (H) Equip A	110	Act 5 (H) Junk	11	Act 5 (H) Good	6	ceh	3	Ancient Statue 3	2	dcso	1																0
-Mephisto Item (H) Desecrated C			7	983	983	983	1024	33	"gld,mul=2048"	11	Act 5 (H) Equip B	110	Act 5 (H) Junk	11	Act 5 (H) Good	6	ceh	3	Ancient Statue 3	2	dcso	1																0
-Mephisto Item (H) Desecrated D			7	983	983	983	1024	33	"gld,mul=2048"	11	Act 5 (H) Equip C	110	Act 5 (H) Junk	11	Act 5 (H) Good	6	ceh	3	Ancient Statue 3	2	dcso	1																0
+Mephisto Item (H) Desecrated A			7	983	983	983	1024	33	"gld,mul=2048"	11	Act 4 (H) Equip B	110	Act 4 (H) Junk	11	Act 4 (H) Good	6	ceh	3	Ancient Statue 3	2																		0
+Mephisto Item (H) Desecrated B			7	983	983	983	1024	33	"gld,mul=2048"	11	Act 5 (H) Equip A	110	Act 5 (H) Junk	11	Act 5 (H) Good	6	ceh	3	Ancient Statue 3	2																		0
+Mephisto Item (H) Desecrated C			7	983	983	983	1024	33	"gld,mul=2048"	11	Act 5 (H) Equip B	110	Act 5 (H) Junk	11	Act 5 (H) Good	6	ceh	3	Ancient Statue 3	2																		0
+Mephisto Item (H) Desecrated D			7	983	983	983	1024	33	"gld,mul=2048"	11	Act 5 (H) Equip C	110	Act 5 (H) Junk	11	Act 5 (H) Good	6	ceh	3	Ancient Statue 3	2																		0
 Mephisto (H) Desecrated A	22	87	-1					0	Mephisto Item (H) Desecrated A	1																												0
 Mephisto (H) Desecrated B	22	90	-1					0	Mephisto Item (H) Desecrated B	1																												0
 Mephisto (H) Desecrated C	22	93	-1					0	Mephisto Item (H) Desecrated C	1																												0

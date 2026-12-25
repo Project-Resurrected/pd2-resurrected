@@ -4,6 +4,7 @@
 #include "maps/native_map_panel.h"
 
 #include <cstdio>
+#include <iterator>
 
 using namespace native_stats;
 
@@ -44,6 +45,16 @@ int main() {
 	check("651 splash level 2", is(RouteOf(651, 0, 1), Route::Monster, 412, 430 << 6 | 2, 100));
 	check("624 uniques as PD2's rarity (area slot 2)", is(RouteOf(624, 0, 50), Route::Area, 2, 0, 50));
 	check("625 extra groups goes nowhere", RouteOf(625, 0, 1).route == Route::Elsewhere);
+
+	// #3623: Horazon's second map. PD2 would give each resist of 0 or less the entry before it
+	{
+		constexpr int32_t resists[] = {110, 0, -25, 75, -100, 1}, wanted[] = {0, 0, -25, 0, -100, 0};
+		bool ok = std::size(ClearedResists) == std::size(resists);
+		for (size_t i = 0; i < std::size(resists); ++i) {
+			ok = ok && resists[i] + ResistOffset(resists[i]) == wanted[i];
+		}
+		check("positive resists go to 0, zero and negative ones stay", ok);
+	}
 
 	// The HUD groups old/new aliases and keeps the visible rewards on unidentified maps.
 	using namespace native_map_panel;
