@@ -23,3 +23,6 @@ PD2R_SIG(ItemPicture, Code, -19, 0, "48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 84 24 1
 PD2R_SIG(TextDraw, Code, -15, 0, "0f 29 74 24 60 49 8b f0 0f 28 f3")  // 0x902e20: (text, int32 rect[4] screen px, D2WinFont*, scale), TextBoxWidget::Draw 0x86d410 calls it
 PD2R_SIG(ClientRemoveMissile, Code, -14, 0, "48 8b f9 48 89 5c 24 30 e8 ?? ?? ?? ?? 41 b8 3b 20 00 00")  // 0x1b8500: (missile) off the client at once, its own or the host's; how D2R's client do functions end one
 PD2R_SIG(InventoryGridVtable, Rip, 3, 7, "48 8d 05 ?? ?? ?? ?? 48 89 03 33 d2")  // 0x1cf3800: InventoryGridWidget's vtable
+PD2R_SIG(ShapeshiftFormMode, Code, 4, 0, "44 8b 4d 30 41 b8 ?? 00 00 00 8b 55 cc 48 8b ce 88 5c 24 28 48 89 44 24 20 e8")  // 0x3514df: `mov r8d,4` in the unit rate setter 0x350b40, the form's animation mode (#3615)
+PD2R_SIG(DualWieldClassCall, Code, 8, 0, "eb 03 49 8b de 48 8b ce e8 ?? ?? ?? ?? 84 c0 0f 84")  // 0x35128a: the rate setter's call of 0x3484e0, DualWieldClass and no restrict state (#3615)
+PD2R_SIG(DualWieldClass, Rip, 10, 14, "40 53 48 83 ec 20 48 8b d9 e8 ?? ?? ?? ?? 85 c0 74 14 48 8b cb e8")  // 0x348510: (unit) -> 1 for a Barbarian, an Assassin or a monster with two weapons (#3615)
