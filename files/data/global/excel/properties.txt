@@ -306,7 +306,7 @@ randclassskill1	351		36	item_addclassskills		2																														333	
 extra-bonespears	363		1	extra_bonespears																																345	0
 extra-revives	364		1	extra_revives																																346	0
 extra-spirits	365		1	extra_spirits																																347	0
-pierce-phys	366		1	passive_phys_pierce																														min	max	348	0
+pierce-phys	366		1	passive_dmg_pierce																														min	max	348	0
 immune-prop	367		1	immune_stat																																349	0
 infinityspeed	384		8	item_fastermovevelocity			8	item_fastercastrate																												366	0
 silence-fhr-ias	385		8	item_fasterattackrate			8	item_fastergethitrate																												367	0

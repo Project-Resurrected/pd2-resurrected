@@ -70,6 +70,15 @@ class MercInventory(unittest.TestCase):
         for code, parent in (("ashd", "shld"), ("ashd", "pala"), ("scep", "gen"), ("orb", "weap"), ("orb", "sorc"), ("scep", "rod")):
             self.assertTrue(is_a(code, parent), (code, parent))
 
+    def test_class_gear_hirelings_keep_their_class(self):
+        # Amazon bows and Barbarian helms read this column; the skill bonus ignores it in core-rules (#3612)
+        data_tables.need(self)
+        classes = {}
+        for row in data_tables.rows("hireling"):
+            if row["Act"]:
+                classes.setdefault(row["Act"], set()).add(row["equivalentcharclass"])
+        self.assertEqual((classes["1"], classes["5"]), ({"ama"}, {"bar"}))
+
     def test_hireling_rows_have_the_new_rects(self):
         # the server refuses a body slot whose rect is -1 (#1627)
         data_tables.need(self)

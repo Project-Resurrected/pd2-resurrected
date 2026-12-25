@@ -434,7 +434,7 @@ constexpr uint32_t StatLevel = 12;
 constexpr uint32_t StatHpRegen = 74;
 constexpr uint32_t StatOpenWoundsStack = 373;  // openwounds_stack (PD2 189)
 constexpr uint32_t StatDeepWounds = 554;       // deep_wounds (PD2 501)
-constexpr uint32_t StatPhysPierce = 478;       // passive_phys_pierce (PD2 425)
+constexpr uint32_t StatPhysPierce = 366;       // passive_dmg_pierce, the stat D2R's hits read (PD2 425; #3610)
 constexpr int32_t StateOpenWounds = 62;
 constexpr int32_t StateDeepWounds = 271;  // the Barbarian's Deep Wounds passive (PD2 225)
 constexpr int32_t BloodGolem = 290;
@@ -640,7 +640,7 @@ auto CreditWounds(Unit* unit, Unit* target, int32_t damage, uint32_t refreshLeft
 // - damage per frame (1/256 life): the level table + 5 x deep_wounds. On a player, the level part times 8 / 6 / 4%
 //   by difficulty; deep_wounds the same (half again from a Blood Golem), the Deep Wounds passive's part a third of
 //   that;
-// - less the target's damageresist after the attacker's passive_phys_pierce (a negative result counts half; 100 or
+// - less the target's damageresist after the attacker's passive_dmg_pierce (a negative result counts half; 100 or
 //   more ignores the pierce): a player loses at most 50%. A monster a player owns takes a quarter;
 // - on one of Rathma's clones with both boss slots set, the damage is halved and the other clone,
 //   unless it is dying or dead or has resistall (state 8), gets the same half on its own list (#645; the lookup is common/rathma_pair.h,
