@@ -11,7 +11,8 @@ dumped, the function bodies are assumed unchanged) and `D2RCore.dll` from the sl
 `ProjectDiablo.dll` (TimeDateStamp `0x6aeb779e`, disk VAs). The PD2.gpr copy of `ProjectDiablo.dll` is another build:
 at `0x103a3ce0` it holds a different stub, so these VAs were read from a fresh import of the installed file. The tables
 were already compared (#1539 comment): weapons cost and gamble cost, itemstatcost Add/Multiply, skills `cost mult` /
-`cost add`, affixes, npc.txt and gamble.txt are the same in PD2 and the mod.
+`cost add`, affixes and npc.txt are the same in PD2 and the mod. gamble.txt was not: D2R's nine extra bases (`clb`, `spc` and
+the seven Assassin claws) stayed on the list until [#3608](https://github.com/synpoox/pd2-resurrected/issues/3608) removed them.
 
 ## Where the price is computed
 

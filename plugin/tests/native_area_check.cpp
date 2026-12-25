@@ -23,6 +23,24 @@ int main() {
 	check("the Imperial Boss Map's monhydra1", SwapOf(ImperialSwaps, ImperialBossRoom, PlaceholderMon) == 1181);
 	check("the Cistern's Hydra is an extra boss", IsExtraBoss(1043) && IsMapBoss(1043));
 	check("lernaeanhydra1 is an extra boss only", IsExtraBoss(LernaeanHydra1) && !IsMapBoss(LernaeanHydra1));
+	// #3609: the boss list was read one 16-byte row off, which missed twelve tiered maps' bosses
+	size_t bosses = 0;
+	bool divisor = true, fortified = true;
+	for (int32_t id = 0; id < 2000; ++id) {
+		if (!IsMapBoss(id)) {
+			continue;
+		}
+		++bosses;
+		divisor = divisor && PrimeEvilBlowDivisor(id, 100) == 30.0 && PrimeEvilBlowDivisor(id, 50) == 30.0;
+		fortified = fortified && DropRollMultiplier(1, id) == 1 && DropRollMultiplier(0, id) == 1;
+	}
+	check("PD2's 46 map bosses", bosses == 46);
+	check("Crushing Blow's divisor is 30 on every map boss", divisor);
+	check("another prime evil's divisor grows with its missing life",
+	      PrimeEvilBlowDivisor(243, 100) == 70.0 && PrimeEvilBlowDivisor(243, 50) == 570.0);
+	check("a fortified map boss rolls once", fortified);
+	check("a fortified monster that is no boss rolls twice",
+	      DropRollMultiplier(1, 247) == 2 && DropRollMultiplier(1, LernaeanHydra1) == 2 && DropRollMultiplier(0, 247) == 1);
 	// #3178: exercise the drop decision against every residue in each verified PD2 roll.
 	struct EssenceCase { int32_t monsterClass; uint32_t odds; };
 	constexpr EssenceCase cases[] = {{763, 11}, {1043, 25}, {900, 15}, {764, 20}};

@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import season_catalog as sc  # noqa: E402
 
 AREA = (ROOT / "plugin/core-events/maps/native_area.h").read_text("utf-8")
-COMBAT = (ROOT / "plugin/common/combat_stats.h").read_text("utf-8")
+SETS = (ROOT / "plugin/common/boss_sets.h").read_text("utf-8")
 LAN = (ROOT / "plugin/core-rules/lan_progress.cpp").read_text("utf-8")
 
 
@@ -22,7 +22,7 @@ def ints(text: str) -> set[int]:
 
 
 def material(group: str) -> set[int]:
-    return ints(re.search(rf"MaterialBosses{group}\[\] = \{{([^}}]+)\}};", AREA).group(1))
+    return ints(re.search(rf"MaterialBosses{group}\[\] = \{{([^}}]+)\}};", SETS).group(1))
 
 
 # The epic's proposed objectives (design fixtures, not launch content). Labels name the activity; a count is on
@@ -114,7 +114,7 @@ class RegistryTest(unittest.TestCase):
             self.assertEqual(len(self.group(tier)), 10, tier)
         rows = {int(r["row"]) for t in ("tier1", "tier2", "tier3") for r in self.group(t)}
         self.assertEqual(len(rows), 30)
-        listed = ints(re.search(r"tierBosses\[\] = \{([^}]+)\}", COMBAT).group(1))
+        listed = material("A") | material("B") | material("C")
         self.assertEqual(rows - listed, {770, 1209})  # griswoldmap and KyovoshadBoss are beyond PD2's credited set
         self.assertLessEqual(listed, rows)
         self.assertEqual({int(r["row"]) for r in self.group("tier1")}, material("A"))

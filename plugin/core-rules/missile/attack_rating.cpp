@@ -59,4 +59,4 @@ auto InstallMissileToHit(const D2RL::PluginContext* context, char* report, size_
 	return on;
 }
 
-PD2R_RULE(InstallMissileToHit, 690)
+PD2R_RULE(InstallMissileToHit, 700)

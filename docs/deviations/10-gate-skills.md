@@ -30,3 +30,4 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | IskatuMagicOrb and SharptoothUnholyOrb deal magic damage | `skills.IskatuMagicOrb.EType` `skills.SharptoothUnholyOrb.EType` |
 | Boolean flag cells PD2 writes as 10, 2 and 6 hold 1 | `skills.FingermageBossNova.ItemTgtDo` `skills.RathmaTeethNova.ItemTgtDo` `skills.LeoricSummonNova.ItemTgtDo` |
 | Bone Wall `calc2` reads `par3`, monpreset Act 3 `rathma` reads `place_nothing`, state `black` colorshift reads 74 | `skills.Bone Wall.calc2` |
+| Raise Skeleton warrior shield chance is read from `calc2` | `skills.Raise Skeleton.calc2` |

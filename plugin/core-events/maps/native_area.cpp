@@ -353,9 +353,9 @@ void MapDeathDrops(const DeathContext& death) noexcept {
 		d2r::Engine<void (*)(Game*, Unit*, int32_t, void*) noexcept>(d2r::sig::MonsterTcDrop)(game, monster, 0, &drop);
 		++g_extraDrops;
 	};
-	const bool boss = IsMapBoss(At<int32_t>(monster, UnitClassId));
-	const bool fortified = stat(monster, SkirmishStat, 0) > 0;
-	if (fortified && (!boss || d2r::RandomBelow(death.seed, 100) < 25)) {
+	const int32_t classId = At<int32_t>(monster, UnitClassId);
+	const int32_t skirmish = stat(monster, SkirmishStat, 0);
+	if (skirmish > 0 && (!IsMapBoss(classId) || d2r::RandomBelow(death.seed, 100) < 25)) {
 		again();
 	}
 	for (const int16_t l : ExtraDropLevels) {
@@ -369,7 +369,7 @@ void MapDeathDrops(const DeathContext& death) noexcept {
 	}
 	// shortcut: the item level is the monster's level (PD2 reads it through an import, 0x103a1b00, not traced)
 	const int32_t ilvl = stat(monster, StatLevel, 0);
-	const int32_t mult = fortified && !boss ? 2 : 1;  // PD2's MapRollMultiplier
+	const int32_t mult = DropRollMultiplier(skirmish, classId);
 	for (const StatDrop& d : StatDrops) {
 		const int32_t v = stat(monster, d.stat, 0);
 		if (v <= 0 || static_cast<int32_t>(d2r::RandomBelow(death.seed, 100)) >= v * mult) {

@@ -134,7 +134,7 @@ repo. Table, row and string names below are short identifiers.
   Mephisto's aura took fire, cold and lightning resists 0 -> -50% and defense 37 -> 14, poison unchanged; Baal's curse
   took poison 0 -> -75% for about 20 s and came back.
 - **Prime Evil rules:** the damage to minions and mercenaries is D2R's `difficultylevels` data
-  (`PrimeEvilDamagePercentVSPet` 400, `PrimeEvilDamagePercentVSMercenary` 200; 1.13c hard-codes it, value not traced).
+  (`PrimeEvilDamagePercentVSPet` 300, `PrimeEvilDamagePercentVSMercenary` 100: PD2's values, which `ProjectDiablo.dll 0x10300970` sets over 1.13c's 400 and 200).
   No ProjectDiablo.dll code compares the primes' ids for the immunities (slows, Dim Vision, Terror, Confuse, Attract,
   Sanctuary's physical-resist cut), so they are the engine's `primeevil`/`boss` rules, which D2R keeps. Not game-checked.
 - **Minions:** vanilla's Uber Tristram minions (`skeleton8`, `sk_archer11`, `skmage_*7`, rows 726-729) are still in
