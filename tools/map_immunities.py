@@ -38,10 +38,10 @@ def _rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
 
 
-def ds1_monsters(path: Path) -> list[int]:
-    """The monpreset ids of a version 18 DS1's monster objects."""
+def ds1_objects(path: Path) -> tuple[int, list[tuple[int, int]]]:
+    """A version 18 DS1's header act (0-based) and its objects' (type, id): 1 a monster, 2 an object."""
     data = path.read_bytes()
-    ver, w, h, _act, tag, files = struct.unpack_from("<6i", data)
+    ver, w, h, act, tag, files = struct.unpack_from("<6i", data)
     if ver != 18:
         raise ValueError(f"{path.name}: DS1 version {ver}")
     pos = 24
@@ -49,8 +49,12 @@ def ds1_monsters(path: Path) -> list[int]:
         pos = data.index(b"\0", pos) + 1
     walls, floors = struct.unpack_from("<2i", data, pos)
     pos += 8 + (walls * 2 + floors + 1 + (tag in (1, 2))) * (w + 1) * (h + 1) * 4
-    objects = (struct.unpack_from("<2i", data, pos + 4 + i * 20) for i in range(struct.unpack_from("<i", data, pos)[0]))
-    return [oid for kind, oid in objects if kind == 1]
+    return act, [struct.unpack_from("<2i", data, pos + 4 + i * 20) for i in range(struct.unpack_from("<i", data, pos)[0])]
+
+
+def ds1_monsters(path: Path) -> list[int]:
+    """The monpreset ids of a version 18 DS1's monster objects."""
+    return [oid for kind, oid in ds1_objects(path)[1] if kind == 1]
 
 
 def pools() -> dict[str, tuple[int, set[str]]]:

@@ -102,6 +102,27 @@ class SharedTests(unittest.TestCase):
             self.assertEqual((data / img).read_bytes(), b"m")   # what was laid stays
             writable_tree(tmp / "cache")
 
+    def test_a_monsters_new_lod_entry_leaves_the_tree_valid_and_a_maps_changed_one_does_not(self):
+        import struct
+
+        def lod(**entries):   # {model: its mesh type}, one bare entry each
+            rows = [struct.pack("<I28x3I", I.R.fnv1a(f"data/hd/env/model/{m}.model"), 0, 0, t) for m, t in entries.items()]
+            return struct.pack("<2i", len(rows), 4) + b"".join(rows)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            data, scene = tmp / "proj/files/data", b'{"entities": [{"filename": "data/hd/env/model/Wall.model"}]}'
+            built = {"hd/env/model/pd2r25d/a.model": b"m", "hd/env/texture/pd2r25d/t.texture": b"t",
+                     "hd/env/preset/pd2r25d/x.json": scene, I.S.LOD_DESC: lod(wall=1)}
+            put(data, {"hd/env/preset/pd2r25d/x.json": scene, I.S.LOD_DESC: lod(wall=1)})
+            self.assertEqual(self.run_main(tmp, built).call_count, 1)
+            put(data, {I.S.LOD_DESC: lod(monster=1, wall=1)})   # #3629
+            self.assertEqual(self.run_main(tmp, built).call_count, 0)
+            put(data, {I.S.LOD_DESC: lod(monster=1, wall=2)})
+            with self.assertRaises(SystemExit) as e:
+                self.run_main(tmp, built)
+            self.assertIn(I.S.LOD_DESC, str(e.exception))
+            writable_tree(tmp / "cache")
+
     def test_link_onto_mod_data_with_a_stale_bin_stops_before_anything_is_built(self):
         import struct
         old, cur = struct.pack("<2i", 0, 4), struct.pack("<2iI28x3I", 1, 4, 0x1234, 0, 0, 1)   # #3043: an entry short

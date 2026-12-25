@@ -25,6 +25,24 @@ Limits:
   on import);
 - toolkit and MXL code are keyed as before (MXL by its pinned files, the toolkit not at all).
 
+## What a key holds (#3629)
+
+Only what can change a map's image or light. No table of `files/data` is hashed: `maps()` turns the level, preset and type
+rows into the map's own values, and MXL's build of a DS1 file reads no other table row.
+
+| Key | From `files/data` | From D2R |
+|---|---|---|
+| Stage 1x | the map's DS1 and PD2 tile files | its tile, palette, biome and vis files, the LOD table and donors, `objpreset.txt` (Fog objects) |
+| Light | the DS1, its level's Intensity, Red, Green and Blue | its files, `levels.txt` (stock light), `objects.txt` and `objpreset.txt` (lamps) |
+| Installed tree | every map's DS1, tile files and level light | the game build |
+
+The light key also holds the `tools/data/pd2_25d_lamps` rows of the objects and monsters the DS1 places. The tree key holds the
+light overrides, the art manifest and the code that writes images (`IMAGE_CODE`), not install's key, prune or link code.
+`model_lod_desc.bin` is checked for the maps' own models, so a new monster model leaves the tree valid.
+
+`tools/data/pd2_25d_moved_keys.json` maps each new key to the one its content was already cached under, so the change built
+nothing. A real change to a map gives a key the file does not list.
+
 ## Measured (2026-12-03, `migration/loader-1.4.0` at cbe14c69)
 
 | | current keys | fine keys |

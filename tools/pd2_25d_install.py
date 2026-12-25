@@ -16,7 +16,7 @@ which gives the table a serial chain of them writes (#2463). The DS1 is read, ne
 
 Every output that git also holds must come out equal to git's copy (model_lod_desc.bin: every entry resolves the same),
 so the images on the player's machine are the ones built from the tested scene; else nothing is copied and it fails.
-The checked images go once per build key (these tools, the pins, the D2R build, the map files and tables in git) into
+The checked images go once per build key (the code that makes them, the pins, the D2R build, the maps' files in git) into
 CACHE/installed/<key>, read only (#2489; the newest KEEP_INSTALLED stay, and any a slot's junction points into, #2757),
 and a tree is reused only while it holds every file its manifest lists and git's scene files are the ones it was checked
 against (#2621). The release lays a copy
@@ -24,7 +24,8 @@ of them in files/data (files there that the build did not write go); a dev insta
 the mod's image folders at that tree with directory junctions instead, so a repeat install writes nothing. --unlink
 removes those junctions (never what they point at) before modkit's sync, which would walk into them. A new key reuses
 each map step whose own inputs are unchanged (stage 1x, stage 4x, light) from CACHE/maps/<key>, and only the steps of
-new or changed maps run (#2459, #2463). Each step is keyed by the code it can run (code_used), not its whole files
+new or changed maps run (#2459, #2463). A key holds what can change a map's image or light and nothing else (#3629): no
+whole table of files/data. Each step is keyed by the code it can run (code_used), not its whole files
 (#2505); PD2R_25D_FINE_KEYS=0 keys whole files again, as before #2505 (a rollback). The stage writes the albedo atlases
 as BC1 (#2507), and the build keeps one file per distinct atlas (dup_atlases), its models re-pointed at it.
 
@@ -68,6 +69,9 @@ ESRGAN_ZIP = ("https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0
 # PD2's own lamp columns (s14 MonStats/MonStats2/Objects, the rows MXL scenery_lights / object_lights keep): the merged
 # files/data tables carry D2R's column names and some of D2R's lamp values, so the classic light reads these
 LAMPS = TOOLS / "data" / "pd2_25d_lamps"
+# {key as computed now: the key its unchanged content is cached under} (#3629): narrowing the keys built nothing again.
+# Made on the shared cache's 581c8b56 tree; a pair goes with its entry, and the file with the last one.
+MOVED = json.loads((TOOLS / "data" / "pd2_25d_moved_keys.json").read_text("utf-8"))
 
 
 def default_cache() -> str:
@@ -251,29 +255,51 @@ def d2r_extract(game: Path, toolkit: Path | None, dest: Path, D2R_FILES: tuple) 
     text = "\n".join(names) + "\n"
     (dest / "filelist.txt").write_text(text, encoding="utf-8")
     got["filelist.txt"] = sha_bytes(text.encode("utf-8"))
+    objects, preset = (dest / "data/global/excel" / n for n in ("objects.txt", "objpreset.txt"))
+    if objects.is_file() and preset.is_file():   # as MXL sprite_scene.object_lights joins them
+        ids = {(r.get("Class") or "").lower(): r.get("Id", r.get("*ID")) for r in read_table(objects)}
+        got[OBJECT_IDS] = {f"{r.get('Act')} {r.get('Index')}": ids.get((r.get("ObjectClass") or "").lower())
+                           for r in read_table(preset)}
     return got
 
 
+OBJECT_IDS = "object ids"   # in d2r_extract's answer: {"<act> <a DS1's object id>": the objects.txt Id}
+LEVEL_LIGHT = ("Intensity", "Red", "Green", "Blue")   # the levels.txt columns MXL level_ambient reads
+
+
+def ambients(data: Path, levels) -> dict:
+    """{Id: its LEVEL_LIGHT} of LEVELS' levels.txt rows."""
+    want = {str(n) for n in levels}
+    return {r["Id"]: [r.get(c) for c in LEVEL_LIGHT] for r in read_table(data / "global/excel/levels.txt") if r["Id"] in want}
+
+
+def lamp_rows(ds1: Path, d2r: dict) -> list:
+    """The LAMPS rows a DS1's own monsters and objects take their light from (MXL light_monsters, lit_objects)."""
+    from map_immunities import ds1_objects   # here: only keys read it
+    act, objects = ds1_objects(ds1)
+    placed, lit = {str(i) for t, i in objects if t == 1}, {d2r[OBJECT_IDS].get(f"{act + 1} {i}") for t, i in objects if t == 2}
+    monsters = [r for r in read_table(LAMPS / "monstats.txt") if r["hcIdx"] in placed]
+    ex = {r["MonStatsEx"] for r in monsters}
+    return [monsters, [r for r in read_table(LAMPS / "monstats2.txt") if r["Id"] in ex],
+            [r for r in read_table(LAMPS / "objects.txt") if r["Id"] in lit]]
+
+
 def cache_key(d2r: dict, data: Path, mxl_rev: str, esrgan: str, MAPS: list) -> str:
+    """The installed tree's key. files/data's tables count only as the MAPS they give and those levels' light; its
+    model_lod_desc.bin is checked, not keyed (git_digests)."""
     repo = {}
-    files = [*(data / "global/excel").glob("*.txt"), data / S.LOD_DESC, *(data / "global/tiles/pd2r25d").glob("*.ds1"),
-             *(data / "global/tiles/PD2assets").glob("*.dt1"), *LAMPS.glob("*.txt"), A.MANIFEST]
+    files = [*(data / "global/tiles/pd2r25d").glob("*.ds1"), *(data / "global/tiles/PD2assets").glob("*.dt1"),
+             *LAMPS.glob("*.txt"), A.MANIFEST, L.OVERRIDES]
     for f in sorted(files):
         repo[f"{f.parent.name}/{f.name}"] = sha_bytes(f.read_bytes())
     code = {f.name: sha_bytes(f.read_bytes()) for f in sorted(TOOLS.glob("pd2_25d_*.py"))}
-    if FINE_KEYS:   # install and the steps it runs, not every pd2_25d_* file (pd2_25d_automap builds no image)
-        code = {k: v for n in ("pd2_25d_install.py", *STEP_TOOLS) for k, v in code_used(n).items()}
-    blob = json.dumps({"d2r": d2r, "repo": repo, "code": code, "mxl": mxl_rev, "esrgan": esrgan, "maps": MAPS},
-                      sort_keys=True)
-    return sha_bytes(blob.encode("utf-8"))[:24]
-
-
-# The tables map_key takes only the map's own rows of (the rows a map batch adds); the other tables the stage hands MXL
-# (S.EXCEL_READ) are hashed whole, and the rest are never read, so they key nothing. Stage reads these only through MXL sprite_scene, whose file-DS1 path (MapHandle.from_file) never reads their
-# rows (they feed maps_hd.plan, which that path skips); light reads the map's levels.txt row (its ambient), and maps()
-# turns the rows into the map dict.
-MAP_ROWS = {"levels.txt": ("Id", "level"), "lvlprest.txt": ("LevelId", "level"), "lvltypes.txt": ("Id", "type"),
-            "lvlmaze.txt": ("Level", "level")}
+    if FINE_KEYS:   # the steps' code and install's own that writes images, not every pd2_25d_* file
+        code = {k: v for n in STEP_TOOLS for k, v in code_used(n).items()}
+        code.update(code_used("pd2_25d_install.py", IMAGE_CODE, NOT_IMAGE_CODE))
+    blob = json.dumps({"d2r": d2r, "repo": repo, "code": code, "mxl": mxl_rev, "esrgan": esrgan, "maps": MAPS,
+                       "light": ambients(data, [m["level"] for m in MAPS])}, sort_keys=True)
+    key = sha_bytes(blob.encode("utf-8"))[:24]
+    return MOVED.get(key, key)
 
 
 def map_env(mxl: Path, dev: "Devices") -> dict:
@@ -302,33 +328,29 @@ class Devices:
 
 
 def map_key(m: dict, data: Path, d2r: dict, env: dict) -> str:
-    """The key of one map's stage 1x step (#2459): everything pd2_25d_stage reads, and its code alone. Every map builds
-    onto D2R's own model_lod_desc.bin (in `d2r`), never the mod's, which each build rewrites (#2463)."""
-    ex = data / "global/excel"
-    level = next(r for r in read_table(ex / "levels.txt") if r["Id"] == str(m["level"]))
-    want = {"level": str(m["level"]), "type": level["LevelType"]}
-    excel = {}
-    for f in sorted(ex.glob("*.txt")):
-        if f.name.lower() not in S.EXCEL_READ:
-            continue
-        if f.name.lower() in MAP_ROWS:
-            col, which = MAP_ROWS[f.name.lower()]
-            excel[f.name] = [r for r in read_table(f) if r.get(col) == want[which]]   # the dicts carry the header
-        else:
-            excel[f.name] = sha_bytes(f.read_bytes())
-    mine = set(d2r_files([m]))
+    """The key of one map's stage 1x step (#2459): the map's own files and pd2_25d_stage's code. Every map builds onto
+    D2R's own model_lod_desc.bin (in `d2r`), never the mod's, which each build rewrites (#2463).
+    No table of files/data is in it (#3629): MXL loads S.EXCEL_READ, but a DS1 file's build (sprite_scene.handles_for ->
+    MapHandle.from_file) takes only the tile files from them; maps() already turned the map's rows into M. Of D2R's
+    tables pd2_25d_stage.fog_ids reads objpreset.txt; filelist.txt only feeds a name check and maps_hd.plan."""
+    mine = {*d2r_files([m]), "data/global/excel/objpreset.txt"}
     blob = json.dumps({
         "map": m, "ds1": sha_bytes((data / "global/tiles" / m["name"]).read_bytes()),
         "dt1": {r: sha_bytes((data / "global/tiles" / r).read_bytes()) for r in m["dt1"] if r.lower().startswith("pd2assets/")},
-        "excel": excel,
-        # the map's own D2R files (stock DT1s, palette, biome, LOD table and donor), every D2R table and the CASC names
-        "d2r": {k: v for k, v in d2r.items() if k in mine or k == "filelist.txt" or k.startswith("data/global/excel/")},
+        # the map's own D2R files (stock DT1s, palette, biome, LOD table and donor)
+        "d2r": {k: v for k, v in d2r.items() if k in mine},
         "code": code_of("pd2_25d_stage.py"), "mxl": MXL_REV, "esrgan": U.PINS, "env": env}, sort_keys=True)
-    return sha_bytes(blob.encode("utf-8"))[:24]
+    key = sha_bytes(blob.encode("utf-8"))[:24]
+    return MOVED.get(key, key)
 
 
 FINE_KEYS = os.environ.get("PD2R_25D_FINE_KEYS") != "0"   # #2505: the default; =0 is the rollback to whole-file keys
 STEP_TOOLS = ("pd2_25d_stage.py", "pd2_25d_upscale.py", "pd2_25d_light.py", "pd2_25d_art.py")   # what the map steps run
+# The installed tree's key follows install's code from IMAGE_CODE, but not into NOT_IMAGE_CODE: what picks, checks or prunes
+# cache entries cannot change an image. A new helper build() calls is keyed until it is listed here.
+IMAGE_CODE = ("maps", "d2r_extract", "pd2r_names", "build")
+NOT_IMAGE_CODE = (None, "map_key", "light_key", "art_key", "upscale_key", "step_key", "kept_sha", "cached_step", "map_env",
+                  "Devices", "jobs", "prune_maps", "check_references", "upscale_miss")
 
 
 def code_of(name: str) -> dict:
@@ -423,14 +445,14 @@ SAME_CODE = {
 }
 
 
-def code_used(name: str) -> dict:
+def code_used(name: str, roots: tuple = (None, "__main__"), skip: tuple = ()) -> dict:
     """#2505: the code a step can run, not whole files: from NAME's top level (its `if __name__` call of main), each
     top-level def, class or assignment of a tools/ module that reached code names, transitively, hashed as its AST, so
     a comment, a docstring or a function no reached code names re-keys nothing. -> {"file:name": sha}, "file:" for a
     reached module's import-time statements, and "python": the interpreter's minor version, as ast.dump's output differs
-between them. Not keyed: a name read by string (getattr(module, "x")), and a top-level assignment no reached code names
-even when its right side has side effects (it runs on import, but only its name decides whether it is reached)."""
-    graphs, out, todo = {}, {}, [(name, None), (name, "__main__")]
+between them. ROOTS: start at these names of NAME instead; SKIP: names of NAME left out. Not keyed: a name read by
+string (getattr(module, "x")), and a top-level assignment no reached code names even when its right side has side effects (it runs on import, but only its name decides whether it is reached)."""
+    graphs, out, todo = {}, {}, [(name, r) for r in roots]
     while todo:
         mod, sym = todo.pop()
         if mod not in graphs:
@@ -439,7 +461,7 @@ even when its right side has side effects (it runs on import, but only its name 
         g = graphs[mod]
         for s in (g if sym == "*" else [sym]):
             key = f"{mod}:{s or ''}"
-            if s not in g or key in out:
+            if s not in g or key in out or mod == name and s in skip:
                 continue   # a builtin, a local or an import's name: nothing of its own to hash
             out[key], refs = g[s]
             if SAME_CODE.get(key, ("",))[0] == out[key]:   # this exact definition only: a later edit moves the key
@@ -488,16 +510,17 @@ def art_key(name: str, export: Path, export_sha: str, up_sha: str, env: dict) ->
 
 
 def light_key(m: dict, data: Path, d2r: dict, stage_sha: str, env: dict) -> str:
-    """The key of one map's light + verify step: the 4x stage's output, the map's levels.txt row, the lamp tables, the D2R
-    files it reads and pd2_25d_light.py (verify is the same file, so a cached light output is a verified one); the map's
-    gain override (#2944) only when it has one, so a map without a row keeps its key."""
-    level = [r for r in read_table(data / "global/excel/levels.txt") if r["Id"] == str(m["level"])]
+    """The key of one map's light + verify step: the 4x stage's output, the light of the map's levels.txt row, the lamps its
+    DS1 places, the D2R files it reads and pd2_25d_light.py (verify is the same file, so a cached light output is a verified
+    one); the map's gain override (#2944) only when it has one, so a map without a row keeps its key."""
+    ds1 = data / "global/tiles" / m["name"]
+    mine = {*d2r_files([m]), *(f"data/global/excel/{t}.txt" for t in ("levels", "objects", "objpreset"))}
     gain = L.read_overrides().get(Path(m["name"]).stem)
-    return step_key(step="light", map=m, stage=stage_sha, level=level, ds1=sha_bytes((data / "global/tiles" / m["name"]).read_bytes()),
-                    lamps={f.name: sha_bytes(f.read_bytes()) for f in sorted(LAMPS.glob("*.txt"))},
-                    d2r={k: v for k, v in d2r.items() if k in set(d2r_files([m])) or k.startswith("data/global/excel/")},
-                    code=code_of("pd2_25d_light.py"), mxl=MXL_REV, esrgan=U.PINS, env=env,
-                    **({} if gain is None else {"gain": gain}))
+    key = step_key(step="light", map=m, stage=stage_sha, level=ambients(data, [m["level"]]), ds1=sha_bytes(ds1.read_bytes()),
+                   lamps=lamp_rows(ds1, d2r), d2r={k: v for k, v in d2r.items() if k in mine},
+                   code=code_of("pd2_25d_light.py"), mxl=MXL_REV, esrgan=U.PINS, env=env,
+                   **({} if gain is None else {"gain": gain}))
+    return MOVED.get(key, key)
 
 
 def link_or_copy(src, dst):
@@ -852,14 +875,21 @@ MANIFEST = ".manifest.json"   # in CACHE/installed/<key>: its image files and th
 
 def git_digests(data: Path, rels) -> dict:
     """{rel: digest} of files/data's copies, compared as check_against_git compares them (model_lod_desc.bin by its
-    entries); None: absent."""
-    out = {}
+    entries: with scenes in RELS only those of their models, so a monster's new entry leaves the maps' tree valid, #3629);
+    None: absent."""
+    out, models = {}, set()
+    for f in (data / r for r in rels if r.startswith("hd/env/preset/")):
+        models |= set(re.findall(rb'"(data/[^"]+\.model)"', f.read_bytes().lower())) if f.is_file() else set()
     for rel in sorted(rels):
         f = data / rel
         if not f.is_file():
             out[rel] = None
         elif rel == S.LOD_DESC:
-            out[rel] = sha_bytes(repr(sorted(S.lod_entries(f.read_bytes()).items())).encode("utf-8"))
+            entries = S.lod_entries(f.read_bytes())
+            if models:
+                entries = {k: entries.get(k) for k in (R.fnv1a(m.decode("utf-8")) for m in models)}
+            digest = sha_bytes(repr(sorted(entries.items())).encode("utf-8"))
+            out[rel] = MOVED.get(digest, digest)
         else:
             out[rel] = sha_bytes(f.read_bytes())
     return out
