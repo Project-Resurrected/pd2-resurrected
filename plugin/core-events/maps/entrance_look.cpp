@@ -17,8 +17,9 @@
 //
 // Entities may change only while D2R's registry is open: it closes it at the end of each frame step, before the jobs that
 // read it start, and every UI-thread callback of the loader lands after that (its getter then asserts
-// m_registryIsMutable). So the refresh runs from the closing call itself (FrameClose): the step has just waited for the
-// last jobs and opened the registry again, and has already asked its getter for it on this thread.
+// m_registryIsMutable). So the refresh runs right before the closing call (FrameClose): the step has just waited for the
+// last jobs and opened the registry again, on this thread. It takes over the terrain wait there, not the closing call: the
+// loot filter checks that call and the ones beside it, and turns its light beams off when one is changed (#3633).
 //
 // #3603: the host names the look, but this client decides about Archangel's Wake: Pick lets it through only for an opener
 // core-rules answers for (WakeService::shown), and the same refresh turns a blue or red portal over when the proof comes
@@ -68,7 +69,8 @@ using StreamIndexFn = uint64_t (*)(uint8_t* storage, uint32_t entity) noexcept;
 using StreamAtFn = uint64_t* (*)(uint8_t* stream, uint64_t index) noexcept;
 using ReleaseEffectFn = void (*)(uint64_t* slot) noexcept;
 using CreateEffectFn = uint64_t (*)(uint64_t system, uint64_t* handle) noexcept;
-using RegistryOpenFn = void (*)(void* registry, bool open) noexcept;
+using TerrainWaitFn = void (*)() noexcept;
+using RegistryFn = void* (*)() noexcept;
 struct Engine {
 	VfxSlotFn slot;
 	StreamStorageFn storage;
@@ -77,7 +79,8 @@ struct Engine {
 	ReleaseEffectFn release;
 	CreateEffectFn create;
 	const uint64_t* system;
-	RegistryOpenFn setOpen;
+	TerrainWaitFn wait;
+	RegistryFn registry;
 } g_engine {};
 
 const D2RL::PluginContext* g_context = nullptr;
@@ -234,10 +237,10 @@ void Refresh(void* registry) noexcept {
 	}
 }
 
-// In place of the frame step's closing call: the last moment of the frame when entities may change.
-void CloseRegistry(void* registry, bool open) noexcept {
-	Refresh(registry);
-	g_engine.setOpen(registry, open);
+// In place of the frame step's terrain wait: after it only the closing call is left, so entities may still change here.
+void WaitAndRefresh() noexcept {
+	g_engine.wait();
+	Refresh(g_engine.registry());
 }
 
 // The fallback without the setup patch: the setup reads object 59's byte itself, later in the frame than this handler
@@ -322,32 +325,33 @@ auto Count(int found) noexcept -> const char* {
 	return "found more than once";
 }
 
-// The refresh's place: the frame step's closing call goes to CloseRegistry, through `relay` (written before the page turns
+// The refresh's place: the frame step's terrain wait goes to WaitAndRefresh, through `relay` (written before the page turns
 // executable). Pick remembers late portals only when this is on.
-constexpr size_t CloseRelay = 0x40;
-void WriteCloseRelay(uint8_t* at) noexcept {
-	const uint64_t entry = reinterpret_cast<uint64_t>(&CloseRegistry);
+constexpr size_t WaitRelay = 0x40;
+void WriteWaitRelay(uint8_t* at) noexcept {
+	const uint64_t entry = reinterpret_cast<uint64_t>(&WaitAndRefresh);
 	static constexpr uint8_t Load[] = {0x48, 0xb8}, Jump[] = {0xff, 0xe0};  // mov rax,imm64; jmp rax
 	std::memcpy(at, Load, sizeof(Load));
 	std::memcpy(at + 2, &entry, 8);
 	std::memcpy(at + 10, Jump, sizeof(Jump));
 }
 
-auto PatchClose(const D2RL::PluginContext* context, Engine engine, const uint8_t* relay) noexcept -> bool {
+auto PatchWait(const D2RL::PluginContext* context, Engine engine, const uint8_t* relay) noexcept -> bool {
 	uint64_t match = 0;
 	const int found = sigscan::ScanUnique(context->exeBase, FrameClose, 0, &match);
 	if (found != 1) {
 		plog::Warn("entrance look: the frame step's end %s (%d)", Count(found), found);
 		return false;
 	}
-	const uint64_t site = match + CloseCall;
+	const uint64_t site = match + WaitCall;
 	const int64_t reach = reinterpret_cast<int64_t>(relay) - static_cast<int64_t>(context->exeBase + site + 5);
 	const int32_t rel = static_cast<int32_t>(reach);
 	uint8_t stock[5], patch[5] = {0xe8};
 	std::memcpy(stock, reinterpret_cast<const void*>(context->exeBase + site), sizeof(stock));
 	std::memcpy(patch + 1, &rel, sizeof(rel));
-	engine.setOpen = reinterpret_cast<RegistryOpenFn>(CallTarget(context->exeBase + site, 0));
-	g_engine = engine;  // before the patch: CloseRegistry calls it
+	engine.wait = reinterpret_cast<TerrainWaitFn>(CallTarget(context->exeBase + match, WaitCall));
+	engine.registry = reinterpret_cast<RegistryFn>(CallTarget(context->exeBase + match, RegistryCall));
+	g_engine = engine;  // before the patch: WaitAndRefresh calls it
 	if (reach == rel && context->PatchBytes(site, stock, sizeof(stock), patch, sizeof(patch))) return true;
 	g_engine = {};
 	plog::Warn("entrance look: the frame step's end cannot be patched");
@@ -394,7 +398,7 @@ auto Patch(const D2RL::PluginContext* context, char* report, size_t size) noexce
 		return false;
 	}
 	WriteRelay(relay);
-	WriteCloseRelay(relay + CloseRelay);
+	WriteWaitRelay(relay + WaitRelay);
 	const int64_t callReach = reinterpret_cast<int64_t>(relay) - static_cast<int64_t>(context->exeBase + site + 5);
 	const int32_t callRel = static_cast<int32_t>(callReach);
 	const int32_t jeRel = static_cast<int32_t>(static_cast<int64_t>(skip) - static_cast<int64_t>(site + 11));
@@ -409,7 +413,7 @@ auto Patch(const D2RL::PluginContext* context, char* report, size_t size) noexce
 		return false;
 	}
 	g_context = context;
-	const bool refresh = PatchClose(context, engine, relay + CloseRelay);
+	const bool refresh = PatchWait(context, engine, relay + WaitRelay);
 	std::snprintf(report, size, "on: map entrances show their opener's portal look%s", refresh ? "" : " (no late refresh)");
 	return true;
 }
