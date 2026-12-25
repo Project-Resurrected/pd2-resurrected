@@ -194,6 +194,48 @@ constexpr auto RollsEssence(int32_t level, int32_t monsterClass, auto rollBelow)
 	return odds != 0 && rollBelow(odds) == 0;
 }
 
+// The same handler's own roll for the Horadrim Scarab (`scrb`): sets B, C and D, none for A
+constexpr auto ScarabDropOdds(int32_t monsterClass) noexcept -> uint32_t {
+	return In(MaterialBossesB, monsterClass) || In(MaterialBossesC, monsterClass) ? 15 : IsDungeonBoss(monsterClass) ? 6 : 0;
+}
+constexpr auto RollsScarab(int32_t level, int32_t monsterClass, auto rollBelow) noexcept -> bool {
+	const uint32_t odds = IsMaterialDropLevel(level) ? ScarabDropOdds(monsterClass) : 0;
+	return odds != 0 && rollBelow(odds) == 0;
+}
+inline constexpr int32_t MaterialItemLevel = 130;  // both rolls' item level
+
+// A boss death's loot shower on top of its own drop (tc_roll.h's TcShower)
+struct Shower {
+	const char* tc;
+	int32_t count;
+};
+inline constexpr int32_t DjinnBosses[] = {1212, 1213};  // DjinnLightBoss, DjinnDarkBoss
+inline constexpr int32_t TombEventBoss = 1258;          // the Bitter Depths
+// The dungeons' from 0x10379470 (TCs 1036 and 1035), in its map areas; the others from 0x10378c30, anywhere, by the boss's
+// own Hell TC (tools/tests/test_native_map_bosses.py checks it against monstats)
+constexpr auto ShowerOf(int32_t level, int32_t monsterClass) noexcept -> Shower {
+	if (IsMaterialDropLevel(level) && IsDungeonBoss(monsterClass)) {
+		return {"T4FinalMapBoss", 60};
+	}
+	if (IsMaterialDropLevel(level) && In(DungeonMidBosses, monsterClass)) {
+		return {"T4MidMapBoss", 30};
+	}
+	if (In(DjinnBosses, monsterClass)) {
+		return {"Map Boss T2", 60};
+	}
+	return monsterClass == TombEventBoss ? Shower {"Map Boss T3", 60} : Shower {nullptr, 0};
+}
+
+// PD2 0x10378c80: Na-Krul drops three random uniques, each ethereal where its base can be
+inline constexpr int32_t NaKrul = 1211;  // NaKrulBoss
+constexpr auto EtherealUniques(int32_t monsterClass) noexcept -> int32_t {
+	return monsterClass == NaKrul ? 3 : 0;
+}
+// The rows PD2's random unique draws keep (its flags test is non-zero)
+constexpr auto DropsAtRandom(bool enabled, uint32_t rarity, int32_t level) noexcept -> bool {
+	return enabled && rarity > 0 && level >= 1 && level <= 99;
+}
+
 // PD2's level set 0x105dea8c (0x10199570: the dungeons 152, 153, 164, 165, 171, 172, 186, 187) and its Djinn's Domain
 // test (197-199): each kill there drops once more. Not listed: 153 is cut, and no map item opens 152 (231 here), which
 // is outside the native map block MapDeathDrops runs in.
@@ -242,7 +284,9 @@ auto MapBossPreset(d2r::Game* game, void* room, uint8_t* preset, PresetSpawnFn s
 void ExtraBossPreset(d2r::Game* game, void* room, const uint8_t* preset, PresetSpawnFn spawn) noexcept;
 // key_drops.cpp's death listener: the map-area extra drops and the drop stats
 void MapDeathDrops(const DeathContext& death) noexcept;
-// The independent Pure Demonic Essence roll, after Outer Void progression.
+// The independent Pure Demonic Essence and Horadrim Scarab rolls, after Outer Void progression.
 void MapBossEssenceDrop(const DeathContext& death) noexcept;
+// The dungeon, Djinn and Bitter Depths bosses' loot showers
+void MapBossShower(const DeathContext& death) noexcept;
 
 }  // namespace native_area

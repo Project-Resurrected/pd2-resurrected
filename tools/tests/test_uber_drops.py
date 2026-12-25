@@ -53,6 +53,7 @@ class OuterVoidRewards(unittest.TestCase):
         calls = [listener.index(call) for call in (
             "native_unique::UniqueMapDeath(game, monster)",
             "native_area::MapBossEssenceDrop(death)",
+            "native_area::MapBossShower(death)",
             "UberDeathLate(death)",
             "native_area::MapDeathDrops(death)",
         )]

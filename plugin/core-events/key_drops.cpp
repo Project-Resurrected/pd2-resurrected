@@ -108,6 +108,7 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	native_dungeon::BossDeath(game, monster);
 	native_unique::UniqueMapDeath(game, monster);  // a unique map boss's portal and drops (#2364)
 	native_area::MapBossEssenceDrop(death);  // PD2 rolls after the Outer Void step and before the extra map loot (#3178)
+	native_area::MapBossShower(death);  // the dungeon, Djinn and Bitter Depths bosses' extra items (#3622)
 	UberDeathLate(death);
 	QuantityDrops(death);
 	native_area::MapDeathDrops(death);  // a native map's extra drops and drop stats (#2363)

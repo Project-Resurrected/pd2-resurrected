@@ -5,6 +5,7 @@
 #include "ai_common.h"
 #include "ai_hooks.h"
 #include "log.h"
+#include "tc_roll.h"
 #include "uber_drops.h"
 
 #include <D2RLPlugin/item.h>
@@ -44,39 +45,16 @@ std::atomic<uint32_t> g_nihlDeaths {0};
 std::atomic<uint32_t> g_nihlDrops {0};
 
 // PD2 0x10375fe0 (docs/research/map-events-audit.md section 2): the death step drops one rtmv (ilvl 131), then 20-24
-// items of the ShadowOfMendeln TC at the boss's level, three per roll, the boss itself as the killer.
-constexpr const char* MendelnTc = "ShadowOfMendeln";
-constexpr int32_t SoulItemLevel = 131, LootMin = 20, LootSpread = 5, LootPerRoll = 3, MaxRolls = 40, StatLevel = 12;
+// items of the ShadowOfMendeln TC (tc_roll.h's shower).
+constexpr int32_t SoulItemLevel = 131, LootMin = 20, LootSpread = 5;
 static_assert(LootMin + LootSpread - 1 == 24);
 
-// shortcut: all items drop on one frame, where PD2 spreads them 5 frames apart (0x10372780); stagger them if the pile
-// must land like PD2's shower
 auto DropMendelnLoot(Game* game, Unit* unit) noexcept -> void {
-	using namespace d2r::rva;
-	const bool soul = DropUniqueAt(game, unit, D2RL::Items::MakeItemCode("rtmv"), -1, SoulItemLevel, 2);
-	const uint8_t dataFlag = static_cast<uint8_t>(d2r::DataFlag(game));
-	const uint8_t* tables = d2r::Engine<const uint8_t* (*)(uint8_t) noexcept>(d2r::sig::DataTables)(dataFlag);
-	const int32_t index = tables != nullptr ? d2r::Engine<int32_t (*)(void*, const char*, int32_t) noexcept>(d2r::sig::TcIndexByName)(
-												  At<void*>(tables, TablesTcNames), MendelnTc, 0)
-	                                        : 0;
-	const uint8_t* tc = index > 0 ? d2r::Engine<const uint8_t* (*)(uint8_t, uint16_t, int32_t) noexcept>(d2r::sig::TcRecord)(
-										dataFlag, static_cast<uint16_t>(index), 0)
-	                              : nullptr;
-	if (tc == nullptr) {
-		plog::Warn("nihlathakMap: no TC \"%s\", rtmv %s", MendelnTc, soul ? "dropped" : "not dropped");
-		return;
+	DropUniqueAt(game, unit, D2RL::Items::MakeItemCode("rtmv"), -1, SoulItemLevel, d2r::rva::QualityNormal);
+	const int32_t count = LootMin + static_cast<int32_t>(d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit), LootSpread));
+	if (TcShower(game, unit, "ShadowOfMendeln", count) > 0) {
+		++g_nihlDrops;
 	}
-	const int32_t ilvl = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, StatLevel, 0);
-	const int32_t target = LootMin + static_cast<int32_t>(d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit), LootSpread));
-	int32_t dropped = 0;
-	for (int32_t roll = 0; roll < MaxRolls && dropped < target; ++roll) {
-		Unit* items[6] = {};
-		int32_t n = 0;
-		d2r::Engine<void (*)(Game*, Unit*, Unit*, const uint8_t*, int32_t, int32_t, int32_t, Unit**, int32_t*, int32_t) noexcept>(
-			d2r::sig::TcDrop)(game, unit, unit, tc, 0, ilvl, 0, items, &n, LootPerRoll);
-		dropped += n;
-	}
-	++g_nihlDrops;
 }
 
 // D2R's champion and unique makers (docs/research/map-events-audit.md section 6), our own signatures; 93847 RVAs are

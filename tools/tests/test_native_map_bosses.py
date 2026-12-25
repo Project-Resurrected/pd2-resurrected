@@ -120,6 +120,26 @@ class NativeMapBosses(unittest.TestCase):
                           "WarlordOfBlood", "Rakanoth", "Iskatu", "ImperialPalaceMiniBoss", "ImperialPalaceBoss",
                           "ImperialPalaceBossMinion", "CityofUrehMiniBoss", "CityofUrehBoss"})
 
+    def test_shower_and_unique_bosses_by_pd2_monstats_name(self):
+        # ProjectDiablo.dll 0x10378c30 and 0x10378c80 (#3622): PD2 rows 1195, 1196, 1241 and 1194
+        const = {k: int(v) for k, v in re.findall(r"\b(TombEventBoss|NaKrul) = (\d+);", HEADER)}
+        djinns = [int(i) for i in re.search(r"DjinnBosses\[\] = \{([^}]+)\};", HEADER).group(1).split(",")]
+        self.assertEqual([self.ids[i] for i in djinns], ["DjinnLightBoss", "DjinnDarkBoss"])
+        self.assertEqual({k: self.ids[i] for k, i in const.items()},
+                         {"TombEventBoss": "TombEventBoss", "NaKrul": "NaKrulBoss"})
+        # Each showers its own Hell TC, which the header names
+        hell = {r["Id"]: r["TreasureClass(H)"] for r in data_tables.rows("monstats")}
+        named = dict(re.findall(r'(DjinnBosses|TombEventBoss)\b[^"]*?\{"([^"]+)", 60\}', HEADER.split("ShowerOf(", 1)[1], re.S))
+        self.assertEqual({hell["DjinnLightBoss"], hell["DjinnDarkBoss"]}, {named["DjinnBosses"]})
+        self.assertEqual(hell["TombEventBoss"], named["TombEventBoss"])
+
+    def test_shower_treasure_classes_exist(self):
+        listed = {r["Treasure Class"] for r in data_tables.rows("treasureclassex")}
+        tcs = set(re.findall(r'\{"([^"]+)", [36]0\}', HEADER))
+        self.assertEqual(tcs, {"T4FinalMapBoss", "T4MidMapBoss", "Map Boss T2", "Map Boss T3"})
+        self.assertLessEqual(tcs, listed)
+        self.assertIn("scrb", {r["code"] for r in data_tables.rows("misc")})
+
     def test_every_map_boss_is_a_prime_evil(self):
         # Crushing Blow asks for the map boss only on a prime evil
         prime = {r["Id"] for r in data_tables.rows("monstats") if r["primeevil"] == "1"}
