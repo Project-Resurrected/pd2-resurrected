@@ -352,5 +352,9 @@ Blue, explicit or the default, and anything unknown stay stock red: D2R's sender
   `m_registryIsMutable`). The HD frame step `0x780120` waits for the VFX jobs, which opens the registry (`0x913df0`), then
   closes it (`0x7804c3`, `0x912c90(registry, false)`) and starts the next jobs. Every loader UI-thread callback lands in
   the closed part: in two clients none saw it open during ten minutes of play, while samples from outside found it open
-  27% of the time, always held by the thread that ran the setup. So the refresh takes the place of that closing call
-  (#3603). With a proof held back for 4 s, a town portal opened blue and became the Wake without an assertion.
+  27% of the time, always held by the thread that ran the setup. So the refresh runs right before that closing call
+  (#3603), in place of the terrain wait `0xe7c9f0` called at `0x7804b4`: it does the wait, asks the getter `0x9124e0` for
+  the registry as the step does next, and refreshes. The wait takes no arguments, its result is not used, and it leaves the
+  registry open. The closing call itself must stay stock: the loot filter checks the calls at `0x7804af`, `0x7804b9` and
+  `0x7804c3`, and with one changed its light beams stay off (#3633). With a proof held back for 4 s, a town
+  portal opened blue and became the Wake without an assertion.

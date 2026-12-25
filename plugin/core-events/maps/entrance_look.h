@@ -192,10 +192,12 @@ constexpr const char* Tail =
     "?? 48 8b 0e 48 85 c9 75 3a 4c 8b 3d ?? ?? ?? ?? 49 8b d6 48 8b cb e8 ?? ?? ?? ?? 48 8b 08 48 89 4d d0 48 85 "
     "c9 74 0d b8 01 00 00 00 f0 0f c1 81 c4 00 00 00 48 8d 55 d0 49 8b cf e8 ?? ?? ?? ?? 48 89 06";
 constexpr int TailOffset = 0xff, BlockSize = 394;
-// The end of D2R's HD frame step (0x7804af in 0x780120): "call wait for the VFX jobs, which opens the registry; call; call
-// the registry; xor edx,edx; mov rcx,rax; call open(registry, false); call; mov eax,3; xchg [state],eax"
+// The end of D2R's HD frame step (0x7804af in 0x780120): "call wait for the VFX jobs, which opens the registry; call wait for
+// the terrain; call the registry; xor edx,edx; mov rcx,rax; call open(registry, false); call; mov eax,3; xchg [state],eax"
 constexpr const char* FrameClose = "e8 ?? ?? ?? ?? e8 ?? ?? ?? ?? e8 ?? ?? ?? ?? 33 d2 48 8b c8 e8 ?? ?? ?? ?? e8 ?? ?? ?? ?? b8 03 00 00 00 87 05";
-constexpr int CloseCall = 20;
+constexpr int WaitCall = 5, RegistryCall = 10;
+// The calls here the pinned loot filter checks before its light beams go on (SceneMutation::Install); never patch one (#3633).
+constexpr int FilterCalls[] = {0, RegistryCall, 20};
 
 // event_players' session events: GameLeft clears the records and late entrances. LocalPlayerReady keeps them:
 // D2R sets up the town's units, the entrances among them, before it reports the local player ready.

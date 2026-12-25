@@ -145,9 +145,10 @@ auto Signatures() -> bool {
 	bool headFixed[sigscan::MaxPattern], tailFixed[sigscan::MaxPattern], fixed[sigscan::MaxPattern];
 	const int headSize = sigscan::Parse(Head, head, headFixed), tailSize = sigscan::Parse(Tail, tail, tailFixed);
 	if (headSize != TailOffset || tailSize <= 0 || headSize + tailSize != BlockSize) return false;
-	// the frame step's end: "xor edx,edx; mov rcx,rax" right before the call taken over, whose target stays open
-	if (sigscan::Parse(FrameClose, close, fixed) <= CloseCall + 5 || close[CloseCall] != 0xe8 || fixed[CloseCall + 1]) return false;
-	if (close[CloseCall - 5] != 0x33 || close[CloseCall - 4] != 0xd2 || close[CloseCall - 1] != 0xc8) return false;
+	// the frame step's end: the call taken over sits between calls the loot filter checks, all five bytes clear of them (#3633)
+	if (sigscan::Parse(FrameClose, close, fixed) <= 25 || close[WaitCall] != 0xe8 || fixed[WaitCall + 1]) return false;
+	for (const int call : FilterCalls)
+		if (close[call] != 0xe8 || fixed[call + 1] || (WaitCall < call + 5 && call < WaitCall + 5)) return false;
 	if (sigscan::Parse((std::string(Head) + " " + Tail).c_str(), close, fixed) != -1) return false;
 	static uint8_t image[0x1000];
 	constexpr size_t At = 0x400, Decoy = 0x100;
