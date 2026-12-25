@@ -104,3 +104,6 @@ files/data/hd/global/ui/items/armor/armor/pd2r_alt_spirit_shroud.sprite :: ^BDIM
 
 # Stalker's Cull (#3579): one address-shaped match in raw RGBA pixels.
 files/data/hd/global/ui/items/weapon/h2h/unique_stalkers_cull.sprite :: ^28D@\-\.4$
+
+# The README banner (0f3aa16d): drawn project branding, not a game screenshot. Screenshot check only.
+docs/images/readme-banner.png :: ^screenshot$

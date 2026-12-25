@@ -1,1 +1,0 @@
-- Angelic Footprints: a white-gold footsteps look for accounts that own it.
