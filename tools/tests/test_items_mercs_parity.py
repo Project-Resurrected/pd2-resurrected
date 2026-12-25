@@ -63,8 +63,13 @@ class ItemsMercsParity(unittest.TestCase):
     def test_no_ungated_twin_of_a_corruption_gated_recipe(self):
         """A recipe refused by op 18 (corrupted) falls through to the next matching row."""
         rows = [r for r in data_tables.rows("cubemain") if r["enabled"] == "1"]
-        first = lambda r: r["input 1"].strip('"')
-        gated = lambda r: (r["op"], r["param"]) == ("18", "414")
+
+        def first(r):
+            return r["input 1"].strip('"')
+
+        def gated(r):
+            return (r["op"], r["param"]) == ("18", "414")
+
         anything = {first(r) for r in rows if gated(r) and first(r).startswith("any,")}
         self.assertEqual(anything, {"any,mag", "any,rar", "any,rar,nos"})
         self.assertEqual([r["description"] for r in rows
