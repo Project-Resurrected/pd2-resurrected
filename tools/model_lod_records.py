@@ -34,9 +34,15 @@ def fnv1a(path: str) -> int:
     return h
 
 
+def size_crc(path: Path) -> tuple:
+    b = path.read_bytes()
+    return len(b), zlib.crc32(b[104:])
+
+
 def records(data: Path, linked=()) -> list:
     """The records of every model below DATA/hd that the bin has an entry for, sorted by path. A model below one of the
     LINKED folders (below DATA, e.g. hd/env/model/pd2r25d) with no entry is an error: the bin is older than it (#3043)."""
+    from concurrent.futures import ThreadPoolExecutor   # here: this module's top level is in the 2.5D maps' cache key
     entries = lod_entries((data / LOD_DESC).read_bytes())
     bases = set()
     for root, _dirs, files in os.walk(data / "hd", followlinks=True):   # the 2.5D image folders may be junctions
@@ -45,7 +51,7 @@ def records(data: Path, linked=()) -> list:
             if m:
                 bases.add("data/" + Path(os.path.relpath(os.path.join(root, m.group(1)), data)).as_posix() + ".model")
     prefixes = tuple(f"data/{d.strip('/')}/".lower() for d in linked)
-    out, missing = [], []
+    out, missing, todo = [], [], []
     for path in sorted(bases):
         e = entries.get(fnv1a(path))
         if e is None:
@@ -58,13 +64,15 @@ def records(data: Path, linked=()) -> list:
             raise ValueError(f"{path}: LOD mask {mask:#x} does not match {count} LODs")
         recs = []
         for k, (flip, meshes) in zip(ks, lods):
-            b = (data / (path[5:-6] + f"_lod{k}.model")).read_bytes()
-            recs.append({"lod": k, "file_size": len(b), "file_crc": zlib.crc32(b[104:]), "mesh_flipbook": bool(flip),
-                         "meshes": [m.hex() for m in meshes]})
+            recs.append({"lod": k, "file_size": 0, "file_crc": 0, "mesh_flipbook": bool(flip), "meshes": [m.hex() for m in meshes]})
+            todo.append((recs[-1], data / (path[5:-6] + f"_lod{k}.model")))
         out.append({"path": path, "model_type": mtype, "lods": recs})
     if missing:
         raise ValueError(f"{data / LOD_DESC} has no entry for {len(missing)} of the linked models ({missing[0]} ...): "
                          "it is older than they are; install the mod data that came with them (#3043)")
+    with ThreadPoolExecutor(4) as pool:   # ~28k small files: the reads dominate, and reading frees the GIL
+        for (rec, _file), (size, crc) in zip(todo, pool.map(size_crc, [f for _rec, f in todo])):
+            rec["file_size"], rec["file_crc"] = size, crc
     return out
 
 

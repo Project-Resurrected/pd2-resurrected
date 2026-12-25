@@ -74,6 +74,20 @@ class StaleBin(unittest.TestCase):
             self.assertIn(str(tmp / "mod" / L.I.S.LOD_DESC), str(e.exception))
             point.assert_not_called()
 
+    def test_equal_but_truncated_bins_fail_before_any_link(self):
+        import struct
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            for root in (tmp / "proj/files/data", tmp / "mod"):
+                (root / L.I.S.LOD_DESC).parent.mkdir(parents=True)
+                (root / L.I.S.LOD_DESC).write_bytes(struct.pack("<2i", 1, 4) + bytes(20))   # one row, cut short
+            with mock.patch.object(L.I, "ROOT", tmp / "proj"), mock.patch.object(L, "pick", return_value=tmp / "tree"), \
+                    mock.patch.object(L.I, "point") as point:
+                with self.assertRaises(struct.error):
+                    L.main([str(tmp / "mod")])
+            point.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

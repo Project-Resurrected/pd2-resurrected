@@ -909,6 +909,10 @@ def git_digests(data: Path, rels) -> dict:
 def check_mod_bin(data: Path, mod: Path):
     """--link pairs MOD's own tables with images built for files/data's: MOD's model_lod_desc.bin must resolve every
     entry as files/data's does, else the loader prepares the gap at startup and asserts (#3043)."""
+    ours, theirs = data / S.LOD_DESC, mod / S.LOD_DESC
+    if ours.is_file() and theirs.is_file() and ours.read_bytes() == theirs.read_bytes():
+        git_digests(mod, [S.LOD_DESC])   # still parsed once: a corrupt bin fails here, before any link
+        return   # the usual install copied it: equal bytes resolve equally, so the second parse is saved
     if git_digests(mod, [S.LOD_DESC]) != git_digests(data, [S.LOD_DESC]):
         raise InstallError(f"{mod / S.LOD_DESC} differs from {data / S.LOD_DESC}: the mod data is older than the "
                            "2.5D images; install the full mod data first (tools/install.ps1 -Data .)")
