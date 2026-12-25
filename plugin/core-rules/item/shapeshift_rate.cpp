@@ -60,6 +60,16 @@ constexpr uint32_t BlockEndAt = 0xb8;                                    // ... 
 constexpr uint8_t ArithmeticStock[] = {0x44, 0x8b, 0x57, 0x08, 0x44, 0x0f, 0xaf, 0x78, 0x0c, 0x44, 0x8b, 0x40, 0x08, 0xb8, 0x1f,
                                        0x85, 0xeb, 0x51, 0x41, 0xf7, 0xe7, 0x41, 0x8b, 0xc2, 0x41, 0xc1, 0xe2, 0x08};
 
+// The gate still calls D2R's own test (0x3484e0), whose call at +9 is DualWieldClass: nothing else redirected it first
+auto GateIsStock() noexcept -> bool {
+	const auto target = [](uint64_t call) noexcept -> uint64_t {
+		const auto* bytes = reinterpret_cast<const uint8_t*>(call);
+		return bytes[0] == 0xe8 ? call + 5 + At<int32_t>(bytes, 1) : 0;
+	};
+	const uint64_t test = target(d2r::sig::DualWieldClassCall.address);
+	return test != 0 && target(test + 9) == d2r::sig::DualWieldClass.address;
+}
+
 auto PatchShapeshiftRate(const D2RL::PluginContext* context) noexcept -> bool {
 	const uint64_t mode = d2r::sig::ShapeshiftFormMode.rva;
 	const uint64_t gate = d2r::sig::DualWieldClassCall.rva;
@@ -82,7 +92,7 @@ auto PatchShapeshiftRate(const D2RL::PluginContext* context) noexcept -> bool {
 	const D2RL::Mutations::BytePatchRequest patches[] = {patch(mode, ModeAttack, ModeNeutral, sizeof(ModeNeutral)),
 	                                                     patch(mode + ArithmeticAt, ArithmeticStock, call, sizeof(call)),
 	                                                     patch(gate, gateStock, gateCall, sizeof(gateCall))};
-	if (gateStock[0] != 0xe8 || !PatchBytesTogether(context, patches, std::size(patches))) {
+	if (!GateIsStock() || !PatchBytesTogether(context, patches, std::size(patches))) {
 		return false;
 	}
 	plog::Info("shapeshift rate: PD2's weapon-first formula, cap 175 (form 0x%llx, dual wield gate 0x%llx)",

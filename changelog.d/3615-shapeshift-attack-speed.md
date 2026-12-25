@@ -1,2 +1,2 @@
 #### Fixes
-- Werewolf and Werebear attack speed now follows PD2: weapon speed and weapon IAS matter. (#3615)
+- Werewolf and Werebear attack at PD2's speed: most setups are slower, weapon IAS counts most. (#3615)

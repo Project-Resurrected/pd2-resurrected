@@ -1,5 +1,5 @@
-// PD2's Werewolf and Werebear attack rate (#3615), with no engine types so tests/shapeshift_rate_check.cpp builds it on the
-// host. 1.13c D2Common, unchanged by PD2: the rate setter +0x33110, the form's base rate +0x50ce0, its weapon part +0x267f0.
+// core-rules: PD2's Werewolf and Werebear attack rate (#3615), with no engine types so tests/shapeshift_rate_check.cpp builds
+// it on the host. 1.13c D2Common, unchanged by PD2: the rate setter +0x33110, the form's base rate +0x50ce0, its weapon part +0x267f0.
 #pragma once
 
 #include <algorithm>
