@@ -263,6 +263,11 @@ class ReleasePr(unittest.TestCase):
         self.git("commit", "-qm", "late ticket")
         with self.assertRaisesRegex(ValueError, "unreleased fragments"):   # stale: prepare again
             detect("HEAD~2")
+        self.bump()   # main has v but its release failed: the fix keeps the version and is a release again
+        shutil.rmtree(self.root / "dist")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "prepare again")
+        self.assertEqual(detect("main"), v)
 
     def test_draft_notes_refuse_what_they_cannot_strip(self):
         self.fragment("1-fix.md", "- Fixed bug #12b.\n")

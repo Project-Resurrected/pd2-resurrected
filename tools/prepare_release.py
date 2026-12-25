@@ -278,11 +278,8 @@ def release_version(root: Path, base: str, head: str = "HEAD", is_published=None
             raise ValueError(f"{head} has no {path}")
         return text
     version = json.loads(read("mod.json"))["version"]
-    old = git_show(base, "mod.json", root)
-    if old is None:
+    if git_show(base, "mod.json", root) is None:
         raise ValueError(f"{base} has no mod.json")
-    if json.loads(old)["version"] == version:
-        raise ValueError(f"mod.json's version {version} is the same on {base}")
     if (is_published or (lambda v: published(v, root)))(version):
         raise ValueError(f"v{version} is already published")
     for path, found in site_versions(read).items():

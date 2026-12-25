@@ -187,6 +187,11 @@ jobs:
           if ($code -eq 0) { throw "tag v$v already exists: never bump the version to get past it; recover per docs/process/maintainer-release.md, Retry and partial publication" }
           # fail closed: only a 404 means "no tag"; any other lookup error refuses
           if ($out -notmatch 'HTTP 404') { throw "could not check tag v${v}: $out" }
+          # github_release.py reuses a draft with the commit and notes it was made with: never one of another commit
+          $drafts = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft) | [.tag_name, .target_commitish] | @tsv'
+          if ($LASTEXITCODE) { throw "could not list the releases" }
+          $draft = @($drafts | Where-Object { $_ -like "v$v`t*" } | ForEach-Object { $_.Split("`t")[1] })[0]
+          if ($draft -and $draft -ne $env:GITHUB_SHA) { throw "a draft of v$v from commit $draft is left: delete it on GitHub, then re-run this job" }
           $sums = Get-ChildItem release-files -Recurse -Filter SHA256SUMS | Select-Object -First 1
           if (-not $sums) { throw "no SHA256SUMS in the build artifact" }
           $d = $sums.DirectoryName

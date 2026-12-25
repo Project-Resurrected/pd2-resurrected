@@ -1,6 +1,6 @@
 name: release-auto
 # Automatic stable publication (#2448): a push to main whose HEAD is a promotion merge commit that is a release runs
-# release.yml on exactly that commit. Inert until the owner sets the repository variable PD2R_AUTO_PUBLISH:
+# release.yml on exactly that commit. Inert until the owner sets the repository variable AUTO_PUBLISH:
 #   unset (or any other value): nothing runs;  dry-run: detect, build, package, validate, no publish;  1: publish.
 # Off switch: unset the variable, or `gh workflow disable release-auto.yml`; release.yml keeps its manual dispatch.
 # docs/process/maintainer-release.md, "Automatic publication".
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   detect:
     # main by name (not the default branch), push only, and only once the owner turned it on
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (vars.PD2R_AUTO_PUBLISH == '1' || vars.PD2R_AUTO_PUBLISH == 'dry-run')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (vars.AUTO_PUBLISH == '1' || vars.AUTO_PUBLISH == 'dry-run')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -52,13 +52,14 @@ jobs:
           v=$(python tools/prepare_release.py --detect HEAD^1) || fail "promotion merge $GITHUB_SHA is not a release (reason above)"
           # exactly the validated next commit: the merge adds nothing to its second parent
           [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'HEAD^2^{tree}')" ] || fail "the merge tree differs from its second parent's"
-          # no downgrade: a newer MAJOR.MINOR.PATCH than main's last release, or the same one without its -suffix
+          # no downgrade: a newer MAJOR.MINOR.PATCH than main has, or the same one without its -suffix. The very same version
+          # is the fix of a release that failed before its tag existed; --detect and the lookup below refuse one with a tag
           python -c 'import json, re, subprocess, sys
           def key(ref):
               v = json.loads(subprocess.check_output(["git", "show", ref + ":mod.json"]))["version"]
               m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(-.+)?", v)
               return (*map(int, m.groups()[:3]), m[4] is None)
-          sys.exit(key("HEAD") <= key("HEAD^1"))' || fail "v$v is not newer than main's last release"
+          sys.exit(key("HEAD") < key("HEAD^1"))' || fail "v$v is older than the version on main"
           # exit 2 is "no such tag"; 0 (exists) or any lookup error refuses
           rc=0; git ls-remote --exit-code --tags origin "refs/tags/v$v" > /dev/null || rc=$?
           [ "$rc" -eq 2 ] || fail "tag v$v already exists, or the lookup failed (exit $rc)"
@@ -70,7 +71,7 @@ jobs:
               --jq '[.check_runs[] | select(.app.slug == "github-actions") | .conclusion] | length > 0 and all(. == "success")')
             [ "$ok" = true ] || fail "$check is not green on the second parent $head2"
           done
-          echo "::notice::release $v from $GITHUB_SHA (dry run: ${{ vars.PD2R_AUTO_PUBLISH != '1' }})"
+          echo "::notice::release $v from $GITHUB_SHA (dry run: ${{ vars.AUTO_PUBLISH != '1' }})"
           { echo "release=true"; echo "version=$v"; } >> "$GITHUB_OUTPUT"
 
   release:
@@ -81,5 +82,5 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       packs: true
-      dry_run: ${{ vars.PD2R_AUTO_PUBLISH != '1' }}
+      dry_run: ${{ vars.AUTO_PUBLISH != '1' }}
     secrets: inherit

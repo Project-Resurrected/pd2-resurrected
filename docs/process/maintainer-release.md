@@ -182,7 +182,8 @@ default branch, so `next` as default cannot release) its `detect` job (GitHub-ho
 - the pushed commit is a two-parent merge (a ticket squash merge or direct push is green and publishes nothing),
 - `prepare_release.py --detect HEAD^1` accepts it (Release PR shape above; a merge into `main` that is not a release fails red),
 - its tree equals its second parent's (exactly the validated `next` commit, nothing added by the merge),
-- the version is newer than `HEAD^1`'s (a higher `MAJOR.MINOR.PATCH`, or the same one dropping its `-suffix`),
+- the version is newer than `HEAD^1`'s (a higher `MAJOR.MINOR.PATCH`, or the same one dropping its `-suffix`), or the same one
+  when its release failed before the tag existed,
 - tag `v<version>` does not exist on origin (a failed lookup refuses too), and
 - `hosted-table-diff` and `hosted-unit` (GitHub Actions app 15368) both concluded `success` on the second parent, the
   promotion PR's exact head. Verify both jobs on its push to `next` before promoting the updated workflow. Until this
@@ -196,7 +197,7 @@ Both workflows share the `release` concurrency group, so one release runs at a t
 *pending* run per group: if two promotions land while a release runs, the older pending one is cancelled. Promotions
 are owner-merged one at a time, so this should not happen; if it does, publish the cancelled version by hand.
 
-**Switch** (repository variable `PD2R_AUTO_PUBLISH`, Settings > Secrets and variables > Actions > Variables):
+**Switch** (repository variable `AUTO_PUBLISH`, Settings > Secrets and variables > Actions > Variables):
 unset or any other value, nothing runs (as shipped); `dry-run`, detect, build, package and validate a real promotion
 but never publish; `1`, publish. **Off:** delete the variable (or set it to `dry-run`), or
 `gh workflow disable release-auto.yml`. Either leaves `release.yml`'s manual dispatch as the recovery path.
@@ -208,11 +209,12 @@ but never publish; `1`, publish. **Off:** delete the variable (or set it to `dry
    the owner, with "prevent self-review" off (one account runs and approves). Copy `LAUNCHER_FEED_TOKEN` into it.
 2. Dispatch `release` by hand from `main` with `dry_run` on: build and package pass, `publish` is skipped. Dispatch it
    from `next`: `build` is skipped.
-3. Set `PD2R_AUTO_PUBLISH=dry-run`; on the next promotion merge the run detects the version and builds, `publish` is
+3. Set `AUTO_PUBLISH=dry-run`; on the next promotion merge the run detects the version and builds, `publish` is
    skipped. A squash merge into `main` (before the `main release` ruleset) shows `detect` green with "nothing to publish".
-4. Set `PD2R_AUTO_PUBLISH=1` for the first real promotion (#2450), then delete the repo-level secret per the cutover plan.
+4. Set `AUTO_PUBLISH=1` for the first real promotion (#2450), then delete the repo-level secret per the cutover plan.
 
 **Retry and partial publication.** Nothing is tagged before `build` passes, so a failed build or validation is rerun
 with "Re-run all jobs". A failed `publish` before the release is public leaves a draft and no tag: "Re-run failed jobs"
-reuses the draft. Once public, the tag exists and every rerun refuses it; if only the feed merge failed, run
+reuses the draft. When a fix is needed, merge it into `next`, prepare again if it brought a fragment (the version stays) and
+promote again; a draft left by the earlier commit stops that publication, so delete it. Once public, the tag exists and every rerun refuses it; if only the feed merge failed, run
 `github_release.py <version> --feed <dist>` (Release, above). Never rerun with a bumped version to get past a refused tag.
