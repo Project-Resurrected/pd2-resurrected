@@ -19,7 +19,7 @@ branch `research/dark-wanderer-event` (#1064).
 - **Treasure Fallen** drops its TC up to 9 more times on death in PD2 (`0x10378d10`); the port drops it once.
 - **Invaders** roll but spawn nothing (known, MS10).
 - **Dark Wanderer** lacks its shard drop on main; PR #1131 adds it (4-6, owner's count; PD2 4-10).
-- Horazon keeps one unsettled PD2 extra: a 10% roll (`0x10381510`) for one more item.
+- Horazon's 10% roll (`0x10381510`) for a unique map is in since [#3623](https://github.com/Project-Resurrected/pd2-resurrected/issues/3623).
 
 ## 1. Per event
 
@@ -30,7 +30,7 @@ branch `research/dark-wanderer-event` (#1064).
 | Roll | `0x10383060`: 34/17/11% by quality, forced by `map_force_event`, 40 draws of `rand() % 12` | `plugin/common/event_roll.h:20-29`, `map_events.cpp:447-467`; native Cartographer maps only (`:195`) | matches (map scope is a deviation, row "Map events on Cartographer's native maps") | map-system §4 |
 | Spawn timing | `0x1036fef0`: one-shots at `rand%100 + progress > 140`; Wanderer/Fallen `n*25 < progress`, 25% | `map_events.cpp:317-366` | matches; progress divides by the built level's rooms (deviation) | map-system §4 |
 | Shadow of Mendeln (11) | spawns 922 `nihlathakMap` (`0x1036fef0`, also writes unit `+0xd0 = 11`); AI `0x1035bc60` waves; death step `0x10375fe0` drops loot | spawn `map_events.cpp:331-334`; AI `nihlathak_ai.cpp:63-148`; death `nihlathak_ai.cpp:113-117` (`KillQuietly`, no drop) | AI matches; **loot missing**; waves' champions/uniques are plain monsters | AI: uber-bosses §5; loot: **not RE'd until this note** |
-| Horazon (12) | spawns 919 `summonerMap`; death `0x10377ca0`: red portal to a same/next-tier map, 6 picks of `Map Tier 1-3`, 10% `0x10381510` | spawn `:331-334`; death `horazon.cpp`: 6 picks of `Map Tier 1-3` by tier; native maps get a red portal to a built map of the same/next tier, Cartographer maps the open-extra portal (#2362) | matches; the 10% extra is missing (section 3) | map-system §4; `0x10381510` partly here |
+| Horazon (12) | spawns 919 `summonerMap`; death `0x10377ca0`: red portal to a same/next-tier map, 6 picks of `Map Tier 1-3`, 10% `0x10381510` | spawn `:331-334`; death `horazon.cpp`: 6 picks of `Map Tier 1-3` by tier; native maps get a red portal to a built map of the same/next tier, Cartographer maps the open-extra portal (#2362) | matches (the 10% unique map since [#3623](https://github.com/Project-Resurrected/pd2-resurrected/issues/3623)) | map-system §4; `0x10381510` partly here |
 | Dark Wanderer (14) | 921 up to 3; stock think with the a3q7 gate NOPed; boss 85 frames after leaving; 4-10 `wss` at ilvl 131 from state-213 bosses (`0x10379950`) | spawn `:335-337`; `maps/wanderer.cpp` (think, boss, buff) | matches except the **shards, missing on main** (PR #1131: 4-6, owner decision) | dark-wanderer-event note |
 | Treasure Fallen (15) | 945 up to 3, `Fallen` monai row with PD2's own think `0x1035a3c0` (drops when hit, flees); death `0x10378d10` drops the TC `9 - n` more times | spawn `:335-337`; data TC `Treasure Fallen H` only, D2R's Fallen think | **differs**: one drop instead of 10 (section 5) | this note (section 5) |
 | Spire of Darkness (16) | altar 593 + 3 fog, operate 79, waves of 993-995, end past progress 90 (`0x1036eb30`) | `map_events.cpp:236-311`, `:390-398` | waves and end match; the shadows' key drop (`0x10378170`) was missing until #1582 | map-system §4 |
@@ -137,9 +137,8 @@ TC-driven pile plus a guaranteed Splinter.
 - **Invaders.** Not built (MS10). PD2 spawns `InvaderPortal` up to 3 times; the rest is `AiThink4.cpp`, never read.
   Until then the event rolls silently (no spawn, no notify). Either leave it out of the roll (`event_roll.h` draw 10 ->
   0) with a deviations row, or build MS10.
-- **Horazon's 10% roll** (`0x10381510`, open in map-system "Not settled"): seed & 7 picks one of 8 cases; each looks up
-  an item code (`0x1037c880`, `0x1037c020`, `0x1037ff30`, not decoded) and drops it once with `0x1036ebc0` at quality
-  request 7, item level 131. Decode those three to know the 8 items, then add it to `horazon.cpp`.
+- **Horazon's 10% roll** (`0x10381510`): one of the eight unique maps, decoded in
+  [ms4-area-map-stats](ms4-area-map-stats.md) and built ([#3623](https://github.com/Project-Resurrected/pd2-resurrected/issues/3623)).
 - **Dark Wanderer:** merge PR #1131 (shards).
 - Deviations row "Map events on Cartographer's native maps" lists only Wanderer, Mendeln, Treasure Fallen and Gheed;
   `map_events.cpp` runs all events but the invaders. Text fix.

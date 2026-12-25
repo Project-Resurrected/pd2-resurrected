@@ -249,7 +249,7 @@ Snowclash	245	100		1					1		49	42	ztb	Battle Belt		5	5000								gethit-skill	59
 Thudergod's Vigor	246	100		1					1		55	47	zhb	War Belt		5	5000								gethit-skill	121	8	17	ltng-min		1	1	ltng-max		150	250	res-ltng-max		5	8	ltngskill		2	2	ac%		160	200	vit		10	15	str		10	15																		0
 Elite Uniques	247																																																																									0
 Harlequin Crest	248	100		1					1		69	62	uap	Shako		3	5000	cgrn	cgrn						allskills		2	2	hp/lvl	8			mana/lvl	8			mag%		25	50	enr		2	2	str		2	2	dex		2	2	vit		2	2	red-dmg%		4	6														0
-Veil of Steel	249	100		1					1		77	73	uhm	Spired Helm		3	5000	lgry	lgry		invghm				res-all		30	40	ac%		160	220	str		15	15	vit		15	15	dmg%		60	90	dur		20	20	ac		140	140	allskills		1	1																		0
+Veil of Steel	249	100		1					1		77	73	uhm	Spired Helm		3	5000	lgry			invghm				res-all		30	40	ac%		160	220	str		15	15	vit		15	15	dmg%		60	90	dur		20	20	ac		140	140	allskills		1	1																		0
 The Gladiator's Bane	250	100		1					1		85	85	utu	Wire Fleece		3	5000	lgry	lgry						ac%		150	200	red-mag		10	20	red-dmg		15	25	thorns		600	700	res-pois-len		50	50	dur		103	103	balance2		40	40	crit-strike-chance		12	16	nofreeze		1	1														0
 Arkaine's Valor	251	100		1					1		85	85	upl	Balrog Skin		3	5000	lred			invspl				ac%		150	180	balance2		40	40	allskills		1	2	red-dmg		10	15	vit/lvl		8	8																														0
 Blackoak Shield	252	100		1					1		67	61	uml	Luna		3	5000				invsmlu				dex/lvl	4			ac%		160	200	res-cold-max		6	10	equipped-skill	Chilling Armor SelfAura	11	11	dur		45	45	hp/lvl	10			block2		50	50	nofreeze		1	1	pierce-cold		10	20														0

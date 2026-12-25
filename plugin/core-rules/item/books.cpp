@@ -9,16 +9,16 @@
 // is used for has a 1han layer (skills passiveitype), upgrade if one gets it.
 auto HandStatSum(Unit* unit, uint32_t stat) noexcept -> int32_t {
 	using namespace d2r::rva;
-	Unit* weapon = unit != nullptr ? d2r::Engine<Unit* (*)(Unit*) noexcept>(UnitWeapon)(unit) : nullptr;
+	Unit* weapon = unit != nullptr ? d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::UnitWeapon)(unit) : nullptr;
 	const uint8_t* tables = weapon != nullptr ? ::DataTables(d2r::api.unitDataFlag(unit)) : nullptr;
 	if (tables == nullptr) {
 		return 0;
 	}
-	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(UnitInventory)(unit, __FILE__, __LINE__);
-	const auto bodyItem = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(InventoryBodyItem);
+	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(unit, __FILE__, __LINE__);
+	const auto bodyItem = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(d2r::sig::InventoryBodyItem);
 	Unit* right = inventory != nullptr ? bodyItem(inventory, 4) : nullptr;  // bodylocs 4 and 5 are the hands
 	Unit* other = right == weapon && inventory != nullptr ? bodyItem(inventory, 5) : right;
-	const auto isType = d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(ItemIsType);
+	const auto isType = d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType);
 	const int64_t types = At<int64_t>(tables, TablesItemTypesCount);
 	int32_t sum = 0;
 	for (int32_t type = 1; type < types; ++type) {
@@ -48,7 +48,7 @@ auto PatchUnlimitedBooks(const D2RL::PluginContext* context) noexcept -> bool {
 	static_assert(sizeof(Books) == sizeof(Empty));
 	const D2RL::Mutations::BytePatchRequest patch{
 		.structSize = D2RL::Mutations::BytePatchRequestSize,
-		.rva = ItemSpellTable + static_cast<uint64_t>(UnlimitedPortalSpell) * ItemSpellEntrySize,
+		.rva = d2r::sig::ItemSpellTable.rva + static_cast<uint64_t>(UnlimitedPortalSpell) * ItemSpellEntrySize,
 		.expected = Empty,
 		.expectedSize = sizeof(Empty),
 		.bytes = Books,

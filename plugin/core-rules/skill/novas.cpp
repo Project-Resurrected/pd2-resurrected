@@ -141,7 +141,7 @@ auto SrvDoItemNova(Game* game, Unit* unit, int32_t skillId, int32_t level) noexc
 		return 0;
 	}
 	const int32_t missile = At<int16_t>(skill, SkSrvMissileA);
-	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, unit);
+	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, unit);
 	int32_t x = 0, y = 0;
 	if (!(target != nullptr && d2r::UnitXY(target, &x, &y)) && !d2r::UnitXY(unit, &x, &y)) {
 		return 1;

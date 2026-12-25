@@ -43,7 +43,7 @@ std::atomic<uint32_t> g_shared {0};
 std::atomic<uint32_t> g_poisons {0};
 
 auto Life(Unit* unit) noexcept -> int32_t {
-	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(unit, StatLife, 0);
+	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, StatLife, 0);
 }
 
 // The Combat service's damage listener (loader 1.4, #2681) runs after the resists, once per damage type of a hit. Gap:
@@ -57,11 +57,11 @@ auto SharedStep(const D2RL::PluginContext*, D2RL::Combat::DamageEvent* event, vo
 	const int32_t half = pd2::rathma::Half(event->damage);
 	event->damage = half;
 	++g_hits;
-	if (d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(UnitHasState)(other, StateResistAll) != 0) {
+	if (d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitHasState)(other, StateResistAll) != 0) {
 		return;
 	}
 	const int32_t before = Life(other);
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat)(other, StatLife,
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(other, StatLife,
 	                                                                             std::max(0, before - half), 0);
 	++g_shared;
 }

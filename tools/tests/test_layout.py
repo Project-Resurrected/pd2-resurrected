@@ -2,7 +2,7 @@
 
 layout_baseline.json beside this file records today's violations. A new one fails; a fixed one fails until it is
 dropped from the baseline. `py -3 tools/tests/test_layout.py --prune` drops fixed entries only; a new entry is added
-to the JSON by hand, so the diff shows it on its own.
+to the JSON by hand, so the diff shows it on its own. Fixed D2R addresses have no baseline: none is allowed (#1080).
 Rules: docs/research/architecture/assessment-2026-12/plan.md section 2 (3, 4, 6, 7, 10, 11, 13).
 """
 import hashlib
@@ -11,6 +11,7 @@ import posixpath
 import re
 import sys
 import unittest
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,7 +26,7 @@ import layout_ratchet  # noqa: E402
 BASELINE = Path(__file__).with_name("layout_baseline.json")
 MD_MAX_BYTES = 60_000  # Git blob bytes: one read stays under roughly 15k tokens
 MD_MAX_LINE = 2_000
-SIZE_EXEMPT = {"CHANGELOG.md", "docs/deviations/10-gate-patterns.md"}  # the gate-pattern table (D4) has its own path (#2870)
+SIZE_EXEMPT = {"CHANGELOG.md"}
 ROOT_FOLDERS = ("tools", "plugin", "docs", "merge", "tests", "companions", "release", "art", ".github", "files")
 # A path in another repo is tied to it: the repo just before it ("toolkit `x`", "the toolkit's own finder (x"), the next
 # item of a list that starts so ("d2r-tools: `x` and `y`"), or a repo#issue after it before the next path ("x (harness#4)").
@@ -39,6 +40,14 @@ OWNER = re.compile(rf"\s*(?://|/\*|--)\s*{DLL}(?:\s*(?:,|and)\s*{DLL})*\s*:")  #
 SCRIPT = r"[^/`\s]+\.(?:py|ps1)"
 # The target roots plugin/CMakeLists.txt globs (#2866); settings-host keeps its hand list, so rule 6 skips it.
 TARGET_ROOTS = ("plugin/core-rules", "plugin/core-events", "plugin/core-ui")
+# Engine<Fn>(argument) whose argument is not spelled sig::<Name>, and its name if bare; Fn may hold one level of nested <>.
+FIXED_CALL = re.compile(r"\bEngine<(?:[^<>;]|<[^<>;]*>)*>\((?!\s*(?:\w+::)*sig::)(?:\s*(\w+)\b(?!::))?")
+# A bare name the file shows to be found by signature: declared as a sigscan::Entry, its .state read (only an entry has
+# one), or its address taken for an entry list or a scan's result.
+SIGNATURE_NAME = re.compile(r"\bsigscan::Entry\s*&?\s*(\w+)\s*[{=),]|(?<![\w:.>])(\w+)\.state\b|&(\w+)\b(?!::)")
+
+# Buff HUD's loader bridge slots are no lookup: the slot is decoded from the live thunk, these only bound how far it may move.
+BRIDGE_SLOTS = ("GetUnitStatBridgeSlotRva", "PostStatListBridgeSlotRva")
 
 
 def tracked():
@@ -72,7 +81,8 @@ def dangling_paths(files, read):
 def unindexed_docs(files, read):
     return layout_ratchet.unindexed_docs(
         files, read, index_path="docs/README.md", docs_dir="docs/",
-        skip_prefixes=("docs/research/", "docs/release-notes/", "docs/adr/"),
+        # docs/deviations/10-gate-<table>.md: the name is the index (10-gate-patterns.md, #3590)
+        skip_prefixes=("docs/research/", "docs/release-notes/", "docs/adr/", "docs/deviations/10-gate-"),
     )
 
 
@@ -97,6 +107,23 @@ RULES = {r.__name__: r for r in (oversized_markdown, long_markdown_lines, dangli
                                  common_without_owner, target_root_sources)}
 
 
+def fixed_addresses(files, read):
+    """Every use of a fixed D2R address in plugin/, as "file: text" (#1080): addresses are signature entries."""
+    rows = read("plugin/common/loader140_cache.inc").decode("utf-8")
+    shared = "|".join(re.findall(r"^R\((\w+),", rows, re.M)) + "|ItemSpellTable|NpcMenus|NpcMenuCount"  # these three have no row
+    use = re.compile(rf"\brva::(?:{shared})\b"  # the toolkit's fixed value beside the entry of the same name
+                     rf"|(?:Base \+|InstallInlineHook\(|PatchWrite\w+\(|\.rva =)\s*(?:0x[0-9a-fA-F]+|(?:{shared})\b(?!\.))"
+                     r"|\buint(?:64|ptr)_t\s+(\w+)\s*=\s*0x(?!\w*0000\b)[0-9a-fA-F]{5,8}\b")
+    out = []
+    for f in files:
+        if f.startswith("plugin/") and not f.startswith(("plugin/tests/", "plugin/buffhud/tests/")) and f.endswith((".cpp", ".h", ".hpp", ".inc", ".inl")):
+            text = re.sub(r"//[^\n]*", "", read(f).decode("utf-8", "replace"))
+            signatures = {name for names in SIGNATURE_NAME.findall(text) for name in names if name}
+            out += [f"{f}: {m[0]}" for m in FIXED_CALL.finditer(text) if m[1] not in signatures]
+            out += [f"{f}: {m[0]}" for m in use.finditer(text) if m[1] not in BRIDGE_SLOTS]
+    return out
+
+
 def scan():
     return layout_ratchet.scan(ROOT, RULES)
 
@@ -115,11 +142,39 @@ class LayoutRatchet(unittest.TestCase):
         self.assertEqual(new, {}, "new layout violations: fix them (rules in this file's docstring)")
         self.assertEqual(fixed, {}, "fixed entries: drop them with `py -3 tools/tests/test_layout.py --prune`")
 
+    def test_no_fixed_addresses(self):
+        self.assertEqual(fixed_addresses(tracked(), read), [], "a fixed D2R address: resolve it by signature. Use d2r::sig::<Name> "
+                         "(the toolkit's, or a new row in plugin/common/pd2r_signatures.inc) or a sigscan::Entry of the same file")
+
+    def test_planted_fixed_addresses(self):
+        fake = {
+            "plugin/core-ui/a.cpp": b"d2r::Engine<int (*)(Unit*) noexcept>(d2r::rva::UnitDead)(unit);\n"
+                                    b"Engine<Fn>(\n\t\tSpawnNear)(game); Engine<Fn<int>>(0x1000)();\n"
+                                    b"Engine<void (*)()>(d2r::sig::AiIdle)(); Engine<Fn>(\n\t\tsig::GameKey)(1);\n",
+            "plugin/common/b.h": b"Engine<Fn>(sig::GameKey)(1);\n",
+            "plugin/core-ui/binds/e.inl": b"Engine<Fn>(d2r::rva::UnitStat)(u); Engine<Fn>(d2r::sig::UnitStat)(u);\n",
+            # the plugin's own entries, and shared ones by bare name; Fixed is neither
+            "plugin/core-rules/f.cpp": b"sigscan::Entry Own {\"Own\"};\nconstexpr uint64_t Fixed = 0x1000;\n"
+                                       b"using namespace d2r::sig;\nif (UnitRoom.state != ok) return;\n"
+                                       b"for (auto* e : {&FreeList, &d2r::sig::UnitDead}) {}\n"
+                                       b"Engine<Fn>(Own)(); Engine<Fn>(\n\tOwn.rva)(); Engine<Fn>(UnitRoom)(); Engine<Fn>(FreeList)();\n"
+                                       b"Engine<Fn>(Fixed)(); Engine<Fn>(UnitDead)();\n",
+            "plugin/tests/c.cpp": b"Engine<Fn>(0x1000);\n",
+            "docs/d.md": b"Engine<Fn>(0x1000)\n",
+            "plugin/common/loader140_cache.inc": b"// rows\nR(UnitDead, 0x1000, \"48\")\nR(QueueHit, 0x2000, \"48\")\n",
+            "plugin/core-events/g.cpp": b"constexpr uint64_t SpawnCore = 0x493cc0;\nconst uint64_t step = 0x10000;\n"
+                                        b"InstallInlineHook(QueueHit, Bytes); InstallInlineHook(d2r::sig::QueueHit.rva, Bytes);\n"
+                                        b"PatchWriteU64(d2r::rva::QueueHit + 8, a); auto* p = d2r::imageBase + QueueHit;\n"
+                                        b"p = d2r::imageBase + slot; // d2r::rva::QueueHit\n",
+        }
+        found = Counter(line.split("/")[1] for line in fixed_addresses(list(fake), fake.__getitem__))
+        self.assertEqual(found, {"core-ui": 5, "core-rules": 2, "core-events": 4})
+
     def test_planted_violations_fail(self):
         long = {k: k.encode() * (MD_MAX_LINE // len(k) + 1) for k in ("gate", "after", "other", "kept", "added", "gone")}
         h = lambda f, k: f"{f}: {hashlib.sha1(long[k]).hexdigest()[:12]}"  # noqa: E731
         fake = {
-            "docs/README.md": b"[ok](ok.md) [agents](agents/) [dev](deviations/10-gate-patterns.md)[wide](wide.md) prose.md agents/ci.md\n"
+            "docs/README.md": b"[ok](ok.md) [agents](agents/) [wide](wide.md) prose.md agents/ci.md\n"
                               b"`[CI](code.md)` ![img](image.md)\n```\n[F](fenced.md)\n```\n[open](unclosed.md\n"
                               b"[a](borrow.md [b](agents/y.md) and [c](stray.md some text) end) [t](titled.md \"T\")\n"
                               b"[a](<split.md\n\ny>)\n[p](a_(b).md#c(d)) [s](<x y.md>)\n",
@@ -133,7 +188,8 @@ class LayoutRatchet(unittest.TestCase):
             "docs/split.md": b"", "docs/a_(b).md": b"", "docs/x y.md": b"",
             "docs/big.md": b"short line\n" * (MD_MAX_BYTES // 11 + 1),
             "docs/wide.md": b"y" * (MD_MAX_LINE + 1) + b"\n" + long["kept"] + b"\n" + long["added"] + b"\n" + long["kept"] + b"\n",
-            "docs/deviations/10-gate-patterns.md": b"## Gate patterns\n" + long["gate"] + b"\n" * (MD_MAX_BYTES + 1),
+            "docs/deviations/10-gate-skills.md": b"",
+            "CHANGELOG.md": long["gate"] + b"\n" * (MD_MAX_BYTES + 1),
             "docs/gate.md": b"## Gate patterns\n" + long["other"] + b"\n",
             "tools/pd2_table.py": b"def pd2_extract():\n    pass\n# tools/gone.py tools/NAME tools/pd2_25d_ tools/pd2_tabl\n"
                                   b"# tools/pd2_table.ps1 tools/pd2_table.pd2_extract tools/pd2_table.nothing\n"
@@ -153,7 +209,7 @@ class LayoutRatchet(unittest.TestCase):
         new, fixed = compare(found, known)
         self.assertEqual(new, {
             "oversized_markdown": ["docs/big.md"],
-            # a second long line in a baselined file, another file's "Gate patterns" (the gate file is SIZE_EXEMPT)
+            # a second long line in a baselined file, and another file's (CHANGELOG.md is SIZE_EXEMPT)
             "long_markdown_lines": sorted([h("docs/gate.md", "other"),
                                            h("docs/wide.md", "added"), h("docs/wide.md", "kept") + " #2",
 f"docs/wide.md: {hashlib.sha1(b'y' * (MD_MAX_LINE + 1)).hexdigest()[:12]}"]),
@@ -214,6 +270,8 @@ f"docs/wide.md: {hashlib.sha1(b'y' * (MD_MAX_LINE + 1)).hexdigest()[:12]}"]),
 
 if __name__ == "__main__":
     if "--prune" in sys.argv:
-        layout_ratchet.prune_file(BASELINE, scan())
+        known = json.loads(BASELINE.read_text(encoding="utf-8"))
+        kept = layout_ratchet.prune(scan(), known)
+        BASELINE.write_text(json.dumps(kept, indent=1) + "\n", encoding="utf-8")
         sys.exit(0)
     unittest.main()

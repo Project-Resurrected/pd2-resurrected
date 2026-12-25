@@ -49,7 +49,7 @@ thread_local int32_t t_lifetime = 0, t_attacks = 0;  // calc4, Param5: the landi
 
 auto Counter(Game* game, uint32_t tag, Unit* imp) noexcept -> int32_t& {
 	uint32_t key = tag | (At<uint32_t>(imp, d2r::rva::UnitIdField) & 0xffffffu);
-	return *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::rva::GameCounter)(
+	return *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
 	    reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
 }
 
@@ -63,7 +63,7 @@ auto EndIfDue(Game* game, Unit* imp, int32_t& end, int32_t attacksLeft) noexcept
 		return false;
 	}
 	end = 0;
-	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::rva::RemovePet)(
+	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::RemovePet)(
 	    game, owner, static_cast<int32_t>(At<uint32_t>(imp, d2r::rva::UnitIdField)), 1);
 	return true;
 }
@@ -72,7 +72,7 @@ void WatchImp(const D2RL::PluginContext*, void* user) noexcept {
 	Game* game = nullptr;
 	Unit* imp = pd2::phasing::KeyedUnit(reinterpret_cast<uintptr_t>(user), &game);
 	if (imp == nullptr || At<int32_t>(imp, d2r::rva::UnitClassId) != g_impClass.load(std::memory_order_relaxed) ||
-	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::UnitDead)(imp) != 0 || g_aiOwner(imp) == nullptr) {
+	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(imp) != 0 || g_aiOwner(imp) == nullptr) {
 		return;  // gone or dying (killed, replaced by the cap: its corpse stays a unit), ownerless, or its game ended
 	}
 	int32_t& end = Counter(game, EndTag, imp);
@@ -106,8 +106,8 @@ void ImpThink(Game* game, Unit* unit, uint8_t* tick) noexcept {
 	Unit* owner = g_aiOwner(unit);
 	Unit* target = tick != nullptr ? At<Unit*>(tick, d2r::rva::AiTickTarget) : nullptr;
 	if (target != nullptr && target != owner &&
-	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::UnitAlignment)(target) == 0 &&
-	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::UnitDead)(target) == 0 &&
+	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitAlignment)(target) == 0 &&
+	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(target) == 0 &&
 	    d2r::Engine<int32_t (*)(Unit*, Unit*) noexcept>(d2r::sig::UnitDistance)(unit, target) <= ShootRange &&
 	    d2r::Engine<int32_t (*)(Game*, Unit*, uint8_t, int32_t, Unit*, int32_t, int32_t, uint8_t) noexcept>(
 	        d2r::sig::AiUseSkill)(game, unit, ModeAttack1, SkillImpMissile, target, 0, 0, 0) != 0) {
@@ -168,11 +168,11 @@ auto InstallInfernalDescent(const D2RL::PluginContext* context, char* report, si
 	g_aiOwner = AiOwnerGetter();
 	g_impThink = sigs ? *reinterpret_cast<ThinkFn const*>(context->exeBase + thinkSlot) : nullptr;
 	g_stock = sigs ? *reinterpret_cast<MissileSrvHitFn const*>(
-	                     context->exeBase + d2r::rva::MissileSrvHitTable + StockSlot * 8)
+	                     d2r::sig::MissileSrvHitTable.address + StockSlot * 8)
 	               : nullptr;
 	const bool ok = sigs && g_aiOwner != nullptr && g_impThink != nullptr && g_stock != nullptr &&
 	                Swap(context, thinkSlot, &think, reinterpret_cast<uint64_t>(&ImpThink)) &&
-	                Swap(context, d2r::rva::MissileSrvHitTable + StockSlot * 8, &hit,
+	                Swap(context, d2r::sig::MissileSrvHitTable.rva + StockSlot * 8, &hit,
 	                     reinterpret_cast<uint64_t>(&SrvHitDescent));
 	plog::Info("infernal descent%s", ok ? "" : " FAILED");
 	const size_t used = std::strlen(report);

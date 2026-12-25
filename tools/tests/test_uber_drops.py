@@ -27,19 +27,28 @@ class UberDrops(unittest.TestCase):
         self.t = tcs()
 
     def test_dcso_on_hell_primes(self):
-        for name, odds in (("Mephisto", 21), ("Diablo", 21), ("Baal", 13)):
+        for name, odds in (("Diablo", 21), ("Baal", 13)):
             for row in (f"{name} (H)", f"{name}q (H)"):
                 self.assertAlmostEqual(1 / chance(self.t[row], "dcso"), odds, delta=0.7, msg=row)
             self.assertNotIn("dcso", items(self.t[name]))
             self.assertNotIn("dcso", items(self.t[f"{name} (N)"]))
 
     def test_dcso_on_hell_desecrated(self):
-        for name, odds in (("Mephisto", 26), ("Diablo", 26), ("Baal", 13)):
+        for name, odds in (("Diablo", 26), ("Baal", 13)):
             rows = [r for k, r in self.t.items() if k.startswith(f"{name} Item (H) Desecrated")]
             self.assertTrue(rows)
             for row in rows:
                 self.assertAlmostEqual(1 / chance(row, "dcso"), odds, delta=0.7, msg=row["Treasure Class"])
 
+    def test_dcso_on_hell_mephisto_is_the_plugin_roll_alone(self):
+        # PD2 0x10377b90: 1 in 56 (#3623), Desecrated or not
+        self.assertFalse([k for k, r in self.t.items() if k.startswith("Mephisto") and "dcso" in items(r)])
+        ids = [r["Id"] for r in dt.rows("monstats") if r["Id"] != "Expansion"]
+        listener = (Path(__file__).resolve().parents[2] / "plugin/core-events/key_drops.cpp").read_text(encoding="utf-8")
+        self.assertIn(f"Mephisto = {ids.index('mephisto')}, SoulItemLevel = 130;", listener)
+        self.assertIn("SoulOdds = 56;", listener)
+        self.assertRegex(listener, r"== Mephisto && difficulty == 2 && d2r::RandomBelow\(seed, SoulOdds\) == 0\) \{\s+"
+                                   r'DropUniqueAt\(game, monster, D2RL::Items::MakeItemCode\("dcso"\), -1, SoulItemLevel, QualityNormal\);')
 
     def test_no_treasure_class_also_drops_essence(self):
         self.assertFalse(any(row.get(f"Item{i}") == "dcbl" for row in self.t.values() for i in range(1, 11)))
@@ -53,6 +62,8 @@ class OuterVoidRewards(unittest.TestCase):
         calls = [listener.index(call) for call in (
             "native_unique::UniqueMapDeath(game, monster)",
             "native_area::MapBossEssenceDrop(death)",
+            "native_area::MapBossShower(death)",
+            "native_area::FortifiedXp(death)",
             "UberDeathLate(death)",
             "native_area::MapDeathDrops(death)",
         )]

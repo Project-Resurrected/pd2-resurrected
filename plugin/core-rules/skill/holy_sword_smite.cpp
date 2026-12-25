@@ -50,10 +50,10 @@ constexpr int32_t ItemTypeSword = 30, ItemTypeTwoHanded = 120;  // merged itemty
 // Holy Sword start: the weapon must be both a sword and two-handed.
 auto SrvStHolySword(Game* game, Unit* unit, int32_t, int32_t) noexcept -> int64_t {
 	Unit* weapon = game != nullptr && unit != nullptr
-	                   ? d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::rva::UnitWeapon)(unit)
+	                   ? d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::UnitWeapon)(unit)
 	                   : nullptr;
 	const auto is = [weapon](int32_t type) {
-		return d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::rva::ItemIsType)(weapon, type) != 0;
+		return d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType)(weapon, type) != 0;
 	};
 	const bool accepted = weapon != nullptr && is(ItemTypeTwoHanded) && is(ItemTypeSword);
 	++g_holySwordStarts;
@@ -90,11 +90,11 @@ auto InstallSmite(const D2RL::PluginContext* context, char* report, size_t repor
 	uint8_t expected[8];
 	// The hit queue hook first (inert until the Smite or the charge-up wrapper runs), then Smite's do, D2R's (expected
 	// value), which the wrapper calls.
-	const uint64_t d2rSmite = d2r::imageBase + d2r::rva::SrvDoSmiteD2R;
+	const uint64_t d2rSmite = d2r::sig::SrvDoSmiteD2R.address;
 	std::memcpy(expected, &d2rSmite, sizeof(expected));
-	const bool smite = context->InstallInlineHook(d2r::rva::QueueHit, d2r::rva::QueueHitEntry,
+	const bool smite = context->InstallInlineHook(d2r::sig::QueueHit.rva, d2r::rva::QueueHitEntry,
 	                                              sizeof(d2r::rva::QueueHitEntry), QueueHitHook, &g_queueHitOriginal) &&
-	                   context->PatchWriteU64(d2r::rva::SrvDoTable + static_cast<uint64_t>(d2r::rva::SrvDoSmite) * 8,
+	                   context->PatchWriteU64(d2r::sig::SrvDoTable.rva + static_cast<uint64_t>(d2r::rva::SrvDoSmite) * 8,
 	                                          expected, sizeof(expected),
 	                                          reinterpret_cast<uint64_t>(static_cast<SrvDoFn>(SrvDoSmite)));
 	if (used < reportSize) {

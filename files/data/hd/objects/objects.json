@@ -1787,6 +1787,12 @@
  "zharportal_red": {
   "asset_path": "vfx_only"
  },
+ "zharportal_travel": {
+  "asset_path": "vfx_only"
+ },
+ "zharportal_closed": {
+  "asset_path": "env_manmade"
+ },
  "zhar_tome_object": {
   "asset_path": "env_pillars"
  },

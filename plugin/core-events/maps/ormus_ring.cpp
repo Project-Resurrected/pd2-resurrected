@@ -75,9 +75,9 @@ auto OrmusRing(void* closure, void* arg) noexcept -> Unit* {
 	// The roll changed the server's ring only: resend it to its owner as the Desecration brick does (item flag 1).
 	Unit* player = d2r::Engine<FindUnitFn>(d2r::sig::FindUnit)(game, 0, At<uint32_t>(closure, ClosureGuid));
 	if (player != nullptr) {
-		d2r::Engine<void (*)(Game*, Unit*, Unit*, uint32_t, uint32_t, int32_t, uint8_t, uint8_t, uint32_t) noexcept>(SendItem)(
+		d2r::Engine<void (*)(Game*, Unit*, Unit*, uint32_t, uint32_t, int32_t, uint8_t, uint8_t, uint32_t) noexcept>(d2r::sig::SendItem)(
 		    game, player, ring, 1, 0, ItemModeStored, d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemPage)(ring),
-		    d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemStorePage)(ring),
+		    d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemStorePage)(ring),
 		    d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::UnitPackedXY)(ring));
 	}
 	return ring;

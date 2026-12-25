@@ -48,13 +48,11 @@ namespace {
 constexpr int32_t StatEvade = 0x154, StatDodge = 0x152, StatAvoid = 0x153;
 
 auto StatOf(Unit* unit, int32_t stat) noexcept -> int32_t {
-	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(unit, stat, 0);
+	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, stat, 0);
 }
 
 constexpr uint8_t AvoidD2REntry[] = {0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x6c, 0x24, 0x10,
                                      0x56, 0x57, 0x41, 0x56, 0x48, 0x83, 0xec, 0x30};
-
-constexpr uint64_t BlockChanceD2R = 0x450070, CompositClassD2R = 0x3b6e00;
 
 constexpr const char* AvoidPattern =
     "48 89 5C 24 08 48 89 6C 24 10 56 57 41 56 48 83 EC 30 48 8B F1 45 8B F0 48 8B CA 48 8B FA 33 ED E8 ?? ?? ?? ?? "
@@ -124,29 +122,29 @@ auto PlayParrySound(Unit* player) noexcept -> void {
 	    PlayerClient.state != sigscan::State::Ok || SoundPacket.state != sigscan::State::Ok) {
 		return;
 	}
-	if (void* client = d2r::Engine<void* (*)(Unit*) noexcept>(PlayerClient)(player); client != nullptr) {
-		d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(ClientMessage)(player, SoundParry, player);
-		d2r::Engine<void (*)(Unit*, void*) noexcept>(SoundPacket)(player, client);
+	if (void* client = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::PlayerClient)(player); client != nullptr) {
+		d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::sig::ClientMessage)(player, SoundParry, player);
+		d2r::Engine<void (*)(Unit*, void*) noexcept>(d2r::sig::SoundPacket)(player, client);
 	}
 }
 
 auto AvoidRolled(Unit* attacker, Unit* defender, int32_t ranged) noexcept -> uint32_t {
 	void* data = defender == nullptr ? nullptr
-	             : d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::rva::UnitInventory)(defender, __FILE__, __LINE__);
+	             : d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(defender, __FILE__, __LINE__);
 	if (data != nullptr) {  // PD2 rolls for any defender
 		int32_t weaponClass = -1;
-		d2r::Engine<int64_t (*)(Unit*, void*, int32_t*, int32_t, int32_t) noexcept>(CompositClassD2R)(defender, data,
+		d2r::Engine<int64_t (*)(Unit*, void*, int32_t*, int32_t, int32_t) noexcept>(d2r::sig::CompositClass)(defender, data,
 		                                                                                              &weaponClass, -1, 1);
 		const int32_t unitType = At<int32_t>(defender, d2r::rva::UnitType), mode = At<int32_t>(defender, d2r::rva::UnitMode);
 		const int32_t raw = pd2::parry::RollsPd2Block(weaponClass, unitType, mode)
-		                        ? d2r::Engine<int32_t (*)(Unit*) noexcept>(BlockChanceD2R)(defender)
+		                        ? d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::BlockChance)(defender)
 		                        : 0;
 		const bool lucion = attacker != nullptr && At<int32_t>(attacker, d2r::rva::UnitType) == 1 &&
 		                    At<int32_t>(attacker, d2r::rva::UnitClassId) == pd2::parry::LucionMerged;
 		const int32_t chance = pd2::parry::Chance(raw, lucion);
 		if (chance > 0) {
 			const int32_t roll = static_cast<int32_t>(
-				d2r::Roll(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::rva::UnitSeed)(defender)) % 100);
+				d2r::Roll(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(defender)) % 100);
 			const bool parried = pd2::parry::Parries(chance, static_cast<uint32_t>(roll));
 			if (parried) {
 				if (weaponClass == pd2::parry::WeaponClass2HS) {
@@ -165,7 +163,7 @@ auto AvoidRolled(Unit* attacker, Unit* defender, int32_t ranged) noexcept -> uin
 		const int32_t chance = StatOf(defender, ranged == 0 ? StatDodge : StatAvoid);
 		if (chance > 0) {
 			const int32_t roll = static_cast<int32_t>(
-				d2r::Roll(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::rva::UnitSeed)(defender)) % 100);
+				d2r::Roll(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(defender)) % 100);
 			const bool hit = roll < chance;
 			if (hit) {
 				return ranged == 0 ? 4 : 2;
@@ -188,19 +186,19 @@ thread_local int32_t t_smiteLevel = 0;
 // upgrade if the game check shows more blows than crushingblow + calc3 allows.
 void SmiteCrushingBlow(Game* game, Unit* unit, Unit* target, uint8_t* damage, int32_t level) noexcept {
 	const uint8_t* skill = d2r::api.getSkillRecord(d2r::DataFlag(game), SkillSmite);
-	const int32_t stat = std::max(d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(
+	const int32_t stat = std::max(d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(
 	                                  unit, StatCrushingBlow, 0),
 	                              0);
 	const int32_t calc3 = skill != nullptr ? d2r::EvalCalc(game, unit, skill, d2r::rva::SkCalc3, SkillSmite, level) : 0;
 	const int32_t chance = stat + HandStatSum(unit, StatCrushingBlow) + calc3;
 	const int32_t roll = chance > 0 ? static_cast<int32_t>(
-	                                      d2r::Roll(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::rva::UnitSeed)(unit)) % 100)
+	                                      d2r::Roll(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit)) % 100)
 	                                : 100;
 	int32_t result = 0;
 	if (roll < chance) {
 		d2r::CrushingBlowArgs args {damage, {4, 10, 10}, 0};  // domeleedamage, never 6
 		result = d2r::Engine<int32_t (*)(Game*, Unit*, Unit*, d2r::CrushingBlowArgs*) noexcept>(
-			d2r::rva::CrushingBlowApply)(game, unit, target, &args);
+			d2r::sig::CrushingBlowApply)(game, unit, target, &args);
 	}
 	++g_smiteEvents;
 }
@@ -236,7 +234,7 @@ void QueueHitHook(Game* game, Unit* unit, Unit* target, uint8_t* damage, uint8_t
 // its PD2 start adds the event.
 auto SrvDoSmite(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept -> int64_t {
 	t_smiteLevel = skillId == SkillSmite ? std::max(level, 1) : 0;
-	const int64_t result = d2r::Engine<SrvDoFn>(d2r::rva::SrvDoSmiteD2R)(game, unit, skillId, level);
+	const int64_t result = d2r::Engine<SrvDoFn>(d2r::sig::SrvDoSmiteD2R)(game, unit, skillId, level);
 	t_smiteLevel = 0;
 	return result;
 }

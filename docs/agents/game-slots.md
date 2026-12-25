@@ -2,7 +2,7 @@
 
 A **game slot** is a separate copy of the D2R install for one test run, with its own plugins, mod data and saves.
 "Set up a slot" means: lock one, install a build into it, and hand it over. d2rAI-toolkit's `testing/` folder holds the
-tools (`game_slots.py`, `game_ctl.py`, `game_checks.py`; its [`testing/README.md`](https://github.com/synpoox/d2rAI-toolkit/blob/732a7146e71402a48d8fd379887b75977a971ad1/testing/README.md), which also describes the fixture pattern our
+tools (`game_slots.py`, `game_ctl.py`, `game_checks.py`; its [`testing/README.md`](https://github.com/Project-Resurrected/d2rAI-toolkit/blob/732a7146e71402a48d8fd379887b75977a971ad1/testing/README.md), which also describes the fixture pattern our
 `tests/game/fixtures/*` follow: one tiny mod per check).
 
 ## This machine
@@ -30,11 +30,12 @@ One build of the mod runs on D2R 3.4 (build 95032) and 3.3 (93847): D2RLoader 1.
 
 - Slot 1, the config's `install_dir`, is the owner's 3.4 game, `C:\Games\Diablo II Resurrected`: read only, never
   written, launched or locked. Slots 2-5 are made from it and run 3.4.
-- After a D2R patch, sync each slot, one at a time, with the lock held: `game_slots.py lock <N> <owner>`,
-  `game_slots.py setup <N>`, `unlock`. Under `Data` the sync mirrors slot 1 and removes the CASC files the patch dropped
+- After a D2R patch, sync each slot, one at a time, with the lock held and `MODKIT_RUN=<owner>` set: `game_slots.py lock <N> <owner>`,
+  `game_slots.py setup <N>`, `unlock`. `setup` and `sync` refuse a slot whose game runs or that another owner locked
+  (without `MODKIT_RUN`, your own lock counts as another's), and need a slot number or `--all`. Under `Data` the sync mirrors slot 1 and removes the CASC files the patch dropped
   (a stale `.idx` fails with "needs repair"). It hard-links on the same drive and copies (about 30 GB) to a slot on F:.
 - A 3.3 slot: `C:\Games\Diablo II Resurrected Infernal Edition` is a 3.3 copy (also read only). Copy the config, set
-  its `install_dir` to that folder, and run `setup <N>` with `MODKIT_TESTING_CONFIG` pointing at the copy; run `setup`
+  its `install_dir` to that folder, and, with the lock and `MODKIT_RUN` as above, run `setup <N>` with `MODKIT_TESTING_CONFIG` pointing at the copy; run `setup <N>`
   with the normal config to bring the slot back to 3.4.
 - Which version a slot runs: `Version` in `<slot>\.build.info`, or the loader log's `[BUILD] D2R version` line. Our
   plugins log it too, with the image check: `core-rules: 0.3.2 loaded (mod PD2Resurrected, D2R 3.4.0, image 0x69a774a9

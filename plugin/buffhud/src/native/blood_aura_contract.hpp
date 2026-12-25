@@ -4,12 +4,7 @@
 #include <cstdint>
 
 namespace BuffPanel::Native::BloodAuraContract {
-inline constexpr std::uintptr_t InitClientTableRva = 0x406210;
-inline constexpr std::uintptr_t GameHandleArrayRva = 0x2A9C020;
 inline constexpr std::uint32_t MaxGames = 1024;
-inline constexpr std::uintptr_t GetGameByHandleRva = 0x4062F0;
-inline constexpr std::uintptr_t GetServerUnitRva = 0x48FE80;
-inline constexpr std::uintptr_t UnitListBucketRva = 0x4925B0;
 inline constexpr std::size_t GamePlayerList = 0x2230;
 inline constexpr std::size_t GameListBuckets = 128;
 inline constexpr std::size_t UnitHashNext = 0x158;

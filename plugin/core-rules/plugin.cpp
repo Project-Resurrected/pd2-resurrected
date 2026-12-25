@@ -12,6 +12,7 @@
 #include "part_registry.h"
 #include "chat_commands.h"
 #include "crash_guard.h"
+#include "entry_uses.h"
 #include "image_gate.h"
 #include "log.h"
 #include "loot_rules.h"
@@ -31,7 +32,7 @@
 #define MODKIT_PLUGIN_NAME "core-rules"
 #endif
 #ifndef MODKIT_PLUGIN_VERSION
-#define MODKIT_PLUGIN_VERSION "0.9.0"
+#define MODKIT_PLUGIN_VERSION "0.10.0"
 #endif
 
 namespace {
@@ -60,7 +61,7 @@ void InstallParts(const D2RL::PluginContext* context) noexcept {
 	if (parts::RegistryOverflowed()) {
 		plog::Warn("parts registry full: some parts or counters are not registered");
 	}
-	image_gate::InstallAll(list, count, context, PluginName, g_imageKnown);
+	image_gate::InstallAll(list, count, context, PluginName, g_imageKnown, pd2r::EntriesOk);
 }
 
 // Cast Triggers allocates its 5 relay pages upward from the image (within +0x70000000) when tables load, and D2R's

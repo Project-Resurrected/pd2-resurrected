@@ -8,6 +8,7 @@
 // D2R's per-game counters (rva::GameCounter), like map_open's tier. Lucion is one per game, so his params are too.
 #include "lucion_ai.h"
 
+#include "ai_common.h"
 #include "ai_hooks.h"
 #include "arena_spots.h"
 #include "level_fx.h"
@@ -23,6 +24,9 @@ namespace {
 using d2r::At;
 using d2r::Game;
 using d2r::Unit;
+using ai_common::Counter;
+using ai_common::Idle;
+using ai_common::LevelOf;
 
 // Merged monstats ids (PD2 1112, 1113, 1114, 1115, 1140, 1141)
 constexpr int32_t Lucion = 1129, LucionControl = 1130, LucionSpawn = 1131, LucionSpawnRanged = 1132,
@@ -58,27 +62,17 @@ std::atomic<uint32_t> g_stages {0};
 std::atomic<uint32_t> g_casts {0};
 std::atomic<uint32_t> g_spawns {0};
 
-auto Counter(Game* game, uint32_t key) noexcept -> int32_t& {
-	return *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::rva::GameCounter)(
-		reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
-}
-
 auto Stat(Unit* unit, int32_t stat) noexcept -> int32_t {
-	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(unit, stat, 0);
+	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, stat, 0);
 }
 
 auto SetStat(Unit* unit, int32_t stat, int32_t value) noexcept -> void {
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::rva::SetUnitStat)(unit, stat, value, 0);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(unit, stat, value, 0);
 }
 
 auto Rand(Unit* unit, uint32_t n) noexcept -> int32_t {
 	return static_cast<int32_t>(
-		d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::rva::UnitSeed)(unit), n));
-}
-
-auto LevelOf(Unit* unit) noexcept -> int32_t {
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::rva::UnitRoom)(unit);
-	return room != nullptr ? d2r::Engine<int32_t (*)(void*) noexcept>(d2r::rva::RoomLevelId)(room) : -1;
+		d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit), n));
 }
 
 // The live monsters of a class in a level (PD2 walks the level's rooms; the port walks the game's monster lists)
@@ -87,7 +81,7 @@ auto CountInLevel(Game* game, int32_t classId, int32_t level) noexcept -> int32_
 	int32_t n = 0;
 	for (int bucket = 0; bucket < 128; ++bucket) {
 		for (auto* u = At<Unit*>(game, GameMonsters + bucket * 8); u != nullptr; u = At<Unit*>(u, UnitListNext)) {
-			if (At<int32_t>(u, UnitClassId) == classId && d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitDead)(u) == 0 &&
+			if (At<int32_t>(u, UnitClassId) == classId && d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(u) == 0 &&
 			    LevelOf(u) == level) {
 				++n;
 			}
@@ -97,14 +91,11 @@ auto CountInLevel(Game* game, int32_t classId, int32_t level) noexcept -> int32_
 }
 
 // The engine's AI moves, as D2R's own thinks call them
-auto Idle(Game* game, Unit* unit, int32_t frames) noexcept -> void {
-	d2r::Engine<void (*)(Game*, Unit*, int32_t) noexcept>(d2r::rva::AiIdle)(game, unit, frames);
-}
 auto Delay(Game* game, Unit* unit, int32_t frames) noexcept -> void {
-	d2r::Engine<void (*)(Game*, Unit*, int32_t) noexcept>(d2r::rva::AiSetDelay)(game, unit, frames);
+	d2r::Engine<void (*)(Game*, Unit*, int32_t) noexcept>(d2r::sig::AiSetDelay)(game, unit, frames);
 }
 auto Attack(Game* game, Unit* unit, int32_t mode, Unit* target) noexcept -> void {
-	d2r::Engine<void (*)(Game*, Unit*, int32_t, Unit*) noexcept>(d2r::rva::AiAttack)(game, unit, mode, target);
+	d2r::Engine<void (*)(Game*, Unit*, int32_t, Unit*) noexcept>(d2r::sig::AiAttack)(game, unit, mode, target);
 }
 auto Cast(Game* game, Unit* unit, int32_t skill, int32_t mode, Unit* target, int32_t x, int32_t y) noexcept -> void {
 	if (skill < 0) {
@@ -112,15 +103,15 @@ auto Cast(Game* game, Unit* unit, int32_t skill, int32_t mode, Unit* target, int
 		return;
 	}
 	const int32_t ok = d2r::Engine<int32_t (*)(Game*, Unit*, uint8_t, int32_t, Unit*, int32_t, int32_t, uint8_t) noexcept>(
-		d2r::rva::AiUseSkill)(game, unit, static_cast<uint8_t>(mode), skill, target, x, y, 0);
+		d2r::sig::AiUseSkill)(game, unit, static_cast<uint8_t>(mode), skill, target, x, y, 0);
 	++g_casts;
 }
 // PD2 sets the mode itself (D2Common); the port sends it the way AiIdle sends neutral
 auto SetMode(Game* game, Unit* unit, int32_t mode) noexcept -> void {
 	alignas(8) uint8_t cmd[0x40] {};
-	d2r::Engine<void (*)(Unit*, int32_t, uint8_t*) noexcept>(d2r::rva::ModeCmdInit)(unit, mode, cmd);
+	d2r::Engine<void (*)(Unit*, int32_t, uint8_t*) noexcept>(d2r::sig::ModeCmdInit)(unit, mode, cmd);
 	std::memcpy(cmd + d2r::rva::ModeCmdUnit, &unit, sizeof(unit));
-	d2r::Engine<int32_t (*)(Game*, uint8_t*, int32_t) noexcept>(d2r::rva::ModeCmdRun)(game, cmd, 1);
+	d2r::Engine<int32_t (*)(Game*, uint8_t*, int32_t) noexcept>(d2r::sig::ModeCmdRun)(game, cmd, 1);
 }
 
 // PD2 0x10380770: immune sets the six resists to 200 and strips poison and open wounds; off puts back what they
@@ -150,14 +141,14 @@ auto SetImmune(Game* game, Unit* unit, bool on, bool setState) noexcept -> void 
 
 auto Spawn(Game* game, Unit* near, int32_t classId, int32_t x, int32_t y) noexcept -> Unit* {
 	using namespace d2r::rva;
-	void* room = d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(RoomAtXY)(
-		d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(near), x, y);
+	void* room = d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(
+		d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(near), x, y);
 	if (room == nullptr) {
 		return nullptr;
 	}
-	d2r::Engine<void (*)(void*, int32_t, int32_t, int32_t, int32_t) noexcept>(ClearSpawnSpot)(room, x, y, 1, 0x100);
+	d2r::Engine<void (*)(void*, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::ClearSpawnSpot)(room, x, y, 1, 0x100);
 	Unit* spawn = d2r::Engine<Unit* (*)(Game*, void*, int32_t, int32_t, int32_t, int32_t, int32_t, int16_t) noexcept>(
-		SpawnMonster)(game, room, x, y, classId, ModeNeutral, 1, 0);
+		d2r::sig::SpawnMonster)(game, room, x, y, classId, ModeNeutral, 1, 0);
 	if (spawn != nullptr) {
 		*reinterpret_cast<uint32_t*>(reinterpret_cast<uint8_t*>(spawn) + UnitMainFlags) |= UnitNoTreasure | UnitNoExperience;
 		++g_spawns;
@@ -169,24 +160,24 @@ auto Spawn(Game* game, Unit* near, int32_t classId, int32_t x, int32_t y) noexce
 // PD2 also sets the list's free callback (0x10312350) and calls a D2Common thunk (0x1030bd80) not identified.
 auto SetShroud(Game* game, Unit* unit, bool on) noexcept -> void {
 	using namespace d2r::rva;
-	void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(unit, StateInvis);
+	void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, StateInvis);
 	if (on && list == nullptr) {
-		const int32_t id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(unit, __FILE__, __LINE__);
-		list = d2r::Engine<void* (*)(int32_t, int32_t, int32_t, int32_t) noexcept>(NewStatList)(
+		const int32_t id = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitId)(unit, __FILE__, __LINE__);
+		list = d2r::Engine<void* (*)(int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::NewStatList)(
 			8, 0, At<int32_t>(unit, UnitType), id);
 		if (list == nullptr) {
 			return;
 		}
-		d2r::Engine<void (*)(void*, int32_t) noexcept>(SetListState)(list, StateInvis);
-		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat)(
+		d2r::Engine<void (*)(void*, int32_t) noexcept>(d2r::sig::SetListState)(list, StateInvis);
+		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat)(
 			d2r::DataFlag(game), list, StatLightRadius, -100, 0);
-		d2r::Engine<void (*)(Unit*, void*, int32_t) noexcept>(AttachStatList)(unit, list, 1);
-		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateBit)(unit, StateInvis, 1);  // AttachStatList does not (#630)
-		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateGfxFlag)(unit, StateInvis, 1);
+		d2r::Engine<void (*)(Unit*, void*, int32_t) noexcept>(d2r::sig::AttachStatList)(unit, list, 1);
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(unit, StateInvis, 1);  // AttachStatList does not (#630)
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(unit, StateInvis, 1);
 	} else if (!on && list != nullptr) {
-		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateBit)(unit, StateInvis, 0);
-		d2r::Engine<void (*)(Unit*, void*) noexcept>(DetachStatList)(unit, list);
-		d2r::Engine<void (*)(uint32_t, void*) noexcept>(FreeStatList)(d2r::DataFlag(game), list);
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(unit, StateInvis, 0);
+		d2r::Engine<void (*)(Unit*, void*) noexcept>(d2r::sig::DetachStatList)(unit, list);
+		d2r::Engine<void (*)(uint32_t, void*) noexcept>(d2r::sig::FreeStatList)(d2r::DataFlag(game), list);
 	} else {
 		return;
 	}
@@ -205,7 +196,7 @@ struct Mon {
 };
 
 auto LifePercent(Unit* unit) noexcept -> int32_t {
-	const int32_t max = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::UnitMaxLife)(unit);
+	const int32_t max = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitMaxLife)(unit);
 	return max > 0 ? static_cast<int32_t>(static_cast<int64_t>(Stat(unit, d2r::rva::StatLife)) * 100 / max) : 100;
 }
 
@@ -308,7 +299,7 @@ auto ThinkLucion(Game* game, Unit* unit, uint8_t* tick, const Mon& m) noexcept -
 				return;
 			}
 			if (dist2 < 100 && r2 < 30 && target != nullptr) {
-				d2r::Engine<void (*)(Game*, Unit*, Unit*, int32_t) noexcept>(d2r::rva::AiApproach)(game, unit, target, 0);
+				d2r::Engine<void (*)(Game*, Unit*, Unit*, int32_t) noexcept>(d2r::sig::AiApproach)(game, unit, target, 0);
 				Delay(game, unit, 15);
 				store(1, 0);
 				return;
@@ -352,7 +343,7 @@ auto ThinkLucion(Game* game, Unit* unit, uint8_t* tick, const Mon& m) noexcept -
 		} else if (param == 1) {
 			// PD2: the shroud (0x10380950), the hide (0x103a4c70), then the darkness and its sound for the level
 			SetShroud(game, unit, true);
-			d2r::Engine<void (*)(Game*, Unit*) noexcept>(d2r::rva::AiHide)(game, unit);
+			d2r::Engine<void (*)(Game*, Unit*) noexcept>(d2r::sig::AiHide)(game, unit);
 			sub = 0;
 			Delay(game, unit, aidel);
 			SetDarkness(game, unit, true);
@@ -397,7 +388,7 @@ auto ThinkLucion(Game* game, Unit* unit, uint8_t* tick, const Mon& m) noexcept -
 		} else if (param == 1) {
 			// PD2: the shroud off, the unhide (0x103a4c90; its result unread), mode 11
 			SetShroud(game, unit, false);
-			const int32_t shown = d2r::Engine<int32_t (*)(Game*, Unit*) noexcept>(d2r::rva::AiUnhide)(game, unit);
+			const int32_t shown = d2r::Engine<int32_t (*)(Game*, Unit*) noexcept>(d2r::sig::AiUnhide)(game, unit);
 			SetMode(game, unit, ModeS4);
 			Delay(game, unit, 10);
 			store(6, 2);

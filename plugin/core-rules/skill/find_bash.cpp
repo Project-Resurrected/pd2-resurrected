@@ -74,14 +74,14 @@ auto SrvStFind(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept 
 	if (game == nullptr || unit == nullptr) {
 		return 0;
 	}
-	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::rva::SkillTargetUnit)(game, unit);
+	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, unit);
 	if (target == nullptr || !Searchable(target)) {
 		g_findsRefused.fetch_add(1);
 		return 0;
 	}
 	++g_finds;
 	const int slot = skillId == FindPotion ? d2r::rva::SrvStFindPotion : d2r::rva::SrvStFindItem;
-	return VanillaSlot<SrvDoFn>(d2r::rva::SrvStTable, slot)(game, unit, skillId, level);
+	return VanillaSlot<SrvDoFn>(d2r::sig::SrvStTable, slot)(game, unit, skillId, level);
 }
 
 // Client half (PD2 cltstfunc 55, here 62): the same guards before D2R's cltst 26 / 28.
@@ -91,12 +91,12 @@ auto CltStFind(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_t {
 	if (unit == nullptr) {
 		return 0;
 	}
-	Unit* target = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::rva::ClientSkillTargetUnit)(unit);
+	Unit* target = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientSkillTargetUnit)(unit);
 	if (target == nullptr || !Searchable(target)) {
 		return 0;
 	}
 	const int slot = skillId == FindPotion ? d2r::rva::CltStFindPotion : d2r::rva::CltStFindItem;
-	return VanillaSlot<CltDoFn>(d2r::rva::CltStTable, slot)(unit, skillId, level);
+	return VanillaSlot<CltDoFn>(d2r::sig::CltStTable, slot)(unit, skillId, level);
 }
 
 // Bash (PD2 srvdofunc 158): a hit knocks back half the time (PD2's Bash row has no ResultFlags). The queued hit's
@@ -109,15 +109,15 @@ auto CltStFind(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_t {
 // shortcut: PD2 rolls after the first apply and only for targets with flag 0x8000; this rolls before, for every
 // target. Upgrade if knockback on bosses differs from PD2 in play.
 auto SrvDoBash(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept -> int64_t {
-	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::rva::SkillTargetUnit)(game, unit);
+	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, unit);
 	if (target != nullptr) {
-		auto* damage = d2r::Engine<uint8_t* (*)(Unit*, Unit*) noexcept>(d2r::rva::QueuedHit)(unit, target);
+		auto* damage = d2r::Engine<uint8_t* (*)(Unit*, Unit*) noexcept>(d2r::sig::QueuedHit)(unit, target);
 		if (damage != nullptr) {
 			auto& result = *reinterpret_cast<uint16_t*>(damage + d2r::rva::DamageResult);
 			result &= static_cast<uint16_t>(~d2r::rva::ResultKnockback);
 			if (result & d2r::rva::ResultHit) {
 				g_bashHits.fetch_add(1);
-				uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::rva::UnitSeed)(unit);
+				uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit);
 				if (d2r::RandomBelow(seed, 100) < 50) {
 					result |= d2r::rva::ResultKnockback;
 					g_bashKnockbacks.fetch_add(1);
@@ -125,7 +125,7 @@ auto SrvDoBash(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept 
 			}
 		}
 	}
-	return VanillaSlot<SrvDoFn>(d2r::rva::SrvDoTable, d2r::rva::SrvDoMelee)(game, unit, skillId, level);
+	return VanillaSlot<SrvDoFn>(d2r::sig::SrvDoTable, d2r::rva::SrvDoMelee)(game, unit, skillId, level);
 }
 
 

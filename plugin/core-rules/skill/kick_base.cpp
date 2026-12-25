@@ -70,7 +70,7 @@ thread_local uint8_t* t_block = nullptr;
 thread_local Unit* t_target = nullptr;
 
 auto Stat(Unit* unit, int32_t stat) noexcept -> int32_t {
-	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(unit, stat, 0);
+	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, stat, 0);
 }
 
 auto TargetFlags(Unit* unit) noexcept -> uint32_t {
@@ -78,7 +78,7 @@ auto TargetFlags(Unit* unit) noexcept -> uint32_t {
 	if (unit == nullptr || d2r::At<int32_t>(unit, UnitType) != UnitMonster) {
 		return 0;
 	}
-	const uint8_t* mon = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MonStatsRecord)(
+	const uint8_t* mon = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(
 		d2r::api.unitDataFlag(unit), d2r::At<int32_t>(unit, UnitClassId));
 	return mon != nullptr ? d2r::At<uint32_t>(mon, MonFlags) : 0;
 }
@@ -107,9 +107,9 @@ auto Elemental(Unit* unit, uint8_t* block, int32_t skill, int32_t level) noexcep
 		g_boots(unit, &s.bootsMin, &s.bootsMax, &s.pct);
 		s.pct += 100;
 		void* inventory =
-			d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(UnitInventory)(unit, __FILE__, __LINE__);
+			d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(unit, __FILE__, __LINE__);
 		Unit* weapon = inventory != nullptr ? g_weapon(inventory) : nullptr;
-		if (weapon != nullptr && d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(ItemIsType)(weapon, TypeWeapon) != 0 &&
+		if (weapon != nullptr && d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType)(weapon, TypeWeapon) != 0 &&
 		    g_usable(weapon) != 0) {
 			s.weapMin = Stat(weapon, StatMin);
 			s.weapMax = Stat(weapon, StatMax);

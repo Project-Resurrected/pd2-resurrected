@@ -1,5 +1,5 @@
 r"""Fails when a built plugin DLL can differ between two builds of one commit (#2537): no /Brepro mark (so it carries a
-link timestamp), or a checkout path inside it. CTest runs it on the DLLs: plugin\build.ps1 -Tests.
+link timestamp), or a checkout path inside it. Also fails a DLL built with test presentation keys (#3540): it never ships. CTest runs it on the DLLs: plugin\build.ps1 -Tests.
 
   py -3 tools/check_plugin_repro.py --root <checkout> [--root <toolkit>] <dll>...
 """
@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 DEBUG_REPRO = 16  # IMAGE_DEBUG_TYPE_REPRO: the linker's /Brepro mark
+TEST_TRUST = b"pd2r-presentation-test-trust"  # presentation::TestTrustMark
 
 
 def debug_types(data: bytes) -> list:
@@ -35,6 +36,7 @@ def embedded(data: bytes, root: str) -> bool:
 
 def problems(data: bytes, roots: list) -> list:
     bad = [] if DEBUG_REPRO in debug_types(data) else ["not linked with /Brepro"]
+    bad += ["trusts test presentation keys"] if TEST_TRUST in data else []
     return bad + [f"holds the path {r}" for r in roots if embedded(data, r)]
 
 

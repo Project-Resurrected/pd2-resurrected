@@ -54,6 +54,12 @@ Each row lists its record count, then each site. A D2Game call site is the `e8` 
 |---|---|---|---|---|---|
 | 2: D2Client call `+0x79675` (to `0x14a10`) -> PD2 `0x10398450`<br>D2Client call `+0xbdf43` (to `0x143e0`) -> PD2 `0x10398370` | `+0x78fc0`, `+0xbdca0` | Shift or ctrl (or a controller button) on the stat or skill tree button spends 5 or 20 points at once instead of 1 | not needed | close enough ([#1845](https://github.com/synpoox/pd2-resurrected/issues/1845) triage): D2R already has bulk stat assignment; only the 5/20 steps differ | D2R's own bulk assign |
 
+### Prime evil damage to mercenaries and pets
+
+| Records | 1.13c function | Change | Status | Ours / evidence | D2R |
+|---|---|---|---|---|---|
+| 1: D2Game call `+0xdc17f` (to `0xdac10`) -> PD2 `0x10300970` | `+0xdc0b0` | the damage percent between two units (+0xdac10) replaced by PD2's: a prime evil deals 100% to hirelings (1.13c: 200%) and 300% to other pets (1.13c: 400%). The same function's 17 and 25 percent between players go with PvP | ported | difficultylevels `PrimeEvilDamagePercentVSMercenary` 100, `PrimeEvilDamagePercentVSPet` 300 ([#3607](https://github.com/Project-Resurrected/pd2-resurrected/issues/3607)); between players: cut on roadmap (PvP) | difficultylevels data |
+
 ### PvP
 
 | Records | 1.13c function | Change | Status | Ours / evidence | D2R |
@@ -61,7 +67,6 @@ Each row lists its record count, then each site. A D2Game call site is the `e8` 
 | 26: D2Client call `+0x1948c` (to `0x51ae0`) -> PD2 `0x102ef530`<br>D2Client call `+0x1bc33`, `+0x1bcb3`, `+0x1bd9a`, `+0x1bdc6`, `+0x1be19` (to `0x1b7f0` Player.cpp) -> PD2 `0x102ef5c0`<br>D2Client call `+0x51cb9` (to `0x51650` Select.cpp) -> PD2 `0x102ef4f0`<br>D2Client call `+0x51cf3` (to `0x51390`) -> PD2 `0x102ef8c0`<br>D2Client call `+0x51dfb`, `+0x51e4c`, `+0x51ee5`, `+0x52164` (to `0x51860`) -> PD2 `0x102f3ac0`<br>D2Client call `+0x61a3c` (to `0x61490` automap.cpp) -> PD2 `0x102ee230`<br>D2Client `+0x659cd`: `8b` -> `e8`<br>D2Client call `+0x659cd(8b)` (to `0xbcbfd9e7`) -> PD2 `0x102ee270`<br>D2Client `+0x659d2`..`+0x659d9`: `6ff682eb01000004` -> `90909090909085c0`<br>D2Client call `+0x76b7a`, `+0x762db`, `+0x77773` (to `0xc208` D2Common#10057) -> PD2 `0x102faea0`<br>D2Client `+0xc1b1f`: `a1` -> `e8`<br>D2Client call `+0xc1b1f(a1)` (to `0x6fc8d4a4`) -> PD2 `0x102ee270`<br>D2Client `+0xc1b24`..`+0xc1b2a`: `f680eb01000004` -> `909090909085c0` | `+0x19350`, `+0x1bbc0`, `+0x1bc40`, `+0x1bcc0`, `+0x1bde0`, `+0x51ae0`, `+0x51d10`, `+0x51e30`, `+0x51e80`, `+0x619e0`, `+0x65760`, `+0x761c0`, `+0x76b20`, `+0xc1a80` | Client hover, select, automap and party checks gated on PD2's PvP arena tests (0x1037c7b0, 0x1037c740, 0x1037c820) and a client flag at +0x1eb | not needed | cut on roadmap: PvP | - |
 | 5: D2Game call `+0xbfbcc`, `+0xbe85e`, `+0xbdddf` (to `0xbcaa0`) -> PD2 `0x10385130`<br>D2Game call `+0xbf89f`, `+0xbf7be` (to `0xbf2e0`) -> PD2 `0x103844b0` | `+0xbdd80`, `+0xbe640`, `+0xbf990` | vendors keep PvP potions and PvP charms (pvpp, cm1p-cm3p) in stock (0x10385130); PvP arenas hand out PvP potions (0x103844b0) | not needed | cut on roadmap: PvP | - |
 | 3: D2Game call `+0xa4a49`, `+0xb0729`, `+0xb11a9` (to `0xa478` D2Common#10331) -> PD2 `0x102fafd0` | `+0xa4a10`, `+0xb0720`, `+0xb11a0` | +0xa4a49, +0xb0729, +0xb11a9: D2Common #10331 refused in the PvP arenas (0x102fafd0) | not needed | cut on roadmap: PvP | - |
-| 1: D2Game call `+0xdc17f` (to `0xdac10`) -> PD2 `0x10300970` | `+0xdc0b0` | the damage percent between two units (+0xdac10: 17 and 25 percent between players) replaced by PD2's (0x10300970) | not needed | cut on roadmap: PvP | - |
 | 1: D2Game call `+0xe1072` (to `0xa66a` D2Common#11003) -> PD2 `0x102fcae0` | `+0xe0f40` | +0xe1072: a missile of class 0x62 or 0xc0 gets +0x44 = 2 in the PvP arenas (0x102fcae0) | not needed | cut on roadmap: PvP | - |
 | 8: D2Game, 8 byte writes at `+0xfb5a4`, `+0xfb5ac`, `+0xfb5b4`, `+0xfb5bc`, `+0xfb5c4`, `+0xfb5cc`, `+0xfb5e4`, `+0xfb5ec` | - | arena.cpp's handler table (+0xfb5a4-+0xfb5ec): every handler gated by PD2's arena check | not needed | cut on roadmap: PvP | - |
 

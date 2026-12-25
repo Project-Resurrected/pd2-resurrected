@@ -11,6 +11,7 @@
 // - Imperial Palace: Kamyr (0x103775b0) opens a red portal into the boss arena and drops a Puzzle Piece; the boss
 //   (0x10377670) opens the gold portal and drops a Puzzle Box.
 // - City of Ureh: the boss (0x10377270) opens the gold portal and drops 3 random uniques of socketable bases.
+// - Na-Krul's Abyss: Na-Krul (0x10378c80) drops 3 random uniques, ethereal.
 // - Outer Void: the preset rewrite (0x1038bfc0) puts a random boss of one of three lists on each of the level's three
 //   placeholder monsters, at 200/175/150% max life with state `mapevent`'s list, and a red portal on each placeholder
 //   object, linked to a spot deeper in the level. A death from the next list steps the level (0x10379170): twice a
@@ -117,6 +118,7 @@ constexpr int ItemGemSockets = 0x148;  // uint8 gemsockets: 1.13c's +0x138, whic
 constexpr int MaxBases = 4096;
 
 uint32_t g_anyBases[MaxBases];
+int32_t g_anyRows[MaxBases];  // each one's uniqueitems row
 uint32_t g_socketBases[MaxBases];
 std::atomic<int> g_anyCount {0};
 std::atomic<int> g_socketCount {0};
@@ -151,7 +153,7 @@ auto Portal(Game* game, Unit* monster, int32_t object, int32_t level) noexcept -
 }
 
 // shortcut: the item takes the monster's item level, where PD2 names one (90, 99 or 130); D2R's DropItemAt takes none
-auto Drop(Game* game, Unit* monster, uint32_t code, int32_t quality, int32_t uniqueRow) noexcept -> void {
+auto Drop(Game* game, Unit* monster, uint32_t code, int32_t quality, int32_t uniqueRow, uint32_t flags = 0) noexcept -> void {
 	using namespace d2r::rva;
 	const int32_t row = d2r::Engine<int32_t (*)(uint8_t, uint32_t) noexcept>(d2r::sig::ItemRowByCode)(
 		static_cast<uint8_t>(d2r::DataFlag(game)), code);
@@ -160,7 +162,7 @@ auto Drop(Game* game, Unit* monster, uint32_t code, int32_t quality, int32_t uni
 		return;
 	}
 	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t, uint32_t) noexcept>(d2r::sig::DropItemAt)(
-		game, monster, row, quality, uniqueRow + 1, 0);
+		game, monster, row, quality, uniqueRow + 1, flags);
 	plog::Info("unique maps: dropped %.4s (quality %d) (%u)", reinterpret_cast<const char*>(&code), quality, ++g_drops);
 }
 
@@ -182,6 +184,22 @@ auto RandomUniques(Game* game, Unit* monster, uint32_t* seed, uint32_t count, bo
 	}
 	for (uint32_t i = 0; i < count; ++i) {
 		Drop(game, monster, bases[d2r::RandomBelow(seed, static_cast<uint32_t>(n))], QualityUnique, -1);
+	}
+}
+
+// PD2 0x10378c80: the drawn row itself, so its bit in the game's dropped-uniques mask is cleared first, as PD2 does (D2R's
+// unique roll refuses a forced row whose bit is set)
+auto RandomEtherealUniques(Game* game, Unit* monster, uint32_t* seed, int32_t count) noexcept -> void {
+	const int n = g_anyCount.load(std::memory_order_acquire);
+	if (n <= 0) {
+		plog::Warn("unique maps: no random unique rows read");
+		return;
+	}
+	for (int32_t i = 0; i < count; ++i) {
+		const uint32_t pick = d2r::RandomBelow(seed, static_cast<uint32_t>(n));
+		const int32_t row = g_anyRows[pick];
+		reinterpret_cast<uint32_t*>(reinterpret_cast<uint8_t*>(game) + d2r::rva::GameUniquesDropped)[row >> 5] &= ~(1u << (row & 31));
+		Drop(game, monster, g_anyBases[pick], QualityUnique, row, d2r::rva::DropFlagEthereal);
 	}
 }
 
@@ -370,12 +388,12 @@ void __cdecl ReadUniqueBases(const D2RL::PluginContext* context, const D2RL::Lif
 	int any = 0, socketed = 0;
 	for (uint32_t i = 0; i < view.rowCount && any < MaxBases; ++i) {
 		const auto* row = static_cast<const uint8_t*>(view.rows) + static_cast<size_t>(i) * UniqueRowSize;
-		const uint16_t level = At<uint16_t>(row, UqLevel);
-		if ((At<uint32_t>(row, UqFlags) & UqSpawnable) == 0 || At<uint32_t>(row, UqRarity) == 0 || level == 0 ||
-		    level > 99) {
+		if (!native_area::DropsAtRandom((At<uint32_t>(row, UqFlags) & UqSpawnable) != 0, At<uint32_t>(row, UqRarity),
+		                                At<uint16_t>(row, UqLevel))) {
 			continue;
 		}
 		const uint32_t code = At<uint32_t>(row, UqCode);
+		g_anyRows[any] = static_cast<int32_t>(i);
 		g_anyBases[any++] = code;
 		RowView item {.structSize = RowViewSize};
 		if (g_tables->findRowByCode(context, Bank::Rotw, TableId::Items, code, &item) == Result::Success &&
@@ -430,7 +448,8 @@ sigscan::Entry* const Uses[] = {&d2r::sig::ActSpawnSpot, &d2r::sig::AddUnitEvent
                                 &d2r::sig::SetStateBit, &d2r::sig::SetStateGfxFlag, &d2r::sig::SetUnitStat,
                                 &d2r::sig::SpawnUnit, &d2r::sig::TeleportUnit, &d2r::sig::UnitCoords,
                                 &d2r::sig::UnitId, &d2r::sig::UnitRoom, &d2r::sig::UnitSeed, &d2r::sig::UnitStat,
-                                &d2r::sig::WarpToLevel, &d2r::sig::UnitDead, &d2r::sig::AiIdle, &d2r::sig::AiUseSkill, &d2r::sig::AiSetDelay, &d2r::sig::SetUnitFlags, &d2r::sig::ModeCmdInit, &d2r::sig::MissileOwner, &d2r::sig::ModeCmdRun, &d2r::sig::ClientUnit};
+                                &d2r::sig::WarpToLevel, &d2r::sig::UnitDead, &d2r::sig::AiIdle, &d2r::sig::AiUseSkill, &d2r::sig::AiSetDelay, &d2r::sig::SetUnitFlags, &d2r::sig::ModeCmdInit, &d2r::sig::MissileOwner, &d2r::sig::ModeCmdRun, &d2r::sig::ClientUnit,
+                                &d2r::sig::RemoveUnit, &d2r::sig::RoomUnitRemoved, &d2r::sig::SoundPacket};
 // Order 9: after nativearea (8)
 parts::PartReg r9(9, "nativeunique", InstallNativeUniquePart, Uses);
 parts::CountersReg c9(9, NativeUniqueCounters);
@@ -445,12 +464,20 @@ auto OpenMap(Game* game) noexcept -> Map {
 
 void UniqueMapDeath(Game* game, Unit* monster) noexcept {
 	using namespace d2r::rva;
-	const Map map = OpenMap(game);
-	if (map == Map::None || monster == nullptr) {
+	if (!g_on || game == nullptr || monster == nullptr) {
 		return;
 	}
 	const int32_t monsterClass = At<int32_t>(monster, UnitClassId);
 	auto* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(monster);
+	if (const int32_t uniques = native_area::EtherealUniques(monsterClass); uniques > 0) {  // PD2 asks for no open map
+		++g_deaths;
+		RandomEtherealUniques(game, monster, seed, uniques);
+		return;
+	}
+	const Map map = OpenMap(game);
+	if (map == Map::None) {
+		return;
+	}
 	const bool miniBoss = monsterClass == ZharBigHead || monsterClass == ZharBaboon || monsterClass == ZharCantor;
 	if (map == Map::Zhar && (monsterClass == Zhar || miniBoss)) {
 		int32_t* progress = Counter(game, ZharProgressKey);

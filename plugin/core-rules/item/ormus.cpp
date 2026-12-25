@@ -26,7 +26,7 @@ using SetStatFn = int32_t (*)(uint8_t dataFlag, uint32_t a1, uint64_t a2, Unit* 
                               uint64_t a10) noexcept;
 
 auto DataTables(uint32_t dataFlag) noexcept -> const uint8_t* {
-	return d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::rva::DataTables)(dataFlag);
+	return d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(dataFlag);
 }
 
 // The skill / level split of a CTC layer, from the data D2R's own item events read it from
@@ -50,7 +50,7 @@ auto PropSorcSkillRandCtc(uint8_t dataFlag, uint32_t a1, uint64_t a2, Unit* item
 	using namespace d2r::rva;
 	constexpr int32_t count = static_cast<int32_t>(std::size(SorceressSkills));
 	const int32_t pick = static_cast<int32_t>(
-		d2r::Engine<uint64_t (*)(Unit*, int32_t, int32_t) noexcept>(ItemRandom)(item, 0, count - 1));
+		d2r::Engine<uint64_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::ItemRandom)(item, 0, count - 1));
 	const int32_t skill = SorceressSkills[pick >= 0 && pick < count ? pick : 0];
 	const int32_t bonus = At<int32_t>(property, 4);
 	int32_t chance = At<int32_t>(property, 8);
@@ -62,7 +62,7 @@ auto PropSorcSkillRandCtc(uint8_t dataFlag, uint32_t a1, uint64_t a2, Unit* item
 		level -= (At<uint16_t>(record, SkReqLevel) - 6) / 6;  // a later skill procs at a lower level
 		level = level < 1 ? 1 : level;
 	}
-	const auto setStat = d2r::Engine<SetStatFn>(PropertySetStat);
+	const auto setStat = d2r::Engine<SetStatFn>(d2r::sig::PropertySetStat);
 	const int32_t result = setStat(dataFlag, a1, a2, item, property, set, StatSingleSkill, static_cast<uint16_t>(skill),
 	                               static_cast<uint32_t>(bonus), a8, a9, a10);
 	const uint32_t layer = (static_cast<uint32_t>(skill) << LayerShift(dataFlag)) |
@@ -82,7 +82,7 @@ static void InstallItemOrmus(const D2RL::PluginContext* context, pd2r::ItemRepor
 	using PropertyFn = int32_t (*)(uint8_t, uint32_t, uint64_t, Unit*, const void*, uint8_t, uint16_t, uint16_t,
 	                               int32_t, uint32_t, uint32_t, uint64_t) noexcept;
 	const bool property = PropertySlot < PropertyFuncSlots &&
-	                      context->PatchWriteU64(PropertyFuncTable + static_cast<uint64_t>(PropertySlot) * 8, Empty,
+	                      context->PatchWriteU64(d2r::sig::PropertyFuncTable.rva + static_cast<uint64_t>(PropertySlot) * 8, Empty,
 	                                             sizeof(Empty),
 	                                             reinterpret_cast<uint64_t>(static_cast<PropertyFn>(PropSorcSkillRandCtc)));
 	char ormus[40];

@@ -41,21 +41,12 @@ static_assert(TextRect({100, 200, 98, 196}, 6).x == 100 && TextRect({100, 200, 9
 
 // Grid item draw (widget, item); its first 15 bytes: test rdx,rdx / jz +0xd7 / push rsi / push rdi / sub rsp,0x68.
 // The hook never calls the original, so the relative jz in them needs no trampoline.
-constexpr uint64_t GridItemDraw = 0x2a72d0;
 constexpr uint8_t GridItemDrawEntry[] = {0x48, 0x85, 0xd2, 0x0f, 0x84, 0xd7, 0x00, 0x00, 0x00, 0x56, 0x57, 0x48, 0x83, 0xec, 0x68};
-// What 0x2a72d0 calls, in its order
-constexpr uint64_t WidgetScale = 0x1e6750;  // (parent widget) -> UI scale; null parent: the float at 0x1cba904
-constexpr uint64_t BaseScale = 0x1cba904;
-constexpr uint64_t ItemCells = 0x371850;    // (item, u8* width, u8* height, file, line): items record +0x11e/+0x11f
 constexpr uint32_t ItemInfoSlot = 0xc0 / 8;   // grid vtable: (widget, out, item) -> first qword: the item's cell
 constexpr uint32_t PlacementSlot = 0xf8 / 8;  // (widget, int32 rect[4] out, height << 32 | width, cell) -> rect
-constexpr uint64_t ItemPicture = 0x15bb80;  // (item, y << 32 | x, scale, out)
-// D2R's text draw (TextBoxWidget::Draw 0x86d410 calls it): (text, int32 rect[4] screen px, D2WinFont*, scale)
-constexpr uint64_t DrawText = 0x902e20;
 // Numbers only on InventoryGridWidget (inventory, cube, stash pages, trade and vendor grids, HD and legacy layouts):
 // the stash's Gems/Materials/Runes tabs (AdvancedStashSlotWidget, vtable 0x1cf4678) draw D2R's own count, and the
 // equipment slots, belt and others are not grids.
-constexpr uint64_t InventoryGridVtable = 0x1cf3800;
 constexpr int32_t StatQuantity = 70;
 constexpr uint32_t RecordStackable = 0x142;  // items record: the save writer 0x37d140 writes quantity only when set
 constexpr uint32_t RecordCode = 0x80;        // items record: the item code (pd2_engine.h ItemRecord)
@@ -86,9 +77,9 @@ auto Quantity(Unit* item) noexcept -> int32_t {
 	if (d2r::At<int32_t>(item, UnitType) != 4) {
 		return 0;
 	}
-	const int32_t row = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitClassOf)(item, __FILE__, __LINE__);
-	const uint8_t flag = d2r::Engine<uint8_t (*)(Unit*) noexcept>(UnitDataFlag)(item);
-	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(ItemRecord)(flag, row);
+	const int32_t row = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitClassOf)(item, __FILE__, __LINE__);
+	const uint8_t flag = d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::UnitDataFlag)(item);
+	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ItemRecord)(flag, row);
 	if (record == nullptr || record[RecordStackable] == 0) {
 		return 0;
 	}
@@ -97,7 +88,7 @@ auto Quantity(Unit* item) noexcept -> int32_t {
 	if (code == D2RL::Items::MakeItemCode("tbk") || code == D2RL::Items::MakeItemCode("ibk")) {
 		return 0;
 	}
-	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(item, StatQuantity, 0);
+	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, StatQuantity, 0);
 }
 
 void DrawNumber(Unit* item, const int32_t* picture, uint8_t height, float scale) noexcept {
@@ -111,7 +102,7 @@ void DrawNumber(Unit* item, const int32_t* picture, uint8_t height, float scale)
 		const int32_t pad = height != 0 ? picture[3] / height * 6 / 100 : 0;
 		const Rect r = TextRect({picture[0], picture[1], picture[2], picture[3]}, pad);
 		const int32_t rect[4] = {r.x, r.y, r.width, r.height};
-		d2r::Engine<DrawTextFn>(DrawText)(text, rect, &QuantityFont, scale);
+		d2r::Engine<DrawTextFn>(d2r::sig::TextDraw)(text, rect, &QuantityFont, scale);
 		g_numbers.fetch_add(1, std::memory_order_relaxed);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		g_on = false;
@@ -125,18 +116,18 @@ void Draw(void* widget, Unit* item) noexcept {
 		return;
 	}
 	auto* parent = d2r::At<void*>(widget, 0x30);
-	float scale = parent != nullptr ? d2r::Engine<ScaleFn>(WidgetScale)(parent) : d2r::At<float>(reinterpret_cast<void*>(d2r::imageBase), static_cast<int>(BaseScale));
+	float scale = parent != nullptr ? d2r::Engine<ScaleFn>(d2r::sig::WidgetScale)(parent) : *reinterpret_cast<const float*>(d2r::sig::BaseScale.address);
 	scale *= d2r::At<float>(widget, 0x80);
 	uint8_t width = 0, height = 0;
-	d2r::Engine<CellsFn>(ItemCells)(item, &width, &height, __FILE__, __LINE__);
+	d2r::Engine<CellsFn>(d2r::sig::ItemCells)(item, &width, &height, __FILE__, __LINE__);
 	uint64_t info[4] {};
 	const uint64_t cell = *Slot<InfoFn>(widget, ItemInfoSlot)(widget, info, item);
 	int32_t picture[4] {};
 	Slot<PlaceFn>(widget, PlacementSlot)(widget, picture, static_cast<uint64_t>(height) << 32 | width, cell);
 	uint8_t out[8] {};
-	d2r::Engine<PictureFn>(ItemPicture)(item, static_cast<uint64_t>(static_cast<uint32_t>(picture[1])) << 32 | static_cast<uint32_t>(picture[0]), scale, out);
+	d2r::Engine<PictureFn>(d2r::sig::ItemPicture)(item, static_cast<uint64_t>(static_cast<uint32_t>(picture[1])) << 32 | static_cast<uint32_t>(picture[0]), scale, out);
 	g_drawn.fetch_add(1, std::memory_order_relaxed);
-	if (g_on.load(std::memory_order_relaxed) && d2r::At<uint64_t>(widget, 0) == d2r::imageBase + InventoryGridVtable) {
+	if (g_on.load(std::memory_order_relaxed) && d2r::At<uint64_t>(widget, 0) == d2r::sig::InventoryGridVtable.address) {
 		DrawNumber(item, picture, height, scale);
 	}
 }
@@ -180,8 +171,8 @@ void SlotDraw(void* widget) noexcept {
 	const uint8_t count = TabCount(item);
 	if (count > 0) {
 		using StatFn = int32_t (*)(Unit*, int32_t, int32_t) noexcept;
-		if (d2r::Engine<StatFn>(d2r::sig::UnitStat.rva)(item, StatQuantity, 0) != count) {
-			d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat.rva)(item, StatQuantity, count, 0);
+		if (d2r::Engine<StatFn>(d2r::sig::UnitStat)(item, StatQuantity, 0) != count) {
+			d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(item, StatQuantity, count, 0);
 			g_synced.fetch_add(1, std::memory_order_relaxed);
 		}
 		t_tabItem = item;
@@ -208,7 +199,7 @@ void InstallTabTooltip(const D2RL::PluginContext* context, char* report, size_t 
 }
 
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
-	const bool hook = context->InstallInlineHook(GridItemDraw, GridItemDrawEntry, sizeof(GridItemDrawEntry), Draw);
+	const bool hook = context->InstallInlineHook(d2r::sig::GridItemDraw.rva, GridItemDrawEntry, sizeof(GridItemDrawEntry), Draw);
 	std::snprintf(report, size, hook ? "stacks in item grids show their quantity" : "FAILED (grid item draw bytes differ)");
 }
 

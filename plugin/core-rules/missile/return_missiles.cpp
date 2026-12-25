@@ -25,10 +25,10 @@ void SteerHome(Unit* missile, Unit* owner, int32_t framesLeft) noexcept {
 		return;
 	}
 	if (At<Unit*>(path, PathTargetUnit) != owner) {
-		d2r::Engine<void (*)(uint8_t*, Unit*) noexcept>(PathSetTargetUnit)(path, owner);
+		d2r::Engine<void (*)(uint8_t*, Unit*) noexcept>(d2r::sig::PathSetTargetUnit)(path, owner);
 	}
 	if (framesLeft % ReturnSteerFrames == 0) {
-		d2r::Engine<void (*)(uint8_t*, Unit*, int32_t, int32_t) noexcept>(PathSteer)(path, missile, 0, 1);
+		d2r::Engine<void (*)(uint8_t*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::PathSteer)(path, missile, 0, 1);
 	}
 }
 
@@ -42,7 +42,7 @@ auto SrvHitSpawnReturn(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t
 	if (game == nullptr || missile == nullptr) {
 		return 1;
 	}
-	const int32_t result = d2r::Engine<MissileSrvHitFn>(d2r::rva::SrvHitSubMissiles)(game, missile, hit);
+	const int32_t result = d2r::Engine<MissileSrvHitFn>(d2r::sig::SrvHitSubMissiles)(game, missile, hit);
 	++g_returnSpawns;
 	return result;
 }
@@ -52,25 +52,25 @@ auto SrvHitSpawnReturn(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t
 // and steering rate are guesses. Upgrade when PD2's sdo 38 is read from ProjectDiablo.dll.
 auto SrvDoReturn(Game* game, Unit* missile) noexcept -> int64_t {
 	using namespace d2r::rva;
-	const auto fallback = d2r::Engine<MissileSrvDoFn>(MissileSrvDoDefault);
-	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, missile);
+	const auto fallback = d2r::Engine<MissileSrvDoFn>(d2r::sig::MissileSrvDoDefault);
+	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, missile);
 	if (owner == nullptr) {
 		return fallback(game, missile);
 	}
-	if (d2r::Engine<int32_t (*)(Unit*, Unit*) noexcept>(UnitDistance)(missile, owner) <= ReturnCatchDistance) {
+	if (d2r::Engine<int32_t (*)(Unit*, Unit*) noexcept>(d2r::sig::UnitDistance)(missile, owner) <= ReturnCatchDistance) {
 		++g_returnsCaught;
-		return d2r::Engine<int64_t (*)(Game*, Unit*, Unit*, int32_t) noexcept>(MissileSrvEnd)(game, missile, nullptr, 1);
+		return d2r::Engine<int64_t (*)(Game*, Unit*, Unit*, int32_t) noexcept>(d2r::sig::MissileSrvEnd)(game, missile, nullptr, 1);
 	}
-	SteerHome(missile, owner, d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileSrvFrames)(missile));
+	SteerHome(missile, owner, d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileSrvFrames)(missile));
 	return fallback(game, missile);
 }
 
 // cdo 78 (PD2 cdo 70): the client's copy steers the same way; the server ends it.
 void CltDoReturn(Unit* missile, float partFrame) noexcept {
 	using namespace d2r::rva;
-	Unit* owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(ClientMissileOwner)(missile);
+	Unit* owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientMissileOwner)(missile);
 	if (owner != nullptr) {
-		SteerHome(missile, owner, d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileCltFrames)(missile));
+		SteerHome(missile, owner, d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileCltFrames)(missile));
 	}
-	d2r::Engine<MissileCltDoFn>(MissileCltDoDefault)(missile, partFrame);
+	d2r::Engine<MissileCltDoFn>(d2r::sig::MissileCltDoDefault)(missile, partFrame);
 }

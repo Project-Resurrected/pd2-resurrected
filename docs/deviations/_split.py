@@ -7,7 +7,7 @@ Run from the repository root. W4's pattern (docs/features/core-rules/_split.py, 
 is read from git, so a rerun on merge day picks up every row added meanwhile. Each H3 (an H2 without one: the H2) becomes
 one file, numbered in document order, because the gate reads the folder's *.md files but README.md (the index) joined in
 file-name order (toolkit shared/classic_import/diff.py list_text()). A block over 45 KB splits by row; every part
-repeats its table's header, which the gate's parser needs. Gate patterns stays one file (test_layout.py SIZE_EXEMPT).
+repeats its table's header, which the gate's parser needs. Gate patterns stays one file here; #3590 split it by table.
 docs/deviations.md becomes a pointer to README.md. --check also parses both with the gate's own reader.
 """
 import argparse

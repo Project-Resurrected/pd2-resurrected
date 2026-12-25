@@ -8,6 +8,8 @@
 // port's monstats rows, unchanged since. PD2's ids are in the comments.
 #pragma once
 
+#include "boss_sets.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -28,6 +30,7 @@ enum Slot : int32_t {
 	DropBonus = 12,   // monster stat 399 (native_stats.cpp)
 	EtherealDrop = 13,  // v% of the drops ethereal
 	Treacherous = 14,   // monster stats (native_stats.cpp)
+	NoResists = 100,    // v: Horazon's second map (native_stats.cpp). PD2 writes slot 10, which stat 561 also routes to
 };
 
 // PD2's 0x1038b4d0 scaling: (int)(x * by) through ftol, then the region's own width
@@ -165,34 +168,7 @@ constexpr auto OtherLevels(int32_t entry) noexcept -> const int16_t* {
 	return nullptr;
 }
 
-// --- Map bosses and the death drops (PD2 0x103799d0) ----------------------------------------------------------------
-
-// PD2's six id sets (0x105de938...) and 1061 (lernaeanhydra1): the map bosses and their minions, port monstats ids
-inline constexpr int16_t ExtraBossIds[] = {
-	247,  248,  249,  760,  763,  764,  767,  817,  841,  899,  901,  911,  932,  940,  941,  943,
-	944,  980,  985,  986,  987,  988,  989,  990,  1013, 1014, 1017, 1042, 1043, 1061, 1120, 1121,
-	1122, 1123, 1124, 1166, 1181, 1183, 1191, 1192, 1200, 1201, 1202, 1203, 1257, 1259, 1260,
-};
-inline constexpr int32_t LernaeanHydra1 = 1061;  // only in the extra boss test
-constexpr auto IsExtraBoss(int32_t id) noexcept -> bool {
-	for (const int16_t b : ExtraBossIds) {
-		if (b == id) {
-			return true;
-		}
-	}
-	return false;
-}
-// PD2's boss test in 0x103760a0: the same sets without lernaeanhydra1
-constexpr auto IsMapBoss(int32_t id) noexcept -> bool {
-	return id != LernaeanHydra1 && IsExtraBoss(id);
-}
-
-// PD2's flags at +0x20, +0x28, +0x30 and +0x38 in 0x103760a0.
-// The first three lists also drive Outer Void spawns, in ascending PD2 class ID order.
-inline constexpr int32_t MaterialBossesA[] = {763, 767, 878, 887, 896, 910, 932, 1013, 1014, 1259};
-inline constexpr int32_t MaterialBossesB[] = {817, 899, 901, 911, 980, 1042, 1043, 1166, 1257, 1260};
-inline constexpr int32_t MaterialBossesC[] = {772, 826, 843, 900, 981, 1015, 1138, 1139};
-inline constexpr int32_t MaterialBossesD[] = {764, 1017, 1120};  // fingermageboss, siegebeastMapBoss, KanemithBoss
+// --- The death drops (PD2 0x103799d0); the boss sets are common/boss_sets.h ------------------------------------------
 
 // 0x10379400 takes the first matching set and rolls once from the dead monster's seed.
 constexpr auto EssenceDropOdds(int32_t monsterClass) noexcept -> uint32_t {
@@ -219,9 +195,64 @@ constexpr auto RollsEssence(int32_t level, int32_t monsterClass, auto rollBelow)
 	return odds != 0 && rollBelow(odds) == 0;
 }
 
-// PD2's level set 0x105dea8c and Djinn's Domain: each kill there drops once more. Its Uber Diablo, Necropolis and
-// Lucion levels are not native map levels (the death step runs only in 171-223): Zhar's Sanctum and Djinn's Domain.
-inline constexpr int16_t ExtraDropLevels[] = {197, 198, 199, 200, 215, 216, 217};
+// The same handler's own roll for the Horadrim Scarab (`scrb`): sets B, C and D, none for A
+constexpr auto ScarabDropOdds(int32_t monsterClass) noexcept -> uint32_t {
+	return In(MaterialBossesB, monsterClass) || In(MaterialBossesC, monsterClass) ? 15 : IsDungeonBoss(monsterClass) ? 6 : 0;
+}
+constexpr auto RollsScarab(int32_t level, int32_t monsterClass, auto rollBelow) noexcept -> bool {
+	const uint32_t odds = IsMaterialDropLevel(level) ? ScarabDropOdds(monsterClass) : 0;
+	return odds != 0 && rollBelow(odds) == 0;
+}
+inline constexpr int32_t MaterialItemLevel = 130;  // both rolls' item level
+
+// A boss death's loot shower on top of its own drop (tc_roll.h's TcShower)
+struct Shower {
+	const char* tc;
+	int32_t count;
+};
+inline constexpr int32_t DjinnBosses[] = {1212, 1213};  // DjinnLightBoss, DjinnDarkBoss
+inline constexpr int32_t TombEventBoss = 1258;          // the Bitter Depths
+// The dungeons' from 0x10379470 (TCs 1036 and 1035), in its map areas; the others from 0x10378c30, anywhere, by the boss's
+// own Hell TC (tools/tests/test_native_map_bosses.py checks it against monstats)
+constexpr auto ShowerOf(int32_t level, int32_t monsterClass) noexcept -> Shower {
+	if (IsMaterialDropLevel(level) && IsDungeonBoss(monsterClass)) {
+		return {"T4FinalMapBoss", 60};
+	}
+	if (IsMaterialDropLevel(level) && In(DungeonMidBosses, monsterClass)) {
+		return {"T4MidMapBoss", 30};
+	}
+	if (In(DjinnBosses, monsterClass)) {
+		return {"Map Boss T2", 60};
+	}
+	return monsterClass == TombEventBoss ? Shower {"Map Boss T3", 60} : Shower {nullptr, 0};
+}
+
+// PD2 0x10379990: a fortified monster that is no map boss gives its kill experience once more, unless it gives none
+constexpr auto AwardsTwice(int32_t level, int32_t skirmish, int32_t monsterClass, bool noExperience) noexcept -> bool {
+	return IsMaterialDropLevel(level) && DropRollMultiplier(skirmish, monsterClass) == 2 && !noExperience;
+}
+
+// PD2 0x10379e3c: the odds-only TC of the unique map roll, for every kill in its map areas, minions included
+constexpr auto UniqueMapTc(int32_t level, int32_t monsterClass) noexcept -> const char* {
+	return !IsMaterialDropLevel(level)                               ? nullptr
+	       : IsTierBoss(monsterClass) || IsDungeonBoss(monsterClass) ? "Unique Map MapBoss"
+	                                                                 : "Unique Map Monsters";
+}
+
+// PD2 0x10378c80: Na-Krul drops three random uniques, each ethereal where its base can be
+inline constexpr int32_t NaKrul = 1211;  // NaKrulBoss
+constexpr auto EtherealUniques(int32_t monsterClass) noexcept -> int32_t {
+	return monsterClass == NaKrul ? 3 : 0;
+}
+// The rows PD2's random unique draws keep (its flags test is non-zero)
+constexpr auto DropsAtRandom(bool enabled, uint32_t rarity, int32_t level) noexcept -> bool {
+	return enabled && rarity > 0 && level >= 1 && level <= 99;
+}
+
+// PD2's level set 0x105dea8c (0x10199570: the dungeons 152, 153, 164, 165, 171, 172, 186, 187) and its Djinn's Domain
+// test (197-199): each kill there drops once more. Not listed: 153 is cut, and no map item opens 152 (231 here), which
+// is outside the native map block MapDeathDrops runs in.
+inline constexpr int16_t ExtraDropLevels[] = {189, 190, 194, 195, 206, 207, 215, 216, 217};
 
 // PD2's map-stat drops: a monster stat (port id) and the TC its v% chance drops from
 struct StatDrop {
@@ -246,6 +277,15 @@ inline constexpr StatDrop StatDrops[] = {
 inline constexpr int32_t SkirmishStat = 546;   // map_glob_skirmish_mode: fortify's mark on the monster
 inline constexpr int32_t DropBonusStat = 399;  // map_glob_dropbonus
 
+// The map stats only a death step reads. PD2 wraps the monster's death start (0x1037a3a0) and reads them before anything
+// else runs. D2R's death start (0x444f50) first frees every stat list whose state does not stay on death (0x448a30), state
+// `map` among them, then drops and only then calls the death listener. So native_stats.cpp keeps these on the monster
+// itself. Making the state stay on death would fortify a monster a Necromancer revives.
+constexpr auto ReadAtDeath(int32_t stat) noexcept -> bool {
+	return stat == SkirmishStat || stat == DropBonusStat ||
+	       std::ranges::any_of(StatDrops, [stat](const StatDrop& d) noexcept { return d.stat == stat; });
+}
+
 }  // namespace native_area
 
 namespace d2r {
@@ -266,7 +306,13 @@ auto MapBossPreset(d2r::Game* game, void* room, uint8_t* preset, PresetSpawnFn s
 void ExtraBossPreset(d2r::Game* game, void* room, const uint8_t* preset, PresetSpawnFn spawn) noexcept;
 // key_drops.cpp's death listener: the map-area extra drops and the drop stats
 void MapDeathDrops(const DeathContext& death) noexcept;
-// The independent Pure Demonic Essence roll, after Outer Void progression.
+// The independent Pure Demonic Essence and Horadrim Scarab rolls, after Outer Void progression.
 void MapBossEssenceDrop(const DeathContext& death) noexcept;
+// The dungeon, Djinn and Bitter Depths bosses' loot showers
+void MapBossShower(const DeathContext& death) noexcept;
+// A fortified monster's second experience award
+void FortifiedXp(const DeathContext& death) noexcept;
+// One of the eight unique maps at the monster, picked by its seed: the kill roll's hit and Horazon's 10%
+void DropUniqueMap(d2r::Game* game, d2r::Unit* monster) noexcept;
 
 }  // namespace native_area

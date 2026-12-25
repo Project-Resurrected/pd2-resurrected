@@ -135,16 +135,16 @@ struct Lowered {
 // item is not corrupted, or its outcome has no property that is on the item. *sockets: the outcome added sockets.
 auto Collect(Unit* item, std::vector<Lowered>* out, bool* sockets, bool count = true) noexcept -> void {
 	using namespace d2r::rva;
-	const int32_t outcome = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(item, StatCorrupted, 0);
+	const int32_t outcome = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, StatCorrupted, 0);
 	if (outcome == 0) {
 		return;
 	}
 	if (count) {
 		g_corrupted.fetch_add(1, std::memory_order_relaxed);
 	}
-	const uint32_t dataFlag = d2r::Engine<uint8_t (*)(Unit*) noexcept>(UnitDataFlag)(item);
-	const auto record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(CubeRecipe);
-	const int32_t rows = d2r::Engine<int32_t (*)(uint32_t) noexcept>(CubeRecipeCount)(dataFlag);
+	const uint32_t dataFlag = d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::UnitDataFlag)(item);
+	const auto record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::CubeRecipe);
+	const int32_t rows = d2r::Engine<int32_t (*)(uint32_t) noexcept>(d2r::sig::CubeRecipeCount)(dataFlag);
 	std::map<int32_t, int32_t> by;  // stat -> the smallest minimum among the matching rows
 	for (int32_t i = 0; i < rows; ++i) {
 		const uint8_t* r = record(dataFlag, i);
@@ -193,9 +193,9 @@ auto Collect(Unit* item, std::vector<Lowered>* out, bool* sockets, bool count = 
 	if (by.empty()) {
 		return;
 	}
-	void* magic = d2r::Engine<void* (*)(Unit*, int32_t, uint32_t) noexcept>(UnitFlagList)(item, 0, ListFlagMagic);
-	const auto listValue = d2r::Engine<int32_t (*)(uint32_t, void*, int32_t, int32_t) noexcept>(ListStatValue);
-	const auto baseValue = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitBaseStat);
+	void* magic = d2r::Engine<void* (*)(Unit*, int32_t, uint32_t) noexcept>(d2r::sig::UnitFlagList)(item, 0, ListFlagMagic);
+	const auto listValue = d2r::Engine<int32_t (*)(uint32_t, void*, int32_t, int32_t) noexcept>(d2r::sig::ListStatValue);
+	const auto baseValue = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitBaseStat);
 	for (const auto& [stat, step] : by) {
 		const int32_t onMagic = magic != nullptr ? listValue(dataFlag, magic, stat, 0) : 0;
 		if (onMagic >= step) {
@@ -209,9 +209,9 @@ auto Collect(Unit* item, std::vector<Lowered>* out, bool* sockets, bool count = 
 void Set(Unit* item, uint32_t dataFlag, const Lowered& l, int32_t value) noexcept {
 	using namespace d2r::rva;
 	if (l.list != nullptr) {
-		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat)(dataFlag, l.list, l.stat, value, 0);
+		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat)(dataFlag, l.list, l.stat, value, 0);
 	} else {
-		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat)(item, l.stat, value, 0);
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(item, l.stat, value, 0);
 	}
 }
 
@@ -235,7 +235,7 @@ void Lines(Unit* item, char* out, int32_t size, int32_t a4, uint32_t a5, int32_t
 		std::memcpy(a10Copy, a10, sizeof(a10Copy));
 	}
 	g_lines(item, out, size, a4, a5, a6, a7, a8, a9, a10);
-	const uint32_t dataFlag = d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::rva::UnitDataFlag)(item);
+	const uint32_t dataFlag = d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::UnitDataFlag)(item);
 	const auto build = [&](int32_t sign) noexcept {
 		std::string text = start;
 		text.resize(size, '\0');

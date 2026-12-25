@@ -1,12 +1,17 @@
-Category	Choice	Name	Note	Requirement	Preview	Effect	Unit	Attr
-portal	3	Default			portal_default	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal_NewStuff.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1
-portal	1	Chronicle Portal		Chronicle: create all possible runewords	portal_chronicle	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal_chronicle.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1
-portal	2	Angelic		Requires 1,000,000 account monster kills	portal_angelic	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1
-aura	1	None	No backlight		none			
-aura	2	Chronicle Backlight		Chronicle: identify all Unique items	aura_chronicle	data/hd/vfx/particles/overlays/common/chronicle/vfx_chronicle_backlight.particles		
-aura	0	Level 99		Requires character level 99	aura_default	data/hd/vfx/particles/overlays/paladin/maxlevel_aura/maxlevel_aura_green.particles		
-aura	4	Diablo Clone		Requires a solo Tier 2 Diablo Clone kill	aura_dclone	data/hd/vfx/particles/overlays/paladin/dclone_aura/dclone_aura.particles		
-aura	6	Rathma		Requires a solo Tier 2 Rathma kill	aura_rathma	data/hd/vfx/particles/overlays/paladin/rathma_aura/rathma_aura.particles		
-aura	8	Lucion		Requires a solo Tier 2 Lucion kill	aura_lucion	data/hd/vfx/particles/overlays/paladin/lucion_aura/lucion_aura.particles		
-footsteps	1	None	No footsteps		none			
-footsteps	2	Chronicle Footsteps		Chronicle: identify all Set items	chronicle_footsteps_	data:data/hd/global/ui/panel/chronicle/rewardanims/chroniclereward_footsteps_.sprite		
+Category	Choice	Name	Note	Requirement	Preview	Effect	Unit	Attr	Milestone
+portal	3	Default			portal_default	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal_NewStuff.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1	
+portal	1	Chronicle Portal		Chronicle: create all possible runewords	portal_chronicle	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal_chronicle.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1	
+portal	5	Archangel's Wake		Owned by your account	portal_wake	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_town_portal.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1	
+aura	1	None	No backlight		none				
+aura	2	Chronicle Backlight		Chronicle: identify all Unique items	aura_chronicle	data/hd/vfx/particles/overlays/common/chronicle/vfx_chronicle_backlight.particles			
+aura	0	Level 99		Requires character level 99	aura_default	data/hd/vfx/particles/overlays/paladin/maxlevel_aura/maxlevel_aura_green.particles			
+aura	4	Diablo Clone		Requires a solo Tier 2 Diablo Clone kill	aura_dclone	data/hd/vfx/particles/overlays/paladin/dclone_aura/dclone_aura.particles			
+aura	6	Rathma		Requires a solo Tier 2 Rathma kill	aura_rathma	data/hd/vfx/particles/overlays/paladin/rathma_aura/rathma_aura.particles			
+aura	8	Lucion		Requires a solo Tier 2 Lucion kill	aura_lucion	data/hd/vfx/particles/overlays/paladin/lucion_aura/lucion_aura.particles			
+footsteps	1	None	No footsteps		none				
+footsteps	2	Chronicle Footsteps		Chronicle: identify all Set items	chronicle_footsteps_	data:data/hd/global/ui/panel/chronicle/rewardanims/chroniclereward_footsteps_.sprite			
+footsteps	3	Genesis Footsteps		Save a character in Genesis	footsteps_silver	data/hd/vfx/particles/character/common/FX_Genesis_Footprint.particles			
+footsteps	4	Angelic Footprints		Account appearance reward	footsteps_angelic	data/hd/vfx/particles/character/common/FX_Angelic_Footprint.particles			
+portal	4	Black Invader Portal	Alpha League Season Challenges	Complete all six Season Challenges	portal_invader	data/hd/vfx/particles/objects/vfx_only/town_portal/vfx_invader_portal_black.particles	data/hd/objects/vfx_only/town_portal.json	ObjectState=1	milestone-6
+back	1	None	No wings		none				
+back	2	Angelic Wings		Account appearance reward	back_wings	data/hd/vfx/particles/overlays/common/angelic_wings/vfx_angelic_wings_ribbons.particles			

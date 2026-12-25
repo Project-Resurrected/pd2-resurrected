@@ -3,18 +3,23 @@
 // map's tier (#2362) and opens a red portal to a second map. On a native map (171-223) the portal is D2R's red portal
 // pair at the body to a tiered map of the same or the next tier (native_open.h HorazonLevel); a level whose DS1 is not
 // installed is refused, as its open would crash; off a native map no portal opens (#2367). The second map gets the
-// open map's area stats (native_map.h ApplyMapArea, #2363).
+// open map's area stats (native_map.h ApplyMapArea, #2363), and its
+// monsters lose their positive resists. One death in ten also drops a unique map (#3623).
 // The trigger is the SDK's monster-death listener; the TC drop is an engine call, as no SDK service rolls a TC. The
 // listener also hands the Altar of the Catalyst's guardian to map_events.cpp.
 #include "horazon.h"
 
 #include "event_portals.h"
 
+#include "host_game.h"
+#include "kill_owner.h"
 #include "log.h"
 #include "map_events.h"
+#include "maps/native_area.h"
 #include "maps/native_map.h"
 #include "maps/native_map_panel.h"
 #include "maps/native_open.h"
+#include "maps/native_stats.h"
 
 #include <D2RLPlugin/lifecycle_events.h>
 
@@ -44,14 +49,14 @@ std::atomic<uint32_t> g_drops {0};
 auto DropMaps(Game* game, Unit* monster, Unit* player, int32_t tier) noexcept -> int32_t {
 	using namespace d2r::rva;
 	const uint8_t dataFlag = static_cast<uint8_t>(d2r::DataFlag(game));
-	const uint8_t* tables = d2r::Engine<const uint8_t* (*)(uint8_t) noexcept>(DataTables)(dataFlag);
-	const int32_t ilvl = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(monster, StatLevel, 0);
+	const uint8_t* tables = d2r::Engine<const uint8_t* (*)(uint8_t) noexcept>(d2r::sig::DataTables)(dataFlag);
+	const int32_t ilvl = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(monster, StatLevel, 0);
 	const int32_t* picks = PoolPicks[tier >= 1 && tier <= 3 ? tier - 1 : 0];
 	int32_t dropped = 0;
 	for (int32_t pool = 0; pool < 3; ++pool) {
-		const int32_t index = tables == nullptr ? 0 : d2r::Engine<int32_t (*)(void*, const char*, int32_t) noexcept>(TcIndexByName)(
+		const int32_t index = tables == nullptr ? 0 : d2r::Engine<int32_t (*)(void*, const char*, int32_t) noexcept>(d2r::sig::TcIndexByName)(
 			At<void*>(tables, TablesTcNames), MapPools[pool], 0);
-		const uint8_t* tc = index > 0 ? d2r::Engine<const uint8_t* (*)(uint8_t, uint16_t, int32_t) noexcept>(TcRecord)(
+		const uint8_t* tc = index > 0 ? d2r::Engine<const uint8_t* (*)(uint8_t, uint16_t, int32_t) noexcept>(d2r::sig::TcRecord)(
 											dataFlag, static_cast<uint16_t>(index), 0)
 		                              : nullptr;
 		if (tc == nullptr) {
@@ -60,7 +65,7 @@ auto DropMaps(Game* game, Unit* monster, Unit* player, int32_t tier) noexcept ->
 		}
 		for (int32_t n = 0; n < picks[pool]; ++n, ++dropped) {
 			d2r::Engine<void (*)(Game*, Unit*, Unit*, const uint8_t*, int32_t, int32_t, int32_t, void*, int32_t*,
-			                     int32_t) noexcept>(TcDrop)(game, monster, player, tc, 0, ilvl, 0, nullptr, nullptr, 1);
+			                     int32_t) noexcept>(d2r::sig::TcDrop)(game, monster, player, tc, 0, ilvl, 0, nullptr, nullptr, 1);
 		}
 	}
 	return dropped;
@@ -76,9 +81,10 @@ auto OpenNativePortal(Game* game, Unit* monster, int32_t level) noexcept -> void
 		plog::Info("horazon: no portal from level %d (no built map of tier %d or the next)", level, tier);
 		return;
 	}
+	native_stats::ClearResists(game, to);  // before the portal, which may already fill the arrival room
 	int32_t xy[2] = {0, 0};
-	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(UnitCoords)(monster, xy);
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(monster);
+	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(monster, xy);
+	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(monster);
 	const bool made = OpenEventPortal(game, room, xy[0], xy[1], to) != nullptr;
 	if (made) {
 		native_map::ApplyMapArea(game, to);  // the open map's area stats on the second map too (#2363)
@@ -98,25 +104,20 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	    (event->monster.classId != SummonerMap && event->monster.classId != AltarGuardian) || event->gameId > 0xffff) {
 		return;
 	}
-	const auto id = static_cast<uint16_t>(event->gameId);
-	const uint64_t key = d2r::Engine<uint64_t (*)(uint16_t) noexcept>(GameKey)(id);
-	Game* game = key != 0 ? d2r::Engine<Game* (*)(uint64_t) noexcept>(GameById)(key) : nullptr;
-	if (game == nullptr || At<uint16_t>(game, GameIdField) != id) {
+	Game* game = d2r::HostGameById(static_cast<uint16_t>(event->gameId)).game;
+	if (game == nullptr) {
 		return;
 	}
-	Unit* monster = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 1, event->monster.id);
+	Unit* monster = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 1, event->monster.id);
 	if (event->monster.classId == AltarGuardian) {
 		AltarGuardianDied(game, monster);
 		return;
 	}
-	// shortcut: a kill by a missile, a pet or a console cheat rolls for the game's first player, which offline is the
-	// only one; find the missile's or pet's owner if multiplayer ever needs it
-	Unit* killer = event->killer.type == UnitType::Player
-		? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(FindUnit)(game, 0, event->killer.id)
-		: nullptr;
+	// A missile's or a pet's kill rolls for its owner; with no owning player (a console cheat), for the game's first one
+	Unit* killer = pd2::lan::PlayerOwner(game, event->killer);
 	auto* client = At<uint8_t*>(game, GameClients);
 	killer = killer != nullptr || client == nullptr ? killer
-		: d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(ClientUnit)(client, 0);
+		: d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(d2r::sig::ClientUnit)(client, 0);
 	if (monster == nullptr || killer == nullptr) {
 		return;
 	}
@@ -125,7 +126,7 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	}
 	const auto opened = [game]() noexcept {  // fetched each time: a counter call may insert and move the others
 		uint32_t counter = HorazonKey;
-		return d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(GameCounter)(
+		return d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
 			reinterpret_cast<uint8_t*>(game) + GameCounters, &counter);
 	};
 	if (opened() == nullptr || *opened() > 0) {
@@ -138,6 +139,9 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	const bool native = native_map::IsNativeMapLevel(level);
 	if (native) {
 		OpenNativePortal(game, monster, level);
+	}
+	if (std::rand() % 10 < 1) {  // PD2 0x10377fbc
+		native_area::DropUniqueMap(game, monster);
 	}
 	const int32_t dropped = DropMaps(game, monster, killer, native ? native_map::NativeMapTier(level) : MapTier(game));
 	g_drops += static_cast<uint32_t>(dropped);

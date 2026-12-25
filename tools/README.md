@@ -10,6 +10,7 @@ external fork runs. The offline tools below support the hosted jobs and local ch
 for the fork trial, the `main` promotion and the remaining self-hosted release jobs.
 
 - `check_plugin_repro.py`: fails when a built plugin DLL can differ between two builds of one commit (#2537).
+- `entry_uses.py`: writes each plugin's `entry_uses.inc`, the signature entries every part, rule and slot can reach, from the built objects; the plugin build's CTest runs `--check` (#1080).
 - `hosted_unit.py`: runs Python discovery for hosted Windows CI and rejects unexpected skips.
 - `hosted_parity.py`: runs the full offline parity comparison and checks its baseline coverage in hosted CI.
 - `hosted_portability.py`: runs the pinned portability scanner and uses a first-parent diff when the PR base has a verified push.
@@ -47,6 +48,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `pd2_tables.py`: the tables with no id list, named in `merge/tables.json`. No test: runs inside `pd2_merge.py`.
 - `pd2_items.py`: item tables with no id list, by `merge/item-tables.txt`.
 - `pd2_levels.py`: the PD2-only areas' monster presets (#151).
+- `native_map_rooms.py`: rooms a player can make per native map level, for the Monsters Remaining coverage check (#3504); writes plugin/common/native_map_rooms.h.
 - `pd2_blank_tiles.py`: blank DT1 tiles and Dt1Mask bits for PD2 map DS1 tile keys no DT1 of the level type holds (#3083, #3087).
 - `pd2_skilldesc.py`: maps PD2's skilldesc line functions onto D2R's (#73). No test: runs inside `pd2_tables.py` during the merge.
 - `pd2_standins.py`: points unbuilt engine rules at the closest D2R function (`merge/standins.tsv`). No test: runs inside `pd2_merge.py`.
@@ -60,10 +62,10 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `pd2_monsters_hd.py`: HD entries for the monsters PD2 adds.
 - `pd2_objects_hd.py`: HD entries for the objects PD2 adds.
 - `pd2_overlays_hd.py`: HD entries for the overlays PD2 adds.
-- `solar_eclipse.py` audits CASC and rebuilds the Angelic Portal particles, masks and variant list with pinned AssetKit. Pass `--game <stock-install>` and add `--verify` to check the stock source and generated bindings without writing. See [qualification and controls](../docs/research/cosmetics/portal-vfx-variant.md#angelic-portal-readiness-3330).
+- `archangels_wake.py` builds the Archangel's Wake portal particles, its masks and both variant lists from the Angelic Portal's billboard builder. Add `--verify` to check the committed files without writing.
+- `solar_eclipse.py` audits the retained Wake path in CASC and rebuilds the retired Angelic particles, masks and town variant list with pinned AssetKit. Pass `--game <stock-install>` and add `--verify` to check the stock source and generated bindings without writing. See [qualification and controls](../docs/research/cosmetics/portal-vfx-variant.md#angelic-portal-readiness-3330).
 - `pd2_invaders_hd.py`: the seven Invader HD units in player-class art (#1215).
 - `pd2_sequence_states_hd.py`: D2R state machines and body motion for PD2's sequence skills.
-- `pd2_decoy_strafe_hd.py`: rebuilds Decoy's draw and release banks. No test: run once; its output is committed.
 
 ## PD2 art
 
@@ -95,12 +97,12 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 
 - `ascendant_assets.py`: verifies the optional Ascendant assets and merges their model registrations.
 - `make_inventory_lock.py`: the inventory padlock buttons from PD2's padlock (#1578).
-- `cosmetics_art.py`: renders the inventory Cosmetics tab art into `files/data` (animated previews of each option in `cosmetics.txt`, made with AssetKit like the stock Chronicle reward animations; the inset backdrop; the header tabs). It is derived from Blizzard art, so it is gitignored; `release.yml` runs it so the release package carries it, as with the 2.5D maps, and `install.ps1` runs it for a dev install that lacks it. Players never run it.
-- `make_legacy_stash.py`: the Legacy stash layout and its DC6 art. No test: run once; its output is committed.
-- `make_map_item_icons.py`: packs the owner-supplied map art into the map item paths (#2810). No test: run once; its output is committed.
+- `make_unique_icons.py`: the uniques' HD inventory icons and their ground models (#3579).
+- `genesis_footsteps.py` builds the Silver Smoke effect from the installed Chronicle graph and verifies its output before the Cosmetics previews render.
+- `angelic_footsteps.py` builds the white-gold Angelic Footprints effect the same way.
+- `angelic_wings.py` builds the white-gold Angelic Wings ribbons, which take their facing from the way the unit walks.
+- `cosmetics_art.py`: renders the inventory Cosmetics tab art into `files/data` (animated previews of each option in `cosmetics.txt`, made with AssetKit like the stock Chronicle reward animations; the inset backdrop; the header tabs). It is derived from Blizzard art, so it is gitignored; `release.yml` runs it so the release package carries it, as with the 2.5D maps, and `install.ps1` runs it for every dev install. Finished art is kept once per set of inputs (game build, renderer, effect files, options) in `PD2R_CACHE\cosmetics`, so a matching install from any path only copies it; the 3 last used versions stay (#3499). Players never run it.
 - `map_immunities.py`: writes each map item's immunity tooltip strings from the map monsters (#3122). Test: `test_map_immunities.py`.
-- `make_pad_stash_art.py`: the controller Maps and Bossing stash art (#1686). No test: run once; its output is committed.
-- `make_stash_glow.py`: the Maps tab's tier and base glow (#2116). No test: run once; its output is committed.
 
 ## Release
 
@@ -108,3 +110,5 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `release_precheck.py`: refuses an `out/data` that still holds the retired converter's output (#965).
 - `standalone_package.py`: packs a staged release into one MPQ v1 and the standalone manual 7z; fails near the 4 GiB limit (#3237).
 - `alpha_stage.py`: stages the Alpha League profile (PD2RLeague) and its local manifest from a verified release; publishes nothing (#3473).
+- `season_catalog.py`: Season Challenges fact-key registry and the season catalog validate, preview and pin workflow (#3506). Test: `test_season_catalog.py`.
+- `season_challenges_layout.py`: writes or checks the Season Challenges panel layout and its pooled scroll rows (#3495). Test: `test_season_challenges_panel.py`.

@@ -1,8 +1,7 @@
 """Art for the inventory Cosmetics tab, pre-rendered as the stock Chronicle ships its reward animations
 (PANEL\\Chronicle\\RewardAnims: 30 fps flipbook sprites). It is derived from Blizzard art, so it is not in git
 (.gitignore): like the 2.5D maps (#2418), the release workflow renders it into files/data on the owner's runner and the
-release package carries it. Players get finished sprites and run nothing. install.ps1 runs it for a dev install that
-lacks it.
+release package carries it. Players get finished sprites and run nothing. install.ps1 runs it for every dev install.
 
 - One animated preview per row of data/global/excel/d2rloader/core-rules/cosmetics.txt: the row's effect (Effect, on
   Unit with Attr when given) drawn alone by the toolkit's offline effect renderer (AssetKit `python -m assetkit.view
@@ -19,23 +18,33 @@ lacks it.
   toggle beside the padlock, and one still per preview (its middle frame). D2R has no legacy reward animations, so the
   stock Chronicle rows get their still at the stock path (PANEL\\Chronicle\\RewardAnims), which only legacy reads as DC6.
 
-Renders are cached by their inputs (PD2R_CACHE\\cosmetics, else .cache/cosmetics). Needs numpy, Pillow, the toolkit
-and its AssetKit renderer (a GPU). Run: py -3 tools/cosmetics_art.py --game <D2R folder>
+The finished art (panel-<key>) and each effect's render (<preview>-<key>) are kept once per set of inputs in
+PD2R_CACHE\\cosmetics, else .cache/cosmetics: the game build, the renderer, the mod's effect files and the options, never
+a folder's path (#3499). A run whose art exists only copies it; the newest KEEP of each name stay. Rendering needs numpy,
+Pillow, the toolkit and its AssetKit renderer (a GPU). Run: py -3 tools/cosmetics_art.py --game <D2R folder>
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import hashlib
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import angelic_footsteps  # noqa: E402
+import angelic_wings  # noqa: E402
+import genesis_footsteps  # noqa: E402
 import pd2_strings  # noqa: E402
 import pd2_table  # noqa: E402
 
@@ -48,6 +57,8 @@ SCROLLBAR = "data:data/hd/global/ui/panel/chronicle/rewards_scrollbar.sprite"
 TRACK = 672  # CosmeticsPickerTrack height in the inventory layouts
 PANEL = "hd/global/ui/panel/pd2r"
 CACHE = Path(os.environ["PD2R_CACHE"]) / "cosmetics" if os.environ.get("PD2R_CACHE") else ROOT / ".cache/cosmetics"
+KEEP = 3  # finished sets, and renders of each effect, kept in CACHE
+EFFECTS = ("hd/vfx", "hd/overlays", "hd/objects/vfx_only")  # the mod files the effect renderer reads, under DATA
 GOLD = np.array([226, 182, 104], float)
 BRONZE = np.array([120, 92, 60], float)
 TAB = (300, 60)  # within $InGamePanelTitleRect (972 x 71)
@@ -56,7 +67,10 @@ PREVIEW = (210, 296)  # a stock Chronicle reward animation (291 x 410) at the eq
 FRAMES, BLEND, FPS = 48, 12, 30  # a 1.6 s loop at the stock reward animations' 30 fps
 CORNER = 72  # the Chronicle panel's border and corner ornament, in its own pixels
 STONES = [(322, 165, 462, 745), (700, 470, 842, 745)]  # bare stone beside the inventory's torso slot
-RENDER = (700, 800)  # wide enough that every effect fades out inside it (checked per render)
+FOOTPRINTS = {"footsteps_silver": genesis_footsteps, "footsteps_angelic": angelic_footsteps}  # Preview -> generator
+GENERATED = FOOTPRINTS | {"back_wings": angelic_wings}  # effects built at install, in the output data folder
+RENDER = (700, 800)
+WAKE_RENDER = (896, 800)  # allow for both moving wing tips and the drifting gold motes
 SLOT = "data:data/hd/global/ui/panel/chronicle/slot_reward.sprite"
 LEGACY = "global/ui/panel"
 # legacy sizes, in the 320 x 502 legacy inventory (its grid: 290 x 232 at 15, 224); the layouts and tab.cpp match them
@@ -160,33 +174,101 @@ def backdrop(panel: np.ndarray, stone: np.ndarray) -> np.ndarray:
     return out
 
 
-def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE) -> list[np.ndarray]:
-    """FRAMES + BLEND frames of the row's effect alone on black at the game camera, 1/FPS apart, from AssetKit's effect
-    renderer (cached by its inputs). No ground, so nothing cuts the effect's lower half, and a field wide enough
+def digest(files: list[Path], *parts: bytes, base: Path) -> str:
+    """A key over the files' names below base and their bytes, and over parts."""
+    h = hashlib.sha1()
+    for part in [*parts, *(b for f in sorted(files) for b in (f.relative_to(base).as_posix().encode(), f.read_bytes()))]:
+        h.update(b"%d:" % len(part) + part)
+    return h.hexdigest()[:16]
+
+
+def renderer(game: Path, toolkit: Path) -> bytes:
+    """The game build and AssetKit's code: what every render depends on besides the mod's files."""
+    kit = toolkit / "assetkit"
+    code = [f for f in kit.rglob("*") if f.suffix in (".py", ".wgsl", ".json")
+            and f.relative_to(kit).parts[0] not in ("monster3d", "signoff")]
+    if not code:
+        raise FileNotFoundError(f"no AssetKit in {toolkit}")
+    return digest(code, (game / ".build.info").read_bytes(), base=kit).encode()
+
+
+def effect_files(data: Path) -> list[Path]:
+    """The mod's own effect files; not the ones generated here, which follow from the game build and their scripts."""
+    made = {data / g.TARGET.removeprefix("data/") for g in GENERATED.values()}
+    return [f for folder in EFFECTS for f in (data / folder).rglob("*") if f.is_file() and f not in made]
+
+
+def cached(name: str, key: str, make, cache: Path) -> Path:
+    """The folder cache/<name>-<key>, made by make(folder) when it is not there. It appears only when complete."""
+    entry = cache / f"{name}-{key}"
+    if not (entry / "done").is_file():
+        cache.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="tmp.", dir=cache) as tmp:
+            made = Path(tmp) / "made"
+            made.mkdir()
+            make(made)
+            (made / "done").touch()
+            try:
+                made.rename(entry)
+            except OSError:  # another run finished the same art first
+                if not (entry / "done").is_file():
+                    raise
+    os.utime(entry / "done")  # last used, for prune
+    return entry
+
+
+def prune(cache: Path, keep: int = KEEP) -> None:
+    """Remove all but the last used entries of each name. One that cannot be removed now goes on a later run."""
+    names: dict[str, list[tuple[float, Path]]] = {}
+    for done in cache.glob("*/done"):
+        if m := re.fullmatch(r"(.+)-[0-9a-f]{16}", done.parent.name):
+            names.setdefault(m[1], []).append((done.stat().st_mtime, done.parent))
+    for entries in names.values():
+        for _, old in sorted(entries, reverse=True)[keep:]:
+            with contextlib.suppress(OSError):  # in use
+                shutil.rmtree(old.rename(cache / f"tmp.{old.name}"), ignore_errors=True)  # never leave half an entry
+    for left in cache.glob("tmp.*"):  # a killed run's, or files that were in use
+        if left.stat().st_mtime < time.time() - 86400:
+            shutil.rmtree(left, ignore_errors=True)
+
+
+def render(row: dict[str, str], game: Path, toolkit: Path, cache: Path = CACHE, *, data: Path = DATA,
+           code: bytes) -> list[np.ndarray]:
+    """FRAMES + BLEND frames of the row's effect at the game camera, 1/FPS apart, from AssetKit's effect
+    renderer (cached by its inputs; code is renderer()'s). No ground, so nothing cuts the effect's lower half, and a field wide enough
     that the effect stays inside it."""
-    args = [row["Effect"], "--ground", "none", "--bg", "#000000", "--t", "2.0", "--frames", str(FRAMES + BLEND),
-            "--dt", f"{1 / FPS:.6f}", "--size", "x".join(map(str, RENDER)), "--scale", "1.5",
-            "--root", f"mod={DATA}", "--root", f"casc={game}"]
+    # Black Invader and Genesis darken their backdrop. Use a neutral midtone so tone mapping keeps its smoky rim and translucent centre.
+    canvas = WAKE_RENDER if row["Preview"] == "portal_wake" else RENDER
+    footprint = row["Preview"] == "footsteps_silver"
+    dark = footprint or row["Preview"] == "portal_invader"
+    args = [row["Effect"], "--ground", "none", "--bg", "#85898b" if dark else "#000000", "--t", "0.08" if row["Preview"] in FOOTPRINTS else "2.0", "--frames", str(FRAMES + BLEND),
+            "--dt", f"{1 / FPS:.6f}", "--size", "x".join(map(str, canvas)), "--scale", "1.5"]
     if row.get("Unit"):
         args += ["--unit", row["Unit"]]
     if row.get("Attr"):
         args += ["--attr", row["Attr"]]
-    local = DATA / row["Effect"].removeprefix("data/")
-    key = hashlib.sha1("\0".join([*args, str(game)]).encode() + (local.read_bytes() if local.is_file() else b"")).hexdigest()[:16]
-    out = cache / f"{row['Preview']}-{key}"
-    if not (out / "done").is_file():
-        subprocess.run([sys.executable, "-m", "assetkit.view", "fx", *args, "--out", str(out)], cwd=toolkit,
-                       check=True, stdout=subprocess.DEVNULL)
-        (out / "done").touch()
+    effect = data / row["Effect"].removeprefix("data/")
+    roots = [arg for root in dict.fromkeys((data, DATA)) for arg in ("--root", f"mod={root}")] + ["--root", f"casc={game}"]
+    # an effect reads its own .particles and any of the mod's textures and definitions
+    key = digest([f for f in effect_files(DATA) if f.suffix != ".particles"], "\0".join(args).encode(),
+                 code, effect.read_bytes() if effect.is_file() else b"", base=DATA)
+    out = cached(row["Preview"], key, lambda folder: subprocess.run(
+        [sys.executable, "-m", "assetkit.view", "fx", *args, *roots, "--out", str(folder)], cwd=toolkit, check=True,
+        stdout=subprocess.DEVNULL), cache)
     frames = []
     for png in sorted(out.glob("*_t*.png")):
         rgba = np.asarray(Image.open(png).convert("RGBA"), float)
-        frames.append(rgba[..., :3] * rgba[..., 3:] / 255)  # over black
+        rgb = rgba[..., :3] * rgba[..., 3:] / 255
+        # Silver Smoke needs both signs of the contrast against the neutral plate.
+        if footprint:
+            frames.append(rgb[0, 0] - rgb)
+        else:
+            frames.append(np.maximum(rgb[0, 0] - rgb, 0) if dark else rgb)
     if len(frames) != FRAMES + BLEND:
         raise ValueError(f"{row['Preview']}: {len(frames)} frames rendered, expected {FRAMES + BLEND}")
     for f in frames:
-        if f[[0, -1]].max() > 1 or f[:, [0, -1]].max() > 1:
-            raise ValueError(f"{row['Preview']}: the effect reaches the edge of its {RENDER} render; widen RENDER")
+        if np.abs(f[[0, -1]]).max() > 1 or np.abs(f[:, [0, -1]]).max() > 1:
+            raise ValueError(f"{row['Preview']}: the effect reaches the edge of its {canvas} render; widen the canvas")
     return frames
 
 
@@ -224,22 +306,41 @@ def stock_still(data: bytes) -> np.ndarray:
     return np.dstack([resize(f[..., :3] * f[..., 3:] / 255, PREVIEW), np.full(PREVIEW[::-1], 255.0)])
 
 
-def frame_effects(frames: list[np.ndarray], fill: float = 0.88) -> list[np.ndarray]:
+def slate() -> np.ndarray:
+    """Stationary, low-contrast clouds and grain behind the black portal, shared by the entire loop."""
+    w, h = PREVIEW
+    rng = np.random.default_rng(3522)
+    light = np.zeros((h, w))
+    for scale, contrast in ((64, 14), (30, 9), (12, 5), (5, 3), (1, 2)):
+        noise = rng.normal(128, contrast, (h // scale, w // scale))
+        light += resize(noise, PREVIEW) - 128
+    return np.clip(light, -35, 35)[..., None] + np.array([78, 94, 105])
+
+
+def frame_effects(frames: list[np.ndarray], fill: float = 0.88, *, dark: bool = False) -> list[np.ndarray]:
     """The whole effect, faint glow included, centred in a Chronicle-shaped preview on a dark vignette: scaled to fit
     within fill of the slot each way over all frames alike, never cropped."""
-    ys, xs = np.nonzero(np.max([f.max(2) for f in frames], axis=0) > 1)
+    ys, xs = np.nonzero(np.max([np.abs(f).max(2) for f in frames], axis=0) > 1)
     if not len(ys):
         raise ValueError("the render is empty")
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     pw, ph = PREVIEW
     k = fill * min(ph / (y1 - y0), pw / (x1 - x0))
     size = (max(1, round((x1 - x0) * k)), max(1, round((y1 - y0) * k)))
-    back = vignette()
+    back = slate() if dark else vignette()
     cy, cx = (ph - size[1]) // 2, (pw - size[0]) // 2
     out = []
     for f in frames:
         o = back.copy()
-        o[cy:cy + size[1], cx:cx + size[0]] += resize(f[y0:y1, x0:x1], size)  # additive, as the effect draws in game
+        tile = o[cy:cy + size[1], cx:cx + size[0]]
+        crop = f[y0:y1, x0:x1]
+        effect = resize(crop, size)
+        if dark:
+            tile *= 1 - effect / np.array([133, 137, 139])
+            if crop.min() < 0:
+                tile += resize(-crop, size)  # resize clamps to unsigned pixels, so add the glow separately
+        else:
+            tile += effect
         out.append(np.dstack([np.clip(o, 0, 255), np.full((ph, pw), 255.0)]))
     return out
 
@@ -282,17 +383,34 @@ def main() -> None:
     ap.add_argument("--toolkit", type=Path, default=None)
     a = ap.parse_args()
     pd2_strings.modkit()
-    from modkit import casc, images
+    from modkit import casc, dc6, images
     toolkit = a.toolkit or pd2_table.toolkit(ROOT)
     os.environ.setdefault("MODKIT_CASCLIB", str(toolkit / "build/CascLib/Release/CascLib.dll"))
-    storage = casc.Storage(a.game)
+    code = renderer(a.game, toolkit)
+    scripts = [Path(m.__file__).read_bytes() for m in (sys.modules[__name__], *GENERATED.values(), casc, dc6, images)]
+    key = digest([*effect_files(DATA), INVENTORY], code, a.table.read_bytes(), *scripts, base=DATA)
+    art = cached("panel", key, lambda folder: draw(folder, a.game, toolkit, a.table, code), CACHE)
+    shutil.copytree(art, a.out, dirs_exist_ok=True, ignore=shutil.ignore_patterns("done"))
+    verify_generated_art(a.out)
+    with contextlib.suppress(OSError):  # another install may prune the same entries
+        prune(CACHE)
+    print(f"cosmetics art: {art} -> {a.out}")
+
+
+def draw(data_out: Path, game: Path, toolkit: Path, table: Path, code: bytes) -> None:
+    """Render the whole set, HD and legacy, into the data folder data_out."""
+    from modkit import casc, images
+    storage = casc.Storage(game)
     try:
+        for generator in GENERATED.values():
+            generator.build(storage, data_out)
+        angelic_wings.preview(storage, data_out.parent / "wings-preview")
         panel = sprite(storage.read(CHRONICLE))
         bar = sprite(storage.read(SCROLLBAR))
         slot = storage.read(SLOT)
         pals = [storage.read(f"data:data/global/palette/act{n}/pal.dat") for n in range(1, 6)]
         stills = {}
-        for row in rows(a.table):
+        for row in rows(table):
             if row["Effect"].startswith("data:"):
                 for letter in CLASSES if row["Preview"].endswith("_") else [""]:
                     effect = row["Effect"].replace("_.sprite", f"_{letter}.sprite") if letter else row["Effect"]
@@ -302,7 +420,7 @@ def main() -> None:
         storage.close()
     inv = sprite(INVENTORY.read_bytes())
     stone = quilt([inv[y0:y1, x0:x1] for x0, y0, x1, y1 in STONES], BACKDROP)
-    out = a.out / PANEL
+    out = data_out / PANEL
     out.mkdir(parents=True, exist_ok=True)
     tw, th = TAB
     art = {
@@ -313,14 +431,21 @@ def main() -> None:
     }
     for preview, still in stills.items():  # the game draws the stock animation itself; ours is its locked still
         art[f"cosmetics_preview_{preview}_locked"] = (strip([locked(still)]), PREVIEW[0], 1)
-    for row in rows(a.table):
+    for row in rows(table):
         name = "cosmetics_preview_" + row["Preview"]
         if name in art or row["Effect"].startswith("data:"):
             continue
         if not row["Effect"]:
             art[name] = (strip([nothing()]), PREVIEW[0], 1)
+            if row["Requirement"]:  # a Season Challenges placeholder reward: shown locked
+                art[name + "_locked"] = (strip([locked(nothing())]), PREVIEW[0], 1)
             continue
-        colour = strip(frame_effects(loop(render(row, a.game, toolkit))))  # all frames side by side
+        footprint = row["Preview"] in FOOTPRINTS
+        data = data_out.parent / "wings-preview" if row["Preview"] == "back_wings" else data_out if row["Preview"] in GENERATED else DATA
+        frames = render(row, game, toolkit, data=data, code=code)
+        # A print is a short burst. Replay it twice, starting on a visible frame for the legacy still.
+        animation = frames[:FRAMES // 2] * 2 if footprint else loop(frames)
+        colour = strip(frame_effects(animation, dark=row["Preview"] in ("footsteps_silver", "portal_invader")))
         art[name] = (colour, PREVIEW[0], FRAMES)
         if not row["Requirement"]:
             continue  # always available, never shown locked
@@ -329,7 +454,100 @@ def main() -> None:
     for name, (img, fw, n) in art.items():
         images.write_sprite(out / f"{name}.sprite", img, fw, n)
     print(f"cosmetics art: {len(art)} sprites in {out}")
-    print(f"cosmetics art: {legacy(a.out, art, slot, pals)} legacy DC6 in {a.out / LEGACY}")
+    print(f"cosmetics art: {legacy(data_out, art, slot, pals)} legacy DC6 in {data_out / LEGACY}")
+    verify_generated_art(data_out)
+
+
+def verify_generated_art(data: Path) -> None:
+    required = []
+    for preview, generator in GENERATED.items():
+        required.append(data / generator.TARGET.removeprefix("data/"))
+        for suffix in ("", "_locked"):
+            name = f"cosmetics_preview_{preview}{suffix}"
+            required.extend((data / PANEL / f"{name}.sprite", data / LEGACY / "pd2r" / f"{name}.dc6"))
+    for path in required:
+        if not path.is_file() or not path.stat().st_size:
+            raise FileNotFoundError(f"Missing or empty generated cosmetic asset: {path}")
+
+
+# Tracked cosmetic files (data/-relative globs over files/data) that a package carries byte for byte: one missing, or
+# shadowed by a stale generated/data copy, fails the package check (#3543). Each pattern must match in the source.
+SHIPPED = ("global/excel/d2rloader/core-rules/cosmetics.txt", "global/ui/layouts/hudmessagepanelhd.json",
+           "global/ui/layouts/core-rules/CosmeticsPanelhd.json", "global/ui/layouts/controller/core-rules/CosmeticsPanelhd.json",
+           "global/ui/layouts/playerinventory*layout*.json", f"{PANEL}/member_*.sprite",
+           "hd/overlays/common/angelic_wings.json", "hd/missiles/missiles.json", "hd/missiles/*_footprint.json",
+           "hd/objects/vfx_only/town_portal.json", "hd/objects/vfx_only/portal_permanent.json",
+           "hd/vfx/particles/objects/vfx_only/town_portal/*.particles", "hd/vfx/textures/archangels_wake/*.texture")
+# Display-only rows the plugin finds by index (cosmetic_aura.h, chronicle.h): table, name column, name, *ID. The game
+# counts every row but an "Expansion" marker.
+INDEXED = (("states", "state", "genesisfootsteps", 291), ("states", "state", "angelicfootsteps", 292),
+           ("states", "state", "angelicwings", 293), ("missiles", "Missile", "genesisfootprint", 1128),
+           ("missiles", "Missile", "angelicfootprint", 1129), ("overlay", "overlay", "angelic_wings", 367))
+RETIRED = {("portal", "2")}  # the Angelic Portal (#3537): its stored value reads as the default, never offered again
+
+
+def package_art(table_rows: list[dict[str, str]]) -> set[str]:
+    """The data/-relative picker art main() renders for these rows, locked twins and legacy stills included."""
+    names = {"cosmetics_backdrop"}
+    hd_only = {"cosmetics_tab", "cosmetics_track"}
+    legacy_only = {"cosmetics_card", "cosmetics_toggle"}
+    stock = set()
+    for row in table_rows:
+        if row["Effect"].startswith("data:"):  # D2R's own reward: only our grey still, per class when the name ends in _
+            for letter in CLASSES if row["Preview"].endswith("_") else [""]:
+                names.add(f"cosmetics_preview_{row['Preview']}{letter}_locked")
+                stock.add(f"chroniclereward_{(row['Preview'] + letter)[len('chronicle_'):]}")
+            continue
+        names.add(f"cosmetics_preview_{row['Preview']}")
+        if row["Requirement"]:
+            names.add(f"cosmetics_preview_{row['Preview']}_locked")
+    # modkit.images.write_sprite emits both texture qualities for each HD control and preview.
+    return ({f"{PANEL}/{n}{suffix}.sprite" for n in names | hd_only for suffix in ("", ".lowend")}
+            | {f"{LEGACY}/pd2r/{n}.dc6" for n in names | legacy_only}
+            | {f"{LEGACY}/chronicle/rewardanims/{n}.dc6" for n in stock})
+
+
+def package_problems(data: Path, source: Path = DATA) -> list[str]:
+    """Why the data folder of a built or staged package (out/data, or <mod>.mpq/data) lacks or conflicts with the
+    cosmetics of source (files/data, after cosmetics_art.py rendered into it). Empty when it is complete."""
+    problems = []
+    for pattern in SHIPPED:
+        matched = sorted(source.glob(pattern))
+        if not matched:
+            problems.append(f"source has no {pattern}")
+        for path in matched:
+            rel = path.relative_to(source).as_posix()
+            if not (data / rel).is_file() or (data / rel).read_bytes() != path.read_bytes():
+                problems.append(f"missing or different from the source: {rel}")
+    table = data / TABLE.relative_to(DATA)
+    if not table.is_file():
+        return problems + [f"no {TABLE.name}"]
+    table_rows = rows(table)
+    choices = [(r["Category"], r["Choice"]) for r in table_rows]
+    previews = [r["Preview"] for r in table_rows if r["Preview"] != "none"]
+    problems += [f"duplicate choice {c}" for c in sorted({c for c in choices if choices.count(c) > 1})]
+    problems += [f"duplicate preview {p}" for p in sorted({p for p in previews if previews.count(p) > 1})]
+    problems += [f"retired choice offered again: {c}" for c in sorted(RETIRED & set(choices))]
+    generated = {g.TARGET.removeprefix("data/") for g in GENERATED.values()}
+    expected = package_art(table_rows)
+    for rel in sorted(generated | expected):
+        if not (data / rel).is_file() or not (data / rel).stat().st_size:
+            problems.append(f"missing or empty: {rel}")
+    for pattern in (f"{PANEL}/cosmetics_preview_*.sprite", f"{LEGACY}/pd2r/cosmetics_preview_*.dc6"):
+        problems += [f"stale picker art without a row: {p.relative_to(data).as_posix()}" for p in sorted(data.glob(pattern))
+                     if p.relative_to(data).as_posix() not in expected]
+    for bank in ("global/excel", "global/excel/base"):  # base: the Classic/LoD bank (mirror_base_bank.py)
+        for name, column, key, index in INDEXED:
+            path = data / bank / f"{name}.txt"
+            if not path.is_file():
+                problems.append(f"no {bank}/{name}.txt")
+                continue
+            with path.open(encoding="latin-1", newline="") as f:
+                records = [r for r in csv.DictReader(f, delimiter="\t") if r[column] != "Expansion"]
+            found = [(i, r) for i, r in enumerate(records) if r[column] == key or r.get("*ID") == str(index)]
+            if [(i, r[column], r["*ID"]) for i, r in found] != [(index, key, str(index))]:
+                problems.append(f"{bank}/{name}.txt: {key} is not the one row {index}")
+    return problems
 
 
 def legacy(data: Path, art: dict, slot: bytes, pals: list[bytes]) -> int:

@@ -164,7 +164,7 @@ auto SrvDoIronGolem(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 	using namespace d2r::rva;
 	const auto summon = [&] { return d2r::Engine<SrvDoFn>(IronGolemD2R)(game, unit, skillId, level); };
 	Unit* old = game != nullptr && unit != nullptr && At<int32_t>(unit, UnitType) == 0
-		? d2r::Engine<Unit* (*)(Game*, Unit*, int32_t, int32_t) noexcept>(FirstPet)(game, unit, IronGolemPetType, 1)
+		? d2r::Engine<Unit* (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::FirstPet)(game, unit, IronGolemPetType, 1)
 		: nullptr;
 	if (old == nullptr || At<int32_t>(old, UnitClassId) != IronGolemClass) {
 		return summon();
@@ -177,7 +177,7 @@ auto SrvDoIronGolem(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 	if (copy == nullptr) {
 		return 0;  // no spot or no copy: the old golem and both items stay
 	}
-	const int32_t oldId = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitId)(old, __FILE__, __LINE__);
+	const int32_t oldId = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitId)(old, __FILE__, __LINE__);
 	const int64_t made = summon();
 	if (d2r::Engine<int32_t (*)(Unit*, uint32_t) noexcept>(PetTypeOf)(unit, static_cast<uint32_t>(oldId)) != 0) {
 		d2r::Engine<void (*)(Game*, Unit*) noexcept>(ItemFree)(game, copy);  // no new golem: the old one keeps its item

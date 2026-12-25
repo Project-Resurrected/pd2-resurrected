@@ -30,10 +30,12 @@ Cartographer itself (how it works, its tables, reverse engineering) is documente
 
 ## Features and rule lists
 
+- [features/account-whispers.md](features/account-whispers.md) — Account whispers and global chat: `/w`, `/r`, `/g`, notices and the launcher pipe (#3567, #3597)
 - [features/core-rules-inventory.md](features/core-rules-inventory.md) — Inventory of core-rules engine rules
 - [features/core-rules.md](features/core-rules.md) — core-rules hook list
 - [features/core-rules/README.md](features/core-rules/README.md) — core-rules hook list, by section: [work-items](features/core-rules/work-items.md), [skill-functions-amazon](features/core-rules/skill-functions-amazon.md), [skill-functions-sorceress](features/core-rules/skill-functions-sorceress.md), [skill-functions-necromancer](features/core-rules/skill-functions-necromancer.md), [skill-functions-paladin](features/core-rules/skill-functions-paladin.md), [skill-functions-barbarian](features/core-rules/skill-functions-barbarian.md), [skill-functions-druid](features/core-rules/skill-functions-druid.md), [skill-functions-assassin](features/core-rules/skill-functions-assassin.md), [skill-functions-shared](features/core-rules/skill-functions-shared.md), [start-functions](features/core-rules/start-functions.md), [missile-functions](features/core-rules/missile-functions.md), [item-rules](features/core-rules/item-rules.md), [hot-path-log-lines](features/core-rules/hot-path-log-lines.md), [cube-ops](features/core-rules/cube-ops.md), [server-rules-1](features/core-rules/server-rules-1.md), [server-rules-2](features/core-rules/server-rules-2.md)
 - [features/cosmetic-rewards.md](features/cosmetic-rewards.md) — Cosmetic reward design and unlock requirements
+- [features/season-challenges/README.md](features/season-challenges/README.md) — Season Challenges: facts files, fact keys, season catalog and pin workflow (#3506)
 - [features/d2r-only-content.md](features/d2r-only-content.md) — D2R-only content ledger
 - [features/event-link.md](features/event-link.md) — Event link: the Catalyst marker contract (#944)
 - [features/item-rules.md](features/item-rules.md) — PD2's remaining item rules in the port
@@ -82,6 +84,7 @@ Generic D2RLoader, D2R engine and agent-workflow knowledge lives in the d2rAI-to
 - [process/next-main-cutover.md](process/next-main-cutover.md) — next/main cutover plan (done: #2449, #2450)
 - [upstream-requests/drafts.md](upstream-requests/drafts.md) — Upstream request drafts (D2RLoader, PluginSDK)
 - [research/hd-remaster-2842/README.md](research/hd-remaster-2842/README.md) — HD remaster plan and evidence (#2842)
+- [research/season-challenges/engine-questions.md](research/season-challenges/engine-questions.md) — Season Challenges engine questions: pause menu, death screen, identity, Uber reopen (#3506)
 
 ## Research: skills, missiles and combat hooks (W-lane notes)
 
@@ -131,7 +134,7 @@ Generic D2RLoader, D2R engine and agent-workflow knowledge lives in the d2rAI-to
 - [research/items/split-throw.md](research/items/split-throw.md) — Spike: PD2 Split Throw in a free srvdofunc slot
 - [research/items/suite-companions.md](research/items/suite-companions.md) — RuffnecKk's suite plugins as item-rule companions
 - [research/items/item-durability.md](research/items/item-durability.md) — PD2's item durability rules
-- [research/items/item-prices.md](research/items/item-prices.md) — [#1539](https://github.com/synpoox/pd2-resurrected/issues/1539): vendor and gamble prices, D2R vs PD2
+- [research/items/item-prices.md](research/items/item-prices.md) — [#1539](https://github.com/Project-Resurrected/pd2-resurrected/issues/1539): vendor and gamble prices, D2R vs PD2
 
 ## Research: map opening and uber fights (MS, UB notes)
 
@@ -181,6 +184,8 @@ Generic D2RLoader, D2R engine and agent-workflow knowledge lives in the d2rAI-to
 
 ## Research: other
 
+- [research/cosmetics/chat-sender-badge.md](research/cosmetics/chat-sender-badge.md) — Chat sender badge: where a badge can go on a native chat line (#3535)
 - [research/cosmetics/portal-vfx-variant.md](research/cosmetics/portal-vfx-variant.md) — Town portal VFX variant: how D2R picks blue or Chronicle gold
+- [research/cosmetics/wings-prototype.md](research/cosmetics/wings-prototype.md) — Wings prototype: an overlay state follows movement; stock wings cannot be reused (#3534)
 - [research/monsters-remaining.md](research/monsters-remaining.md) — Monsters Remaining: what PD2 counts (#1656)
 - [research/saves/non-rotw-characters.md](research/saves/non-rotw-characters.md) — Classic and LoD characters (#1825)

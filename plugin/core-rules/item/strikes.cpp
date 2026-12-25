@@ -19,7 +19,7 @@ std::atomic<uint32_t> g_crits {0};
 std::atomic<uint32_t> g_deadlyStrikes {0};
 
 auto Stat(Unit* unit, uint32_t stat) noexcept -> int32_t {
-	return d2r::Engine<int32_t (*)(Unit*, uint32_t, uint32_t) noexcept>(d2r::rva::UnitStat)(unit, stat, 0);
+	return d2r::Engine<int32_t (*)(Unit*, uint32_t, uint32_t) noexcept>(d2r::sig::UnitStat)(unit, stat, 0);
 }
 
 
@@ -34,9 +34,9 @@ auto RollStrike(Unit* unit, Unit* weapon) noexcept -> Strike {
 	using namespace d2r::rva;
 	Strike s;
 	const int32_t mastery = weapon != nullptr
-		? d2r::Engine<int32_t (*)(Unit*, Unit*, int32_t, int32_t) noexcept>(MasteryBonus)(unit, weapon, 0, 2) : 0;
+		? d2r::Engine<int32_t (*)(Unit*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::MasteryBonus)(unit, weapon, 0, 2) : 0;
 	s.critChance = mastery + Stat(unit, StatPassiveCrit) + Stat(unit, StatCritChance);
-	auto* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(unit);
+	auto* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit);
 	if (s.critChance > 0) {
 		s.critChance = s.critChance < StrikeCap ? s.critChance : StrikeCap;
 		s.critRoll = static_cast<int32_t>(d2r::RandomBelow(seed, 100));
@@ -74,7 +74,7 @@ auto WeaponStrike(Unit* attacker, uint8_t* damage, int32_t a5) noexcept -> void 
 	if (attacker == nullptr || damage == nullptr) {
 		return;
 	}
-	Unit* weapon = a5 == 0 ? d2r::Engine<Unit* (*)(Unit*) noexcept>(UnitWeapon)(attacker) : nullptr;
+	Unit* weapon = a5 == 0 ? d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::UnitWeapon)(attacker) : nullptr;
 	const Strike s = RollStrike(attacker, weapon);
 	const uint32_t before = At<uint32_t>(damage, 0x18);
 	int32_t multiplier = 100;
@@ -196,10 +196,10 @@ auto InBank(Unit* unit, uint32_t stat) noexcept -> bool {
 // UI thread: the same value on the client's copy of the player, whose tooltips read it (the server never sends it)
 void MirrorOpBase(const D2RL::PluginContext*, void* user) noexcept {
 	const auto packed = reinterpret_cast<uintptr_t>(user);
-	Unit* client = d2r::Engine<Unit* (*)(int32_t, int32_t) noexcept>(d2r::rva::ClientFindUnit)(
+	Unit* client = d2r::Engine<Unit* (*)(int32_t, int32_t) noexcept>(d2r::sig::ClientFindUnit)(
 		static_cast<int32_t>(packed >> 32), 0);
 	if (client != nullptr) {
-		d2r::Engine<void (*)(Unit*, uint32_t, int32_t, uint32_t) noexcept>(d2r::rva::SetUnitStat)(
+		d2r::Engine<void (*)(Unit*, uint32_t, int32_t, uint32_t) noexcept>(d2r::sig::SetUnitStat)(
 			client, static_cast<uint32_t>((packed >> 16) & 0xffff), static_cast<int32_t>(packed & 0xffff), 0);
 	}
 }
@@ -207,12 +207,12 @@ void MirrorOpBase(const D2RL::PluginContext*, void* user) noexcept {
 // The ethereal items a player or monster wears
 auto WornEthereal(Unit* unit) noexcept -> int32_t {
 	using namespace d2r::rva;
-	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(UnitInventory)(unit, __FILE__, __LINE__);
+	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(unit, __FILE__, __LINE__);
 	if (inventory == nullptr) {
 		return 0;
 	}
-	const auto bodyItem = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(InventoryBodyItem);
-	const auto ethereal = d2r::Engine<int32_t (*)(Unit*) noexcept>(ItemIsEthereal);
+	const auto bodyItem = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(d2r::sig::InventoryBodyItem);
+	const auto ethereal = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemIsEthereal);
 	int32_t count = 0;
 	for (int32_t loc = BodyLocFirst; loc <= BodyLocLast; ++loc) {
 		Unit* item = bodyItem(inventory, loc);
@@ -226,7 +226,7 @@ constexpr uint32_t StatDmgPerMissingHp = 540;  // item_dmgpercent_permissinghppe
 constexpr uint32_t StatMaxDamagePercent = 17;  // item_maxdamage_percent, both ops' first target
 
 auto SetStat(Unit* unit, uint32_t stat, int32_t value) noexcept -> void {
-	d2r::Engine<void (*)(Unit*, uint32_t, int32_t, uint32_t) noexcept>(d2r::rva::SetUnitStat)(unit, stat, value, 0);
+	d2r::Engine<void (*)(Unit*, uint32_t, int32_t, uint32_t) noexcept>(d2r::sig::SetUnitStat)(unit, stat, value, 0);
 }
 
 // D2R keeps an op's result in each stat list's full stats and recomputes it only when a stat of that list changes
@@ -237,7 +237,7 @@ auto SetStat(Unit* unit, uint32_t stat, int32_t value) noexcept -> void {
 // No SDK service covers stats, so this goes through SetUnitStat rather than a hook in D2RCore's stat engine.
 auto RecomputeOp(Unit* unit, uint32_t opStat) noexcept -> int32_t {
 	using namespace d2r::rva;
-	const auto baseStat = d2r::Engine<int32_t (*)(Unit*, uint32_t, uint32_t) noexcept>(UnitBaseStat);
+	const auto baseStat = d2r::Engine<int32_t (*)(Unit*, uint32_t, uint32_t) noexcept>(d2r::sig::UnitBaseStat);
 	int32_t lists = 0;
 	auto toggle = [&](Unit* holder) noexcept {
 		const int32_t base = baseStat(holder, opStat, 0);
@@ -245,9 +245,9 @@ auto RecomputeOp(Unit* unit, uint32_t opStat) noexcept -> int32_t {
 		SetStat(holder, opStat, base);
 		++lists;
 	};
-	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(UnitInventory)(unit, __FILE__, __LINE__);
+	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(unit, __FILE__, __LINE__);
 	if (inventory != nullptr) {
-		const auto bodyItem = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(InventoryBodyItem);
+		const auto bodyItem = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(d2r::sig::InventoryBodyItem);
 		for (int32_t loc = BodyLocFirst; loc <= BodyLocLast; ++loc) {
 			Unit* item = bodyItem(inventory, loc);
 			if (item != nullptr && Stat(item, opStat) != 0) {  // an affix sits on the item's magic list, not its base one
@@ -315,7 +315,7 @@ auto CappedAddLife(Unit* unit, int32_t amount) noexcept -> int32_t {
 	}
 	const int64_t life = Stat(unit, StatLife);
 	const int64_t maxLife = std::max(Stat(unit, StatMaxLife), 1);
-	const int64_t top = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::UnitMaxLife)(unit);
+	const int64_t top = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitMaxLife)(unit);
 	const int64_t after = life + amount < top ? life + amount : top;
 	const double limit = (100.0 - cap) / 100.0;
 	const bool allowed = static_cast<double>(after) / maxLife < limit || static_cast<double>(life) / maxLife < limit;
@@ -335,7 +335,7 @@ PD2R_ITEM_RULE(InstallItemWeaponStrike, 20)
 
 static void InstallItemMissileStrike(const D2RL::PluginContext* context, pd2r::ItemReport& rule) noexcept {
 	using namespace d2r::rva;
-	const bool missileStrike = context->InstallInlineHook(MissileCritRoll, MissileCritRollEntry,
+	const bool missileStrike = context->InstallInlineHook(d2r::sig::MissileCritRoll.rva, MissileCritRollEntry,
 	                                                      sizeof(MissileCritRollEntry), MissileStrike, &g_missileRollOriginal);
 	rule(missileStrike, "missile strike");
 }
@@ -343,7 +343,7 @@ PD2R_ITEM_RULE(InstallItemMissileStrike, 30)
 
 static void InstallItemLifeStealCap(const D2RL::PluginContext* context, pd2r::ItemReport& rule) noexcept {
 	using namespace d2r::rva;
-	const bool lifeCap = context->InstallInlineHook(AddLife, AddLifeEntry, sizeof(AddLifeEntry),
+	const bool lifeCap = context->InstallInlineHook(d2r::sig::AddLife.rva, AddLifeEntry, sizeof(AddLifeEntry),
 	                                                CappedAddLife, &g_addLifeOriginal);
 	rule(lifeCap, "life steal cap");
 }

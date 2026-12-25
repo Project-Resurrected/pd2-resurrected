@@ -1,0 +1,6 @@
+{
+    "CommandName": "D2CommandMessageDescription",
+    "Aliases": [ "悄悄話", "密语" ],
+    "Execute": "SendMessage",
+    "Description": "D2CommandMessageDescription"
+}

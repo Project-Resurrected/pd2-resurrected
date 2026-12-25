@@ -634,3 +634,5 @@ Trophy Showcase	y2
 blocker_teleport_xy	ss
 blocker_teleport_x	ss
 blocker_teleport_y	ss
+zharportal_travel	AY
+zharportal_closed	AY

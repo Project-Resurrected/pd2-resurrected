@@ -83,13 +83,13 @@ class HookOwners(unittest.TestCase):
         # Slot 0 (spell 19) is uber_entry.cpp's table patch (no hook); B1 must not write either table
         for path, text in sources().items():
             rel = path.relative_to(PLUGIN).as_posix()
-            bare = re.findall(r"PatchWriteU64\(\s*(?:d2r::rva::)?(ItemSpellCheckTable|ItemSpellUseTable)\s*,", text)
+            bare = re.findall(r"PatchWriteU64\(\s*d2r::sig::(ItemSpellCheckTable|ItemSpellUseTable)\.rva\s*,", text)
             if rel == "core-events/uber_entry.cpp":
                 self.assertEqual(sorted(bare), ["ItemSpellCheckTable", "ItemSpellUseTable"], rel)
             else:
                 self.assertEqual(bare, [], f"{rel} writes item spell table slot 0")
             if path.name.startswith("native_"):
-                self.assertNotRegex(text, r"PatchWriteU64\(\s*(?:d2r::rva::)?ItemSpell(Check|Use)Table", rel)
+                self.assertNotRegex(text, r"PatchWriteU64\(\s*d2r::sig::ItemSpell(Check|Use)Table", rel)
 
     def test_cube_executor_is_core_rules(self):
         self.assertEqual(installs()["CubeExecutor"], ["core-rules/cube_rules.cpp"])
@@ -113,7 +113,7 @@ class HookOwners(unittest.TestCase):
         # Almanac is a write of item spell use slot 14, which entry 18 names (item/books.cpp)
         self.assertFalse((PLUGIN / "core-events" / "almanac.cpp").exists())
         text = (PLUGIN / "core-rules" / "almanac.cpp").read_text(encoding="utf-8")
-        self.assertIn("PatchWriteU64(ItemSpellUseTable", text)
+        self.assertIn("PatchWriteU64(d2r::sig::ItemSpellUseTable.rva +", text)
         self.assertNotIn("InstallInlineHook", text)
         self.assertNotIn("registerListener", text)
         self.assertNotIn("almanac-diag", text)

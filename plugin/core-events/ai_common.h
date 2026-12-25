@@ -1,5 +1,6 @@
 // Helpers the Dclone AI (dclone_ai.cpp, lane D) and the event Nihlathak AI (nihlathak_ai.cpp, lane C) share: moved
 // unchanged out of dclone_ai.cpp (#943), so both keep one counter set and one cast log. Shared: frozen.
+// The Lucion and Rathma AIs use them too (#3588), but for Cast: theirs idles on a missing skill and counts its own casts.
 #pragma once
 
 #include "log.h"
@@ -19,6 +20,20 @@ inline sigscan::Entry* const AiCommonEntries[] = {&d2r::sig::GameCounter, &d2r::
                                                   &d2r::sig::UnitDead,    &d2r::sig::AiIdle,      &d2r::sig::AiUseSkill,
                                                   &d2r::sig::AiSetDelay,  &d2r::sig::SetUnitFlags, &d2r::sig::ModeCmdInit,
                                                   &d2r::sig::MissileOwner, &d2r::sig::ModeCmdRun,  &d2r::sig::ClientUnit};
+
+// For a function other parts call: `uses` gates only the AI's own part. False, logged once, when an entry is missing.
+inline auto Ready(const char* caller) noexcept -> bool {
+	for (const sigscan::Entry* e : AiCommonEntries) {
+		if (e->state != sigscan::State::Ok) {
+			static std::atomic<bool> logged {false};
+			if (!logged.exchange(true)) {
+				plog::Warn("%s skipped: engine address %s %s", caller, e->name, sigscan::StateText(e->state));
+			}
+			return false;
+		}
+	}
+	return true;
+}
 
 inline std::atomic<uint32_t> g_casts {0};
 

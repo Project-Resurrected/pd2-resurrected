@@ -3,7 +3,7 @@
 // PD2 patches two sites of 1.13c D2Game with a call to installed 0x10371480 (PD2.gpr 0x10371410), a class test: 59, 60,
 // 100 and PD2 raw objects 584-587 (xactportal_red, _ghostly, _gold, the `empty` link marker) and 595-599
 // (xactportal_grey, _green, _purple, zharportal_blue, _red) are portals. Our objects.txt rows are PD2's + 3: 587-590 and
-// 598-602.
+// 598-602, and PD2R's own 634 and 635 (zharportal_travel, _closed) stand for Zhar's.
 //  - +0x209b0 (room free, per unit), site +0x20a08: 1.13c keeps 59 and 60 (not 100) always: its events go, unit flag
 //    0x100 is set, the room record is saved (+0x204e0) and the unit is kept, not freed. Any other object is saved only
 //    when the room asks for it and its objects.txt flags allow, then freed. PD2's site also takes 100.
@@ -38,7 +38,8 @@ constexpr uint8_t FreeStock[] = {0x41, 0x8d, 0x46, 0xc5, 0x83, 0xf8, 0x01, 0x0f,
 
 
 auto IsPortalClass(int32_t id) noexcept -> bool {
-	return id == 59 || id == 60 || id == 100 || (id >= 587 && id <= 590) || (id >= 598 && id <= 602);
+	return id == 59 || id == 60 || id == 100 || (id >= 587 && id <= 590) || (id >= 598 && id <= 602) ||
+	       id == 634 || id == 635;
 }
 static_assert(sizeof(RecordStock) == 13 && sizeof(FreeStock) == 13);
 

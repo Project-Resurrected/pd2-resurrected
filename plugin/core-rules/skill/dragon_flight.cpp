@@ -65,7 +65,7 @@ auto SrvDoDragonFlight(Game* game, Unit* unit, int32_t skillId, int32_t level) n
 		return 0;
 	}
 	const uint8_t* skill = d2r::api.getSkillRecord(d2r::DataFlag(game), skillId);
-	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, unit);
+	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, unit);
 	if (skill == nullptr || target == nullptr) {
 		return 0;
 	}
@@ -75,25 +75,25 @@ auto SrvDoDragonFlight(Game* game, Unit* unit, int32_t skillId, int32_t level) n
 	// srvdo 52 clears it at its teleport and sets it after the kick; cleared only once the teleport went, so a refusal
 	// leaves it as it was
 	d2r::api.setUnitSkillFlag(unit, 0);
-	const int32_t progressive = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(unit, ProgressiveToHit, 0);
+	const int32_t progressive = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, ProgressiveToHit, 0);
 	const int32_t toHit =
-		d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(SkillToHit)(unit, skillId, level) + progressive;
+		d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SkillToHit)(unit, skillId, level) + progressive;
 	d2r::LeapKnockback damage;
 	using RollFn = uint16_t (*)(Game*, Unit*, Unit*, int32_t, uint8_t, int32_t) noexcept;
-	damage.resultFlags = d2r::Engine<RollFn>(MeleeRoll)(game, unit, target, toHit, 0, 0);  // PD2 rolls with no always-hit
+	damage.resultFlags = d2r::Engine<RollFn>(d2r::sig::MeleeRoll)(game, unit, target, toHit, 0, 0);  // PD2 rolls with no always-hit
 	int32_t percent = 0;
 	const bool hit = (damage.resultFlags & ResultHit) != 0;
 	if (hit) {
 		percent = d2r::EvalCalc(game, unit, skill, SkCalc2, skillId, level);
 		*reinterpret_cast<int32_t*>(reinterpret_cast<uint8_t*>(&damage) + DmgPercent) = percent;
-		d2r::Engine<void (*)(Game*, void*, Unit*, Unit*, int32_t, int32_t) noexcept>(MeleeFill)(game, &damage, unit,
+		d2r::Engine<void (*)(Game*, void*, Unit*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::MeleeFill)(game, &damage, unit,
 		                                                                                      target, skillId, level);
 	}
-	d2r::Engine<void (*)(Game*, Unit*, Unit*, void*, uint8_t) noexcept>(QueueHit)(game, unit, target, &damage, 0x80);
-	void* queued = d2r::Engine<void* (*)(Unit*, Unit*) noexcept>(QueuedHit)(unit, target);
-	d2r::Engine<void (*)(Game*, Unit*, int32_t, void*) noexcept>(SrvPrgDispatch)(game, unit, skillId, queued);
-	d2r::Engine<void (*)(Game*, Unit*, Unit*, int32_t, uint8_t) noexcept>(ApplyMeleeHit)(game, unit, target, 0, 1);
-	if (d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitDead)(unit) == 0) {
+	d2r::Engine<void (*)(Game*, Unit*, Unit*, void*, uint8_t) noexcept>(d2r::sig::QueueHit)(game, unit, target, &damage, 0x80);
+	void* queued = d2r::Engine<void* (*)(Unit*, Unit*) noexcept>(d2r::sig::QueuedHit)(unit, target);
+	d2r::Engine<void (*)(Game*, Unit*, int32_t, void*) noexcept>(d2r::sig::SrvPrgDispatch)(game, unit, skillId, queued);
+	d2r::Engine<void (*)(Game*, Unit*, Unit*, int32_t, uint8_t) noexcept>(d2r::sig::ApplyMeleeHit)(game, unit, target, 0, 1);
+	if (d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(unit) == 0) {
 		d2r::api.setUnitSkillFlag(unit, 1);
 	}
 	const uint32_t resultFlags = damage.resultFlags;

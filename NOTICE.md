@@ -22,6 +22,8 @@ It does **not** cover, and grants no rights to:
   are the sounds shipped with PD2 Resurrected 0.8.1-alpha. The project distributes them by permission
   as separate assets. The former plugin archive carried the files and does not establish their ownership.
 - **SQLite** 3.54.1, which is [in the public domain](https://sqlite.org/copyright.html), is statically linked into core-rules.
+- **Monocypher** 4.0.2 by Loup Vaillant and contributors, used under its [CC0 option](https://monocypher.org/), is statically linked
+  into core-rules to check signed player presentations.
 - **StormLib** by Ladislav Zezula is statically linked into core-rules, core-events, core-ui and d2rl-buffhud. Its MIT notice is below.
 - **D2RLoader** and its PluginSDK (MIT, D2RLoader contributors), which plugins here are built with.
 - **MXL2012-D2R** tools ([Nugwa628/mxl2012-d2r](https://github.com/Nugwa628/mxl2012-d2r), MIT, Copyright (c) 2026
@@ -32,19 +34,21 @@ It does **not** cover, and grants no rights to:
   locally by `tools/pd2_25d_upscale.py`. The tool itself is not bundled. Generated map textures and Cosmetics sprites remain derivative game art.
 - **OpenAI image generation** (the image tool built into Codex, ImageGen): the remastered map tiles in the release's 2.5D
   textures are repaints made with it from the game's own tiles ([`docs/process/art-generation.md`](docs/process/art-generation.md)).
-  They are derived from Blizzard and PD2 art, so the MIT license does not cover them.
+  They are derived from Blizzard and PD2 art, so the MIT license does not cover them. The unique item icons in
+  [`merge/art/unique-icons/`](merge/art/unique-icons/README.md) (contributed by RuffDood) are also made with it, from Blizzard's art,
+  and the MIT license does not cover them either.
 
 | Companion | Source | Author | License |
 |---|---|---|---|
 | Pyre Stash Search, Controller QOL Updates | [Pyre-Flies/D2R-Mods](https://github.com/Pyre-Flies/D2R-Mods) | PyreFly | [PyreFly's license](https://github.com/Pyre-Flies/D2R-Mods/blob/main/LICENSE) (proprietary) |
 | Buff HUD | [Pyre-Flies/d2rl-buff-hud](https://github.com/Pyre-Flies/d2rl-buff-hud) | PyreFly | [MIT](https://github.com/Pyre-Flies/d2rl-buff-hud/blob/main/LICENSE) |
 | Ethereal Item Rules, Progressive Affixes | [RuffDood/RuffnecKk-D2RLoader-Suite](https://github.com/RuffDood/RuffnecKk-D2RLoader-Suite) | RuffnecKk | MIT |
-| Cast Triggers | [synpoox/d2r-tools](https://github.com/synpoox/d2r-tools/tree/release-2026.12.05.1/plugins/cast-triggers) | RuffnecKk and contributors | MIT, with separate third-party notices |
-| Death Recap | [synpoox/d2r-tools e56e0eeb](https://github.com/synpoox/d2r-tools/tree/e56e0eeb22c1ee953c36fa1439aaa0f6208781ac/plugins/death-recap) | Synpoo | MIT, including [StormLib notice](plugin/death-recap/THIRD_PARTY_NOTICES.md) |
-| DPS Counter | [synpoox/d2r-tools](https://github.com/synpoox/d2r-tools) | synpoox | MIT (our own plugin) |
-| Bind And Summon | [synpoox/d2r-tools](https://github.com/synpoox/d2r-tools) | synpoox (clean-room of yinyin333333's plugin) | MIT (our own plugin) |
-| Left Click Auras | [synpoox/d2r-tools](https://github.com/synpoox/d2r-tools) | synpoox (clean-room of CelestialRayOne's plugin) | MIT (our own plugin) |
-| Potion Counter | [synpoox/d2r-tools](https://github.com/synpoox/d2r-tools) | synpoox | MIT (our own plugin) |
+| Cast Triggers | [Project-Resurrected/d2r-tools](https://github.com/Project-Resurrected/d2r-tools/tree/release-2026.12.05.1/plugins/cast-triggers) | RuffnecKk and contributors | MIT, with separate third-party notices |
+| Death Recap | [Project-Resurrected/d2r-tools e56e0eeb](https://github.com/Project-Resurrected/d2r-tools/tree/e56e0eeb22c1ee953c36fa1439aaa0f6208781ac/plugins/death-recap) | Synpoo | MIT, including [StormLib notice](plugin/death-recap/THIRD_PARTY_NOTICES.md) |
+| DPS Counter | [Project-Resurrected/d2r-tools](https://github.com/Project-Resurrected/d2r-tools) | synpoox | MIT (our own plugin) |
+| Bind And Summon | [Project-Resurrected/d2r-tools](https://github.com/Project-Resurrected/d2r-tools) | synpoox (clean-room of yinyin333333's plugin) | MIT (our own plugin) |
+| Left Click Auras | [Project-Resurrected/d2r-tools](https://github.com/Project-Resurrected/d2r-tools) | synpoox (clean-room of CelestialRayOne's plugin) | MIT (our own plugin) |
+| Potion Counter | [Project-Resurrected/d2r-tools](https://github.com/Project-Resurrected/d2r-tools) | synpoox | MIT (our own plugin) |
 
 ## No affiliation
 
@@ -67,7 +71,7 @@ respective owners, used here only to say what this mod is for.
 
 ## Takedown
 
-Rights holders: open a [GitHub issue](https://github.com/synpoox/pd2-resurrected/issues) and we will promptly remove the
+Rights holders: open a [GitHub issue](https://github.com/Project-Resurrected/pd2-resurrected/issues) and we will promptly remove the
 content in question.
 
 ## StormLib license

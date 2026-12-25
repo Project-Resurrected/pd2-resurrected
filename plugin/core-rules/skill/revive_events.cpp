@@ -84,11 +84,11 @@ auto AuraEventReviveSplash(Game* game, int32_t, Unit* unit, Unit* target, void* 
 auto InstallReviveAuraEvent(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> bool {
 	size_t used = std::strlen(report);
 	// Aura event 32 is filled by D2R but no D2R row uses it, so the expected value is D2R's own function, not null.
-	const uint64_t d2rEvent = d2r::imageBase + d2r::rva::AuraEvent32D2R;
+	const uint64_t d2rEvent = d2r::sig::AuraEvent32D2R.address;
 	uint8_t expected[8];
 	std::memcpy(expected, &d2rEvent, sizeof(expected));
 	const bool revive = context->PatchWriteU64(
-		d2r::rva::AuraEventTable + static_cast<uint64_t>(d2r::rva::AuraEventUnused) * 8, expected, sizeof(expected),
+		d2r::sig::AuraEventTable.rva + static_cast<uint64_t>(d2r::rva::AuraEventUnused) * 8, expected, sizeof(expected),
 		reinterpret_cast<uint64_t>(static_cast<AuraEventFn>(AuraEventReviveSplash)));
 	if (used < reportSize) {
 		const int n = std::snprintf(report + used, reportSize - used, "; auraeventfunc %d revive splash%s",
@@ -104,10 +104,10 @@ auto InstallReviveDo(const D2RL::PluginContext* context, char* report, size_t re
 	size_t used = std::strlen(report);
 	uint8_t expected[8];
 	// Revive's do is D2R's: the expected value is D2R's function, which the wrapper calls first.
-	const uint64_t d2rRevive = d2r::imageBase + d2r::rva::SrvDoReviveD2R;
+	const uint64_t d2rRevive = d2r::sig::SrvDoReviveD2R.address;
 	std::memcpy(expected, &d2rRevive, sizeof(expected));
 	const bool reviveDo = context->PatchWriteU64(
-		d2r::rva::SrvDoTable + static_cast<uint64_t>(d2r::rva::SrvDoRevive) * 8, expected, sizeof(expected),
+		d2r::sig::SrvDoTable.rva + static_cast<uint64_t>(d2r::rva::SrvDoRevive) * 8, expected, sizeof(expected),
 		reinterpret_cast<uint64_t>(static_cast<SrvDoFn>(SrvDoRevive)));
 	if (used < reportSize) {
 		const int n = std::snprintf(report + used, reportSize - used, "; srvdofunc %d revive events%s",

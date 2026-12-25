@@ -1,5 +1,6 @@
 """plugin/core-events/maps/native_unique.h's ids (#2364): each `// <table> <name>` constant is that row of the port's
 tables. A row id counts the data rows without the `Expansion` divider, as the game loads them."""
+import json
 import re
 import struct
 import unittest
@@ -12,7 +13,7 @@ HEADER = (ROOT / "plugin/core-events/maps/native_unique.h").read_text("utf-8")
 ZHAR = (ROOT / "plugin/core-events/maps/native_zhar.cpp").read_text("utf-8")
 ZHAR_DS1 = {"Hub": "zharlibrary", "FirstWing": "zharrivers", "FirstWing + 1": "zharice", "FirstWing + 2": "zharkurast"}
 UNIQUE = (ROOT / "plugin/core-events/maps/native_unique.cpp").read_text("utf-8")
-NAME_COLUMN = {"monstats": "Id", "objects": "Name", "levels": "Name"}
+NAME_COLUMN = {"monstats": "Id", "objects": "Name", "levels": "Name", "sounds": "Sound"}
 
 
 def ids(table):
@@ -38,6 +39,14 @@ def ds1_objects(path):
 
 
 class ZharPlaceholders(unittest.TestCase):
+    def test_a_trip_loads_the_room_at_its_end(self):
+        # #3572: RoomAtXY sees only loaded rooms around its start; the hub's portals are far from its arrival, and a town
+        # portal cast beside one lets D2R unload its room. Found before the warp, so a failed trip leaves the player be.
+        body = re.search(r"^auto Warp\(.*?^}", ZHAR, re.M | re.S).group(0)
+        self.assertNotIn("RoomAtXY", body)
+        first, second = [m.start() for m in re.finditer(r"LevelRoomAt\(game, nullptr, level, x, y\)", body)]
+        self.assertTrue(first < body.index("WarpToLevel") < second < body.index("TeleportUnit"))
+
     def test_spots_are_the_ds1s_placeholders(self):
         # native_zhar.cpp's Placeholders (#2431): each is a negative-id object of its level's DS1, A-C consecutive ids
         spots = re.findall(r"\{(Hub|FirstWing(?: \+ \d)?), Placeholder(A|B)(?: \+ (\d))?, (\d+), (\d+)\}", ZHAR)
@@ -51,6 +60,60 @@ class ZharPlaceholders(unittest.TestCase):
                 k = (letter == "B") + int(plus or 0)
                 first.setdefault(level, ids[0] - k)
                 self.assertEqual(ids[0], first[level] + k)
+
+
+class PortedSounds(unittest.TestCase):
+    def test_rows_find_their_files(self):
+        # #3574: IsLocal 1 looks in the voice folder, so the line is silent
+        sfx = ROOT / "files/data/hd/global/sfx"
+        names = {line.split("\t")[0] for line in (ROOT / "merge/sounds.tsv").read_text("utf-8").splitlines()
+                 if line and not line.startswith("#")}
+        rows = [r for r in data_tables.rows("sounds") if r["Sound"] in names]
+        self.assertEqual(len(rows), len(names))
+        for r in rows:
+            with self.subTest(r["Sound"]):
+                self.assertEqual(r["IsLocal"], "0")
+                self.assertTrue((sfx / r["FileName"].replace("\\", "/").lower()).is_file())
+
+
+class ZharPortals(unittest.TestCase):
+    def test_objects_have_the_modes_they_are_placed_in(self):
+        # the game asserts (Gfx.cpp:1554) on an object in a mode its row does not set (#3569)
+        rows = {r["Class"]: r for r in data_tables.rows("objects")}
+        for name in ("zharportal_blue", "zharportal_red", "zharportal_travel", "zharportal_closed"):
+            for mode in range(3):
+                with self.subTest(name=name, mode=mode):
+                    self.assertEqual(rows[name][f"Mode{mode}"], "1")
+
+    def test_own_rows_keep_the_blue_portals_legacy_look(self):
+        # #3573, #3575: only the HD definition, found by Class, differs from zharportal_blue
+        for table, own in (("objects", ("Class", "*ID")), ("objtype", ("Name",))):
+            rows = {next(iter(r.values())): r for r in data_tables.rows(table)}
+            blue = {k: v for k, v in rows["zharportal_blue"].items() if k not in own}
+            for name in ("zharportal_travel", "zharportal_closed"):
+                with self.subTest(table=table, name=name):
+                    self.assertEqual({k: v for k, v in rows[name].items() if k not in own}, blue)
+
+    def test_hd_looks(self):
+        folder = ROOT / "files/data/hd/objects/vfx_only"
+        self.assertEqual((folder / "zharportal_travel.json").read_bytes(), (folder / "zharportal_red.json").read_bytes())
+        closed = json.loads((folder.parent / "env_manmade/zharportal_closed.json").read_bytes())
+        self.assertEqual([p["path"].rsplit("/", 1)[1] for p in closed["dependencies"]["particles"]],
+                         ["vfx_diabloe_seal_1.particles"])
+        self.assertIn("Spawn(game, room, Closed, x, y, ModeClosed, Hub)", ZHAR)
+        tome = re.search(r"^auto ReadTome\(.*?^}", ZHAR, re.M | re.S).group(0)
+        self.assertIn("row = blue ? BluePortal : ZharRed;", tome)
+        self.assertLess(tome.index("Spawn(game, room, row, x, y, ModeOpening, Hub)"), tome.index("sig::RemoveUnit"))
+
+    def test_no_file_constant_is_hidden_by_the_header(self):
+        # inside `namespace native_unique` the header's constant wins over the file's own one of the same name (#3569)
+        shared = set(re.findall(r"^inline constexpr \w+ (\w+)", HEADER, re.M))
+        self.assertIn("RedPortal", shared)
+        for name, source in (("native_zhar.cpp", ZHAR), ("native_unique.cpp", UNIQUE)):
+            with self.subTest(name):
+                lines = re.findall(r"^constexpr [^;]*;", source, re.M)
+                own = {n for line in lines for n in re.findall(r"(\w+)(?:\[\w*\])* = ", line)}
+                self.assertEqual(own & shared, set())
 
 
 class VoidPlaceholders(unittest.TestCase):
@@ -80,7 +143,7 @@ class NativeUniqueIds(unittest.TestCase):
         data_tables.need(self)
 
     def test_every_named_constant_is_its_row(self):
-        found = re.findall(r"constexpr int32_t (\w+) = (\d+);\s*// (monstats|objects|levels) ([^;(\n]+?)(?: \(|;|$)",
+        found = re.findall(r"constexpr int32_t (\w+) = (\d+);\s*// (monstats|objects|levels|sounds) ([^;(\n]+?)(?: \(|;|$)",
                            HEADER, re.M)
         self.assertGreaterEqual(len(found), 25)
         tables = {t: ids(t) for t in NAME_COLUMN}

@@ -28,16 +28,16 @@ constexpr int32_t UnitItem = 4;  // D2's unit type of an item
 
 void IdentifyAll(Game* game, Unit* player) noexcept {
 	using namespace d2r::rva;
-	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(UnitInventory)(player, __FILE__, __LINE__);
+	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(player, __FILE__, __LINE__);
 	if (inventory == nullptr) {
 		return;
 	}
-	const auto next = d2r::Engine<Unit* (*)(Unit*) noexcept>(InventoryNextItem);
-	const auto page = d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemPage);
-	const auto hasFlag = d2r::Engine<int32_t (*)(Unit*, uint32_t, int32_t, const char*) noexcept>(ItemTestFlag);
-	const auto identify = d2r::Engine<void (*)(Game*, Unit*, Unit*, int32_t) noexcept>(IdentifyItem);
+	const auto next = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::InventoryNextItem);
+	const auto page = d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemPage);
+	const auto hasFlag = d2r::Engine<int32_t (*)(Unit*, uint32_t, int32_t, const char*) noexcept>(d2r::sig::ItemTestFlag);
+	const auto identify = d2r::Engine<void (*)(Game*, Unit*, Unit*, int32_t) noexcept>(d2r::sig::IdentifyItem);
 	int32_t identified = 0, left = 0;
-	for (Unit* item = d2r::Engine<Unit* (*)(void*) noexcept>(InventoryFirstItem)(inventory); item != nullptr;
+	for (Unit* item = d2r::Engine<Unit* (*)(void*) noexcept>(d2r::sig::InventoryFirstItem)(inventory); item != nullptr;
 	     item = next(item)) {
 		if (At<int32_t>(item, UnitType) != UnitItem || hasFlag(item, ItemFlagIdentified, __LINE__, __FILE__) != 0) {
 			continue;
@@ -56,12 +56,12 @@ void IdentifyAll(Game* game, Unit* player) noexcept {
 // The stock handler sends the current game's Cairn Stone order to the reader (#1538).
 auto UseAlmanac(Game* game, Unit* player, Unit* item) noexcept -> uint8_t {
 	using namespace d2r::rva;
-	const auto itemCode = d2r::Engine<uint32_t (*)(Unit*) noexcept>(ItemCode);
+	const auto itemCode = d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::ItemCode);
 	if (item == nullptr || itemCode(item) != D2RL::Items::MakeItemCode("rid")) {
-		return d2r::Engine<uint8_t (*)(Game*, Unit*, Unit*) noexcept>(AlmanacUseSlotOriginal)(game, player, item);
+		return d2r::Engine<uint8_t (*)(Game*, Unit*, Unit*) noexcept>(d2r::sig::AlmanacUseSlotOriginal)(game, player, item);
 	}
 
-	const uint8_t where = d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemPage)(item);
+	const uint8_t where = d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemPage)(item);
 	if (where == 0) {
 		IdentifyAll(game, player);
 	} else {
@@ -74,8 +74,8 @@ auto UseAlmanac(Game* game, Unit* player, Unit* item) noexcept -> uint8_t {
 
 auto InstallAlmanac(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int {
 	using namespace d2r::rva;
-	const uint64_t expected = d2r::imageBase + AlmanacUseSlotOriginal;
-	const bool live = context->PatchWriteU64(ItemSpellUseTable + static_cast<uint64_t>(AlmanacUseSlot) * 8, &expected,
+	const uint64_t expected = d2r::sig::AlmanacUseSlotOriginal.address;
+	const bool live = context->PatchWriteU64(d2r::sig::ItemSpellUseTable.rva + static_cast<uint64_t>(AlmanacUseSlot) * 8, &expected,
 	                                         sizeof(expected), reinterpret_cast<uint64_t>(&UseAlmanac));
 	std::snprintf(report, reportSize, "almanac identify-all, use slot %d%s", AlmanacUseSlot,
 	              live ? "" : " FAILED (the slot differs)");

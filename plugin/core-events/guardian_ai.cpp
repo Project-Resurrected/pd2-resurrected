@@ -53,7 +53,7 @@ auto Cast(Game* game, Unit* unit, const uint8_t* rec, int slot, Unit* target, in
 	using namespace d2r::rva;
 	const int32_t skill = At<int16_t>(rec, MonSkills + 2 * (slot - 1));
 	const int32_t mode = At<uint8_t>(rec, MonSkillModes + slot - 1);
-	return d2r::Engine<int32_t (*)(Game*, Unit*, uint8_t, int32_t, Unit*, int32_t, int32_t, uint8_t) noexcept>(AiUseSkill)(
+	return d2r::Engine<int32_t (*)(Game*, Unit*, uint8_t, int32_t, Unit*, int32_t, int32_t, uint8_t) noexcept>(d2r::sig::AiUseSkill)(
 		game, unit, static_cast<uint8_t>(mode), skill, target, x, y, 0);
 }
 
@@ -61,7 +61,7 @@ auto Cast(Game* game, Unit* unit, const uint8_t* rec, int slot, Unit* target, in
 // spot. False when no spot is free (PD2 then goes on with the roll, or idles).
 auto Blink(Game* game, Unit* unit, const uint8_t* rec, void* room) noexcept -> bool {
 	int32_t xy[2] = {};
-	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::rva::UnitCoords)(unit, xy);
+	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(unit, xy);
 	xy[0] += Rand() % 16 - 8;
 	xy[1] += Rand() % 16 - 8;
 	if (room == nullptr || !FindEventSpot(room, xy, BlinkSize, BlinkMask, BlinkReach, false)) {
@@ -89,7 +89,7 @@ void Think(Game* game, Unit* unit, uint8_t* tick) noexcept {
 	int32_t& summons = params[2];
 	const int32_t count = summons;  // PD2 reads it before the blink
 	const bool guardian = At<int32_t>(unit, UnitClassId) == Guardian;
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(unit);
+	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit);
 	if (blinkNext == 1) {
 		blinkNext = 0;
 		if (Blink(game, unit, rec, room)) {
@@ -119,7 +119,7 @@ void Think(Game* game, Unit* unit, uint8_t* tick) noexcept {
 	}
 	++g_idles;
 	const int32_t difficulty = At<uint8_t>(game, GameDifficulty);
-	d2r::Engine<void (*)(Game*, Unit*, int32_t) noexcept>(AiIdle)(game, unit, At<uint8_t>(rec, MonAiDel + difficulty));
+	d2r::Engine<void (*)(Game*, Unit*, int32_t) noexcept>(d2r::sig::AiIdle)(game, unit, At<uint8_t>(rec, MonAiDel + difficulty));
 }
 
 }  // namespace

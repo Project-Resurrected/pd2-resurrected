@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TEXT = (ROOT / "plugin" / "core-events" / "key_drops.cpp").read_text(encoding="utf-8")
 ROLLS = re.findall(r'MakeItemCode\("(\w+)"\), Where::(\w+), \{"([^"]+)", "([^"]+)", "([^"]+)"\}', TEXT)
 # item code -> condition, as PD2's function 0x103799d0 rolls them (docs/pd2/uber-bosses-dll.md, section 7)
-PD2 = {"rtmo": "Undead", "lucd": "Demon", "lucb": "RedPortal", "lucc": "TerrorZone", "wss": "TerrorZone", "imrn": "Any",
+PD2 = {"rtmo": "Undead", "lucd": "Demon", "lucb": "RedPortal", "lucc": "TerrorZone", "wss": "TerrorZone", "t1m": "TerrorZone", "imrn": "Any",
        "lbox": "Any", "lpp": "Any", "rkey": "Any", "rtp": "Any", "rid": "Any", "llmr": "Any", "lsvl": "Any"}
 
 
@@ -31,13 +31,26 @@ class KeyDropRolls(unittest.TestCase):
         tcs = {ln.split("\t")[0] for ln in (excel / "treasureclassex.txt").read_text(encoding="latin-1").split("\n")}
         codes = {ln.split("\t")[15] for ln in (excel / "misc.txt").read_text(encoding="latin-1").split("\n") if ln.count("\t") > 15}
         for code, _, *names in ROLLS:
-            self.assertIn(code, codes)
+            if code != "t1m":  # any T1 map (test_terror_zone_t1_map)
+                self.assertIn(code, codes)
             for name in names:
                 self.assertIn(name, tcs)
 
+    def test_terror_zone_t1_map(self):
+        # PD2 0x1037a319 (#3623): 1 in 450 for a normal map of a random T1 level at item level 99
+        import data_tables
+        data_tables.need(self)
+        tcs = {r["Treasure Class"]: r for r in data_tables.rows("treasureclassex")}
+        self.assertEqual((tcs["Corrupted Zone T1 Maps"]["Unique"], tcs["Corrupted Zone T1 Maps"]["Set"]), ("450", ""))
+        maps = re.findall(r'"(\w+)"', TEXT.split("T1Maps[] = {", 1)[1].split("};", 1)[0])
+        self.assertEqual(maps, [tcs["Map Tier 1"][f"Item{i}"] for i in range(1, 11)])
+        self.assertIn("T1MapItemLevel = 99;", TEXT)
+
     def test_fortified_mult(self):
-        # PD2 drops on rand % odds < mult, mult 2 on a monster with stat 493 (ported as 546), else 1 (#3176)
-        self.assertRegex(TEXT, r"UnitStat\)\(monster, native_area::SkirmishStat, 0\) > 0 \? 2 : 1;")
+        # PD2 drops on rand % odds < mult, mult 2 on a monster with stat 493 (ported as 546) that is no map boss,
+        # else 1 (#3176, #3609)
+        self.assertRegex(TEXT, r"native_area::DropRollMultiplier\(\s+[^;]+UnitStat\)\(monster, native_area::SkirmishStat, 0\),"
+                               r"\s+At<int32_t>\(monster, UnitClassId\)\)\);")
         self.assertIn("RandomBelow(seed, static_cast<uint32_t>(odds)) >= mult)", TEXT)
         self.assertNotIn("RandomBelow(seed, static_cast<uint32_t>(odds)) != 0", TEXT)
 

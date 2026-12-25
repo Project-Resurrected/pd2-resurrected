@@ -1,0 +1,12 @@
+# Deviation list: gate patterns for monstats
+
+Part of the [deviation list](README.md). How the rows work: [gate patterns](10-gate-patterns.md).
+
+| Deviation | Gate |
+|---|---|
+| Hireling titles: the hireling monsters keep D2R's monstats NameStr (Rogue, DesertMerc, Barbarian), and `act4hire` names the string `Ascendant` | `monstats.roguehire.namestr` `monstats.act2hire.namestr` `monstats.act4hire.namestr` `monstats.act5hire1.namestr` `monstats.act5hire2.namestr` |
+| Hireling AI: the merc rows keep D2R's monstats `aip1`-`aip4`; the PD2-only `act4hire` uses `act3hire`'s | `monstats.act4hire.aip*` `monstats.roguehire.aip*` `monstats.act2hire.aip*` `monstats.act3hire.aip*` `monstats.act5hire1.aip*` `monstats.act5hire2.aip*` |
+| Monster inventories: shared hirelings and Arreat Summit Ancients keep D2R's monstats inventory flag | `monstats.roguehire.inventory` `monstats.act2hire.inventory` `monstats.act3hire.inventory` `monstats.act5hire1.inventory` `monstats.act5hire2.inventory` `monstats.ancientbarb1.inventory` `monstats.ancientbarb2.inventory` `monstats.ancientbarb3.inventory` |
+| Monster shield block: monstats NoShldBlock | `monstats.*.noshldblock` |
+| The Paladin Invader's Bash uses mode A2 | `monstats.invaderpaladin.Sk3mode` |
+| Treasure class names PD2 never defines are blank | `monstats.ubermephisto.TreasureClass1(H)` `monstats.ubermephisto.TreasureClass2(H)` `monstats.ubermephisto.TreasureClass3(H)` `monstats.uberdiablo.TreasureClass1(H)` `monstats.uberdiablo.TreasureClass2(H)` `monstats.uberdiablo.TreasureClass3(H)` `monstats.uberbaal.TreasureClass1(H)` `monstats.uberbaal.TreasureClass2(H)` `monstats.uberbaal.TreasureClass3(H)` `monstats.tcextradrop.TreasureClass1` `monstats.tcextradrop.TreasureClass2` `monstats.tcextradrop.TreasureClass3` |

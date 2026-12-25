@@ -80,7 +80,7 @@ auto RaiseList(uint32_t dataFlag, const uint8_t* tables, int32_t levelId, bool n
 		int16_t mon = ended ? -1 : At<int16_t>(level, (normal ? LvlMon1 : LvlNMon1) + i * 2);
 		ended = ended || mon < 0;
 		const uint8_t* stats = mon < 0 ? nullptr
-		                               : d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MonStatsRecord)(
+		                               : d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(
 		                                     dataFlag, mon);
 		if (stats == nullptr || At<uint8_t>(stats, MonPartyMin) > 0 || At<uint8_t>(stats, MonPartyMax) > 0 ||
 		    At<int16_t>(stats, MonSpawn) != -1 ||
@@ -101,9 +101,9 @@ auto RaiseList(uint32_t dataFlag, const uint8_t* tables, int32_t levelId, bool n
 // the expiry call only does D2R's list bookkeeping. corpse_nodraw is then a bare state: SetStateBit (the bit
 // UnitHasState reads), then SetStateGfxFlag, as D2R's 0x56bfe0 (#623).
 void HideCorpse(void* list, Unit* unit, int32_t state) noexcept {
-	d2r::Engine<void (*)(void*, Unit*, int32_t) noexcept>(d2r::rva::SkillStateExpired)(list, unit, state);
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::SetStateBit)(unit, CorpseNoDraw, 1);
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::SetStateGfxFlag)(unit, CorpseNoDraw, 1);
+	d2r::Engine<void (*)(void*, Unit*, int32_t) noexcept>(d2r::sig::SkillStateExpired)(list, unit, state);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(unit, CorpseNoDraw, 1);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(unit, CorpseNoDraw, 1);
 	g_desecrateHidden.fetch_add(1);
 }
 
@@ -120,19 +120,19 @@ auto SrvDoDesecrate(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 	using namespace d2r::rva;
 	const uint32_t dataFlag = d2r::DataFlag(game);
 	const uint8_t* skill = d2r::api.getSkillRecord(dataFlag, skillId);
-	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(DataTables)(dataFlag);
+	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(dataFlag);
 	int32_t x = 0, y = 0;
 	if (skill == nullptr || tables == nullptr || d2r::api.skillTargetXY(game, unit, &x, &y) == 0) {
 		return 0;
 	}
-	void* room = d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(RoomAtXY)(
-		d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(unit), x, y);
+	void* room = d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(
+		d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit), x, y);
 	if (room == nullptr) {
 		return 0;
 	}
-	const int32_t levelId = d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(room);
+	const int32_t levelId = d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(room);
 	const bool normal = At<uint8_t>(game, GameDifficulty) == 0;
-	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(unit);
+	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit);
 	int16_t list[ListSize];
 	// PD2 retries random fallback levels until one has a monster; bounded here so bad data can't hang the server
 	bool any = RaiseList(dataFlag, tables, levelId, normal, list);
@@ -149,7 +149,7 @@ auto SrvDoDesecrate(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 	const int32_t mode = At<uint8_t>(skill, SkSumMode);
 	const uint32_t casterId = At<uint32_t>(unit, UnitIdField);
 	const auto spawn = d2r::Engine<Unit* (*)(Game*, void*, int32_t, int32_t, int32_t, int32_t, int32_t, int16_t) noexcept>(
-		SpawnMonster);
+		d2r::sig::SpawnMonster);
 	auto* regions = At<uint8_t**>(game, GameMonRegions);
 	if (levelId < 0 || static_cast<uint32_t>(levelId) >= At<uint32_t>(tables, TablesLevelCount)) {
 		regions = nullptr;
@@ -181,7 +181,7 @@ auto SrvDoDesecrate(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 		}
 		d2r::StateListRequest request {corpse, corpse, skillId, level, CorpseFrames, -1, 0, CorpseNoDraw,
 		                               reinterpret_cast<void (*)()>(HideCorpse)};
-		d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(NewStateList)(&request);
+		d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(d2r::sig::NewStateList)(&request);
 	}
 	bool cloud = false;
 	if (created == count) {

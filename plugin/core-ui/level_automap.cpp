@@ -185,7 +185,7 @@ std::atomic<uint32_t> g_asked {0}, g_answered {0};
 auto InTestLevel() noexcept -> bool {
 	using namespace d2r::rva;
 	const d2r::Unit* player =
-		d2r::Engine<d2r::Unit* (*)(uint32_t) noexcept>(ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
+		d2r::Engine<d2r::Unit* (*)(uint32_t) noexcept>(d2r::sig::ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(d2r::sig::LocalPlayerSlot)());
 	return player != nullptr && g_levelOf(player) == TestLevel;
 }
 

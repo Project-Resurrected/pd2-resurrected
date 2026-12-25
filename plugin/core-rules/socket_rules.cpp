@@ -26,18 +26,27 @@
 
 #include "lan_identity.h"
 #include "character_time.h"
+#include "player_persistence.h"
+#include "alpha/challenge_credit.h"
+#include "cosmetics/presentation_glue.h"
 
 #include "item_rules.h"
 #include "pd2_engine.h"
 #include "log.h"
 #include "socket_stack.h"
 
+#include <ctime>
+
 #include <D2RLPlugin/data_tables.h>
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/item.h>
 #include <D2RLPlugin/lifecycle_events.h>
 #include <D2RLPlugin/network.h>
+#include <D2RLPlugin/overlay.h>
 #include <D2RLPlugin/threads.h>
+
+#include <windows.h>
+#include <bcrypt.h>
 
 #include <atomic>
 #include <cstdint>
@@ -46,6 +55,8 @@
 #include <iterator>
 #include <mutex>
 #include <new>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -237,7 +248,7 @@ void KeepLocalPlayer(const D2RL::PluginContext* context, const D2RL::Lifecycle::
 // server and client unit ids match, in a local or a hosted game
 auto LocalPlayerId() noexcept -> uint32_t {
 	using namespace d2r::rva;
-	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(LocalPlayerSlot)());
+	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(d2r::sig::ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(d2r::sig::LocalPlayerSlot)());
 	return local != nullptr ? At<uint32_t>(local, UnitIdField) : 0xffffffffu;
 }
 
@@ -247,6 +258,8 @@ constexpr uint16_t ChannelId = 1;
 constexpr uint64_t ChannelToken = 0x5044325232313139ull;  // "PD2R2119"; client and host must match
 constexpr uint16_t MessagePlayerId = 1;
 constexpr uint16_t MessageChatCommand = 2;  // a chat command for the host (#1144, chat_commands.cpp)
+// Verified presentation (#3540): host -> guest game token, guest -> host signed presentation, host -> peers accepted record
+constexpr uint16_t MessageGameToken = 9, MessagePresentation = 10, MessagePresentationRelay = 11;
 const D2RL::NetworkService* g_network = nullptr;
 net::ChannelHandle g_channel = net::InvalidChannelHandle;
 struct PeerEntry {
@@ -267,6 +280,140 @@ auto PeerOf(uint32_t unitId) noexcept -> net::PeerHandle {
 		}
 	}
 	return net::InvalidPeerHandle;
+}
+
+// Season Challenges guest credit (#3508, alpha/challenge_credit.h). The host queues each guest's credit and a frame sends
+// what is due until the guest acknowledges; the guest records each credit once and acknowledges on its next frame (a
+// client's host connection sends only on the UI thread, #3431).
+namespace credit = pd2::alpha::credit;
+std::mutex g_creditLock;
+credit::Host g_creditHost;
+credit::Guest g_creditGuest;
+std::vector<credit::Ack> g_acks;
+
+auto Random64() noexcept -> uint64_t {
+	uint64_t value = 0;
+	BCryptGenRandom(nullptr, reinterpret_cast<PUCHAR>(&value), sizeof(value), BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+	return value;
+}
+
+// This process's guest token: one per process, so a rejoin of the same game is the same guest.
+auto CreditToken() noexcept -> const credit::Token* {
+	static credit::Token token {};
+	static const bool made = BCryptGenRandom(nullptr, token.data(), static_cast<ULONG>(token.size()),
+	                                         BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
+	return made ? &token : nullptr;
+}
+
+auto OnCreditMessage(net::PeerHandle peer, uint16_t id, const void* data, uint32_t size) noexcept -> bool {
+	if (id == credit::HelloMessage && data && size == sizeof(credit::Hello) && peer != net::InvalidPeerHandle) {
+		credit::Hello hello;
+		std::memcpy(&hello, data, sizeof(hello));
+		std::lock_guard<std::mutex> lock(g_creditLock);
+		try {
+			g_creditHost.Bind(peer, hello.token);
+		} catch (...) {
+		}
+		return true;
+	}
+	if (id == credit::AckMessage && data && size == sizeof(credit::Ack) && peer != net::InvalidPeerHandle) {
+		credit::Ack ack;
+		std::memcpy(&ack, data, sizeof(ack));
+		std::lock_guard<std::mutex> lock(g_creditLock);
+		g_creditHost.Acked(peer, ack);
+		return true;
+	}
+	return id == credit::HelloMessage || id == credit::AckMessage;
+}
+
+// Guest: a guest without the Alpha opt-in (Standard) ignores the credit and sends no acknowledgement.
+void OnCredit(const void* data, uint32_t size) noexcept {
+	credit::Credit received;
+	if (!data || size != sizeof(received)) return;
+	std::memcpy(&received, data, sizeof(received));
+	if (!credit::Valid(received) || !pd2::persistence::ChallengeFactsOn()) return;
+	bool fresh = false;
+	{
+		std::lock_guard<std::mutex> lock(g_creditLock);
+		try {
+			fresh = g_creditGuest.Take(received);
+			if (g_acks.size() < 64) g_acks.push_back({received.game, received.seq, 0});  // a dropped ack: the host resends
+		} catch (...) {
+			return;
+		}
+	}
+	if (fresh) pd2::persistence::RecordChallengeFact(static_cast<pd2::persistence::ProgressMode>(received.mode), received.key, 1);
+}
+
+// Host peers to send to, outside g_peerLock (no SDK call under it).
+auto Peers(net::PeerHandle (&out)[MaxPeers]) noexcept -> int {
+	int count = 0;
+	std::lock_guard<std::mutex> lock(g_peerLock);
+	for (const auto& e : g_peers) {
+		if (e.peer != net::InvalidPeerHandle && e.unitId != g_localId) out[count++] = e.peer;
+	}
+	return count;
+}
+
+namespace link = pd2::presentation::link;
+using pd2::presentation::Relay;
+
+// The held records for a joining peer, after its token: serials let it drop anything older it gets twice.
+void SendPresentationState(const D2RL::PluginContext* context, net::PeerHandle peer) noexcept {
+	char game[pd2::presentation::MaxToken + 1];
+	uint64_t generation = 0;
+	if (!link::Session().Game(game, generation, std::time(nullptr))) return;
+	g_network->sendToClient(context, g_channel, peer, MessageGameToken, game, static_cast<uint32_t>(std::strlen(game)));
+	Relay records[pd2::presentation::MaxSlots];
+	const size_t n = link::Session().Records(records, std::size(records), std::time(nullptr));
+	for (size_t r = 0; r < n; ++r) g_network->sendToClient(context, g_channel, peer, MessagePresentationRelay, &records[r], sizeof(Relay));
+}
+
+// Frame: the host broadcasts a new game token and relays accepted presentations, its own player's included; a guest
+// sends its presentation.
+void PresentationFrame(const D2RL::PluginContext* context) noexcept {
+	static uint64_t sentGeneration = 0;
+	char game[pd2::presentation::MaxToken + 1];
+	uint64_t generation = 0;
+	net::PeerHandle peers[MaxPeers];
+	const bool open = link::Session().Game(game, generation, std::time(nullptr));
+	if (generation != sentGeneration) {
+		sentGeneration = generation;
+		if (open) link::HostGame(game);
+		const int count = open ? Peers(peers) : 0;  // read after the token: a peer added since got it on joining
+		for (int i = 0; i < count; ++i)
+			g_network->sendToClient(context, g_channel, peers[i], MessageGameToken, game, static_cast<uint32_t>(std::strlen(game)));
+	}
+	Relay relays[8];
+	if (const size_t n = link::Session().TakeRelays(relays, std::size(relays))) {
+		const int count = Peers(peers);
+		for (size_t r = 0; r < n; ++r) {
+			link::Relayed(relays[r]);  // the host's own client keeps the same records
+			for (int i = 0; i < count; ++i)
+				g_network->sendToClient(context, g_channel, peers[i], MessagePresentationRelay, &relays[r], sizeof(Relay));
+		}
+	}
+	char text[pd2::presentation::MaxText];
+	if (const size_t size = link::TakePresentation(text, sizeof(text))) {
+		if (link::Hosting()) pd2::lan::PresentHost({text, size});  // relayed to every peer like a guest's
+		else g_network->sendToHost(context, g_channel, MessagePresentation, text, static_cast<uint32_t>(size));
+	}
+}
+
+void CreditFrame(const D2RL::PluginContext* context, const D2RL::Overlay::Frame*, void*) noexcept {
+	if (g_network == nullptr || g_channel == net::InvalidChannelHandle) return;
+	std::vector<std::pair<net::PeerHandle, credit::Credit>> due;
+	std::vector<credit::Ack> acks;
+	try {
+		std::lock_guard<std::mutex> lock(g_creditLock);
+		g_creditHost.Due(GetTickCount64(), [&](uint64_t peer, const credit::Credit& c) { due.push_back({peer, c}); });
+		acks.swap(g_acks);
+	} catch (...) {
+		return;
+	}
+	for (const auto& [peer, c] : due) g_network->sendToClient(context, g_channel, peer, credit::CreditMessage, &c, sizeof(c));
+	for (const auto& ack : acks) g_network->sendToHost(context, g_channel, credit::AckMessage, &ack, sizeof(ack));
+	PresentationFrame(context);
 }
 
 // Host: a client names its player unit id (a later name for the same peer replaces the old one)
@@ -292,33 +439,53 @@ void OnHostMessage(const D2RL::PluginContext* context, net::ChannelHandle channe
 		pd2::lan::RequestChat(context, channel, peer, static_cast<const char*>(data), size);
 		return;
 	}
+	if (id == MessagePresentation && peer != net::InvalidPeerHandle) {
+		pd2::lan::OfferPresentation(context, channel, peer, static_cast<const char*>(data), size);
+		return;
+	}
+	if (OnCreditMessage(peer, id, data, size)) return;
 	if (id != MessagePlayerId || size != sizeof(uint32_t) || peer == net::InvalidPeerHandle) {
 		return;
 	}
 	uint32_t unitId = 0;
 	std::memcpy(&unitId, data, sizeof(unitId));
-	std::lock_guard<std::mutex> lock(g_peerLock);
-	for (const PeerEntry& e : g_peers) {
-		if (e.peer != net::InvalidPeerHandle && e.peer != peer && e.unitId == unitId) {
-			return;  // first claim wins: another client cannot take a player's rests (the SDK cannot check a claim)
+	{
+		std::lock_guard<std::mutex> lock(g_peerLock);
+		for (const PeerEntry& e : g_peers) {
+			if (e.peer != net::InvalidPeerHandle && e.peer != peer && e.unitId == unitId) {
+				return;  // first claim wins: another client cannot take a player's rests (the SDK cannot check a claim)
+			}
+		}
+		PeerEntry* slot = nullptr;
+		for (PeerEntry& e : g_peers) {
+			if (e.peer == peer) {
+				e.peer = net::InvalidPeerHandle;  // one entry per peer
+			}
+			if (slot == nullptr && e.peer == net::InvalidPeerHandle) {
+				slot = &e;
+			}
+		}
+		if (slot != nullptr) {
+			*slot = {unitId, peer};
 		}
 	}
-	PeerEntry* slot = nullptr;
-	for (PeerEntry& e : g_peers) {
-		if (e.peer == peer) {
-			e.peer = net::InvalidPeerHandle;  // one entry per peer
-		}
-		if (slot == nullptr && e.peer == net::InvalidPeerHandle) {
-			slot = &e;
-		}
-	}
-	if (slot != nullptr) {
-		*slot = {unitId, peer};
-	}
+	// After the peer is listed, so a token opened meanwhile reaches it here or from PresentationFrame.
+	SendPresentationState(context, peer);
 }
 
 void OnClientMessage(const D2RL::PluginContext*, net::ChannelHandle, uint16_t type, const void* data,
                      uint32_t size, void*) noexcept {
+	if (type == credit::CreditMessage) return OnCredit(data, size);
+	if (type == MessageGameToken && data && size <= pd2::presentation::MaxToken) {
+		link::GuestGame({static_cast<const char*>(data), size});
+		return;
+	}
+	if (type == MessagePresentationRelay && data && size == sizeof(Relay)) {
+		Relay relay;
+		std::memcpy(&relay, data, sizeof(relay));
+		link::Relayed(relay);
+		return;
+	}
 	if (type == pd2::lucion::Message && size == sizeof(pd2::lucion::Cast) && data) {
 		pd2::lucion::Cast cast;
 		std::memcpy(&cast, data, sizeof(cast));
@@ -339,6 +506,7 @@ std::atomic<bool> g_connected {false};
 void OnConnection(const D2RL::PluginContext* context, const net::ConnectionEvent* event, void*) noexcept {
 	if (event->state == net::ConnectionState::Disconnected || event->state == net::ConnectionState::Rejected) {
 		pd2::lan::PeerLeft(event->peer);
+		if (event->peer == net::InvalidPeerHandle) link::GuestLeft();  // this client's game ended
 	}
 	if (event->state == net::ConnectionState::Connected) {
 		g_connected = true;
@@ -357,8 +525,17 @@ void OnConnection(const D2RL::PluginContext* context, const net::ConnectionEvent
 		if (unitId != 0xffffffffu) {
 			g_network->sendToHost(context, g_channel, MessagePlayerId, &unitId, sizeof(unitId));
 			pd2::playtime::RequestReplicaBinding(context);
+			// Only an opted-in Alpha guest asks for challenge credit; the host skips its own player.
+			if (const auto* token = CreditToken(); token && pd2::persistence::ChallengeFactsOn()) {
+				const credit::Hello hello {*token};
+				g_network->sendToHost(context, g_channel, credit::HelloMessage, &hello, sizeof(hello));
+			}
 		}
 	} else if (event->state == net::ConnectionState::Disconnected && event->peer != net::InvalidPeerHandle) {
+		{
+			std::lock_guard<std::mutex> lock(g_creditLock);
+			g_creditHost.Forget(event->peer);
+		}
 		std::lock_guard<std::mutex> lock(g_peerLock);
 		for (PeerEntry& e : g_peers) {
 			if (e.peer == event->peer) {
@@ -389,6 +566,11 @@ void Reconnect(const D2RL::PluginContext* context) noexcept {
 		for (PeerEntry& e : g_peers) {
 			e.peer = net::InvalidPeerHandle;
 		}
+	}
+	{
+		std::lock_guard<std::mutex> lock(g_creditLock);
+		g_creditHost.Reset(Random64());
+		g_acks.clear();
 	}
 	g_connected = false;
 	g_connectTries = 0;
@@ -480,7 +662,7 @@ auto Defer(const Pending& p) noexcept -> bool {
 }
 
 auto Quantity(Unit* item) noexcept -> int32_t {
-	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(item, d2r::rva::StatQuantity, 0);
+	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, d2r::rva::StatQuantity, 0);
 }
 
 // The socket click handler's classifier, with a held stack refused (socket_stack.h RefusesHeldStack). The handler then
@@ -493,7 +675,7 @@ auto ClassifySocket(void* game, Unit* player, uint32_t sourceId, uint32_t target
 	if (classified != pd2::socketstack::SocketAccepted || player == nullptr) {
 		return classified;
 	}
-	Unit* filler = d2r::Engine<Unit* (*)(void*, int32_t, uint32_t) noexcept>(FindUnit)(game, 4, sourceId);
+	Unit* filler = d2r::Engine<Unit* (*)(void*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 4, sourceId);
 	const bool onCursor = IsItem(filler) && At<int32_t>(filler, UnitMode) == ItemModeCursor;
 	const int32_t quantity = onCursor ? Quantity(filler) : 0;
 	if (!pd2::socketstack::RefusesHeldStack(classified, onCursor, quantity)) {
@@ -545,6 +727,16 @@ auto InstallHeldStackSplit(const D2RL::PluginContext* context) noexcept -> bool 
 	    g_network->registerChannel(context, &channel, &g_channel) != net::Result::Success) {
 		g_network = nullptr;
 		plog::Warn("sockets: no network channel; a remote player's stacked sockets are refused");
+	}
+	const D2RL::OverlayService* overlay = nullptr;
+	const D2RL::Overlay::CallbackRegistration frame {.structSize = D2RL::Overlay::CallbackRegistrationSize,
+	                                                 .phase = D2RL::Overlay::Phase::AfterGameUi,
+	                                                 .callback = CreditFrame};
+	D2RL::Overlay::CallbackHandle frameHandle = D2RL::Overlay::InvalidCallbackHandle;
+	if (g_network && (context->QueryService(&overlay) != D2RL::ServiceQueryResult::Success ||
+	                  !D2RL::HasOverlayServiceField(overlay, D2RL::OverlayServiceRequiredSize) ||
+	                  overlay->registerFrameCallback(context, &frame, &frameHandle) != D2RL::Overlay::Result::Success)) {
+		plog::Warn("sockets: no frame callback; guests get no Season Challenges credit");
 	}
 	return RedirectCall(context, ClassifyCallPattern, ClassifyCallAt, reinterpret_cast<uint64_t>(&ClassifySocket),
 	                    reinterpret_cast<uint64_t*>(&g_classify));
@@ -618,6 +810,26 @@ auto RemotePlayerNamed(uint32_t unitId) noexcept -> bool {
 	return PeerOf(unitId) != net::InvalidPeerHandle;
 }
 
+auto RemotePlayerIds(uint32_t (&out)[16]) noexcept -> int {
+	static_assert(sizeof(out) / sizeof(out[0]) == MaxPeers);
+	int count = 0;
+	std::lock_guard<std::mutex> lock(g_peerLock);
+	for (const PeerEntry& e : g_peers) {
+		if (e.peer != net::InvalidPeerHandle && e.unitId != g_localId) out[count++] = e.unitId;
+	}
+	return count;
+}
+
+auto CreditRemotePlayer(uint32_t unitId, const char* key, uint8_t mode) noexcept -> bool {
+	const net::PeerHandle peer = PeerOf(unitId);
+	std::lock_guard<std::mutex> lock(g_creditLock);
+	try {
+		return peer != net::InvalidPeerHandle && g_creditHost.Earn(peer, key, mode);
+	} catch (...) {
+		return false;
+	}
+}
+
 auto RemotePlayerHandle(const D2RL::PluginContext* context, uint32_t unitId, D2RL::PlayerHandle* player) noexcept -> bool {
 	const net::PeerHandle peer = PeerOf(unitId);
 	return g_network != nullptr && peer != net::InvalidPeerHandle &&
@@ -629,11 +841,11 @@ auto MarkSocketedCompact(Unit* filler) noexcept -> bool {
 	if (!IsItem(filler)) {
 		return false;
 	}
-	const auto isType = d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(ItemIsType);
+	const auto isType = d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType);
 	if (isType(filler, ItemTypeGem) == 0 && isType(filler, ItemTypeRune) == 0) {
 		return false;
 	}
-	auto* data = d2r::Engine<uint8_t* (*)(Unit*) noexcept>(UnitItemData)(filler);
+	auto* data = d2r::Engine<uint8_t* (*)(Unit*) noexcept>(d2r::sig::UnitItemData)(filler);
 	if (data == nullptr) {
 		return false;
 	}
@@ -648,7 +860,7 @@ auto MarkSocketedCompact(Unit* filler) noexcept -> bool {
 
 auto InstallSocketRules(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int {
 	using namespace d2r::rva;
-	const bool hook = context->InstallInlineHook(SocketFillerMods, SocketFillerModsEntry, sizeof(SocketFillerModsEntry),
+	const bool hook = context->InstallInlineHook(d2r::sig::SocketFillerMods.rva, SocketFillerModsEntry, sizeof(SocketFillerModsEntry),
 	                                             SocketMods, &g_original);
 	const bool stackable = InstallStackableSockets(context);
 	const bool held = InstallHeldStackSplit(context);

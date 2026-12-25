@@ -8,9 +8,14 @@
 #include "../core-events/maps/native_map.h"
 #include "../core-events/maps/native_unique.h"
 #include "character_time.h"
+#include "alpha/challenge_facts.h"
+#include "alpha/uber_clears.h"
+#include "socket_rules.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <mutex>
+#include <string>
 #include "lan_identity.h"
 
 #include <D2RLPlugin/context.h>
@@ -96,6 +101,110 @@ auto BossCounter(Game* game, uint32_t monster, int32_t level) noexcept -> LanCou
 	}
 }
 
+// Season Challenges (#3507): the host or single-player character's facts. A registry boss counts when it dies in the
+// character's level, dead or alive, whoever killed it; every copy and repeat counts. Hell Baal is the registry's
+// `kill:544@hell`. Each guest in that level, dead or alive, gets the same credit on its own device (#3508); a guest
+// in town, elsewhere or gone has no unit there. The existing counters above are untouched.
+void RecordChallenge(Game* game, const D2RL::Lifecycle::MonsterDeathEvent* event, LanCounter category) noexcept {
+	using namespace d2r::sig;
+	constexpr auto ok = sigscan::State::Ok;
+	if (UnitRoom.state != ok || RoomLevelId.state != ok || UnitHasState.state != ok || !persistence::ChallengeFactsOn()) return;
+	uint32_t unitId = 0;
+	const auto mode = playtime::LocalMode(game, &unitId);  // the game's mode, every player's
+	if (mode == persistence::ProgressMode::Unknown) return;
+	const auto find = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit);
+	const auto inLevel = [&](Unit* player) {
+		void* room = player ? d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(player) : nullptr;
+		return room && d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(room) == event->levelId;
+	};
+	auto* player = find(game, 0, unitId);
+	const auto level = player ? d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(player, 12, 0) : 0;
+	if (level > 0) persistence::RecordChallengeFact(mode, alpha::LevelKey, static_cast<uint64_t>(level));
+	constexpr int32_t MapEventState = 259;  // `mapevent`: Dark Wanderer and Outer Void bosses
+	auto* monster = find(game, 1, event->monster.id);
+	const bool mapEvent = monster && d2r::Engine<int (*)(Unit*, int) noexcept>(d2r::sig::UnitHasState)(monster, MapEventState) != 0;
+	const auto* key = alpha::ChallengeKill(event->monster.classId, event->levelId,
+	                                       At<uint8_t>(game, d2r::rva::GameDifficulty), mapEvent);
+	// Zhar once per map run: MapCounter's SCZH credit already decided it for this death.
+	if (!key || (event->monster.classId == native_unique::Zhar && category != LanCounter::MapBosses)) return;
+	if (inLevel(player)) persistence::RecordChallengeFact(mode, key, 1);
+	uint32_t guests[16];
+	const int count = RemotePlayerIds(guests);
+	for (int i = 0; i < count; ++i) {
+		if (inLevel(find(game, 0, guests[i]))) CreditRemotePlayer(guests[i], key, static_cast<uint8_t>(mode));
+	}
+}
+
+// Solo Uber clears (#3509): the players seen in each arena. Game thread (Sample, deaths); GameLeft on the UI thread.
+std::mutex g_arenaLock;
+alpha::ArenaWatch g_arenas;
+
+void SeeArenas(Game* game) noexcept {
+	using namespace d2r::sig;
+	constexpr auto ok = sigscan::State::Ok;
+	if (!game || ClientUnit.state != ok || UnitRoom.state != ok || RoomLevelId.state != ok) return;
+	const auto getUnit = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(d2r::sig::ClientUnit);
+	struct Sighting { int32_t level; std::string who; uint32_t unit; bool local; };
+	std::array<Sighting, 16> seen {};
+	size_t count = 0;
+	auto* client = At<void*>(game, d2r::rva::GameClients);
+	for (unsigned i = 0; client && i < seen.size(); ++i, client = At<void*>(client, d2r::rva::ClientNext)) {
+		auto* unit = getUnit(client, 0);
+		void* room = unit && At<uint32_t>(unit, 0) == 0 ? d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit) : nullptr;
+		const auto level = room ? d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(room) : 0;
+		if (alpha::ArenaOf(level) == alpha::Uber::None) continue;
+		const auto unitId = At<uint32_t>(unit, d2r::rva::UnitIdField);
+		const auto clientId = At<uint32_t>(client, 0);
+		LanWrite actor {};
+		auto& s = seen[count++];
+		s = {level, {}, unitId, clientId == 0};
+		// The verified character; without one, this join only (engine-questions.md §3).
+		if (Actor(game, unitId, actor) && actor.identity.key[0]) {
+			const auto view = actor.identity.View();
+			s.who.append("id:").append(view.account).append("/").append(view.character);
+		} else {
+			s.who = "unit:" + std::to_string(clientId) + ":" + std::to_string(unitId);
+		}
+	}
+	std::lock_guard lock(g_arenaLock);
+	for (size_t i = 0; i < count; ++i) g_arenas.See(seen[i].level, seen[i].who, seen[i].unit, seen[i].local);
+}
+
+// A completed encounter's one credit, to its soloist only. Any supported tier or difficulty.
+void RecordUberClear(Game* game, const D2RL::Lifecycle::MonsterDeathEvent* event, LanCounter category) noexcept {
+	bool closing = category == LanCounter::UberTristram || category == LanCounter::Rathma;
+	if (const auto bit = alpha::AncientBit(event->monster.classId); bit && event->levelId == 137) {
+		auto* mask = GameCounter(game, 0x53434341U);  // 'SCCA': the Ancients dead this game
+		closing = mask && alpha::CloseMask(*mask, bit, 7);
+	}
+	const auto uber = alpha::Completes(event->monster.classId, event->levelId, closing);
+	if (uber == alpha::Uber::None) return;
+	SeeArenas(game);  // whoever stands in the arena at the kill, between samples
+	alpha::ArenaWatch::Seen solo {};
+	{
+		std::lock_guard lock(g_arenaLock);
+		if (!g_arenas.Complete(uber, solo)) return;
+	}
+	const auto* key = alpha::ClearKeys[static_cast<size_t>(uber)];
+	const auto mode = playtime::LocalMode(game, nullptr);  // the game's mode, every player's
+	if (!persistence::ChallengeFactsOn() || mode == persistence::ProgressMode::Unknown) return;
+	// The soloist only: the host's own facts, or a guest's on its own device (#3508's delivery, once per clear).
+	if (solo.local) persistence::RecordChallengeFact(mode, key, 1);
+	else CreditRemotePlayer(solo.unit, key, static_cast<uint8_t>(mode));
+}
+
+void OnGameLeft(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
+	std::lock_guard lock(g_arenaLock);
+	g_arenas = {};
+}
+
+// Level ups between kills (UI thread).
+void OnLevelChanged(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent* event, void*) noexcept {
+	if (event && event->currentValue > 0)
+		persistence::RecordChallengeFact(playtime::LocalMode(nullptr, nullptr), alpha::LevelKey,
+		                                 static_cast<uint64_t>(event->currentValue));
+}
+
 void OnMonsterDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterDeathEvent* event, void*) noexcept {
 	using namespace D2RL::Lifecycle;
 	if (!event || event->structSize < sizeof(*event) || event->gameId > 0xffff ||
@@ -103,6 +212,8 @@ void OnMonsterDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterDe
 	const auto host = d2r::FindHostGame();
 	if (!host.game || host.id != event->gameId) return;
 	const auto category = BossCounter(host.game, event->monster.classId, event->levelId);
+	RecordChallenge(host.game, event, category);
+	RecordUberClear(host.game, event, category);
 	auto* player = PlayerOwner(host.game, event->killer);
 	std::array<LanWrite, 3> writes {};
 	if (!player || !Actor(host.game, At<uint32_t>(player, d2r::rva::UnitIdField), writes[0])) return;
@@ -110,7 +221,7 @@ void OnMonsterDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterDe
 	kill.eventId = EventId(host.game, event->monster.id);
 	kill.counter = LanCounter::MonsterKills;
 	kill.amount = 1;
-	if (native_map::IsNativeMapLevel(event->levelId) && !combat::FortifyBoss(event->monster.classId)) {
+	if (native_map::IsNativeMapLevel(event->levelId) && !native_area::IsMapBoss(event->monster.classId)) {
 		auto* monster = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(host.game, 1, event->monster.id);
 		if (monster && d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(
 		                   monster, native_area::SkirmishStat, 0) != 0) kill.amount = 2;
@@ -138,6 +249,8 @@ void OnMonsterDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterDe
 
 }  // namespace
 
+void SeeUberArenas(Game* game) noexcept { SeeArenas(game); }
+
 void RecordPlayerDeath(Game* game, Unit* player) noexcept {
 	LanWrite write {};
 	if (game && player && At<int32_t>(player, d2r::rva::UnitType) == 0) {
@@ -155,11 +268,19 @@ auto RegisterMonsterKills(const D2RL::PluginContext* context) noexcept -> bool {
 	const D2RL::LifecycleService* lifecycle = nullptr;
 	const D2RL::Lifecycle::MonsterDeathListener listener {sizeof(listener), 0, OnMonsterDeath, nullptr};
 	D2RL::Lifecycle::ListenerHandle handle {};
-	return context->QueryService(&lifecycle) == D2RL::ServiceQueryResult::Success &&
+	const bool kills = context->QueryService(&lifecycle) == D2RL::ServiceQueryResult::Success &&
 	    D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize) &&
 	    lifecycle->registerMonsterDeathListener &&
 	    lifecycle->registerMonsterDeathListener(context, &listener, &handle) == D2RL::Lifecycle::Result::Success;
-
+	if (kills && lifecycle->registerGameplayEventListener) {
+		const D2RL::Lifecycle::GameplayEventListener level {.structSize = D2RL::Lifecycle::GameplayEventListenerSize,
+		    .kind = D2RL::Lifecycle::GameplayEventKind::PlayerLevelChanged, .callback = OnLevelChanged};
+		lifecycle->registerGameplayEventListener(context, &level, &handle);  // optional: kills also sample the level
+		const D2RL::Lifecycle::GameplayEventListener left {.structSize = D2RL::Lifecycle::GameplayEventListenerSize,
+		    .kind = D2RL::Lifecycle::GameplayEventKind::GameLeft, .callback = OnGameLeft};
+		lifecycle->registerGameplayEventListener(context, &left, &handle);  // optional: a stale arena only voids a clear
+	}
+	return kills;
 }
 
 auto RecordProgress(d2r::Game* game, uint32_t playerId, persistence::LanCounter counter,

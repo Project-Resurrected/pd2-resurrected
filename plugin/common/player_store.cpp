@@ -1,9 +1,11 @@
 #include "player_store.h"
+#include "account_appearance.h"
 #include "player_identity_sql.h"
 
 #include <sqlite3.h>
 
 #include <cstring>
+#include <ctime>
 #include <iterator>
 #include <utility>
 #include <string>
@@ -44,8 +46,61 @@ constexpr const char* Migrations[] = {
     "CREATE TABLE cosmetic_footsteps (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
     "choice INTEGER NOT NULL CHECK(choice IN (1,2)),"
     "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;",
+    // Saved choice 3 stays Blue. Black Invader uses 4 regardless of its rendering index.
+    "CREATE TABLE cosmetic_portal_v10 (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3,4)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+    "INSERT INTO cosmetic_portal_v10 SELECT * FROM cosmetic_portal; DROP TABLE cosmetic_portal;"
+    "ALTER TABLE cosmetic_portal_v10 RENAME TO cosmetic_portal;",
+    // Genesis is a third preference. Its account grant belongs to the launcher.
+    "CREATE TABLE cosmetic_footsteps_v11 (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (1,2,3)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+    "INSERT INTO cosmetic_footsteps_v11 SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
+    "ALTER TABLE cosmetic_footsteps_v11 RENAME TO cosmetic_footsteps;",
+    // Angelic Footprints (4), its own account look
+    "CREATE TABLE cosmetic_footsteps_v12 (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (1,2,3,4)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+    "INSERT INTO cosmetic_footsteps_v12 SELECT * FROM cosmetic_footsteps; DROP TABLE cosmetic_footsteps;"
+    "ALTER TABLE cosmetic_footsteps_v12 RENAME TO cosmetic_footsteps;",
+    // Archangel's Wake is portal choice 5. Its account ownership belongs to the launcher.
+    "CREATE TABLE cosmetic_portal_wake (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3,4,5)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;"
+    "INSERT INTO cosmetic_portal_wake SELECT * FROM cosmetic_portal; DROP TABLE cosmetic_portal;"
+    "ALTER TABLE cosmetic_portal_wake RENAME TO cosmetic_portal;",
+    // One row per character and category. The store validates each choice in code, so a new look or category needs
+    // no migration. Rows copy verbatim, including defaults and dormant or retired choices.
+    "CREATE TABLE cosmetic_choice (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "category TEXT NOT NULL CHECK(length(category) BETWEEN 1 AND 32),"
+    "choice INTEGER NOT NULL CHECK(choice BETWEEN 0 AND 255),"
+    "PRIMARY KEY(account_id,character_id,category)) STRICT, WITHOUT ROWID;"
+    "INSERT INTO cosmetic_choice SELECT account_id,character_id,'aura',choice FROM cosmetic_aura;"
+    "INSERT INTO cosmetic_choice SELECT account_id,character_id,'portal',choice FROM cosmetic_portal;"
+    "INSERT INTO cosmetic_choice SELECT account_id,character_id,'footsteps',choice FROM cosmetic_footsteps;"
+    "DROP TABLE cosmetic_aura; DROP TABLE cosmetic_portal; DROP TABLE cosmetic_footsteps;",
 };
 constexpr int SchemaVersion = static_cast<int>(std::size(Migrations));
+// Stable category keys in cosmetic_choice. Never rename or reuse one.
+constexpr const char *AuraCategory = "aura", *PortalCategory = "portal", *FootstepsCategory = "footsteps",
+                     *BackCategory = "back";
+// An unreleased Wings preview stamped 13 with this table and the schema 12 portal constraint.
+constexpr const char* PreviewBack =
+    "CREATE TABLE cosmetic_back (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+    "choice INTEGER NOT NULL CHECK(choice IN (1,2)),"
+    "PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID;";
+
+// The footsteps the account owns now. Read on every use, so a look that lapses hides without rewriting a choice.
+auto OwnedFootsteps() noexcept -> FootstepsChoice {
+	const auto now = std::time(nullptr);
+	return {.genesis = appearance::Owns(appearance::GenesisFootsteps, now),
+	        .angelic = appearance::Owns(appearance::AngelicFootprints, now)};
+}
+
+auto OwnedBack() noexcept -> BackChoice {
+	return {.wings = appearance::Owns(appearance::AngelicWings, std::time(nullptr))};
+}
 
 using Db = std::unique_ptr<sqlite3, decltype(&sqlite3_close)>;
 using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
@@ -306,14 +361,14 @@ public:
 		// Offline file keys and this profile's UUID share rewards, including retired characters.
 		// Require the corresponding solo total in the same session. Never combine partial records.
 		auto stmt = Prepare(db_.get(),
-		    "SELECT (SELECT choice FROM cosmetic_aura WHERE account_id=?1 AND character_id=?2),"
+		    "SELECT (SELECT choice FROM cosmetic_choice WHERE account_id=?1 AND character_id=?2 AND category='aura'),"
 		    "coalesce(sum(DISTINCT (1 << t.counter)),0) FROM lan_progress t "
 		    "JOIN lan_progress s USING(profile_id,character_id,session) "
 		    "WHERE t.counter IN (4,6,8) AND s.counter=t.counter-1 AND s.amount>=t.amount "
 		    "AND (t.profile_id='local' OR t.profile_id=(SELECT id FROM identity_profile WHERE slot=1))");
 		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character) ||
 		    sqlite3_step(stmt.get()) != SQLITE_ROW) return std::nullopt;
-		AuraChoice aura {AuraChoice::None, sqlite3_column_int(stmt.get(), 1),
+		AuraChoice aura {AuraChoice::None, sqlite3_column_int(stmt.get(), 1) | static_cast<int>(ChallengeGrants & AuraGrants),
 		                 sqlite3_column_type(stmt.get(), 0) != SQLITE_NULL};
 		if (aura.stored && aura.Allows(sqlite3_column_int(stmt.get(), 0))) aura.selected = sqlite3_column_int(stmt.get(), 0);
 		return aura;
@@ -323,29 +378,21 @@ public:
 		Transaction transaction(db_.get());
 		if (!transaction || !Current(db_.get())) return false;
 		const auto aura = ReadAura(key);
-		if (!aura || !aura->Allows(choice)) return false;
-		auto stmt = Prepare(db_.get(), "INSERT INTO cosmetic_aura VALUES(?1,?2,?3) "
-		    "ON CONFLICT(account_id,character_id) DO UPDATE SET choice=excluded.choice");
-		return stmt && Bind(stmt.get(), 1, key.account) && Bind(stmt.get(), 2, key.character) &&
-		       sqlite3_bind_int(stmt.get(), 3, choice) == SQLITE_OK && sqlite3_step(stmt.get()) == SQLITE_DONE &&
-		       transaction.Commit();
+		return aura && aura->Allows(choice) && WriteChoice(transaction, key, AuraCategory, choice);
 	}
 
 	auto ReadPortal(CharacterKey key) noexcept -> std::optional<PortalChoice> override {
-		// The two account reports share these durable, already weighted rows. No active-save
-		// join or mode filter: even a deleted pre-mode file still has its lifetime kills.
-		auto stmt = Prepare(db_.get(),
-		    "SELECT coalesce((SELECT choice FROM cosmetic_portal WHERE account_id=?1 AND character_id=?2),0),"
-		    "coalesce(sum(amount),0), EXISTS(SELECT 1 FROM cosmetic_notice WHERE reward='angelic') "
-		    "FROM lan_progress WHERE counter=?3 AND "
-		    "(profile_id='local' OR profile_id=(SELECT id FROM identity_profile WHERE slot=1))");
-		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character) ||
-		    sqlite3_bind_int(stmt.get(), 3, static_cast<int>(LanCounter::MonsterKills)) != SQLITE_OK ||
-		    sqlite3_step(stmt.get()) != SQLITE_ROW) return std::nullopt;
-		PortalChoice portal {};
-		portal.unlocked = sqlite3_column_int64(stmt.get(), 1) >= PortalChoice::Threshold;
-		portal.notified = sqlite3_column_int(stmt.get(), 2) != 0;
-		if (portal.Allows(sqlite3_column_int(stmt.get(), 0))) portal.selected = sqlite3_column_int(stmt.get(), 0);
+		const auto stored = ReadChoice(key, PortalCategory);
+		if (!stored) return std::nullopt;
+		PortalChoice portal {.invader = (ChallengeGrants & InvaderGrant) != 0,
+		                     .wake = appearance::Owns(appearance::ArchangelsWake, std::time(nullptr))};
+		if (*stored == Unset) return portal;
+		portal.stored = *stored != PortalChoice::Follow;
+		if (portal.Allows(*stored)) portal.selected = *stored;
+		else if (*stored == PortalChoice::Wake) {
+			portal.selected = PortalChoice::Blue;
+			portal.dormantWake = true;
+		}
 		return portal;
 	}
 
@@ -353,38 +400,36 @@ public:
 		Transaction transaction(db_.get());
 		if (!transaction || !Current(db_.get())) return false;
 		const auto portal = ReadPortal(key);
-		if (!portal || !portal->Allows(choice)) return false;
-		auto stmt = Prepare(db_.get(), "INSERT INTO cosmetic_portal VALUES(?1,?2,?3) "
-		    "ON CONFLICT(account_id,character_id) DO UPDATE SET choice=excluded.choice");
-		return stmt && Bind(stmt.get(), 1, key.account) && Bind(stmt.get(), 2, key.character) &&
-		       sqlite3_bind_int(stmt.get(), 3, choice) == SQLITE_OK && sqlite3_step(stmt.get()) == SQLITE_DONE &&
-		       transaction.Commit();
+		return portal && portal->Allows(choice) && WriteChoice(transaction, key, PortalCategory, choice);
 	}
 
 	auto ReadFootsteps(CharacterKey key) noexcept -> std::optional<FootstepsChoice> override {
-		auto stmt = Prepare(db_.get(), "SELECT choice FROM cosmetic_footsteps WHERE account_id=?1 AND character_id=?2");
-		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character)) return std::nullopt;
-		const int step = sqlite3_step(stmt.get());
-		if (step == SQLITE_DONE) return FootstepsChoice {};
-		if (step != SQLITE_ROW) return std::nullopt;
-		FootstepsChoice footsteps {FootstepsChoice::None, true};
-		if (FootstepsChoice::Allows(sqlite3_column_int(stmt.get(), 0))) footsteps.selected = sqlite3_column_int(stmt.get(), 0);
+		const auto stored = ReadChoice(key, FootstepsCategory);
+		if (!stored) return std::nullopt;
+		FootstepsChoice footsteps = OwnedFootsteps();
+		footsteps.stored = *stored != Unset;
+		if (footsteps.Allows(*stored)) footsteps.selected = *stored;
 		return footsteps;
 	}
 
 	auto WriteFootsteps(CharacterKey key, int choice) noexcept -> bool override {
-		if (!FootstepsChoice::Allows(choice)) return false;
+		if (!OwnedFootsteps().Allows(choice)) return false;
 		Transaction transaction(db_.get());
-		if (!transaction || !Current(db_.get())) return false;
-		auto stmt = Prepare(db_.get(), "INSERT INTO cosmetic_footsteps VALUES(?1,?2,?3) "
-		    "ON CONFLICT(account_id,character_id) DO UPDATE SET choice=excluded.choice");
-		return stmt && Bind(stmt.get(), 1, key.account) && Bind(stmt.get(), 2, key.character) &&
-		       sqlite3_bind_int(stmt.get(), 3, choice) == SQLITE_OK && sqlite3_step(stmt.get()) == SQLITE_DONE &&
-		       transaction.Commit();
+		return transaction && Current(db_.get()) && WriteChoice(transaction, key, FootstepsCategory, choice);
 	}
 
-	auto MarkPortalNotified() noexcept -> bool override {
-		return Current(db_.get()) && Exec(db_.get(), "INSERT OR IGNORE INTO cosmetic_notice VALUES('angelic')");
+	auto ReadBack(CharacterKey key) noexcept -> std::optional<BackChoice> override {
+		const auto stored = ReadChoice(key, BackCategory);
+		if (!stored) return std::nullopt;
+		BackChoice back = OwnedBack();
+		if (back.Allows(*stored)) back.selected = *stored;
+		return back;
+	}
+
+	auto WriteBack(CharacterKey key, int choice) noexcept -> bool override {
+		if (!OwnedBack().Allows(choice)) return false;
+		Transaction transaction(db_.get());
+		return transaction && Current(db_.get()) && WriteChoice(transaction, key, BackCategory, choice);
 	}
 
 	auto ReadHome(CharacterKey key) noexcept -> std::optional<int> override {
@@ -425,8 +470,49 @@ public:
 	}
 
 private:
+	static constexpr int Unset = -1;  // no row; stored choices are 0 to 255
+
+	// The stored choice or Unset; nullopt when the query fails. Callers decide what a choice grants.
+	auto ReadChoice(CharacterKey key, const char* category) noexcept -> std::optional<int> {
+		auto stmt = Prepare(db_.get(),
+		    "SELECT choice FROM cosmetic_choice WHERE account_id=?1 AND character_id=?2 AND category=?3");
+		if (!stmt || !Bind(stmt.get(), 1, key.account) || !Bind(stmt.get(), 2, key.character) ||
+		    !Bind(stmt.get(), 3, category)) return std::nullopt;
+		const int step = sqlite3_step(stmt.get());
+		if (step == SQLITE_DONE) return Unset;
+		if (step != SQLITE_ROW) return std::nullopt;
+		return sqlite3_column_int(stmt.get(), 0);
+	}
+
+	// Callers validate the choice and hold the transaction on the current schema.
+	auto WriteChoice(Transaction& transaction, CharacterKey key, const char* category, int choice) noexcept -> bool {
+		auto stmt = Prepare(db_.get(), "INSERT INTO cosmetic_choice VALUES(?1,?2,?3,?4) "
+		    "ON CONFLICT(account_id,character_id,category) DO UPDATE SET choice=excluded.choice");
+		return stmt && Bind(stmt.get(), 1, key.account) && Bind(stmt.get(), 2, key.character) &&
+		       Bind(stmt.get(), 3, category) && sqlite3_bind_int(stmt.get(), 4, choice) == SQLITE_OK &&
+		       sqlite3_step(stmt.get()) == SQLITE_DONE && transaction.Commit();
+	}
+
 	Db db_;
 };
+
+// Two builds wrote version 13. Match their actual table definitions before taking a backup, and return what the
+// preview's Back table needs after the shared migration. SQLite quotes a renamed table's name and omits the final
+// semicolon in sqlite_schema.
+auto UpgradeFrom13(sqlite3* db) -> const char* {
+	auto stmt = Prepare(db, "SELECT sql, (SELECT sql || ';' FROM sqlite_schema WHERE name='cosmetic_back')"
+	                        " FROM sqlite_schema WHERE type='table' AND name='cosmetic_portal'");
+	if (!stmt || sqlite3_step(stmt.get()) != SQLITE_ROW) return nullptr;
+	const auto* portal = reinterpret_cast<const char*>(sqlite3_column_text(stmt.get(), 0));
+	const auto* back = reinterpret_cast<const char*>(sqlite3_column_text(stmt.get(), 1));
+	if (!portal || (back && std::string_view(back) != PreviewBack)) return nullptr;
+	const auto expected = std::string("CREATE TABLE \"cosmetic_portal\" (account_id TEXT NOT NULL, character_id TEXT NOT NULL,"
+	                                  "choice INTEGER NOT NULL CHECK(choice IN (0,1,2,3,4") +
+	                      (back ? "" : ",5") + ")),PRIMARY KEY(account_id,character_id)) STRICT, WITHOUT ROWID";
+	if (portal != expected) return nullptr;
+	return back ? "INSERT INTO cosmetic_choice SELECT account_id,character_id,'back',choice FROM cosmetic_back;"
+	              "DROP TABLE cosmetic_back;" : "";
+}
 
 auto Current(sqlite3* db) noexcept -> bool {
 	return Integer(db, "PRAGMA application_id") == ApplicationId &&
@@ -455,6 +541,8 @@ auto OpenPlayerStore(const std::filesystem::path& path) -> std::unique_ptr<Playe
 		if (!empty && (app != ApplicationId || version < 1 || version > SchemaVersion)) {
 			return nullptr;
 		}
+		const auto* preview13 = version == 13 ? UpgradeFrom13(db.get()) : "";
+		if (!preview13) return nullptr;
 		if (version > 0 && version < SchemaVersion) {
 			// The migration connection holds the writer reservation. A separate reader can
 			// snapshot the last committed schema without allowing another writer in between.
@@ -464,7 +552,7 @@ auto OpenPlayerStore(const std::filesystem::path& path) -> std::unique_ptr<Playe
 			}
 		}
 		for (int index = version; index < SchemaVersion; ++index) {
-			if (!Exec(db.get(), Migrations[index])) {
+			if (!Exec(db.get(), Migrations[index]) || (index == 13 && !Exec(db.get(), preview13))) {
 				return nullptr;
 			}
 		}

@@ -90,7 +90,8 @@
       "fields": {
         "rect": {
           "x": 1173,
-          "y": 190
+          "y": 190,
+          "scale": 0.75
         },
         "filename": "Panel\\Chronicle\\Chronicle_Tabs",
         "normalFrame": 0,
@@ -128,7 +129,8 @@
       "fields": {
         "rect": {
           "x": 1173,
-          "y": 190
+          "y": 190,
+          "scale": 0.75
         },
         "filename": "Panel\\Chronicle\\Chronicle_Tabs",
         "frame": 1,
@@ -140,8 +142,9 @@
       "name": "PadCat1",
       "fields": {
         "rect": {
-          "x": 1449,
-          "y": 190
+          "x": 1379,
+          "y": 190,
+          "scale": 0.75
         },
         "filename": "Panel\\Chronicle\\Chronicle_Tabs",
         "normalFrame": 0,
@@ -178,8 +181,9 @@
       "name": "PadCat1On",
       "fields": {
         "rect": {
-          "x": 1449,
-          "y": 190
+          "x": 1379,
+          "y": 190,
+          "scale": 0.75
         },
         "filename": "Panel\\Chronicle\\Chronicle_Tabs",
         "frame": 1,
@@ -191,8 +195,9 @@
       "name": "PadCat2",
       "fields": {
         "rect": {
-          "x": 1725,
-          "y": 190
+          "x": 1585,
+          "y": 190,
+          "scale": 0.75
         },
         "filename": "Panel\\Chronicle\\Chronicle_Tabs",
         "normalFrame": 0,
@@ -219,7 +224,46 @@
             "name": "PadCat1"
           },
           "right": {
+            "name": "PadCat3"
+          }
+        }
+      }
+    },
+    {
+      "type": "ButtonWidget",
+      "name": "PadCat3",
+      "fields": {
+        "rect": {
+          "x": 1791,
+          "y": 190,
+          "scale": 0.75
+        },
+        "filename": "Panel\\Chronicle\\Chronicle_Tabs",
+        "normalFrame": 0,
+        "hoveredFrame": 0,
+        "pressedFrame": 1,
+        "disabledFrame": 0,
+        "onClickMessage": "PanelManager:OpenPanel:core-rules/Cosmetics/PadCat3",
+        "focusIndicatorPadding": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "buttonLegendAction": "select",
+        "buttonLegendString": "Choose",
+        "navigation": {
+          "down": {
+            "name": "PadOpt0"
+          },
+          "up": {
+            "name": "PadCat3"
+          },
+          "left": {
             "name": "PadCat2"
+          },
+          "right": {
+            "name": "PadCat3"
           }
         }
       }
@@ -229,8 +273,23 @@
       "name": "PadCat2On",
       "fields": {
         "rect": {
-          "x": 1725,
-          "y": 190
+          "x": 1585,
+          "y": 190,
+          "scale": 0.75
+        },
+        "filename": "Panel\\Chronicle\\Chronicle_Tabs",
+        "frame": 1,
+        "visible": false
+      }
+    },
+    {
+      "type": "ImageWidget",
+      "name": "PadCat3On",
+      "fields": {
+        "rect": {
+          "x": 1791,
+          "y": 190,
+          "scale": 0.75
         },
         "filename": "Panel\\Chronicle\\Chronicle_Tabs",
         "frame": 1,
@@ -244,8 +303,8 @@
         "rect": {
           "x": 1173,
           "y": 190,
-          "width": 266,
-          "height": 113
+          "width": 200,
+          "height": 85
         },
         "text": "Town Portal",
         "style": {
@@ -265,8 +324,8 @@
         "rect": {
           "x": 1173,
           "y": 190,
-          "width": 266,
-          "height": 113
+          "width": 200,
+          "height": 85
         },
         "text": "Town Portal",
         "style": {
@@ -284,10 +343,10 @@
       "name": "PadCat1Text",
       "fields": {
         "rect": {
-          "x": 1449,
+          "x": 1379,
           "y": 190,
-          "width": 266,
-          "height": 113
+          "width": 200,
+          "height": 85
         },
         "text": "Backlight",
         "style": {
@@ -305,10 +364,10 @@
       "name": "PadCat1TextOn",
       "fields": {
         "rect": {
-          "x": 1449,
+          "x": 1379,
           "y": 190,
-          "width": 266,
-          "height": 113
+          "width": 200,
+          "height": 85
         },
         "text": "Backlight",
         "style": {
@@ -326,12 +385,33 @@
       "name": "PadCat2Text",
       "fields": {
         "rect": {
-          "x": 1725,
+          "x": 1585,
           "y": 190,
-          "width": 266,
-          "height": 113
+          "width": 200,
+          "height": 85
         },
         "text": "Footsteps",
+        "style": {
+          "fontColor": "$FontColorLightGold",
+          "pointSize": "$MediumFontSize",
+          "alignment": {
+            "h": "center",
+            "v": "center"
+          }
+        }
+      }
+    },
+    {
+      "type": "TextBoxWidget",
+      "name": "PadCat3Text",
+      "fields": {
+        "rect": {
+          "x": 1791,
+          "y": 190,
+          "width": 200,
+          "height": 85
+        },
+        "text": "Back",
         "style": {
           "fontColor": "$FontColorLightGold",
           "pointSize": "$MediumFontSize",
@@ -347,12 +427,33 @@
       "name": "PadCat2TextOn",
       "fields": {
         "rect": {
-          "x": 1725,
+          "x": 1585,
           "y": 190,
-          "width": 266,
-          "height": 113
+          "width": 200,
+          "height": 85
         },
         "text": "Footsteps",
+        "style": {
+          "fontColor": "$FontColorGoldYellow",
+          "pointSize": "$MediumFontSize",
+          "alignment": {
+            "h": "center",
+            "v": "center"
+          }
+        }
+      }
+    },
+    {
+      "type": "TextBoxWidget",
+      "name": "PadCat3TextOn",
+      "fields": {
+        "rect": {
+          "x": 1791,
+          "y": 190,
+          "width": 200,
+          "height": 85
+        },
+        "text": "Back",
         "style": {
           "fontColor": "$FontColorGoldYellow",
           "pointSize": "$MediumFontSize",

@@ -128,7 +128,7 @@ std::atomic<uint32_t> g_arenaRooms {0};
 std::atomic<uint32_t> g_arenaTrips {0};
 
 auto Counter(Game* game, uint32_t key) noexcept -> int32_t& {
-	return *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::rva::GameCounter)(
+	return *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
 		reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
 }
 
@@ -144,20 +144,20 @@ auto StageOf(int32_t level) noexcept -> const Stage* {
 // PD2 0x10389f00: the room holding (x, y) near `near`, else found in the level's rooms and built
 auto RoomHolding(Game* game, void* near, int32_t level, Spot at) noexcept -> void* {
 	using namespace d2r::rva;
-	void* room = near != nullptr ? d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(RoomAtXY)(near, at.x, at.y)
+	void* room = near != nullptr ? d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(near, at.x, at.y)
 	                             : nullptr;
 	if (room != nullptr || At<uint64_t>(game, GameActCount) <= HarrogathAct) {
 		return room;
 	}
 	const auto dataFlag = static_cast<uint8_t>(d2r::DataFlag(game));
 	void* act = At<void**>(game, GameActs)[HarrogathAct];
-	void* drlg = act != nullptr ? d2r::Engine<void* (*)(uint8_t, void*, int32_t) noexcept>(LevelGet)(
+	void* drlg = act != nullptr ? d2r::Engine<void* (*)(uint8_t, void*, int32_t) noexcept>(d2r::sig::LevelGet)(
 									  dataFlag, At<void*>(act, ActDrlg), level)
 	                            : nullptr;
 	void* drlgRoom = drlg != nullptr && At<void*>(drlg, LevelFirstRoomEx) != nullptr
-		? d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(LevelRoomExAt)(drlg, at.x / 5, at.y / 5)
+		? d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::LevelRoomExAt)(drlg, at.x / 5, at.y / 5)
 		: nullptr;
-	return drlgRoom != nullptr ? d2r::Engine<void* (*)(uint8_t, void*) noexcept>(RoomExRoom)(dataFlag, drlgRoom)
+	return drlgRoom != nullptr ? d2r::Engine<void* (*)(uint8_t, void*) noexcept>(d2r::sig::RoomExRoom)(dataFlag, drlgRoom)
 	                           : nullptr;
 }
 
@@ -181,11 +181,11 @@ auto SpawnBoss(Game* game, void* near, int32_t level, const Boss& boss) noexcept
 		void* found = nullptr;
 		if (room != nullptr) {
 			d2r::Engine<void (*)(Game*, void*, int32_t*, uint32_t, uint32_t, void**, uint64_t, int32_t) noexcept>(
-				FindFreeSpot)(game, room, xy, 3, 0x400, &found, 5, 100);
+				d2r::sig::FindFreeSpot)(game, room, xy, 3, 0x400, &found, 5, 100);
 		}
 		unit = found != nullptr
 			? d2r::Engine<Unit* (*)(Game*, void*, int32_t, int32_t, int32_t, int32_t, int32_t, int16_t) noexcept>(
-				  SpawnMonster)(game, found, xy[0], xy[1], boss.classId, ModeNeutral, -1, 0x42)
+				  d2r::sig::SpawnMonster)(game, found, xy[0], xy[1], boss.classId, ModeNeutral, -1, 0x42)
 			: nullptr;
 		if (unit != nullptr) {
 			break;
@@ -229,7 +229,7 @@ auto OpenArenaPortal(Game* game, void* near, const Stage& s) noexcept -> bool {
 
 // The next level's portal, at the stage's `next` spot (the `arena` spot, the bosses', has a gate pillar over it)
 auto OpenNextLevelPortal(Game* game, Unit* monster, Spot at, int32_t level) noexcept -> void {
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::rva::UnitRoom)(monster);
+	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(monster);
 	if (OpenPortalAt(game, room, GhostlyPortal, at.x, at.y, level) != nullptr) {
 		++g_portals;
 		plog::Info("rathma: ghostly portal at (0x%x, 0x%x) to level %d", at.x, at.y, level);
@@ -249,7 +249,7 @@ auto PairDead(Game* game, Unit* monster) noexcept -> void {
 	using namespace d2r::rva;
 	const int killed = KillRathmaAdds(game);
 	const int32_t tier = Counter(game, TierKey);
-	auto* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(monster);
+	auto* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(monster);
 	Drop(game, monster, Shard, QualityNormal, -1);
 	if (d2r::RandomBelow(seed, TomeOdds(tier)) == 0) {
 		Drop(game, monster, Tomes[d2r::RandomBelow(seed, 3)], QualityNormal, -1);
@@ -261,8 +261,8 @@ auto PairDead(Game* game, Unit* monster) noexcept -> void {
 		++g_uniques;
 	}
 	int32_t xy[2] = {};
-	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(UnitCoords)(monster, xy);
-	if (OpenPortalAt(game, d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(monster), GoldPortal, xy[0], xy[1],
+	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(monster, xy);
+	if (OpenPortalAt(game, d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(monster), GoldPortal, xy[0], xy[1],
 	                 Harrogath) != nullptr) {
 		++g_portals;
 	}
@@ -337,16 +337,16 @@ auto RathmaRoom(Game* game, void* room, int32_t level) noexcept -> bool {
 auto RathmaArenaPortal(Game* game, Unit* player, int32_t level) noexcept -> bool {
 	using namespace d2r::rva;
 	const Stage* s = StageOf(level);
-	void* room = s != nullptr ? RoomHolding(game, d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(player), level,
+	void* room = s != nullptr ? RoomHolding(game, d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(player), level,
 	                                        s->marker)
 	                          : nullptr;
 	if (room == nullptr) {
 		return false;
 	}
-	d2r::Engine<void (*)(Game*, Unit*, void*, int32_t, int32_t, int32_t, int32_t) noexcept>(TeleportUnit)(
+	d2r::Engine<void (*)(Game*, Unit*, void*, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::TeleportUnit)(
 		game, player, room, s->marker.x, s->marker.y, 0, 0);
 	int32_t xy[2] = {};
-	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(UnitCoords)(player, xy);
+	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(player, xy);
 	plog::Info("rathma: player taken to the arena of level %d at (0x%x, 0x%x) (%u so far)", level, xy[0], xy[1],
 	           ++g_arenaTrips);
 	return true;
@@ -405,8 +405,8 @@ auto RathmaReentry(Game* game, int32_t& level, int32_t xy[2]) noexcept -> bool {
 
 auto RathmaPlaceAt(Game* game, Unit* player, const int32_t xy[2]) noexcept -> void {
 	using namespace d2r::rva;
-	void* near = d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(player);
-	const int32_t level = near != nullptr ? d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(near) : -1;
+	void* near = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(player);
+	const int32_t level = near != nullptr ? d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(near) : -1;
 	if (xy[0] != Arrival.x || xy[1] != Arrival.y) {
 		void* room = RoomHolding(game, near, level, {xy[0], xy[1]});
 		if (room == nullptr) {
@@ -414,11 +414,11 @@ auto RathmaPlaceAt(Game* game, Unit* player, const int32_t xy[2]) noexcept -> vo
 			           xy[1], level);
 			return;
 		}
-		d2r::Engine<void (*)(Game*, Unit*, void*, int32_t, int32_t, int32_t, int32_t) noexcept>(TeleportUnit)(
+		d2r::Engine<void (*)(Game*, Unit*, void*, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::TeleportUnit)(
 			game, player, room, xy[0], xy[1], 0, 0);
 	}
 	int32_t at[2] = {};
-	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(UnitCoords)(player, at);
+	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(player, at);
 	plog::Info("rathma: tier-0 re-entry into level %d at (0x%x, 0x%x) (%u so far)", level, at[0], at[1],
 	           ++g_reentries);
 }

@@ -238,7 +238,8 @@ T2 set (`0x105debf4`) or the T3 set (`0x105deb08`), the same sets the pool is bu
 runs only while the event is Horazon's and `game+0x2628` is 1, which its portal raises, so once per game. It draws a
 level other than the current one, adds an area entry (slot 10, value = the level), applies the area stats to that
 level (`0x38b4d0` with first = 0, so no monster stats are added again), and opens a red portal (object 60) to it at
-the monster (`0x38a300`). With a 10% roll it calls `0x381510`. Then it drops from treasureclassex rows 54-56 (`Map Tier
+the monster (`0x38a300`). With a 10% roll it calls `0x381510`, the unique map drop
+([ms4-area-map-stats.md](../research/maps/ms4-area-map-stats.md)). Then it drops from treasureclassex rows 54-56 (`Map Tier
 1`, `Map Tier 2`, `Map Tier 3`; `0x37f430` adds the row to the compiled TC base): 3, 2 and 1 picks in a T1 map, 1, 3
 and 2 in T2, 1, 2 and 3 in T3, through 1.13c's TC drop (`0x30f120`).
 
@@ -289,7 +290,9 @@ killer's player (when a player), +0x14 the uniqueitems table, +0x5C an item code
 | 0x22 Imperial Palace | `0x103775b0` | Kamyr, ImperialPalaceMiniBoss (1148), dies | red portal at the body linked to the arena's `empty` marker (`0x1038a1f0`, `0x1038a510`); a Puzzle Piece (`lpp`, quality 7) at item level 130 | portal to level 194, piece |
 | 0x22 | `0x10377670` | ImperialPalaceBoss (1166) dies | clears `game+0x2604` if it held him; gold portal; a Puzzle Box (`lbox`, quality 7) at item level 130 | portal, box |
 | 0x23 Ureh | `0x10377270` | CityofUrehBoss (1174) dies | gold portal; 3 random uniques (as Warlord's, and the base's `gemsockets`, items +0x138, above 0) at item level 99 | yes (MS7c; the monster's item level) |
-| 0x24 Djinn's Domain | none | | no reader tests 0x24; the Djinn bosses' deaths (`0x10378bc0`) do not read the field | |
+| 0x24 Djinn's Domain | none | | no reader tests 0x24; the Djinn bosses' deaths (`0x10378c30`, the archived `0x10378bc0`) do not read the field | |
+| any | `0x10378c30` | DjinnLightBoss, DjinnDarkBoss (1195, 1196) or TombEventBoss (1241) dies | 60 more items of the boss's own Hell TC, by the timer `0x103727f0`: up to three per roll, a roll every 5 frames | yes, on one frame ([#3622](https://github.com/Project-Resurrected/pd2-resurrected/issues/3622)) |
+| any | `0x10378c80` | NaKrulBoss (1194) dies | 3 random uniques (any row with flags, rarity and level 1-99, forced after its dropped-uniques bit is cleared) at the monster's level, with the request's ethereal flag | yes ([#3622](https://github.com/Project-Resurrected/pd2-resurrected/issues/3622)) |
 | 9 dungeon | `0x1038bfc0` (preset rewrite) | placing a dungeon's boss preset (`0x2e2`) | stores the boss in `game+0x2600` and its barriers (616–619) in +0x2604-0x261c. Plains places seven at four-subtile intervals along the blocker. Sanctuary places two at (`x ± 5, y + 1`). Steppes substitutes the warp blocker. With value 9, +0x2628 0 -> 1 | yes ([#533](https://github.com/synpoox/pd2-resurrected/issues/533)) |
 | 9 | `0x10377890`, `0x103778f0`, `0x10377a30` | the stored boss (SharpToothBoss 1105, willowispboss 743, RadamentBoss 1104) dies | +0x2628 1 -> 2. The stored barriers animate to mode 2 and clear collision (`0x10380590`) | yes ([#533](https://github.com/synpoox/pd2-resurrected/issues/533)) |
 | 9 | `0x1038daf0` (object init) and operate 77 | `bossblocker_x`, `_y`, `_x_warp`, `_y_warp` (616–619) | init opens a late blocker when +0x2628 is 2. Operating the opened warp blocker uses the warp tile in its room | approximated. Native dungeons keep the closed blockers and live boss in their rooms. The Steppes gate reveals a red portal to Kanemith Dungeon at the cave mouth ([#533](https://github.com/synpoox/pd2-resurrected/issues/533)) |
@@ -330,11 +333,19 @@ For example, IDs 1240–1243 select DarkTempleBoss, TombEventBoss, PoisonedWellB
 that order. The text table's `hcIdx` column has gaps in this range.
 
 Each branch builds the four bytes `64 63 62 6c` and drops on residue zero from `0x1036f320(deadMonster) % N`.
-Other classes receive no base Essence roll. B, C and D also independently roll `scrb` at
-1 in 15, 1 in 15 and 1 in 6. This change covers Essence and leaves the port's other material rules in place.
+Other classes receive no base Essence roll. B, C and D also independently roll the Horadrim Scarab (`scrb`) at
+1 in 15, 1 in 15 and 1 in 6, also at item level 130; A has no such roll. The port makes both rolls
+(`MapBossEssenceDrop`, [#3622](https://github.com/Project-Resurrected/pd2-resurrected/issues/3622)).
 The DLL requests quality 7 and item level 130 for the base drop. `Misc.txt` defines `dcbl` as a stackable
-Uber Blood with `unique=0`, and `ItemTypes.txt` makes `ubr` normal-only. The port drops a normal material
-at the corpse through its existing item drop entry, which uses the corpse's item level.
+Uber Blood with `unique=0`, and `ItemTypes.txt` makes `ubr` normal-only, as it does `scrb`. The port drops a normal
+material at the corpse at item level 130.
+
+After its rolls the D branch starts a loot shower of 60 `T4FinalMapBoss` items, and the three dungeon mid bosses
+(willowispboss, RadamentBoss, SharpToothBoss 743, 1104, 1105, flag `+0x3c`) one of 30 `T4MidMapBoss` items. The Live
+`0x10379470` starts them at `0x103796aa`. The TC index is a constant (`0x40c`, `0x40b`) plus the compiled base
+(`0x1037f4a0`), so rows 1036 and 1035. The timer `0x103727f0` rolls the TC with the boss as the killer for at most three
+items, then runs again 5 frames later until none are left. The port drops the whole shower on one frame
+([#3622](https://github.com/Project-Resurrected/pd2-resurrected/issues/3622)).
 
 The earlier Outer Void handler tests event `0x21` and advances only when the next A, B or C set matches.
 It takes CRT `rand() % 9` (first step at `0x10379200`), starts at the ordered set's first element
@@ -352,12 +363,17 @@ does not advance the step.
 guaranteed pool draw and has no effect on base eligibility or odds. The port retains the routed stat
 and derives the reward from the active Outer Void map and step.
 
+## Horazon's second map: the resist rewrite
+
+`0x1038aa70` (`0x1038ae69`), which gives a spawning monster its map stat list, looks for the area entry of slot 10. When
+its value is the monster's level, the list gets minus the monster's base resist for stats 39, 43, 41, 45, 36 and 37, so
+each positive resist ends at 0 and no monster there is immune. Horazon's handler writes that entry (`0x10377f43`). For a resist
+of 0 or less PD2 writes the value of the stat before it, a slip the port does not copy ([#3623](https://github.com/Project-Resurrected/pd2-resurrected/issues/3623): owner decision): there
+such a resist stays as it is.
+
 ## Not settled here
 
-- What `0x381510` does (Horazon's 10% roll).
 - Slot 5's spawn in D2R terms. [MS4](https://github.com/synpoox/pd2-resurrected/issues/219) found no reader of slots 7, 8 or 15, and slot 10 only in `0x38aa00` (Horazon) ([ms4-area-map-stats.md](../research/maps/ms4-area-map-stats.md)).
-- A resist rewrite in `0x38aa00` for players, keyed to an area entry whose value is the current level (it may belong to
-  Horazon's slot-10 entry). Not decoded.
 
 ## Game check
 

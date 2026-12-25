@@ -10,7 +10,7 @@ std::atomic<uint32_t> g_chargeExplodes {0};
 std::atomic<uint32_t> g_chargeBoltHits {0};
 
 auto CltMissileRecord(Unit* missile) noexcept -> const uint8_t* {
-	return d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::rva::MissileRecord)(
+	return d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
 		d2r::api.unitDataFlag(missile), At<int32_t>(missile, d2r::rva::UnitClassId));
 }
 
@@ -82,15 +82,15 @@ auto CltHitHolyLight(Unit* missile, Unit* hit) noexcept -> int32_t {
 	if (row == nullptr) {
 		return 1;
 	}
-	Unit* owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(ClientMissileOwner)(missile);
+	Unit* owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientMissileOwner)(missile);
 	ClientBurst b {owner, missile, hit, At<int16_t>(row, MsCltHitSubMissile1), At<int16_t>(row, MsSkill),
-	               d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileLevel)(missile), 0, 0};
+	               d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileLevel)(missile), 0, 0};
 	int32_t x = 0, y = 0;
 	const int32_t radius = At<int32_t>(row, MsCltHitPar1);
 	const bool burst = owner != nullptr && d2r::ValidMissile(d2r::api.unitDataFlag(missile), b.sub) &&
 	                   d2r::UnitXY(missile, &x, &y);
 	if (burst) {
-		d2r::Engine<ClientAreaFn>(ClientAreaUnits)(owner, x, y, radius, 0, HolyLightClientOne, &b, 0);
+		d2r::Engine<ClientAreaFn>(d2r::sig::ClientAreaUnits)(owner, x, y, radius, 0, HolyLightClientOne, &b, 0);
 	}
 	++g_holyLightHits;
 	return 1;
@@ -109,16 +109,16 @@ auto CltHitFistDelay(Unit* missile, Unit* hit) noexcept -> int32_t {
 		return 1;
 	}
 	const uint32_t dataFlag = d2r::api.unitDataFlag(missile);
-	Unit* owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(ClientMissileOwner)(missile);
-	const int32_t skillId = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileSkill)(missile);
-	const int32_t level = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileLevel)(missile);
+	Unit* owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientMissileOwner)(missile);
+	const int32_t skillId = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileSkill)(missile);
+	const int32_t level = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileLevel)(missile);
 	const uint8_t* skill = owner != nullptr ? d2r::api.getSkillRecord(dataFlag, skillId) : nullptr;
 	if (skill == nullptr) {
 		return 1;
 	}
-	const auto id = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileTargetId)(missile);
-	const auto type = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileTargetType)(missile);
-	if (d2r::Engine<Unit* (*)(int32_t, int32_t) noexcept>(ClientFindUnit)(id, type) == nullptr) {
+	const auto id = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileTargetId)(missile);
+	const auto type = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileTargetType)(missile);
+	if (d2r::Engine<Unit* (*)(int32_t, int32_t) noexcept>(d2r::sig::ClientFindUnit)(id, type) == nullptr) {
 		return 0;
 	}
 	int32_t radius = At<int32_t>(row, MsCltHitPar1);
@@ -126,11 +126,11 @@ auto CltHitFistDelay(Unit* missile, Unit* hit) noexcept -> int32_t {
 		radius = std::max(d2r::api.evalSkillCalc(dataFlag, owner, At<int32_t>(skill, SkAuraRangeCalc), skillId, level), 1);
 	}
 	ClientBurst b {owner, missile, nullptr, At<int16_t>(row, MsCltHitSubMissile1), skillId, level,
-	               d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitStateKey)(missile), 0};
+	               d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitStateKey)(missile), 0};
 	int32_t x = 0, y = 0;
 	const bool burst = d2r::ValidMissile(dataFlag, b.sub) && d2r::UnitXY(missile, &x, &y);
 	if (burst) {
-		d2r::Engine<ClientAreaFn>(ClientAreaUnits)(owner, x, y, radius, At<int32_t>(skill, SkAuraFilter) != 0 ? 0xa683 : 0,
+		d2r::Engine<ClientAreaFn>(d2r::sig::ClientAreaUnits)(owner, x, y, radius, At<int32_t>(skill, SkAuraFilter) != 0 ? 0xa683 : 0,
 		                                           FistBoltOne, &b, 0);
 	}
 	++g_fistDelayHits;
@@ -155,13 +155,13 @@ void CltDoChargeExplode(Unit* missile, float partFrame) noexcept {
 	// The default step frees a missile that ends; D2R's own step loop finds it again by id, so do the same before
 	// reading it (a freed unit asserted in MissileCltFrames, Missile.cpp:413).
 	const int32_t id = static_cast<int32_t>(At<uint32_t>(missile, UnitIdField));
-	d2r::Engine<MissileCltDoFn>(MissileCltDoDefault)(missile, partFrame);
-	if (d2r::Engine<Unit* (*)(int32_t, int32_t) noexcept>(ClientFindUnit)(id, 3) != missile ||
-	    d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileCltFrames)(missile) != 1) {
+	d2r::Engine<MissileCltDoFn>(d2r::sig::MissileCltDoDefault)(missile, partFrame);
+	if (d2r::Engine<Unit* (*)(int32_t, int32_t) noexcept>(d2r::sig::ClientFindUnit)(id, 3) != missile ||
+	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileCltFrames)(missile) != 1) {
 		return;
 	}
 	const uint8_t* row = CltMissileRecord(missile);
-	Unit* owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(ClientMissileOwner)(missile);
+	Unit* owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientMissileOwner)(missile);
 	const int32_t sub = row != nullptr ? At<int16_t>(row, MsCltSubMissile1) : -1;
 	d2r::MissileParams params;
 	std::memset(&params, 0, sizeof(params));
@@ -172,8 +172,8 @@ void CltDoChargeExplode(Unit* missile, float partFrame) noexcept {
 	params.flags = MissileAtXY | MissileAimOffset;
 	params.owner = owner;
 	params.missile = sub;
-	params.skill = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileSkill)(missile);
-	params.skillLevel = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileLevel)(missile);
+	params.skill = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileSkill)(missile);
+	params.skillLevel = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileLevel)(missile);
 	const bool created = d2r::api.clientCreateMissile(&params, 0) != nullptr;
 	++g_chargeExplodes;
 }
@@ -191,15 +191,15 @@ auto CltHitChargeBolt(Unit* missile, Unit* hit) noexcept -> int32_t {
 	d2r::MissileParams params;
 	std::memset(&params, 0, sizeof(params));
 	params.flags = MissileAtXY;
-	params.owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(ClientMissileOwner)(missile);
+	params.owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientMissileOwner)(missile);
 	params.missile = At<int16_t>(row, MsCltHitSubMissile1);
 	// clawsofthunderbolt's Skill column is empty (-1), which D2R's create asserts on (Missile.cpp:194): fall back to
 	// the bolt's own skill, as CltDoChargeExplode does.
 	params.skill = At<int16_t>(row, MsSkill);
 	if (params.skill < 0) {
-		params.skill = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileSkill)(missile);
+		params.skill = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileSkill)(missile);
 	}
-	params.skillLevel = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileLevel)(missile);
+	params.skillLevel = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileLevel)(missile);
 	if (params.skill < 0 || !d2r::ValidMissile(dataFlag, params.missile) || !d2r::UnitXY(hit, &params.x, &params.y)) {
 		return 1;
 	}
@@ -209,11 +209,11 @@ auto CltHitChargeBolt(Unit* missile, Unit* hit) noexcept -> int32_t {
 		using EvalFn = int32_t (*)(uint32_t, Unit*, Unit*, int32_t, int32_t, int32_t) noexcept;
 		// shortcut: no owner gives height 0 where PD2 still evaluates CHitCalc1 (D2R's evaluator is only known to run
 		// with one); PD2's only user has the constant 280. Upgrade if a row's CHitCalc1 reads its owner.
-		z = params.owner != nullptr ? d2r::Engine<EvalFn>(EvalMissileCalc)(dataFlag, missile, params.owner,
+		z = params.owner != nullptr ? d2r::Engine<EvalFn>(d2r::sig::EvalMissileCalc)(dataFlag, missile, params.owner,
 		                                                                  At<int32_t>(row, MsCltHitCalc1), -1, -1)
 		                            : 0;
-		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetMissileOffset)(bolt, 0, 0, z);
-		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t, int32_t) noexcept>(SetMissileMotion)(
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetMissileOffset)(bolt, 0, 0, z);
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetMissileMotion)(
 			bolt, At<int32_t>(row, MsCltHitPar1), At<int32_t>(row, MsCltHitPar2), At<int32_t>(row, MsCltHitPar3), 0);
 	}
 	++g_chargeBoltHits;

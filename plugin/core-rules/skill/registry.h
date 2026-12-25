@@ -46,23 +46,23 @@ namespace skills {
 
 struct Table {
 	const char* name;  // the skills.txt column
-	uint64_t rva;
+	const sigscan::Entry* entry;
 	int slots;
 	int firstFree;
 };
-constexpr Table SrvDo {"srvdofunc", d2r::rva::SrvDoTable, d2r::rva::SrvDoSlots, d2r::rva::SrvDoFirstFree};
-constexpr Table CltDo {"cltdofunc", d2r::rva::CltDoTable, d2r::rva::CltDoSlots, d2r::rva::CltDoFirstFree};
-constexpr Table SrvSt {"srvstfunc", d2r::rva::SrvStTable, d2r::rva::SrvStSlots, d2r::rva::SrvStFirstFree};
-constexpr Table CltSt {"cltstfunc", d2r::rva::CltStTable, d2r::rva::CltStSlots, d2r::rva::CltStFirstFree};
-constexpr Table MissileSrvDo {"pSrvDoFunc", d2r::rva::MissileSrvDoTable, d2r::rva::MissileSrvDoSlots,
+constexpr Table SrvDo {"srvdofunc", &d2r::sig::SrvDoTable, d2r::rva::SrvDoSlots, d2r::rva::SrvDoFirstFree};
+constexpr Table CltDo {"cltdofunc", &d2r::sig::CltDoTable, d2r::rva::CltDoSlots, d2r::rva::CltDoFirstFree};
+constexpr Table SrvSt {"srvstfunc", &d2r::sig::SrvStTable, d2r::rva::SrvStSlots, d2r::rva::SrvStFirstFree};
+constexpr Table CltSt {"cltstfunc", &d2r::sig::CltStTable, d2r::rva::CltStSlots, d2r::rva::CltStFirstFree};
+constexpr Table MissileSrvDo {"pSrvDoFunc", &d2r::sig::MissileSrvDoTable, d2r::rva::MissileSrvDoSlots,
                               d2r::rva::MissileSrvDoFirstFree};
-constexpr Table MissileSrvHit {"pSrvHitFunc", d2r::rva::MissileSrvHitTable, d2r::rva::MissileSrvHitSlots,
+constexpr Table MissileSrvHit {"pSrvHitFunc", &d2r::sig::MissileSrvHitTable, d2r::rva::MissileSrvHitSlots,
                                d2r::rva::MissileSrvHitFirstFree};
-constexpr Table MissileCltDo {"pCltDoFunc", d2r::rva::MissileCltDoTable, d2r::rva::MissileCltDoSlots,
+constexpr Table MissileCltDo {"pCltDoFunc", &d2r::sig::MissileCltDoTable, d2r::rva::MissileCltDoSlots,
                               d2r::rva::MissileCltDoFirstFree};
-constexpr Table MissileSrvDmg {"pSrvDmgFunc", d2r::rva::MissileSrvDmgTable, d2r::rva::MissileSrvDmgSlots,
+constexpr Table MissileSrvDmg {"pSrvDmgFunc", &d2r::sig::MissileSrvDmgTable, d2r::rva::MissileSrvDmgSlots,
                                d2r::rva::MissileSrvDmgFirstFree};
-constexpr Table MissileCltHit {"pCltHitFunc", d2r::rva::MissileCltHitTable, d2r::rva::MissileCltHitSlots,
+constexpr Table MissileCltHit {"pCltHitFunc", &d2r::sig::MissileCltHitTable, d2r::rva::MissileCltHitSlots,
                                d2r::rva::MissileCltHitFirstFree};
 
 // A skills.txt function slot (PD2R_SLOT): written by InstallSkillFunctions in `order`, the report's order.

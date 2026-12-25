@@ -2,6 +2,7 @@
 // New parts register here or in a sibling file of this folder and never edit plugin.cpp. Orders are one global sequence.
 #include "part_registry.h"
 
+#include "ai_common.h"
 #include "altar_panel.h"
 #include "arena_spots.h"
 #include "dclone_ai.h"
@@ -26,8 +27,8 @@ parts::PartReg r80(80, "lucion", parts::Counted<InstallLucion, 1>);
 parts::PartReg r81(81, "altar", parts::Counted<InstallAltarPanel, 1>);
 parts::PartReg r90(90, "primes", parts::Counted<InstallPrimeMinions, 1>);
 parts::PartReg r100(100, "temple", parts::Counted<InstallLucionChests, 1>);
-parts::PartReg r120(120, "lucionai", parts::Counted<InstallLucionAi, 1>);
-parts::PartReg r130(130, "rathmaai", parts::Counted<InstallRathmaAi, 1>);
+parts::PartReg r120(120, "lucionai", parts::Counted<InstallLucionAi, 1>, ai_common::AiCommonEntries);
+parts::PartReg r130(130, "rathmaai", parts::Counted<InstallRathmaAi, 1>, ai_common::AiCommonEntries);
 parts::PartReg r140(140, "rathmalife", parts::Counted<InstallRathmaLife, 2>);
 parts::PartReg r150(150, "dcloneai", parts::Counted<InstallDcloneAi, 2>);
 parts::CountersReg c60(60, LucionCounters);

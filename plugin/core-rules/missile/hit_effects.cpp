@@ -32,10 +32,10 @@ auto SrvHitState(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
 		return 0;
 	}
 	const uint32_t dataFlag = d2r::DataFlag(game);
-	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MissileRecord)(
+	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
 		dataFlag, At<int32_t>(missile, UnitClassId));
-	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, missile);
-	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(DataTables)(dataFlag);
+	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, missile);
+	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(dataFlag);
 	if (owner == nullptr) {
 		return 0;
 	}
@@ -48,16 +48,16 @@ auto SrvHitState(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
 		return 1;
 	}
 	const int32_t skillId = At<int16_t>(row, MsSkill);
-	const int32_t level = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileLevel)(missile);
+	const int32_t level = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileLevel)(missile);
 	// No RemoveSkillState: like PD2's timed-state helper (0x1036d7d0), NewStateList extends a same-level list and
 	// refuses a lower level, so a weaker cloud never replaces a stronger one.
 	d2r::StateListRequest request {owner, hit, skillId, level, frames, -1, 0, state,
-	                               d2r::Engine<void (*)()>(SkillStateExpired)};
-	void* list = d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(NewStateList)(&request);
+	                               d2r::Engine<void (*)()>(d2r::sig::SkillStateExpired)};
+	void* list = d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(d2r::sig::NewStateList)(&request);
 	if (list == nullptr) {
 		return damage;
 	}
-	const auto setStat = d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat);
+	const auto setStat = d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat);
 	const int32_t stats[2][2] = {{At<int32_t>(row, MsHitPar3), At<int32_t>(row, MsCltHitPar1)},
 	                             {At<int32_t>(row, MsCltHitPar2), At<int32_t>(row, MsCltHitPar3)}};
 	for (const auto& [stat, value] : stats) {
@@ -65,7 +65,7 @@ auto SrvHitState(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
 			setStat(dataFlag, list, stat, value, 0);
 		}
 	}
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateGfxFlag)(hit, state, 1);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(hit, state, 1);
 	++g_stateHits;
 	return damage;
 }
@@ -90,7 +90,7 @@ auto BoltSplashOne(d2r::AreaContext* area, Unit* victim) noexcept -> int32_t {
 	d2r::CopyRolled(*b->rolled, damage);
 	damage.hitFlags = b->hitFlags;
 	damage.resultFlags = b->resultFlags;
-	d2r::Engine<void (*)(Game*, Unit*, Unit*, void*) noexcept>(d2r::rva::AreaApply)(static_cast<Game*>(area->game),
+	d2r::Engine<void (*)(Game*, Unit*, Unit*, void*) noexcept>(d2r::sig::AreaApply)(static_cast<Game*>(area->game),
 	                                                                               area->unit, victim, &damage);
 	b->victims += (damage.resultFlags & d2r::rva::ResultHit) != 0 ? 1 : 0;
 	ReleaseDamage(damage);
@@ -111,21 +111,21 @@ auto SrvHitBoltSplash(Game* game, Unit* missile, Unit* /*hit*/) noexcept -> int3
 		return 1;
 	}
 	const uint32_t dataFlag = d2r::DataFlag(game);
-	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MissileRecord)(
+	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
 		dataFlag, At<int32_t>(missile, UnitClassId));
-	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, missile);
+	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, missile);
 	int32_t x = 0, y = 0;
 	if (row == nullptr || owner == nullptr || !d2r::UnitXY(missile, &x, &y)) {
 		return 1;
 	}
 	const int32_t skillId = At<int16_t>(row, MsSkill);
-	const int32_t level = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileLevel)(missile) + At<int32_t>(row, MsHitPar2);
+	const int32_t level = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileLevel)(missile) + At<int32_t>(row, MsHitPar2);
 	const int32_t radius = At<int32_t>(row, MsHitPar1);
 	d2r::LeapKnockback rolled;
-	d2r::Engine<void (*)(Unit*, void*, int32_t, int32_t) noexcept>(ElementalDamage)(owner, &rolled, skillId, level);
+	d2r::Engine<void (*)(Unit*, void*, int32_t, int32_t) noexcept>(d2r::sig::ElementalDamage)(owner, &rolled, skillId, level);
 	BoltSplash b {&rolled, At<uint32_t>(row, MsHitFlags), At<uint16_t>(row, MsResultFlags) | uint32_t {ResultHit}, 0};
-	d2r::AreaCenter center {d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(missile), x, y};
-	d2r::Engine<AreaFn>(AreaUnits)(game, owner, &center, radius, AreaUnitMask, BoltSplashOne, &b, 0);
+	d2r::AreaCenter center {d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(missile), x, y};
+	d2r::Engine<AreaFn>(d2r::sig::AreaUnits)(game, owner, &center, radius, AreaUnitMask, BoltSplashOne, &b, 0);
 	++g_boltHits;
 	ReleaseDamage(rolled);
 	return 1;
@@ -150,19 +150,19 @@ auto SrvHitUberImmolation(Game* game, Unit* missile, Unit* hit) noexcept -> int3
 		return 1;
 	}
 	const uint32_t dataFlag = d2r::DataFlag(game);
-	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MissileRecord)(
+	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
 		dataFlag, At<int32_t>(missile, UnitClassId));
 	if (row == nullptr) {
 		return 1;
 	}
 	const int32_t skillId = At<int16_t>(row, MsSkill);
-	const int32_t level = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileLevel)(missile);
+	const int32_t level = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileLevel)(missile);
 	const uint8_t* skill = d2r::api.getSkillRecord(dataFlag, skillId);
 	int32_t x = 0, y = 0;
 	if (skill == nullptr || !d2r::UnitXY(missile, &x, &y)) {
 		return 1;
 	}
-	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, missile);
+	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, missile);
 	const int32_t sub = At<int16_t>(row, MsHitSubMissile1);
 	int32_t discRadius = 0, frames = 0;
 	if (sub >= 0) {
@@ -172,9 +172,9 @@ auto SrvHitUberImmolation(Game* game, Unit* missile, Unit* hit) noexcept -> int3
 			discRadius = discRadius < 1 ? 1 : discRadius;
 		}
 		using EvalFn = int32_t (*)(uint32_t, Unit*, Unit*, int32_t, int32_t, int32_t) noexcept;
-		frames = d2r::Engine<EvalFn>(EvalMissileCalc)(dataFlag, missile, owner, At<int32_t>(row, MsHitCalc1), -1, -1);
+		frames = d2r::Engine<EvalFn>(d2r::sig::EvalMissileCalc)(dataFlag, missile, owner, At<int32_t>(row, MsHitCalc1), -1, -1);
 		frames = frames < 0 ? 0 : frames;
-		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t) noexcept>(MissileFireDisc)(game, missile, discRadius,
+		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::MissileFireDisc)(game, missile, discRadius,
 		                                                                                     sub, frames);
 	}
 	int32_t radius = At<int32_t>(row, MsHitPar2);
@@ -186,17 +186,17 @@ auto SrvHitUberImmolation(Game* game, Unit* missile, Unit* hit) noexcept -> int3
 	if (owner != nullptr && radius >= 1 && setKey != nullptr) {  // D2R's area walk does nothing below 1, as 1.13c's does
 		d2r::LeapKnockback damage;
 		damage.resultFlags = 0;
-		d2r::Engine<void (*)(Game*, Unit*, Unit*, d2r::LeapKnockback*) noexcept>(MissileDamageFill)(game, missile, hit,
+		d2r::Engine<void (*)(Game*, Unit*, Unit*, d2r::LeapKnockback*) noexcept>(d2r::sig::MissileDamageFill)(game, missile, hit,
 		                                                                                         &damage);
 		damage.hitFlags |= At<uint32_t>(row, MsHitFlags);
 		damage.resultFlags |= At<uint16_t>(row, MsResultFlags);
 		// srvhit 9 lends the owner the missile's state key for the area hit, then puts the owner's back
-		const auto key = d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitStateKey);
+		const auto key = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitStateKey);
 		const int32_t ownerKey = key(owner);
 		setKey(owner, key(missile));
 		uint8_t scratch[0x20] {};  // as srvhit 9 passes it: only its byte +0x18 (0) is read
 		d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t, d2r::LeapKnockback*, int32_t, void*) noexcept>(
-			AreaKnockback)(game, owner, x, y, radius, &damage, 0, scratch);
+			d2r::sig::AreaKnockback)(game, owner, x, y, radius, &damage, 0, scratch);
 		setKey(owner, ownerKey);
 		ReleaseDamage(damage);
 	}

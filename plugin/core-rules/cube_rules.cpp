@@ -83,14 +83,14 @@ bool g_rerollReady = false;  // the hook and every service the reroll needs are 
 template <class Visit>
 auto ForCubeItems(Unit* player, Visit visit) noexcept -> void {
 	using namespace d2r::rva;
-	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(UnitInventory)(player, __FILE__, __LINE__);
+	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(player, __FILE__, __LINE__);
 	if (inventory == nullptr) {
 		return;
 	}
-	const auto next = d2r::Engine<Unit* (*)(Unit*) noexcept>(InventoryNextItem);
-	for (Unit* item = d2r::Engine<Unit* (*)(void*) noexcept>(InventoryFirstItem)(inventory); item != nullptr;
+	const auto next = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::InventoryNextItem);
+	for (Unit* item = d2r::Engine<Unit* (*)(void*) noexcept>(d2r::sig::InventoryFirstItem)(inventory); item != nullptr;
 	     item = next(item)) {
-		if (d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemPage)(item) == CubePageCube && !visit(item)) {
+		if (d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemPage)(item) == CubePageCube && !visit(item)) {
 			return;
 		}
 	}
@@ -116,10 +116,10 @@ auto IsRollRow(const uint8_t* record) noexcept -> bool {
 auto ShardReady(Unit* player) noexcept -> bool {
 	bool shard = false, corrupted = false;
 	ForCubeItems(player, [&](Unit* item) noexcept {
-		const uint32_t code = d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::rva::ItemCode)(item);
+		const uint32_t code = d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::ItemCode)(item);
 		if (code == CodeShard || code == CodeCubeShard) {
 			shard = true;
-			corrupted = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(item, StatCorrupted, 0) != 0;
+			corrupted = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, StatCorrupted, 0) != 0;
 		}
 		return !corrupted;
 	});
@@ -189,9 +189,9 @@ void TakeSocketed(const D2RL::PluginContext*, void* native, void* user) noexcept
 	using namespace d2r::rva;
 	auto& taken = *static_cast<Socketed*>(user);
 	auto* item = static_cast<Unit*>(native);
-	if (void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(UnitInventory)(item, __FILE__, __LINE__)) {
-		const auto next = d2r::Engine<Unit* (*)(Unit*) noexcept>(InventoryNextItem);
-		for (Unit* s = d2r::Engine<Unit* (*)(void*) noexcept>(InventoryFirstItem)(inventory); s != nullptr; s = next(s)) {
+	if (void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(item, __FILE__, __LINE__)) {
+		const auto next = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::InventoryNextItem);
+		for (Unit* s = d2r::Engine<Unit* (*)(void*) noexcept>(d2r::sig::InventoryFirstItem)(inventory); s != nullptr; s = next(s)) {
 			if (taken.count == MaxSocketed) {
 				return;
 			}
@@ -199,8 +199,8 @@ void TakeSocketed(const D2RL::PluginContext*, void* native, void* user) noexcept
 		}
 	}
 	for (int i = 0; i < taken.count; ++i) {
-		d2r::Engine<void (*)(Unit*, Unit*) noexcept>(StatListUnlink)(nullptr, taken.items[i]);
-		d2r::Engine<int32_t (*)(Unit*) noexcept>(InventoryRemove)(taken.items[i]);
+		d2r::Engine<void (*)(Unit*, Unit*) noexcept>(d2r::sig::StatListUnlink)(nullptr, taken.items[i]);
+		d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::InventoryRemove)(taken.items[i]);
 	}
 	taken.ok = true;
 }
@@ -210,9 +210,9 @@ void TakeSocketed(const D2RL::PluginContext*, void* native, void* user) noexcept
 void CountSocketed(const D2RL::PluginContext*, void* native, void* user) noexcept {
 	using namespace d2r::rva;
 	auto& count = *static_cast<int*>(user);
-	if (void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(UnitInventory)(static_cast<Unit*>(native), __FILE__, __LINE__)) {
-		const auto next = d2r::Engine<Unit* (*)(Unit*) noexcept>(InventoryNextItem);
-		for (Unit* s = d2r::Engine<Unit* (*)(void*) noexcept>(InventoryFirstItem)(inventory); s != nullptr; s = next(s)) {
+	if (void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(static_cast<Unit*>(native), __FILE__, __LINE__)) {
+		const auto next = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::InventoryNextItem);
+		for (Unit* s = d2r::Engine<Unit* (*)(void*) noexcept>(d2r::sig::InventoryFirstItem)(inventory); s != nullptr; s = next(s)) {
 			++count;
 		}
 	}
@@ -225,10 +225,10 @@ struct Recipient {
 
 void Send(Recipient to, Unit* item, uint32_t itemFlags, uint32_t commandFlags) noexcept {
 	using namespace d2r::rva;
-	d2r::Engine<void (*)(Game*, Unit*, Unit*, uint32_t, uint32_t, int32_t, uint8_t, uint8_t, uint32_t) noexcept>(SendItem)(
+	d2r::Engine<void (*)(Game*, Unit*, Unit*, uint32_t, uint32_t, int32_t, uint8_t, uint8_t, uint32_t) noexcept>(d2r::sig::SendItem)(
 		to.game, to.player, item, itemFlags, commandFlags, At<int32_t>(item, UnitMode),
-		d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemPage)(item), d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemStorePage)(item),
-		d2r::Engine<uint32_t (*)(Unit*) noexcept>(UnitPackedXY)(item));
+		d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemPage)(item), d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemStorePage)(item),
+		d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::UnitPackedXY)(item));
 }
 
 struct PutBack {
@@ -246,22 +246,22 @@ void PutSocketed(const D2RL::PluginContext*, void* native, void* user) noexcept 
 	using namespace d2r::rva;
 	auto& put = *static_cast<PutBack*>(user);
 	auto* parent = static_cast<Unit*>(native);
-	const auto inventoryOf = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(UnitInventory);
+	const auto inventoryOf = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory);
 	if (inventoryOf(parent, __FILE__, __LINE__) == nullptr) {
-		d2r::Engine<void (*)(Unit*) noexcept>(CreateInventory)(parent);
+		d2r::Engine<void (*)(Unit*) noexcept>(d2r::sig::CreateInventory)(parent);
 	}
 	void* inventory = inventoryOf(parent, __FILE__, __LINE__);
 	for (int i = 0; i < put.taken->count; ++i) {
 		Unit* s = put.taken->items[i];
-		if (inventory == nullptr || d2r::Engine<int32_t (*)(void*, Unit*, int32_t) noexcept>(PlaceInSocket)(inventory, s, 1) == 0) {
+		if (inventory == nullptr || d2r::Engine<int32_t (*)(void*, Unit*, int32_t) noexcept>(d2r::sig::PlaceInSocket)(inventory, s, 1) == 0) {
 			put.rest.items[put.rest.count++] = s;
 			continue;
 		}
-		d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetObjectMode)(s, ItemModeSocketed);
-		d2r::Engine<void (*)(Unit*, uint8_t) noexcept>(SetItemStorePage)(s, 0);
-		d2r::Engine<void (*)(Unit*, uint8_t) noexcept>(SetItemPage)(s, 0xff);
-		d2r::Engine<void (*)(uint8_t, Unit*, Unit*, int32_t) noexcept>(SocketFillerMods)(
-			d2r::Engine<uint8_t (*)(Unit*) noexcept>(UnitDataFlag)(parent), s, parent, 0);
+		d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetObjectMode)(s, ItemModeSocketed);
+		d2r::Engine<void (*)(Unit*, uint8_t) noexcept>(d2r::sig::SetItemStorePage)(s, 0);
+		d2r::Engine<void (*)(Unit*, uint8_t) noexcept>(d2r::sig::SetItemPage)(s, 0xff);
+		d2r::Engine<void (*)(uint8_t, Unit*, Unit*, int32_t) noexcept>(d2r::sig::SocketFillerMods)(
+			d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::UnitDataFlag)(parent), s, parent, 0);
 		++put.placed;
 		MarkSocketedCompact(s);  // the hook may be off (bytes differ); gems socketed before #450 still need the flag
 		if (put.to.player != nullptr) {
@@ -384,8 +384,8 @@ auto NativeInputs(Unit* player) noexcept -> pd2::reroll::Inputs {
 	using namespace d2r::rva;
 	pd2::reroll::Inputs inputs {};
 	ForCubeItems(player, [&](Unit* item) noexcept {
-		const bool cube = d2r::Engine<uint32_t (*)(Unit*) noexcept>(ItemCode)(item) == CodeDemonicCube;
-		const int32_t qty = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(item, StatQuantity, 0);
+		const bool cube = d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::ItemCode)(item) == CodeDemonicCube;
+		const int32_t qty = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, StatQuantity, 0);
 		inputs.Add(cube, At<uint32_t>(item, UnitIdField), cube || qty > 0 ? qty : 1);
 		return inputs.count <= 2;
 	});
@@ -394,9 +394,9 @@ auto NativeInputs(Unit* player) noexcept -> pd2::reroll::Inputs {
 
 auto StillMatches(Game* game, Unit* player, const uint8_t* record, MatchOut& out) noexcept -> bool {
 	SearchResult result {};
-	d2r::Engine<SearchFn>(d2r::rva::CubeRecipeSearch)(&result, game, player, &out);
+	d2r::Engine<SearchFn>(d2r::sig::CubeRecipeSearch)(&result, game, player, &out);
 	return result.found != 0 &&
-	       d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::rva::CubeRecipe)(d2r::DataFlag(game), result.row) == record;
+	       d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::CubeRecipe)(d2r::DataFlag(game), result.row) == record;
 }
 
 void ApplyReroll(const Press& press, uint32_t ticket) noexcept {
@@ -498,13 +498,13 @@ void LinkQuiverTiers() noexcept {
 	int linked = 0;
 	for (uint32_t flag = 0; flag < DataFlags; ++flag) {
 		D2RL::DataTables::TableView view {.structSize = D2RL::DataTables::TableViewSize};
-		if (d2r::Engine<void* (*)(uint32_t) noexcept>(DataTables)(flag) == nullptr ||
+		if (d2r::Engine<void* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(flag) == nullptr ||
 		    tables->getTable(g_context, static_cast<D2RL::DataTables::Bank>(flag), D2RL::DataTables::TableId::Items, &view) !=
 		        D2RL::DataTables::Result::Success) {
 			continue;
 		}
 		for (uint32_t i = 0; i < view.rowCount; ++i) {
-			auto* row = const_cast<uint8_t*>(d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(ItemRecord)(flag, static_cast<int32_t>(i)));
+			auto* row = const_cast<uint8_t*>(d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ItemRecord)(flag, static_cast<int32_t>(i)));
 			if (row == nullptr) {
 				continue;
 			}
@@ -532,12 +532,12 @@ void __cdecl EnableRerollRows(const D2RL::PluginContext*, const D2RL::Lifecycle:
 	using namespace d2r::rva;
 	int enabled = 0;
 	for (uint32_t flag = 0; flag < DataFlags; ++flag) {
-		if (d2r::Engine<void* (*)(uint32_t) noexcept>(DataTables)(flag) == nullptr) {
+		if (d2r::Engine<void* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(flag) == nullptr) {
 			continue;
 		}
-		const int32_t rows = d2r::Engine<int32_t (*)(uint32_t) noexcept>(CubeRecipeCount)(flag);
+		const int32_t rows = d2r::Engine<int32_t (*)(uint32_t) noexcept>(d2r::sig::CubeRecipeCount)(flag);
 		for (int32_t i = 0; i < rows; ++i) {
-			auto* row = const_cast<uint8_t*>(d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(CubeRecipe)(flag, i));
+			auto* row = const_cast<uint8_t*>(d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::CubeRecipe)(flag, i));
 			if (row != nullptr && row[CubeOp] == OpReroll) {
 				row[CubeEnabled] = 1;
 				++enabled;
@@ -573,12 +573,12 @@ auto Transmute(Game* game, Unit* player, const uint8_t* record, MatchOut* out) n
 	// Through core-events' hook, so op 30 blocks still apply to the second search
 	SearchResult result {};
 	MatchOut again {};
-	d2r::Engine<SearchFn>(d2r::rva::CubeRecipeSearch)(&result, game, player, &again);
+	d2r::Engine<SearchFn>(d2r::sig::CubeRecipeSearch)(&result, game, player, &again);
 	if (result.found == 0) {
 		return made;
 	}
 	const uint8_t* outcome =
-		d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::rva::CubeRecipe)(d2r::DataFlag(game), result.row);
+		d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::CubeRecipe)(d2r::DataFlag(game), result.row);
 	if (outcome == nullptr) {
 		return made;
 	}
@@ -622,7 +622,7 @@ auto InstallCubeRules(const D2RL::PluginContext* context, char* report, size_t r
 	                      Query(context, g_inventory, D2RL::HasInventoryServiceField, D2RL::InventoryServiceRequiredSize) &
 	                      Query(context, g_rules, D2RL::HasGameRuleServiceField, D2RL::GameRuleServiceRequiredSize) &
 	                      Query(context, lifecycle, D2RL::HasLifecycleServiceField, D2RL::LifecycleServiceRequiredSize);
-	const bool hook = context->InstallInlineHook(CubeExecutor, CubeExecutorEntry, sizeof(CubeExecutorEntry),
+	const bool hook = context->InstallInlineHook(d2r::sig::CubeExecutor.rva, CubeExecutorEntry, sizeof(CubeExecutorEntry),
 	                                             CubeExecute, &g_executorOriginal);
 	const D2RL::Lifecycle::DataTablesLoadedListener listener {.structSize = D2RL::Lifecycle::DataTablesLoadedListenerSize,
 	                                                          .callback = EnableRerollRows};

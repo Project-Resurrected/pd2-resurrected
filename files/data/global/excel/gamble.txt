@@ -11,8 +11,6 @@ Broad Axe 	bax
 Battle Axe	btx
 Great Axe	gax
 Giant Axe	gix
-Club	clb
-Spiked Club	spc
 Mace	mac
 Morning Star	mst
 Flail	fla
@@ -112,13 +110,6 @@ Pilum	pil
 Short Spear	ssp
 Glaive	glv
 Throwing Spear	tsp
-Katar	ktr
-Wrist Blade	wrb
-Axe Fist	axf
-Cestus	ces
-Claws	clw
-Blade Talons	btl
-Scissors Katar	skr
 Circlet	ci0
 Coronet	ci1
 Arrows	aqv

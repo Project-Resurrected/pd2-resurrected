@@ -54,13 +54,13 @@ auto ChargeBase(uint32_t dataFlag, Unit* unit) noexcept -> int32_t {
 	using namespace d2r::rva;
 	int32_t base = 0x100;
 	if (At<int32_t>(unit, UnitType) == 0) {
-		const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(DataTables)(dataFlag);
+		const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(dataFlag);
 		const uint32_t cls = At<uint32_t>(unit, UnitClassId);
 		if (tables != nullptr && cls < At<uint64_t>(tables, TablesCharStatsCount)) {
 			base = At<uint8_t>(At<const uint8_t*>(tables, TablesCharStats) + cls * CharStatsSize, CsChargeVelocity) << 8;
 		}
 	} else {
-		const uint8_t* mon = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MonStatsRecord)(
+		const uint8_t* mon = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(
 			dataFlag, At<int32_t>(unit, UnitClassId));
 		base = mon != nullptr ? At<int16_t>(mon, MonRun) << 8 : base;  // PD2 reads charstats at a monster's id, a wrong row; D2R's starts read Run
 	}
@@ -103,7 +103,7 @@ constexpr int32_t ChargeSplashFrames = 3;  // PD2's list ends 3 frames after the
 namespace pd2r::skills {
 
 auto CurrentUnitSkill(Unit* unit) noexcept -> UnitSkill* {
-	return d2r::Engine<UnitSkill* (*)(Unit*) noexcept>(d2r::rva::CurrentSkill)(unit);
+	return d2r::Engine<UnitSkill* (*)(Unit*) noexcept>(d2r::sig::CurrentSkill)(unit);
 }
 
 
@@ -127,7 +127,7 @@ auto SrvStCharge(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcep
 	if (game == nullptr || unit == nullptr) {
 		return 0;
 	}
-	const int64_t started = VanillaSlot<SrvDoFn>(SrvStTable, d2r::rva::SrvStCharge)(game, unit, skillId, level);
+	const int64_t started = VanillaSlot<SrvDoFn>(d2r::sig::SrvStTable, d2r::rva::SrvStCharge)(game, unit, skillId, level);
 	const uint32_t dataFlag = d2r::DataFlag(game);
 	const uint8_t* skill = d2r::api.getSkillRecord(dataFlag, skillId);
 	UnitSkill* uskill = CurrentUnitSkill(unit);
@@ -138,7 +138,7 @@ auto SrvStCharge(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcep
 		return started;  // refused, or in reach: D2R attacked at once, as PD2 does
 	}
 	const int32_t base = ChargeBase(dataFlag, unit);
-	const int32_t percent = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat)(
+	const int32_t percent = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(
 		unit, StatVelocityPercent, 0);
 	const int32_t velocity = ChargeVelocity(base, percent, At<int32_t>(skill, SkParam1));
 	SetSkillVelocity(unit, uskill, velocity);
@@ -160,16 +160,16 @@ auto ChargeStrikes(Game* game, Unit* unit, UnitSkill* uskill) noexcept -> bool {
 	const auto* target = reinterpret_cast<const int32_t*>(uskill + USkillTargetType);
 	Unit* victim = nullptr;
 	if (target[0] != 6) {
-		victim = d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(FindUnit)(game, target[0], target[1]);
+		victim = d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(d2r::sig::FindUnit)(game, target[0], target[1]);
 	}
 	if (victim == nullptr) {
 		using NearestFn = Unit* (*)(Game*, Unit*, int32_t, int32_t, int32_t, uint32_t, uint32_t, int32_t*) noexcept;
-		victim = d2r::Engine<NearestFn>(NearestTarget)(game, unit, 0, 0, 3, 3, 0xffffffff, nullptr);
+		victim = d2r::Engine<NearestFn>(d2r::sig::NearestTarget)(game, unit, 0, 0, 3, 3, 0xffffffff, nullptr);
 	}
 	return victim != nullptr &&
-	       d2r::Engine<int32_t (*)(Unit*, Unit*, int32_t, int32_t) noexcept>(UnitInReach)(
-	           unit, victim, d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitReach)(unit), 0) != 0 &&
-	       d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitDead)(unit) == 0;
+	       d2r::Engine<int32_t (*)(Unit*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitInReach)(
+	           unit, victim, d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitReach)(unit), 0) != 0 &&
+	       d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(unit) == 0;
 }
 
 // PD2 srvdofunc 180: D2R's srvdo 67, and when its hit goes off (flag 1 clear, target in reach) the caster first gets
@@ -188,13 +188,13 @@ auto SrvDoCharge(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcep
 	if (uskill != nullptr && (Flags(uskill) & 1) == 0) {
 		const uint32_t dataFlag = d2r::DataFlag(game);
 		const uint8_t* skill = d2r::api.getSkillRecord(dataFlag, skillId);
-		const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(DataTables)(dataFlag);
+		const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(dataFlag);
 		if (skill != nullptr && tables != nullptr && At<uint64_t>(tables, TablesStateCount) > TempSkillBuff &&
 		    ChargeStrikes(game, unit, uskill)) {
 			const int32_t distance = ChargeParam(uskill);
 			const int32_t splash = ChargeSplash(distance);
 			const char* list = "kept";
-			if (d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(unit, TempSkillBuff) == nullptr) {
+			if (d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, TempSkillBuff) == nullptr) {
 				list = TimedStatList(dataFlag, unit, unit, skillId, level, ChargeSplashFrames, TempSkillBuff,
 				                     {{IncSplashRadius, splash}});
 			}
@@ -202,7 +202,7 @@ auto SrvDoCharge(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcep
 			++g_chargeHitFrames;
 		}
 	}
-	return VanillaSlot<SrvDoFn>(SrvDoTable, d2r::rva::SrvDoCharge)(game, unit, skillId, level);
+	return VanillaSlot<SrvDoFn>(d2r::sig::SrvDoTable, d2r::rva::SrvDoCharge)(game, unit, skillId, level);
 }
 
 // Fend, Zeal and Fury splash radius (#1936). PD2's srvst 37 (ProjectDiablo.dll 0x103b6310 in PD2.gpr, +0x10 installed)

@@ -6,6 +6,7 @@
 #include "core/services.hpp"
 #include "icon_frame_backend.hpp"
 #include "native/native_contract.hpp"
+#include "native/signatures.hpp"
 #include "skill_icon_resolver.hpp"
 #include "systems/blood_aura/blood_aura.hpp"
 #include "systems/buff_tracker/buff_tracker.hpp"
@@ -1691,20 +1692,20 @@ D2RL::ConsoleCommandResult __cdecl BuffCommand(
 [[nodiscard]] bool ValidateNativeUiContract() noexcept {
     if (Context == nullptr || Context->exeBase == 0) return false;
     if (!Context->CheckExpectedBytes(
-            Native::Contract::FindTopLevelPanelRva,
+            Native::Sig::FindTopLevelPanel.rva,
             Native::Contract::FindTopLevelPanelExpected.data(),
             static_cast<std::uint32_t>(Native::Contract::FindTopLevelPanelExpected.size()))
         || !Context->CheckExpectedBytes(
-            Native::Contract::FindChildWidgetByNameRva,
+            Native::Sig::FindChildWidgetByName.rva,
             Native::Contract::FindChildWidgetByNameExpected.data(),
             static_cast<std::uint32_t>(Native::Contract::FindChildWidgetByNameExpected.size()))) {
         Context->LogError("Buff HUD: native UI resolver fingerprint mismatch; refusing BuffHud initialization.");
         return false;
     }
     FindTopLevelPanel = reinterpret_cast<FindTopLevelPanelFn>(
-        Context->exeBase + Native::Contract::FindTopLevelPanelRva);
+        Native::Sig::FindTopLevelPanel.address);
     FindChildWidgetByName = reinterpret_cast<FindChildWidgetByNameFn>(
-        Context->exeBase + Native::Contract::FindChildWidgetByNameRva);
+        Native::Sig::FindChildWidgetByName.address);
     return true;
 }
 

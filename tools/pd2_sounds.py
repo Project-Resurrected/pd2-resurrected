@@ -116,6 +116,7 @@ def apply(rule: Path, pd2_data: Path, d2r_data: Path, out_data: Path) -> None:
         row[h.index("FileName")] = file[:-4] + ".flac"
         for c in shared:
             row[h.index(c)] = p[ph.index(c)]
+        row[h.index("IsLocal")] = "0"  # the FLAC is under hd/global/sfx: a local row looks in the voice folder (#3574)
         row[h.index("Volume Min")] = row[h.index("Volume Max")] = p[ph.index("Volume")]
         merged.rows.append(row)
         have[name] = row

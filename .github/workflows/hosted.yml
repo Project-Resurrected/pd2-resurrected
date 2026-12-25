@@ -43,7 +43,7 @@ jobs:
       - &toolkit-checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
         with:
-          repository: synpoox/d2rAI-toolkit
+          repository: Project-Resurrected/d2rAI-toolkit
           ref: ${{ steps.pin.outputs.ref }}
           path: .d2r-toolkit
           persist-credentials: false
@@ -115,6 +115,7 @@ jobs:
             /files/data/global/excel/itemstatcost.txt
             /toolkit.version
             /tools/check_plugin_repro.py
+            /tools/entry_uses.py
             /tools/guest_item_grid.py
             /files/data/global/excel/armor.txt
             /files/data/global/excel/weapons.txt

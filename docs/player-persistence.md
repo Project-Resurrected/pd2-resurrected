@@ -6,20 +6,36 @@ PD2 Resurrected creates a SQLite database named **pd2r-player.sqlite3** in the a
 
 Inventory > Cosmetics is the place to equip portals, backlights and footsteps, including the native Chronicle
 rewards, with the mouse, the controller menu's Cosmetics tab or the Legacy (G) view; see
-[the tab notes](research/cosmetics/inventory-tab-prototype.md). Each character keeps one choice per category
+[the tab notes](research/cosmetics/inventory-tab-prototype.md). The HD panel also has a Back category for wings. Each character keeps one choice per category
 (`cosmetic_portal`, `cosmetic_aura` and, from schema 9, `cosmetic_footsteps`: None or Chronicle Footsteps).
+Schema 10 adds Black Invader Portal as choice 4 and keeps all earlier portal choices.
+Schema 11 preserves both earlier footsteps choices and adds Genesis Footsteps as choice 3. The signed
+[account grant](features/cosmetic-rewards.md#account-grant) unlocks it. Without one, a saved Genesis choice displays as None and stays stored until
+the player chooses another option. Schema 12 adds Angelic Footprints as choice 4, owned the same way
+(`angelic_footprints`). Schema 13 keeps all earlier portal choices and adds Archangel's Wake as choice 5.
+A saved Wake the account no longer owns displays as Default and stays stored. Schema 14 moves every category
+into one `cosmetic_choice` table keyed by account, character and category (`aura`, `portal`, `footsteps`, `back`)
+with a choice from 0 to 255. Each row copies unchanged, including defaults and dormant or retired choices. The store
+code decides what each choice means and what the account may equip, so a new look or category needs no migration.
+Category names and choice numbers are stable: never rename or reuse one. A choice this build does not know reads as
+the category default, cannot be written and keeps its row. Back holds None (1) or Angelic Wings (2). Profiles from the
+schema 13 Wings preview, which had a `cosmetic_back` table and the schema 12 portal constraint, move both into the
+shared table. Unrecognized schema 13 combinations are left untouched.
+The identity tool only opens the current schema. If it refuses an older profile, close the tool, preserve a copy of the
+profile and saves, then start the updated mod once in that same profile and exit before retrying. Core-rules
+backs up the previous database before upgrading it. If the upgrade fails or the profile is newer, keep the
+original and backup intact and use the matching release. Never edit the version stamp to force a profile open.
+
 **/portal** and **/aura** only report status and point to the tab (#3426); they equip nothing.
 
-Use **/portal** to check the Angelic Portal reward. At one million tracked monster kills across
-Hardcore and Softcore, the account unlocks it automatically. Retired and deleted saves still count,
-including older kills whose mode is unknown. Fortified non-boss map kills already count twice.
+The Angelic Portal is retired (#3537): one million monster kills no longer unlock it, and a character
+that had it equipped shows **Default** instead. Lifetime kill counts are unchanged. Its stored choice 2 and
+rendering variant 2 stay reserved and are never reused.
 
-Equip it in Inventory > Cosmetics. **Default** returns control to the game's blue or Chronicle gold
+Equip town portals in Inventory > Cosmetics. **Default** returns control to the game's blue or Chronicle gold
 setting. Changes affect future casts. Each character keeps its own choice across games, separately
 from its backlight. For LAN development, install the exact same data and
 plugin build on every machine, including late joiners. Two local builds can share a version string.
-A client with the old two-entry portal list can crash when it sees an Angelic Portal, even one
-that was open before it joined.
 
 ## Cosmetic auras
 

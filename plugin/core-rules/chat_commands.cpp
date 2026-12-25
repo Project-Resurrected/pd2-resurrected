@@ -2,6 +2,8 @@
 #include "part_registry.h"
 #include "combat_stats.h"
 #include "cosmetic_aura.h"
+#include "cosmetics/choices.h"
+#include "cosmetics/chat_rows.h"
 
 #include "character_time.h"
 #include "character_time_reply.h"
@@ -321,15 +323,17 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 			if (lan::IsCosmeticDisplay(command.text, command.size)) {
 				const int choice = command.text[13] - '0';
 				if (!store::AuraChoice{store::AuraChoice::None, 0x150}.Allows(choice)) continue;  // any known value
-				if (command.size == sizeof("aura-display 0 0 0")) {
+				// An account footsteps look is only a request: GuestAura shows it with a verified presentation (#3540).
+				const int footsteps = characterTime::CosmeticChoices::DisplayedFootsteps(command.text, command.size);
+				if (command.size != sizeof("aura-display 0")) {  // IsCosmeticDisplay checked the longer forms
 					const int portal = command.text[15] - '0';
 					if (command.text[14] != ' ' || command.text[16] != ' ' ||
-					    !store::PortalChoice{0, true}.Allows(portal) ||
+					    !characterTime::AcceptGuestPortal(portal, store::ChallengeFactsOn()) ||
 					    (command.text[17] != '0' && command.text[17] != '1')) continue;
-					if (lan::SetGuestPortal(command.ticket, portal, command.text[17] == '1'))
-						NotifyPortalUnlock(client);
+					lan::SetGuestPortal(command.ticket, portal);  // text[17]: the retired Angelic notice (#3537)
 				}
-				lan::SetGuestAura(command.ticket, choice);
+				lan::SetGuestAura(command.ticket, choice, footsteps,
+				                  characterTime::CosmeticChoices::DisplayedBack(command.text, command.size));
 				continue;
 			}
 			using namespace pd2::combat;
@@ -432,8 +436,6 @@ void QueryPortal(const char* args, store::HomeWrite write, Reply reply) noexcept
 	}
 	// informational only: Inventory > Cosmetics is the one place to equip (#3426)
 	(void)args;
-	reply(portal->selected == store::PortalChoice::Angelic ? "Angelic Portal: equipped" :
-	      portal->unlocked ? "Angelic Portal: unlocked" : "Angelic Portal: locked (1,000,000 account monster kills)");
 	reply("Equip town portals in Inventory > Cosmetics.");
 }
 
@@ -476,8 +478,7 @@ void ReadStatRequests(const D2RL::PluginContext* context) noexcept {
 }
 
 void OnWritten(const store::HomeWrite& write, bool committed) noexcept {
-	if (write.portalNotice) return;
-	if (write.aura >= 0 || write.portal >= 0 || write.footsteps >= 0) {
+	if (write.aura >= 0 || write.portal >= 0 || write.footsteps >= 0 || write.back >= 0) {
 		if (committed) characterTime::RefreshCosmetics();
 		else plog::Warn("Could not save cosmetic choice");
 		if (!write.gameKey) return;  // replica, no local server
@@ -510,6 +511,7 @@ void OnSession(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*
 		++g_generation;
 		g_pendingCount = g_completedCount = g_statRequestCount = g_statReplyCount = 0;
 		g_localUnit = ready ? event->playerId : InvalidUnit;
+		pd2::chat::Reset(g_localUnit);
 		// Recreate Game on 1.4.0-beta sends the old GameLeft *after* the replacement SaveRead.
 		// Its old clock has already been settled and BeforeSave has reset the LAN admissions.
 		const bool lateLeave = !ready && g_recreating;
@@ -675,11 +677,6 @@ auto InstallHostDispatch(const D2RL::PluginContext* context) noexcept -> bool {
 sigscan::Entry* const ChatCommandUses[4] = {
     &d2r::sig::ClientUnit, &d2r::sig::SendChat, &d2r::sig::GameKey, &d2r::sig::GameById};
 
-void NotifyPortalUnlock(void* client) noexcept {
-	if (d2r::sig::SendChat.state == sigscan::State::Ok)
-		Say(client, "Angelic Portal unlocked! Equip it in Inventory > Cosmetics.");
-}
-
 void NotifyGuestTimeBinding(void* client, bool verified) noexcept {
 	if (d2r::sig::SendChat.state == sigscan::State::Ok) {
 		Say(client, verified ? "LAN character verified. Retry /played or /age."
@@ -698,6 +695,7 @@ void RememberLocalHome(Game* game, Unit* player, const store::HomeIdentity* iden
 	if (g_localGame && g_localUnit != InvalidUnit) {
 		g_recreating = true;
 		g_localUnit = InvalidUnit;
+		pd2::chat::Reset(InvalidUnit);
 		++g_generation;
 		g_pendingCount = g_completedCount = g_statRequestCount = g_statReplyCount = 0;
 		characterTime::GameLeft();
@@ -757,11 +755,13 @@ auto EquipCosmetic(Cosmetic category, int choice) noexcept -> bool {
 	if (!g_cosmeticCommands) return false;
 	store::HomeWrite write {};
 	write.identity = characterTime::CosmeticIdentity();
-	(category == Cosmetic::Portal ? write.portal : category == Cosmetic::Aura ? write.aura : write.footsteps) = choice;
+	(category == Cosmetic::Portal ? write.portal : category == Cosmetic::Aura ? write.aura
+	 : category == Cosmetic::Footsteps ? write.footsteps : write.back) = choice;
 	return write.identity.key[0] && store::QueueHomeWrite(write);
 }
 
 void StopChatCommands() noexcept {
+	pd2::chat::Reset(InvalidUnit);
 	SetNoExpCommandAvailable(false);
 	g_cosmeticCommands = false;
 	{

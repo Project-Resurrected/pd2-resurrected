@@ -1,4 +1,5 @@
 #include "event_players.h"
+#include "entrance_look.h"
 #include "ubers/altar_session.h"
 
 #include <D2RLPlugin/inventory.h>
@@ -25,11 +26,15 @@ void OnHello(const D2RL::PluginContext*, net::ChannelHandle, net::PeerHandle pee
              const void* data, uint32_t size, void*) noexcept {
 	if (message != Hello) return altar::Host(peer, message, data, size);
 	if (!data || size != 1 || *static_cast<const uint8_t*>(data) != 1) return;
-	const std::lock_guard lock(g_lock);
-	g_session.Join(peer);
+	{
+		const std::lock_guard lock(g_lock);
+		g_session.Join(peer);
+	}
+	entrance_look::Joined(peer);
 }
 
 void OnClientMessage(const D2RL::PluginContext*, net::ChannelHandle, uint16_t message, const void* data, uint32_t size, void*) noexcept {
+	if (message == entrance_look::Message) return entrance_look::Received(data, size);
 	altar::Client(message, data, size);
 }
 
@@ -57,6 +62,7 @@ void Connect(const D2RL::PluginContext* context, void* token) noexcept {
 }
 
 void OnSession(const D2RL::PluginContext* context, const life::GameplayEvent* event, void*) noexcept {
+	if (entrance_look::ClearsOn(event->kind == life::GameplayEventKind::LocalPlayerReady)) entrance_look::Reset();
 	Session next {};
 	if (event->kind == life::GameplayEventKind::LocalPlayerReady) {
 		next.generation = event->sessionGeneration;

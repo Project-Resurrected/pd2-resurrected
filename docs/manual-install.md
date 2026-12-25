@@ -100,4 +100,4 @@ Restore the entire matching Saved Games backup, including the player database.
 
 Delete `<mod>` and remove the `default_mod` line. Your saves in `Saved Games` stay.
 
-Releases before 0.4.0 also need the [loader 1.4 migration notes](https://github.com/synpoox/pd2-resurrected/blob/next/docs/loader-1.4.md). Linux: [Wine and Proton](https://github.com/synpoox/pd2-resurrected/blob/next/docs/linux.md).
+Releases before 0.4.0 also need the [loader 1.4 migration notes](https://github.com/Project-Resurrected/pd2-resurrected/blob/next/docs/loader-1.4.md). Linux: [Wine and Proton](https://github.com/Project-Resurrected/pd2-resurrected/blob/next/docs/linux.md).

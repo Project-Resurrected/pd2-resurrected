@@ -71,8 +71,8 @@ auto SrvDoPoisonEggSpawn(Game* game, Unit* unit, int32_t skillId, int32_t level)
 	if (game == nullptr || unit == nullptr) {
 		return 0;
 	}
-	const int64_t nova = VanillaSlot<SrvDoFn>(SrvDoTable, d2r::rva::SrvDoNova)(game, unit, skillId, level);
-	const int64_t eggs = VanillaSlot<SrvDoFn>(SrvDoTable, SrvDoMaggotEgg)(game, unit, MaggotEgg, level);
+	const int64_t nova = VanillaSlot<SrvDoFn>(d2r::sig::SrvDoTable, d2r::rva::SrvDoNova)(game, unit, skillId, level);
+	const int64_t eggs = VanillaSlot<SrvDoFn>(d2r::sig::SrvDoTable, SrvDoMaggotEgg)(game, unit, MaggotEgg, level);
 	++g_eggSpawns;
 	return eggs;
 }
@@ -85,9 +85,9 @@ auto CltDoPoisonEggSpawn(Unit* unit, int32_t skillId, int32_t level) noexcept ->
 	if (unit == nullptr) {
 		return 0;
 	}
-	VanillaSlot<CltDoFn>(CltDoTable, d2r::rva::CltDoNova)(unit, skillId, level);
+	VanillaSlot<CltDoFn>(d2r::sig::CltDoTable, d2r::rva::CltDoNova)(unit, skillId, level);
 	++g_eggSpawnClients;
-	return VanillaSlot<CltDoFn>(CltDoTable, CltDoMaggotEgg)(unit, MaggotEgg, level);
+	return VanillaSlot<CltDoFn>(d2r::sig::CltDoTable, CltDoMaggotEgg)(unit, MaggotEgg, level);
 }
 
 TorajanNests g_nests;
@@ -97,11 +97,11 @@ TorajanNests g_nests;
 auto SrvDoTorajanNest(Game* game, Unit* unit, int32_t skillId, int32_t) noexcept -> int64_t {
 	using namespace d2r::rva;
 	const uint8_t* skill = d2r::api.getSkillRecord(d2r::DataFlag(game), skillId);
-	const uint8_t* uskill = d2r::Engine<const uint8_t* (*)(Unit*) noexcept>(CurrentSkill)(unit);
+	const uint8_t* uskill = d2r::Engine<const uint8_t* (*)(Unit*) noexcept>(d2r::sig::CurrentSkill)(unit);
 	if (skill == nullptr || uskill == nullptr) {
 		return 0;
 	}
-	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(RemoveUnitEvent)(game, unit, 1, 0);
+	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::RemoveUnitEvent)(game, unit, 1, 0);
 	if (At<int32_t>(unit, UnitType) != UnitMonster) {
 		return 0;
 	}
@@ -112,17 +112,17 @@ auto SrvDoTorajanNest(Game* game, Unit* unit, int32_t skillId, int32_t) noexcept
 		++g_nestFull;
 		return 0;
 	}
-	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(NestHold)(unit, 0);
+	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::NestHold)(unit, 0);
 	const int32_t x = At<int32_t>(uskill, USkillSpawnX), y = At<int32_t>(uskill, USkillSpawnY);
-	void* room = d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(RoomAtXY)(
-		d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(unit), x, y);
+	void* room = d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(
+		d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit), x, y);
 	if (room == nullptr || x == 0 || y == 0) {
 		return 0;
 	}
-	d2r::Engine<void (*)(void*, int32_t, int32_t, int32_t, int32_t) noexcept>(ClearSpawnSpot)(room, x, y, 1, 0x100);
+	d2r::Engine<void (*)(void*, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::ClearSpawnSpot)(room, x, y, 1, 0x100);
 	const int32_t mon = At<int16_t>(uskill, USkillSpawnMon), mode = At<int32_t>(uskill, USkillSpawnMode);
 	Unit* spawn = d2r::Engine<Unit* (*)(Game*, void*, int32_t, int32_t, int32_t, int32_t, int32_t, int16_t) noexcept>(
-		SpawnMonster)(game, room, x, y, mon, mode, 1, 0);
+		d2r::sig::SpawnMonster)(game, room, x, y, mon, mode, 1, 0);
 	if (spawn == nullptr) {
 		return 0;
 	}
@@ -147,10 +147,10 @@ struct CyclerHeal {
 auto CyclerHealOne(d2r::AreaContext* area, Unit* victim) noexcept -> int32_t {
 	using namespace d2r::rva;
 	auto* c = static_cast<CyclerHeal*>(area->arg);
-	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
+	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	const int32_t max = unitStat(victim, c->stat == StatMana ? StatMaxMana : StatMaxLife, 0);
 	const int32_t before = unitStat(victim, c->stat, 0);
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat)(
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(
 		victim, c->stat, std::min(before + c->heal * 256, max), 0);
 	if (At<int32_t>(victim, UnitType) == 0) {  // a player
 		c->before = before >> 8, c->after = unitStat(victim, c->stat, 0) >> 8, c->max = max >> 8;
@@ -172,15 +172,15 @@ auto SrvStCycler(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcep
 		return 0;
 	}
 	const uint8_t* skill = d2r::api.getSkillRecord(d2r::DataFlag(game), skillId);
-	Unit* corpse = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, unit);
+	Unit* corpse = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, unit);
 	if (skill == nullptr || corpse == nullptr || OwnedByPlayer(corpse) ||
-	    d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(UnitHasState)(corpse, StateCorpseTaken) != 0) {
+	    d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitHasState)(corpse, StateCorpseTaken) != 0) {
 		return 0;
 	}
 	// SetStateBit, as D2R's srvst 63: SetStateGfxFlag's bit is not the one UnitHasState reads, so a vine re-ate the same
 	// corpse every cast (#378)
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateBit)(corpse, StateCorpseTaken, 1);
-	d2r::Engine<void (*)(Unit*) noexcept>(QueueUnitUpdate)(corpse);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(corpse, StateCorpseTaken, 1);
+	d2r::Engine<void (*)(Unit*) noexcept>(d2r::sig::QueueUnitUpdate)(corpse);
 	const auto calc = [&](int field) { return d2r::EvalCalc(game, unit, skill, field, skillId, level); };
 	const int32_t radius = calc(SkAuraRangeCalc), low = calc(SkCalc1), high = calc(SkCalc2);
 	CyclerHeal c {low, calc(SkCalc3), 0, -1, -1, -1};
@@ -188,12 +188,12 @@ auto SrvStCycler(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcep
 		return 0;  // PD2 too: the corpse stays taken
 	}
 	if (high > low) {
-		c.heal += static_cast<int32_t>(d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(unit),
+		c.heal += static_cast<int32_t>(d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit),
 		                                                static_cast<uint32_t>(high - low)));
 	}
-	d2r::AreaCenter center {d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(unit), 0, 0};  // 0, 0: at the caster
-	d2r::Engine<AreaFn>(AreaUnits)(game, unit, &center, radius, At<uint32_t>(skill, SkAuraFilter), CyclerHealOne, &c, 0);
-	d2r::Engine<void (*)(Unit*, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept>(SendChargePacket)(
+	d2r::AreaCenter center {d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit), 0, 0};  // 0, 0: at the caster
+	d2r::Engine<AreaFn>(d2r::sig::AreaUnits)(game, unit, &center, radius, At<uint32_t>(skill, SkAuraFilter), CyclerHealOne, &c, 0);
+	d2r::Engine<void (*)(Unit*, Unit*, int32_t, int32_t, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SendChargePacket)(
 		unit, corpse, skillId, 1, 0, 0, 0);  // PD2 and D2R's srvst 63 both end with this packet
 	++g_cyclerStarts;
 	return 1;
@@ -227,7 +227,7 @@ constexpr int16_t SpawnFlags = 0x42;
 
 auto SummonAt(Game* game, void*& room, int32_t x, int32_t y, int32_t mon, bool search = true) noexcept -> Unit* {
 	using namespace d2r::rva;
-	void* at = d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(RoomAtXY)(room, x, y);
+	void* at = d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(room, x, y);
 	if (at == nullptr) {
 		return nullptr;
 	}
@@ -237,10 +237,10 @@ auto SummonAt(Game* game, void*& room, int32_t x, int32_t y, int32_t mon, bool s
 	if (search) {
 		found = nullptr;
 		d2r::Engine<void (*)(Game*, void*, int32_t*, uint32_t, uint32_t, void**, uint64_t, int32_t) noexcept>(
-			FindFreeSpot)(game, room, xy, SpotSize, SpotMask, &found, SpotRings, SpotTries);
+			d2r::sig::FindFreeSpot)(game, room, xy, SpotSize, SpotMask, &found, SpotRings, SpotTries);
 	}
 	return found == nullptr ? nullptr
-		: d2r::Engine<Unit* (*)(Game*, void*, int32_t, int32_t, int32_t, int32_t, int32_t, int16_t) noexcept>(SpawnMonster)(
+		: d2r::Engine<Unit* (*)(Game*, void*, int32_t, int32_t, int32_t, int32_t, int32_t, int16_t) noexcept>(d2r::sig::SpawnMonster)(
 			game, found, xy[0], xy[1], mon, 1, -1, SpawnFlags);
 }
 
@@ -326,15 +326,15 @@ auto SrvDoRathmaSummon(Game* game, Unit* unit, int32_t skillId, int32_t) noexcep
 	    !d2r::UnitXY(unit, &x, &y)) {
 		return 0;
 	}
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(unit);
+	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit);
 	if (room == nullptr) {
 		return 0;
 	}
 	d2r::api.setUnitSkillFlag(unit, 1);
-	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
+	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	const int32_t life = LifePercent(unitStat(unit, StatLife, 0), unitStat(unit, StatMaxLife, 0));
 	const int32_t pick = unitStat(unit, StatRathmaPick, 0);
-	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(unit);
+	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit);
 	// shortcut: the spots roll the caster's seed, where PD2 calls the C runtime's rand(); the spread is the same
 	const auto near = [&](int32_t c) {
 		return c - RathmaSpread + static_cast<int32_t>(d2r::RandomBelow(seed, 2 * RathmaSpread));
@@ -356,7 +356,7 @@ auto SrvDoRathmaSummon(Game* game, Unit* unit, int32_t skillId, int32_t) noexcep
 		break;
 	case 31: {
 		uint32_t key = RathmaStageKey;
-		const auto [cx, cy] = RathmaSpot(*d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(GameCounter)(
+		const auto [cx, cy] = RathmaSpot(*d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
 			reinterpret_cast<uint8_t*>(game) + GameCounters, &key));
 		wanted = 4;
 		bool search = true;  // the first golem only
@@ -406,20 +406,20 @@ auto SrvDoUberDiabSummon(Game* game, Unit* unit, int32_t skillId, int32_t level)
 	                                                          : nullptr;
 	const int32_t summon = skill != nullptr ? At<int16_t>(skill, SkSummon) : -1;
 	placements::Spot centre{};
-	void* at = unit != nullptr ? d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(unit) : nullptr;
+	void* at = unit != nullptr ? d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit) : nullptr;
 	// the centre of the Dclone level he stands in: Cartographer's on 145, placements/dclone.cpp's on 170 (#2328)
 	if (summon < 0 || at == nullptr ||
-	    !ArenaSpotAt(d2r::Engine<int32_t (*)(void*) noexcept>(RoomLevelId)(at), "centre", &centre)) {
+	    !ArenaSpotAt(d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(at), "centre", &centre)) {
 		return 0;  // no arena, nothing is invented
 	}
-	void* room = d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(RoomAtXY)(at, centre.x, centre.y);
+	void* room = d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(at, centre.x, centre.y);
 	if (room == nullptr) {
 		return 0;
 	}
 	d2r::api.setUnitSkillFlag(unit, 1);
-	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
+	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	const int32_t life = LifePercent(unitStat(unit, StatLife, 0), unitStat(unit, StatMaxLife, 0));
-	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(unit);
+	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit);
 	const int32_t counts[] = {d2r::EvalCalc(game, unit, skill, SkCalc1, skillId, level),
 	                          d2r::EvalCalc(game, unit, skill, SkCalc2, skillId, level),
 	                          d2r::EvalCalc(game, unit, skill, SkCalc3, skillId, level)};

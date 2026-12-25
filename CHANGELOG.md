@@ -2,6 +2,102 @@
 
 Player-facing changes, newest first. Entries follow PD2 unless noted. Until multiplayer, a build may break characters (ADR 0003).
 
+### 0.10.0-alpha (2026-12-25)
+
+
+#### Fixes
+
+- The character screen again shows PD2 damage for Vengeance, Double Throw, Dragon Talon and similar skills. (#1080)
+- The rows of Esc > Loot Filter sit higher, so the profile list is centered in its band. (#3100)
+- Bosses such as Zhar the Mad no longer crash the game with a Skills.cpp assertion when they cast auras. (#3497)
+- Throwing fire, gas and cold potions no longer stops the game with an assertion. (#3502)
+- Monsters Remaining now shows the exact count after clearing Phlegethon and other native maps. (#3504)
+- Tyrael now lists Ascendants for hire before Diablo is killed. (#3531)
+- Fixed a crash when moving with Genesis or Angelic footsteps on. (#3538)
+- Split Throw throws your weapon, Double Throw shows both throws, and ricochets leave the monster hit. (#3560)
+- /reply answers the last whisper, not a player named by its first word. Whispers are green. (#3567)
+- /whisper no longer does nothing: it tells you to use /w. (#3567)
+- Entering the red seal's wing of Zhar's Sanctum no longer stops the game. (#3569, thanks @RuffDood)
+- The way back from each wing of Zhar's Sanctum leads to the portal you took, not to Zhar. (#3572)
+- Zhar's Sanctum seals look closed until their tome is read. (#3573)
+- Zhar speaks when you read his Sanctum's tomes. (#3574)
+- Zhar's Sanctum travel portals are red in HD, as in Legacy. (#3575)
+- Horazon's maps now use the magic find of the player whose missile or summon killed him. (#3580)
+- Season Challenge progress is no longer lost when its save file is briefly locked. (#3581)
+- Map and uber bosses, and other PD2 monsters, can now block, so some fights are harder. (#3607)
+- Fire Wall, Blaze, trap bolts and other missiles last longer or reach further with level again. (#3607)
+- Prime evils hit mercenaries and pets less hard; Cold Mastery fully works on broken immunes. (#3607)
+- Cooldowns can drop below half a second, skeletons get shields again, two tooltips fixed. (#3607)
+- Crushing Blow now hits 20 more map bosses at PD2's map boss strength. (#3609)
+- Duplicated maps now spawn a second boss on the 12 maps where the affix did nothing. (#3609)
+- Fortified map bosses give PD2's 25% extra drop and no doubled key or material rolls. (#3609)
+- Dungeon monsters drop loot twice again, as in PD2. (#3609)
+- Zhar, Diablo Clone, Rathma and Lucion levels no longer give extra trash drops. (#3609)
+- "-% to Enemy Physical Resistance" now works on hits, from skills and newly made items. (#3610)
+- Arrow and throwing skills now use their skill's attack rating, and Throwing Mastery's applies. (#3610)
+- Monster missiles no longer count the monster's attack rating twice. (#3610)
+- Arctic Blast, Inferno and Poison Creeper lower the resistance of the enemies they hit. (#3611)
+- Corpse Explosion and Death Sentry's blast add the skill's physical and fire damage. (#3611)
+- Death Sentry and Blade Sentinel drop extra Diablo II: Resurrected mastery and pierce bonuses. (#3611)
+- Throwing Mastery no longer returns the thrown weapon on a critical strike, as in PD2. (#3611)
+- Act 1 and Act 5 mercenaries no longer gain levels from +class skills and +skill tab items, as in PD2. (#3612)
+- Werewolf and Werebear attack at PD2's speed: most setups are slower, weapon IAS counts most. (#3615)
+- Dungeon, Djinn's Domain and Bitter Depths bosses now shower 30 or 60 extra items, as in PD2. (#3622)
+- Many tiered map bosses and the dungeon final bosses can now drop a Horadrim Scarab. (#3622)
+- Na-Krul now drops three random uniques, ethereal where the item can be. (#3622)
+- Fortified maps now give double experience for every monster except map bosses. (#3623)
+- Fortified maps and maps with bonus-drop affixes now give their extra drops, which never came. (#3623)
+- Raised monsters no longer roll for keys and other special drops. (#3623)
+- Unique maps can now drop from any monster in a map, more often from map bosses. (#3623)
+- Horazon has a 10% chance to drop a unique map. (#3623)
+- Monsters in the second map Horazon opens are no longer immune to any damage type. (#3623)
+- Terror Zone monsters can now drop a tier 1 map, as in PD2. (#3623)
+- Hell Mephisto now drops the Prime Evil Soul in 1 of 56 kills, down from about 1 in 21. (#3623)
+
+#### New
+
+- Alpha League has an in-game Challenges list in the Esc menu, with how-to for each. (#3495)
+- Alpha League now records Season Challenge progress beside your saves. (#3507)
+- Guests in a hosted Alpha game now earn map boss and Hell Baal challenge credit too. (#3508)
+- Alpha League Season Challenges now count solo Uber clears, Colossal Ancients included. (#3509)
+- Alpha League shows Season Challenge reward slots in Inventory > Cosmetics. (#3510)
+- Complete all six Alpha League Season Challenges to unlock the Black Invader Portal. (#3522)
+- Map entrances show the opener's Chronicle gold or Black Invader portal look. (#3523)
+- Archangel's Wake: a town portal look with white-gold wings around a violet opening. (#3541)
+- Whisper players in any League game: /w, their PD2R username, your message. Answer with /r. (#3567)
+- League has global chat: /g to talk, /g off to hide it, plus /block, /countdown and server notices. (#3597)
+- Account looks come from a signed grant tied to your PC, so they also work offline. (#3602)
+
+#### Changed
+
+- Development installs reuse finished Cosmetics panel art instead of rendering it for each install. (#3499)
+- Standard players can preview locked Alpha rewards and see how to unlock them in Alpha.
+- Genesis testers unlock Silver Smoke footsteps after their first accepted character save.
+- Account looks come from the launcher; a look you lose stays chosen and returns when owned. (#3536)
+- The Angelic Portal is retired; monster kill counts stay as they are. (#3537)
+- Angelic Footprints: a white-gold footsteps look for accounts that own it.
+- Angelic Wings: white-gold wings on the back, a Back look for accounts that own it.
+- TCP/IP players see each other move again, and a guest's looks, title and badge show once it walks.
+- 53 uniques show their own HD inventory picture instead of their base item's. (#3579, thanks @RuffDood)
+- Important server notices show as one small line at the top of the screen, not a large box. (#3599)
+- In multiplayer your game now checks another player's account look itself before drawing it. (#3603)
+
+#### Added
+
+- Other players see your Angelic Wings once the account service verifies them for that game. (#3540)
+- Other players see your account looks once the account service verifies them for that game. (#3540)
+- Short HD chat messages can show the sender’s title and badge together.
+
+#### Fixed
+
+- Several Archangel's Wake portals now show at once, and account footprints also show in towns. (#3603)
+- Remove the extra D2R mercenaries from hire, the Frenzy Barbarian included; hired ones stay (#3608)
+- Bring back the Nightmare Defiance mercenary and name each Act 2 mercenary's aura correctly (#3608)
+- Stop cube rerolls and sockets on corrupted items and gem rerolls of stacked magic maps (#3608)
+- Fix the Hustle armor runeword, which made D2R's version instead of PD2's (#3608)
+- Fix Splashing on cube-made dungeon maps (#3608)
+- Remove clubs and Assassin claws from gambling, as in PD2 (#3608)
+
 ### 0.9.0-alpha (2026-12-17)
 
 

@@ -1,8 +1,8 @@
 # Alpha League session hint
 
 core-rules tells the launcher when an Alpha League game starts and ends, so automatic save sync
-([launcher #329](https://github.com/synpoox/resurrected-launcher/issues/329)) can tell Save and Exit apart from
-periodic writes ([#3472](https://github.com/synpoox/pd2-resurrected/issues/3472)). The same release core-rules.dll
+([launcher #329](https://github.com/Project-Resurrected/resurrected-launcher/issues/329)) can tell Save and Exit apart from
+periodic writes ([#3472](https://github.com/Project-Resurrected/pd2-resurrected/issues/3472)). The same release core-rules.dll
 ships for Standard and Alpha. It adds no hook: it uses the SDK lifecycle events core-rules already handles
 (`OnSession` in `plugin/core-rules/chat_commands.cpp`).
 

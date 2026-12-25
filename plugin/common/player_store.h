@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -37,6 +38,12 @@ inline auto ModeFromSave(std::span<const uint8_t> save) noexcept -> ProgressMode
 	return (save[0x14] & 4) ? ProgressMode::Hardcore : ProgressMode::Softcore;
 }
 
+// Season Challenges rewards (#3510): the choices the Alpha account's confirmed milestones grant, set by the Cosmetics
+// tab from its table and the confirmed-track file, 0 on Standard. Bit n grants aura choice n (4, 6, 8); InvaderGrant
+// the Alpha capstone. A stored choice that loses its grant reads as the default and its row stays.
+constexpr uint32_t AuraGrants = (1u << 4) | (1u << 6) | (1u << 8), InvaderGrant = 1u << 17;
+inline std::atomic<uint32_t> ChallengeGrants {0};
+
 // The cosmetic stores keep each character's choice only. A Chronicle option is a preference: D2R's own server check
 // (Chronicle completion) decides whether it shows, so the store cannot grant one.
 struct AuraChoice {
@@ -51,22 +58,41 @@ struct AuraChoice {
 };
 
 struct PortalChoice {
-	static constexpr int Follow = 0, Chronicle = 1, Angelic = 2, Blue = 3;
-	static constexpr int64_t Threshold = 1'000'000;
+	// Retired (#3537) was the Angelic Portal: a stored 2 reads as Follow and its row stays. Never reuse the value.
+	// Wake is the account look archangels_wake (account_appearance.h): a stored Wake the account no longer owns reads
+	// as Blue and its row stays, so the Chronicle sync never rewrites it and it shows again once owned.
+	static constexpr int Follow = 0, Chronicle = 1, Retired = 2, Blue = 3, Invader = 4, Wake = 5;
 	int selected = Follow;  // Follow: never chosen, or /portal default; the Chronicle sync resolves it to Chronicle or Blue
-	bool unlocked = false;
-	bool notified = false;
+	bool invader = false;
+	bool wake = false;
+	bool dormantWake = false;  // stored Wake while the picker shows Blue
+	bool stored = false;  // A non-Follow row survives Chronicle sync even if this build cannot display it.
+	auto Preference() const noexcept -> int { return dormantWake ? Wake : selected; }
 	auto Allows(int choice) const noexcept -> bool {
-		return choice == Follow || choice == Chronicle || choice == Blue || (choice == Angelic && unlocked);
+		return choice == Follow || choice == Chronicle || choice == Blue || (choice == Invader && invader) ||
+		       (choice == Wake && wake);
 	}
 };
 
-// D2R's Chronicle footsteps (state 219) or none: no PD2R footsteps exist, so both choices are always allowed.
+// Genesis and Angelic are the account looks genesis_footsteps and angelic_footprints (account_appearance.h), each owned
+// on its own. A stored preference never grants access.
 struct FootstepsChoice {
-	static constexpr int None = 1, Chronicle = 2;
+	static constexpr int None = 1, Chronicle = 2, Genesis = 3, Angelic = 4;
 	int selected = None;
 	bool stored = false;  // false: never chosen; the first Chronicle sync records one
-	static auto Allows(int choice) noexcept -> bool { return choice == None || choice == Chronicle; }
+	bool genesis = false;
+	bool angelic = false;
+	auto Allows(int choice) const noexcept -> bool {
+		return choice == None || choice == Chronicle || (choice == Genesis && genesis) || (choice == Angelic && angelic);
+	}
+};
+
+// Back is its own category (#3539), independent of the backlight. Wings is the account look angelic_wings.
+struct BackChoice {
+	static constexpr int None = 1, Wings = 2;
+	int selected = None;
+	bool wings = false;
+	auto Allows(int choice) const noexcept -> bool { return choice == None || (choice == Wings && wings); }
 };
 
 struct AccountTotals {
@@ -119,7 +145,8 @@ public:
 	virtual auto WritePortal(CharacterKey key, int choice) noexcept -> bool = 0;
 	virtual auto ReadFootsteps(CharacterKey key) noexcept -> std::optional<FootstepsChoice> = 0;
 	virtual auto WriteFootsteps(CharacterKey key, int choice) noexcept -> bool = 0;
-	virtual auto MarkPortalNotified() noexcept -> bool = 0;
+	virtual auto ReadBack(CharacterKey key) noexcept -> std::optional<BackChoice> = 0;
+	virtual auto WriteBack(CharacterKey key, int choice) noexcept -> bool = 0;
 	virtual auto ReadHome(CharacterKey key) noexcept -> std::optional<int> = 0;
 	virtual auto WriteHome(CharacterKey key, int act, HomeAuthorization authorize = nullptr,
 	                       const void* request = nullptr) noexcept -> bool = 0;

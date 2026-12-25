@@ -53,7 +53,7 @@ auto BitOf(int32_t classId) noexcept -> int32_t {
 }
 
 auto Counter(Game* game, uint32_t key) noexcept -> int32_t* {
-	return d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::rva::GameCounter)(
+	return d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
 		reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
 }
 
@@ -61,12 +61,12 @@ auto Counter(Game* game, uint32_t key) noexcept -> int32_t* {
 auto Drop(Game* game, Unit* monster, uint32_t code, int32_t quality, int32_t uniqueRow) noexcept -> void {
 	using namespace d2r::rva;
 	const uint8_t dataFlag = static_cast<uint8_t>(d2r::DataFlag(game));
-	const int32_t row = d2r::Engine<int32_t (*)(uint8_t, uint32_t) noexcept>(ItemRowByCode)(dataFlag, code);
+	const int32_t row = d2r::Engine<int32_t (*)(uint8_t, uint32_t) noexcept>(d2r::sig::ItemRowByCode)(dataFlag, code);
 	if (row < 0) {
 		plog::Warn("tristram: no item \"%.4s\"", reinterpret_cast<const char*>(&code));
 		return;
 	}
-	d2r::Engine<void* (*)(Game*, Unit*, int32_t, int32_t, int32_t, uint32_t) noexcept>(DropItemAt)(
+	d2r::Engine<void* (*)(Game*, Unit*, int32_t, int32_t, int32_t, uint32_t) noexcept>(d2r::sig::DropItemAt)(
 		game, monster, row, quality, uniqueRow + 1, 0);
 }
 
@@ -86,7 +86,7 @@ auto InstallTristram(const D2RL::PluginContext* context, char* report, size_t si
 		return;
 	}
 	const D2RL::Mutations::BytePatchRequest patch{.structSize = D2RL::Mutations::BytePatchRequestSize,
-	                                              .rva = PrimesDrop,
+	                                              .rva = d2r::sig::PrimesDrop.rva,
 	                                              .expected = PrimesDropOrig,
 	                                              .expectedSize = sizeof(PrimesDropOrig),
 	                                              .bytes = PrimesDropOff,
@@ -118,8 +118,8 @@ auto TristramDeath(Game* game, Unit* monster) noexcept -> void {
 	// PD2 asks quality 7 for it too; it has no unique row, so it comes out normal
 	Drop(game, monster, Soulstone, d2r::rva::QualityNormal, -1);
 	int32_t xy[2] = {};
-	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::rva::UnitCoords)(monster, xy);
-	if (OpenPortalAt(game, d2r::Engine<void* (*)(Unit*) noexcept>(d2r::rva::UnitRoom)(monster), RedPortal, xy[0],
+	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(monster, xy);
+	if (OpenPortalAt(game, d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(monster), RedPortal, xy[0],
 	                 xy[1], Harrogath) != nullptr) {
 		++g_portals;
 	}

@@ -190,6 +190,9 @@
         { "type": "ButtonWidget", "name": "CosmeticsEquip2" },
         { "type": "ImageWidget", "name": "CosmeticsEquip2On" },
         { "type": "AnimatedImageWidget", "name": "CosmeticsEquip2Art" },
+        { "type": "ButtonWidget", "name": "CosmeticsEquip3" },
+        { "type": "ImageWidget", "name": "CosmeticsEquip3On" },
+        { "type": "AnimatedImageWidget", "name": "CosmeticsEquip3Art" },
         { "type": "ButtonWidget", "name": "CosmeticsSide0" },
         { "type": "ImageWidget", "name": "CosmeticsSide0On" },
         { "type": "AnimatedImageWidget", "name": "CosmeticsSide0Art" },
@@ -199,6 +202,9 @@
         { "type": "ButtonWidget", "name": "CosmeticsSide2" },
         { "type": "ImageWidget", "name": "CosmeticsSide2On" },
         { "type": "AnimatedImageWidget", "name": "CosmeticsSide2Art" },
+        { "type": "ButtonWidget", "name": "CosmeticsSide3" },
+        { "type": "ImageWidget", "name": "CosmeticsSide3On" },
+        { "type": "AnimatedImageWidget", "name": "CosmeticsSide3Art" },
         {"type": "ScrollViewWidget", "name": "CosmeticsPicker", "fields": {"rect": {"x": 413, "y": 953, "width": 546, "height": 672}, "scrollControllerName": "CosmeticsPickerScroll", "visible": false},
             "children": [
                 {"type": "Widget", "name": "CosmeticsPickerContent", "fields": {"rect": {"x": 0, "y": 0, "width": 546, "height": 1500}},
@@ -308,9 +314,11 @@
         { "type": "TextBoxWidget", "name": "CosmeticsLabel0" },
         { "type": "TextBoxWidget", "name": "CosmeticsLabel1" },
         { "type": "TextBoxWidget", "name": "CosmeticsLabel2" },
+        { "type": "TextBoxWidget", "name": "CosmeticsLabel3" },
         { "type": "TextBoxWidget", "name": "CosmeticsPickerTitle" },
         { "type": "TextBoxWidget", "name": "CosmeticsSideLabel0" },
         { "type": "TextBoxWidget", "name": "CosmeticsSideLabel1" },
         { "type": "TextBoxWidget", "name": "CosmeticsSideLabel2" },
+        { "type": "TextBoxWidget", "name": "CosmeticsSideLabel3" },
     ]
 }

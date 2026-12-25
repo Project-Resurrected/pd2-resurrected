@@ -9,9 +9,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pd2_sounds as S  # noqa: E402
 
-D2R = ("Sound|*Index|Redirect|Channel|FileName|Volume Min|Volume Max|Group Size|Priority|3dSpread\r\n"
-       "|0|||none.flac|0|0|0|0|0\r\n"
-       "izual_attack_hd1|1||sfx/monster_hd|monster\\izual\\attack1_hd.flac|255|255|4|80|90\r\n")
+D2R = ("Sound|*Index|Redirect|Channel|FileName|Volume Min|Volume Max|Group Size|Priority|3dSpread|IsLocal\r\n"
+       "|0|||none.flac|0|0|0|0|0|0\r\n"
+       "izual_attack_hd1|1||sfx/monster_hd|monster\\izual\\attack1_hd.flac|255|255|4|80|90|1\r\n")
 PD2 = ("Sound|Index|FileName|Volume|Group Size|Priority|Reverb\r\n"
        "zhar_attack1|4710|pd2\\zhar\\zhar_attack1.wav|200|0|70|1\r\n"
        "zhar_cast1|4711|pd2\\zhar\\zhar_cast1.wav|255|0|80|1\r\n")
@@ -60,7 +60,7 @@ class RuleTests(unittest.TestCase):
             S.apply(rule, pd2, d2r, out)
             rows = (out / "global" / "excel" / "sounds.txt").read_text("latin-1").splitlines()
             self.assertEqual(rows[:3], D2R.replace("|", "\t").splitlines())  # D2R's rows untouched
-            self.assertEqual(rows[3], "zhar_attack1\t2\t\tsfx/monster_hd\tpd2\\zhar\\zhar_attack1.flac\t200\t200\t0\t70\t90")
+            self.assertEqual(rows[3], "zhar_attack1\t2\t\tsfx/monster_hd\tpd2\\zhar\\zhar_attack1.flac\t200\t200\t0\t70\t90\t0")
             self.assertEqual((out / S.HD_SFX / "pd2" / "zhar" / "zhar_attack1.flac").read_bytes()[:4], b"fLaC")
 
     def test_bad_lines_fail(self):

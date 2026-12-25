@@ -17,7 +17,7 @@ std::atomic<uint32_t> g_mapMade[10];
 
 auto IsMapUnit(Unit* item) noexcept -> bool {
 	return item != nullptr &&
-	       d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::rva::ItemIsType)(item, d2r::rva::ItemTypeMap) != 0;
+	       d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType)(item, d2r::rva::ItemTypeMap) != 0;
 }
 
 auto MapMagicMaker(Unit** item, void* request) noexcept -> uint64_t {
@@ -31,7 +31,7 @@ auto MapMagicMaker(Unit** item, void* request) noexcept -> uint64_t {
 auto MapItemMaker(void* game, Unit** item, void* request) noexcept -> uint64_t {
 	const uint64_t made = g_itemMakerOriginal(game, item, request);
 	if (made != 0 && item != nullptr && IsMapUnit(*item)) {
-		const int32_t quality = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::ItemQuality)(*item);
+		const int32_t quality = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemQuality)(*item);
 		const uint32_t n = ++g_mapMade[quality >= 0 && quality < 10 ? quality : 0];
 	}
 	return made;
@@ -48,13 +48,13 @@ std::atomic<uint32_t> g_mapStackRefused {0};
 auto MapStackEqual(Unit* a, Unit* b) noexcept -> int32_t {
 	using namespace d2r::rva;
 	const auto isMap = [](Unit* u) {
-		return u != nullptr && d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(ItemIsType)(u, ItemTypeMap) != 0 &&
-		       d2r::Engine<int32_t (*)(Unit*) noexcept>(ItemQuality)(u) == QualityNormal;
+		return u != nullptr && d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType)(u, ItemTypeMap) != 0 &&
+		       d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemQuality)(u) == QualityNormal;
 	};
 	if (isMap(a) && isMap(b)) {
 		// Create writes -1 at item data +0x34 (the unique/set row) for a normal item but the save decoder does not, and the native
 		// compare reads it: a fresh map would not stack with a loaded one (#1340). Not saved for normal items.
-		const auto data = d2r::Engine<uint8_t* (*)(Unit*) noexcept>(UnitItemData);
+		const auto data = d2r::Engine<uint8_t* (*)(Unit*) noexcept>(d2r::sig::UnitItemData);
 		auto* const ra = reinterpret_cast<int32_t*>(data(a) + 0x34);
 		auto* const rb = reinterpret_cast<int32_t*>(data(b) + 0x34);
 		*ra = -1;
@@ -62,17 +62,17 @@ auto MapStackEqual(Unit* a, Unit* b) noexcept -> int32_t {
 	}
 	const int32_t same = g_stackEqualOriginal(a, b);
 	if (same == 0 || a == nullptr || b == nullptr ||
-	    d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(ItemIsType)(a, ItemTypeMap) == 0) {
+	    d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType)(a, ItemTypeMap) == 0) {
 		return same;
 	}
-	const auto quality = d2r::Engine<int32_t (*)(Unit*) noexcept>(ItemQuality);
+	const auto quality = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemQuality);
 	const char* reason = "equal";
 	int32_t stat = -1;
 	if (quality(a) != QualityNormal || quality(b) != QualityNormal) {
 		reason = "quality";
 	} else if ((stat = pd2::mapstack::FirstDifference(
 	                a, b, ItemStatCostRows, StatQuantity,
-	                d2r::Engine<int32_t (*)(Unit*, uint32_t, pd2::mapstack::Entry*, int32_t) noexcept>(UnitStatEntries))) >= 0) {
+	                d2r::Engine<int32_t (*)(Unit*, uint32_t, pd2::mapstack::Entry*, int32_t) noexcept>(d2r::sig::UnitStatEntries))) >= 0) {
 		reason = "stat differs";
 	}
 	const bool merge = reason[0] == 'e';

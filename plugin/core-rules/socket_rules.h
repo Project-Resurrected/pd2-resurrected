@@ -24,6 +24,10 @@ auto QueueStackSplit(uint32_t owner, uint32_t item, int32_t keep) noexcept -> bo
 // channel, and that player's handle (game thread only).
 auto RemotePlayerNamed(uint32_t unitId) noexcept -> bool;
 auto RemotePlayerHandle(const D2RL::PluginContext* context, uint32_t unitId, D2RL::PlayerHandle* player) noexcept -> bool;
+// Host (#3508): the unit ids remote players named on the sockets' channel, and one Season Challenges credit for one of
+// them, sent until its guest acknowledges. False when that guest sent no hello (no feature, or Standard).
+auto RemotePlayerIds(uint32_t (&out)[16]) noexcept -> int;
+auto CreditRemotePlayer(uint32_t unitId, const char* key, uint8_t mode) noexcept -> bool;
 // Client: sends a chat command's text to the host over the sockets' channel (#1144); false when not connected.
 auto SocketChatAvailable() noexcept -> bool;
 namespace pd2::combat { struct Display; }

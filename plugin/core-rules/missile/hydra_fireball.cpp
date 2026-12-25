@@ -32,7 +32,7 @@ auto SrvHitExplode(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
 }  // namespace
 
 auto InstallHydraFireball(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> bool {
-	const uint64_t slot = d2r::rva::MissileSrvHitTable + StockSlot * 8;
+	const uint64_t slot = d2r::sig::MissileSrvHitTable.rva + StockSlot * 8;
 	const uint64_t stock = *reinterpret_cast<const uint64_t*>(context->exeBase + slot);
 	g_stock = reinterpret_cast<MissileSrvHitFn>(stock);  // set before the slot points at SrvHitExplode
 	const bool ok = stock != 0 && d2r::sig::MissileRecord.state == sigscan::State::Ok &&

@@ -11,12 +11,12 @@
 #include "missile/shared.h"
 
 auto MissileFunctionCounters(char* out, size_t size) noexcept -> void {
-	std::snprintf(out, size, "returns spawned %u, caught %u, bounces %u, first hits %u, spread hits %u, explosions %u, "
+	std::snprintf(out, size, "returns spawned %u, caught %u, bounces %u, bounce sends %u, first hits %u, spread hits %u, explosions %u, "
 	              "falloff hits %u, state hits %u, bolt hits %u, holy light client hits %u, fist delay client hits %u, "
 	              "charge explodes %u, charge bolt hits %u, hammer frames %u, hits %u, kept %u, client frames %u, "
 	              "chain falloffs %u, fragment walls %u, splits %u, damage %u, client walls %u, sends %u, summon hits %u, rathma spear hits %u, "
 	              "potion hits %u, potion client hits %u, holy bolt heals %u",
-	              g_returnSpawns.load(), g_returnsCaught.load(), g_bounces.load(), g_firstHits.load(),
+	              g_returnSpawns.load(), g_returnsCaught.load(), g_bounces.load(), g_bounceSends.load(), g_firstHits.load(),
 	              g_spreadHits.load(), g_spreadExplosions.load(), g_falloffHits.load(), g_stateHits.load(),
 	              g_boltHits.load(), g_holyLightHits.load(), g_fistDelayHits.load(), g_chargeExplodes.load(),
 	              g_chargeBoltHits.load(), g_hammerFrames.load(), g_hammerHits.load(), g_hammerKept.load(),

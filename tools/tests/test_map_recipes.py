@@ -23,8 +23,8 @@ class MapRecipeTests(unittest.TestCase):
         return [r for r in self.rows if part in r["description"]]
 
     def test_the_block_is_pd2s_rows_minus_the_three_fortify_refusals(self):
-        assert len(self.block) == 188
-        assert len([r for r in self.block if r["op"] == "30"]) == 22  # PD2's 25 less the three fortify refusals
+        assert len(self.block) == 187  # the 3-gem refusal stands before the generic rerolls (#3608)
+        assert len([r for r in self.block if r["op"] == "30"]) == 21  # PD2's 25 less it and the three fortify refusals
 
     def test_inputs_and_outputs_are_valid_codes(self):
         for r in self.rows:

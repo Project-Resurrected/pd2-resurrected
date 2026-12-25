@@ -19,8 +19,8 @@ std::atomic<uint32_t> g_hammerHits {0};
 std::atomic<uint32_t> g_hammerKept {0};
 std::atomic<uint32_t> g_hammerClientFrames {0};
 
-auto MissileInt(uint64_t rva, Unit* missile) noexcept -> int32_t {
-	return d2r::Engine<int32_t (*)(Unit*) noexcept>(rva)(missile);
+auto MissileInt(const sigscan::Entry& getter, Unit* missile) noexcept -> int32_t {
+	return d2r::Engine<int32_t (*)(Unit*) noexcept>(getter)(missile);
 }
 
 }  // namespace missiles
@@ -56,7 +56,7 @@ auto AtLeast1(int32_t v) noexcept -> int32_t {
 // shortcut: size 3 and up test the plus too, where 1.13c tests a wider box; fragments are size 1 (tested at 1 and 2).
 // Upgrade when a missile of size 3 or more reaches it.
 auto Collides(void* room, int32_t x, int32_t y, int32_t size) noexcept -> bool {
-	const auto at = d2r::Engine<uint64_t (*)(void*, int32_t, int32_t, uint16_t) noexcept>(d2r::rva::CollisionAt);
+	const auto at = d2r::Engine<uint64_t (*)(void*, int32_t, int32_t, uint16_t) noexcept>(d2r::sig::CollisionAt);
 	const uint16_t mask = d2r::rva::CollisionMissile;
 	if (at(room, x, y, mask) != 0) {
 		return true;
@@ -72,14 +72,14 @@ auto Collides(void* room, int32_t x, int32_t y, int32_t size) noexcept -> bool {
 template <typename Create>
 auto WallBounce(Unit* missile, Unit* owner, const uint8_t* row, int32_t generation, Create create) noexcept -> int32_t {
 	using namespace d2r::rva;
-	const int32_t left = MissileInt(MissileSrvFrames, missile);
-	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(missile);
+	const int32_t left = MissileInt(d2r::sig::MissileSrvFrames, missile);
+	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(missile);
 	int32_t x = 0, y = 0, ox = 0, oy = 0;
-	if (left > MissileInt(MissileActivateFrame, missile) || left < 2 || MissileInt(MissileCltFrames, missile) <= 0 ||
+	if (left > MissileInt(d2r::sig::MissileActivateFrame, missile) || left < 2 || MissileInt(d2r::sig::MissileCltFrames, missile) <= 0 ||
 	    room == nullptr || !d2r::UnitXY(missile, &x, &y) || !d2r::UnitXY(owner, &ox, &oy)) {
 		return -1;
 	}
-	const int32_t size = MissileInt(UnitSize, missile);
+	const int32_t size = MissileInt(d2r::sig::UnitSize, missile);
 	const double dx = x - ox, dy = y - oy, length = std::sqrt(dx * dx + dy * dy);
 	if (!Collides(room, x, y, size + 1) || length == 0.0) {  // PD2 divides by the length unchecked
 		return -1;
@@ -87,8 +87,8 @@ auto WallBounce(Unit* missile, Unit* owner, const uint8_t* row, int32_t generati
 	const int32_t count = AtLeast1(At<int32_t>(row, MsHitPar1)), step = AtLeast1(At<int32_t>(row, MsHitPar2));
 	const int32_t frames = ChildFrames(left, AtLeast1(At<int32_t>(row, MsHitPar3)),
 	                                   generation == 0 ? At<int32_t>(row, MsCltHitPar1) : 0, At<int32_t>(row, MsCltHitPar2));
-	const auto* tx = reinterpret_cast<const int32_t*>(d2r::imageBase + DirectionX);
-	const auto* ty = reinterpret_cast<const int32_t*>(d2r::imageBase + DirectionY);
+	const auto* tx = reinterpret_cast<const int32_t*>(d2r::sig::DirectionX.address);
+	const auto* ty = reinterpret_cast<const int32_t*>(d2r::sig::DirectionY.address);
 	int32_t created = 0;
 	for (int32_t i = 0, offset = -((count - 1) / 2) * step; i < count; ++i, offset += step) {
 		for (int axis = 0; axis < 2; ++axis) {
@@ -101,14 +101,14 @@ auto WallBounce(Unit* missile, Unit* owner, const uint8_t* row, int32_t generati
 				continue;
 			}
 			if (Unit* child = create(tx[d], ty[d])) {
-				d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileBounces)(child, generation + 1);
-				d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileFramesLeft)(child, frames);
+				d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetMissileBounces)(child, generation + 1);
+				d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetMissileFramesLeft)(child, frames);
 				++created;
 			}
 			break;
 		}
 	}
-	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileFramesLeft)(missile, 0);
+	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetMissileFramesLeft)(missile, 0);
 	return created;
 }
 
@@ -119,8 +119,8 @@ auto FragmentParams(Unit* owner, Unit* missile, int32_t sub) noexcept -> d2r::Mi
 	params.owner = owner;
 	params.origin = missile;
 	params.missile = sub;
-	params.skill = MissileInt(d2r::rva::MissileSkill, missile);
-	params.skillLevel = MissileInt(d2r::rva::MissileLevel, missile);
+	params.skill = MissileInt(d2r::sig::MissileSkill, missile);
+	params.skillLevel = MissileInt(d2r::sig::MissileLevel, missile);
 	return params;
 }
 
@@ -140,7 +140,7 @@ auto HammerPath(Unit* missile) noexcept -> uint8_t* {
 	}
 	uint8_t* path = At<uint8_t*>(missile, d2r::rva::UnitPath);
 	if (path != nullptr) {
-		d2r::Engine<void (*)(uint8_t*, uint32_t) noexcept>(d2r::rva::PathSetCollisionMask)(path, HammerCollisionMask);
+		d2r::Engine<void (*)(uint8_t*, uint32_t) noexcept>(d2r::sig::PathSetCollisionMask)(path, HammerCollisionMask);
 	}
 	return path;
 }
@@ -173,7 +173,7 @@ void SendSplit(Game* game, Unit* child) noexcept {
 	if (send == nullptr) {
 		return;
 	}
-	const auto* room = static_cast<const uint8_t*>(d2r::Engine<void* (*)(Unit*) noexcept>(d2r::rva::UnitRoom)(child));
+	const auto* room = static_cast<const uint8_t*>(d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(child));
 	g_fragmentSends += pd2::room_send::ToWatchers(room, [&](void* client) { send(client, game, child, 1); });
 }
 
@@ -192,13 +192,13 @@ auto SrvHitBladeFragment(Game* game, Unit* missile, Unit* hit) noexcept -> int32
 		return 0;
 	}
 	const uint32_t dataFlag = d2r::DataFlag(game);
-	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MissileRecord)(
+	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
 		dataFlag, At<int32_t>(missile, UnitClassId));
-	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(MissileOwner)(game, missile);
+	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, missile);
 	if (row == nullptr || owner == nullptr) {
 		return 0;
 	}
-	const int32_t generation = MissileInt(MissileBounces, missile);
+	const int32_t generation = MissileInt(d2r::sig::MissileBounces, missile);
 	d2r::MissileParams params = FragmentParams(owner, missile, At<int16_t>(row, MsHitSubMissile1));
 	if (generation >= At<int32_t>(row, MsCltHitPar3)) {
 		return 3;
@@ -218,20 +218,20 @@ auto SrvHitBladeFragment(Game* game, Unit* missile, Unit* hit) noexcept -> int32
 		}
 		return 0;
 	}
-	uint32_t roll = d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(owner), 0x8000);
+	uint32_t roll = d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(owner), 0x8000);
 	const int32_t chance = std::clamp(At<int32_t>(row, MsParam1), 0, 100);
 	const int32_t count = AtLeast1(At<int32_t>(row, MsHitPar1)) - 1, step = AtLeast1(At<int32_t>(row, MsHitPar2));
-	const int32_t frames = ChildFrames(MissileInt(MissileSrvFrames, missile), AtLeast1(At<int32_t>(row, MsHitPar3)), 0,
+	const int32_t frames = ChildFrames(MissileInt(d2r::sig::MissileSrvFrames, missile), AtLeast1(At<int32_t>(row, MsHitPar3)), 0,
 	                                   At<int32_t>(row, MsCltHitPar2));
 	const bool split = static_cast<int32_t>(roll % 100) < chance && count > 0;
-	const auto* tx = reinterpret_cast<const int32_t*>(d2r::imageBase + DirectionX);
-	const auto* ty = reinterpret_cast<const int32_t*>(d2r::imageBase + DirectionY);
+	const auto* tx = reinterpret_cast<const int32_t*>(d2r::sig::DirectionX.address);
+	const auto* ty = reinterpret_cast<const int32_t*>(d2r::sig::DirectionY.address);
 	int32_t created = 0;
 	for (int32_t i = 0, offset = -((count - 1) / 2) * step; split && i < count; ++i, offset += step, roll += 0x11) {
 		const int32_t d = Direction64(static_cast<int32_t>(roll & 63) + offset);
 		if (Unit* child = create(tx[d], ty[d])) {
-			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileBounces)(child, generation + 1);
-			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(SetMissileFramesLeft)(child, frames);
+			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetMissileBounces)(child, generation + 1);
+			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetMissileFramesLeft)(child, frames);
 			SendSplit(game, child);
 			++created;
 		}
@@ -251,7 +251,7 @@ void SrvDmgBladeFragment(Game* game, Unit* missile, Unit* target, d2r::Damage* d
 	if (game == nullptr || missile == nullptr || target == nullptr || damage == nullptr) {
 		return;
 	}
-	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MissileRecord)(
+	const auto* row = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
 		d2r::DataFlag(game), At<int32_t>(missile, UnitClassId));
 	if (row == nullptr) {
 		return;
@@ -261,8 +261,8 @@ void SrvDmgBladeFragment(Game* game, Unit* missile, Unit* target, d2r::Damage* d
 		auto* value = reinterpret_cast<uint32_t*>(damage + field);
 		*value = *value * keep / 100;
 	}
-	const auto roll = static_cast<int32_t>(d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(missile), 100));
-	const int32_t generation = MissileInt(MissileBounces, missile);
+	const auto roll = static_cast<int32_t>(d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(missile), 100));
+	const int32_t generation = MissileInt(d2r::sig::MissileBounces, missile);
 	const bool flagged = At<int32_t>(row, MsDParam1) < roll;
 	if (flagged) {
 		*reinterpret_cast<uint16_t*>(damage + DamageResult) |= ResultFlag20;
@@ -283,8 +283,8 @@ auto CltHitBladeFragment(Unit* missile, Unit* hit) noexcept -> int32_t {
 	if (row == nullptr) {
 		return 1;
 	}
-	const int32_t generation = MissileInt(MissileBounces, missile);
-	Unit* owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(ClientMissileOwner)(missile);
+	const int32_t generation = MissileInt(d2r::sig::MissileBounces, missile);
+	Unit* owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientMissileOwner)(missile);
 	d2r::MissileParams params = FragmentParams(owner, missile, At<int16_t>(row, MsCltHitSubMissile1));
 	if (generation >= At<int32_t>(row, MsCltHitPar3) || owner == nullptr ||
 	    !d2r::ValidMissile(d2r::api.unitDataFlag(missile), params.missile)) {
@@ -310,10 +310,10 @@ auto SrvDoBlessedHammer(Game* game, Unit* missile) noexcept -> int64_t {
 		return 0;
 	}
 	const uint32_t hitBefore = LastHitId(missile);
-	int64_t result = d2r::Engine<MissileSrvDoFn>(MissileSrvDoDefault)(game, missile);
+	int64_t result = d2r::Engine<MissileSrvDoFn>(d2r::sig::MissileSrvDoDefault)(game, missile);
 	// shortcut: reads the missile after srvdo 1, which ends a missile by its mode (the unit is freed later in the
 	// frame, as in 1.13c); move the reads before the call if a hammer end ever crashes here
-	const int32_t framesLeft = d2r::Engine<int32_t (*)(Unit*) noexcept>(MissileSrvFrames)(missile);
+	const int32_t framesLeft = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileSrvFrames)(missile);
 	if (result == 2 && framesLeft > 0) {
 		result = 1;
 		++g_hammerKept;
@@ -332,7 +332,7 @@ void CltDoBlessedHammer(Unit* missile, float partFrame) noexcept {
 	if (path == nullptr) {
 		return;
 	}
-	d2r::Engine<MissileCltDoFn>(d2r::rva::MissileCltDoDefault)(missile, partFrame);
+	d2r::Engine<MissileCltDoFn>(d2r::sig::MissileCltDoDefault)(missile, partFrame);
 	++g_hammerClientFrames;
 }
 

@@ -114,12 +114,12 @@ auto Limit() noexcept -> int32_t {
 }
 
 auto Quantity(Unit* item) noexcept -> int32_t {
-	return item == nullptr ? 0 : d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(
+	return item == nullptr ? 0 : d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(
 	                               item, d2r::rva::StatQuantity, 0);
 }
 
 auto CountField(Unit* slot) noexcept -> uint8_t* {
-	auto* data = slot != nullptr ? d2r::Engine<uint8_t* (*)(Unit*) noexcept>(d2r::rva::UnitItemData)(slot) : nullptr;
+	auto* data = slot != nullptr ? d2r::Engine<uint8_t* (*)(Unit*) noexcept>(d2r::sig::UnitItemData)(slot) : nullptr;
 	return data != nullptr ? data + CountByte : nullptr;
 }
 

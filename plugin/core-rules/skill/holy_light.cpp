@@ -73,7 +73,7 @@ auto Hostile(Unit* a, Unit* b) noexcept -> bool {
 	if (a == b || (playerSide(a) && playerSide(b))) {
 		return false;
 	}
-	const auto align = d2r::Engine<int32_t (*)(Unit*) noexcept>(UnitAlignment);
+	const auto align = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitAlignment);
 	const int32_t x = align(a), y = align(b);
 	return !(x == y && x != 1);
 }
@@ -85,9 +85,9 @@ namespace pd2r::skills {
 
 void PutOverlay(Unit* unit, int32_t overlay) noexcept {
 	using namespace d2r::rva;
-	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(DataTables)(d2r::api.unitDataFlag(unit));
+	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(d2r::api.unitDataFlag(unit));
 	if (overlay >= 0 && tables != nullptr && overlay < At<int64_t>(tables, TablesOverlayCount)) {
-		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetOverlay)(unit, overlay, 0);
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetOverlay)(unit, overlay, 0);
 	}
 }
 
@@ -105,16 +105,16 @@ auto HolyLightOne(d2r::AreaContext* area, Unit* victim) noexcept -> int32_t {
 	if (victim == unit) {
 		return 0;
 	}
-	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(UnitSeed)(unit);
+	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit);
 	if (!Hostile(victim, unit)) {
 		const int32_t spread = hl->healMax - hl->healMin;
 		int32_t heal = hl->healMin + (spread > 0 ? static_cast<int32_t>(d2r::RandomBelow(seed, spread)) : 0);
 		heal = std::max(hl->halfHeal ? heal / 2 : heal, 0);
 		// 1.13c D2Game 0x4df20: life + heal, at most max life
-		const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
+		const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 		const int32_t life = unitStat(victim, StatLife, 0), maxLife = unitStat(victim, StatMaxLife, 0);
 		if (heal > 0) {
-			d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat)(
+			d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(
 				victim, StatLife, std::min(life + heal, std::max(maxLife, life)), 0);
 		}
 		PutOverlay(victim, HealOverlay);
@@ -124,19 +124,19 @@ auto HolyLightOne(d2r::AreaContext* area, Unit* victim) noexcept -> int32_t {
 	d2r::LeapKnockback damage;
 	damage.resultFlags = ResultHit;
 	if (At<int32_t>(victim, UnitType) == UnitMonster && victim != hl->target) {
-		const uint8_t* mon = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MonStatsRecord)(
+		const uint8_t* mon = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(
 			d2r::api.unitDataFlag(victim), At<int32_t>(victim, UnitClassId));
 		if (mon != nullptr && (At<uint32_t>(mon, MonFlags) & MonUndead) != 0) {
 			damage.resultFlags |= ResultKnockback;
 		}
 	}
 	// PD2 halves the bounds and rolls between them; this halves the roll (the same up to 1/256 of a life point)
-	d2r::Engine<void (*)(Unit*, void*, int32_t, int32_t) noexcept>(ElementalDamage)(unit, &damage, hl->skillId, hl->level);
+	d2r::Engine<void (*)(Unit*, void*, int32_t, int32_t) noexcept>(d2r::sig::ElementalDamage)(unit, &damage, hl->skillId, hl->level);
 	auto& magic = *reinterpret_cast<int32_t*>(reinterpret_cast<uint8_t*>(&damage) + DmgMagic);
 	if (hl->halfDamage) {
 		magic /= 2;
 	}
-	d2r::Engine<void (*)(Game*, Unit*, Unit*, void*) noexcept>(AreaApply)(static_cast<Game*>(area->game), unit, victim,
+	d2r::Engine<void (*)(Game*, Unit*, Unit*, void*) noexcept>(d2r::sig::AreaApply)(static_cast<Game*>(area->game), unit, victim,
 	                                                                     &damage);
 	++hl->hit;
 	ReleaseDamage(damage);
@@ -159,7 +159,7 @@ auto SrvDoHolyLight(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 	if (skill == nullptr) {
 		return 0;
 	}
-	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, unit);
+	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, unit);
 	int32_t x = 0, y = 0;
 	if (target == nullptr || !d2r::UnitXY(target, &x, &y)) {
 		return 1;
@@ -171,8 +171,8 @@ auto SrvDoHolyLight(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 	              enemyTarget, !enemyTarget, 0, 0};
 	const int32_t radius = d2r::EvalCalc(game, unit, skill, SkAuraRangeCalc, skillId, level);
 	if (radius > 0) {
-		d2r::AreaCenter center {d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(target), x, y};
-		d2r::Engine<AreaFn>(AreaUnits)(game, unit, &center, radius, At<uint32_t>(skill, SkAuraFilter), HolyLightOne, &hl,
+		d2r::AreaCenter center {d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(target), x, y};
+		d2r::Engine<AreaFn>(d2r::sig::AreaUnits)(game, unit, &center, radius, At<uint32_t>(skill, SkAuraFilter), HolyLightOne, &hl,
 		                               0);
 	}
 	PutOverlay(target, At<int16_t>(skill, SkSrvOverlay));

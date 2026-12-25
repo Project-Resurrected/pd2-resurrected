@@ -72,13 +72,20 @@ class PauseLootFilter(unittest.TestCase):
             for way, target in links.items():
                 self.assertIn(target["name"], nav, f"{name} {way} goes to a missing widget")
         self.assertEqual(nav["RecreateGame"]["down"]["name"], "LootFilter")
-        self.assertEqual(nav["LootFilter"], {"up": {"name": "RecreateGame"}})
+        self.assertEqual(nav["LootFilter"]["up"], {"name": "RecreateGame"})  # down: Season Challenges (#3495)
 
     def test_rotw_and_legacy_keep_their_native_layouts(self):
-        # RotW already has the native button (a copy would duplicate it); D2R has no legacy loot filter screen
-        for name in ("pauselayoutgardenhd.json", "controller/pauselayoutgardenhd.json", "pauselayout.json",
-                     "pauselayoutgarden.json"):
+        # D2R has no legacy loot filter screen
+        for name in ("pauselayout.json", "pauselayoutgarden.json"):
             self.assertFalse((LAYOUTS / name).exists(), name)
+        # RotW's are D2RLoader 1.4's copies with only the Season Challenges row added (#3495, one duplicate pointSize
+        # dropped): the native Loot Filter and Chronicle buttons stay single
+        for name in ("pauselayoutgardenhd.json", "controller/pauselayoutgardenhd.json"):
+            root = load(LAYOUTS / name)
+            self.assertEqual(root["name"], "PauseLayoutGarden")
+            buttons = [w["name"] for w in widgets(root) if w.get("type") == "ButtonWidget"]
+            self.assertEqual(buttons.count("LootFilter"), 1, name)
+            self.assertEqual(buttons.count("Chronicle"), 1, name)
 
     def test_settings_host_routes_the_native_message(self):
         source = (ROOT / "plugin/settings-host/plugin.cpp").read_text("utf-8")

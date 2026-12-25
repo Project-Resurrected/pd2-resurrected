@@ -57,7 +57,7 @@ class HostedWorkflow(unittest.TestCase):
                 self.assertEqual(checkout["with"]["persist-credentials"], "false")
                 self.assertNotIn("token", checkout["with"])
             self.assertNotIn("ref", actions[0]["with"])
-            self.assertEqual(actions[1]["with"]["repository"], "synpoox/d2rAI-toolkit")
+            self.assertEqual(actions[1]["with"]["repository"], "Project-Resurrected/d2rAI-toolkit")
             self.assertEqual(actions[1]["with"]["ref"], "${{ steps.pin.outputs.ref }}")
             self.assertRegex(actions[2]["uses"], r"^actions/setup-python@[0-9a-f]{40}$")
 
@@ -84,7 +84,7 @@ class HostedWorkflow(unittest.TestCase):
         self.assertEqual(checkout["sparse-checkout"].splitlines(),
                          ["/plugin/", "/files/data/global/excel/skills.txt", "/files/data/global/excel/states.txt",
                           "/files/data/global/excel/itemstatcost.txt", "/toolkit.version", "/tools/check_plugin_repro.py",
-                          "/tools/guest_item_grid.py", "/files/data/global/excel/armor.txt",
+                          "/tools/entry_uses.py", "/tools/guest_item_grid.py", "/files/data/global/excel/armor.txt",
                           "/files/data/global/excel/weapons.txt", "/files/data/global/excel/misc.txt"])
         self.assertEqual(JOBS["hosted-native"]["env"], {"CMAKE_BUILD_PARALLEL_LEVEL": "2", "PD2R_MSVC_MP": "2"})
 

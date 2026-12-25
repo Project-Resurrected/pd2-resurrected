@@ -6,7 +6,7 @@ body:
     id: actual
     attributes:
       label: What is missing or different from PD2?
-      description: "Planned differences are on the [deviation list](https://github.com/synpoox/pd2-resurrected/blob/HEAD/docs/deviations.md)."
+      description: "Planned differences are on the [deviation list](https://github.com/Project-Resurrected/pd2-resurrected/blob/HEAD/docs/deviations.md)."
     validations:
       required: true
   - type: textarea

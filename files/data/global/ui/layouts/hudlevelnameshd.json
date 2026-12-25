@@ -1,0 +1,65 @@
+{
+    "type": "LevelNamePanel", "name": "HUDLevelNames",
+    "fields": {
+        "priority": -100,
+        "anchor": { "x": 0.5, "y": 0.25 },
+        "displaySeconds": 2.5,
+        "desecratedDisplaySeconds": 4.0,
+        "denOfEvilQuestHack": "@EnteringTheDenOfEvilInQuest"
+    },
+    "children": [
+        {
+            "type": "TextBoxWidget", "name": "NameText",
+            "fields": {
+                "style": {
+                    "pointSize": 54,
+                    "fontColor": { "r": 200, "g": 20, "b": 0 },
+                    "alignment": { "h": "center", "v": "bottom" },
+                    "dropShadow":  "$DefaultDropShadow"
+                }
+            }
+        },
+        {
+            "type": "TextBoxWidget", "name": "DesecratedText",
+            "fields": {
+                "rect": { "y": 100 },
+                "style": {
+                    "pointSize": 54,
+                    "fontColor": "$FontColorDesecrated",
+                    "alignment": { "h": "center", "v": "bottom" },
+                    "dropShadow":  "$DefaultDropShadow"
+                }
+            }
+        },
+        {
+            "type": "TextBoxWidget", "name": "PD2RToast",
+            "fields": {
+                "visible": false,
+                "truncateWithEllipsis": true,
+                "rect": { "x": -640, "y": -290, "width": 1280, "height": 50 },
+                "style": {
+                    "fontFace": "BlizzardGlobal",
+                    "pointSize": 32,
+                    "fontColor": { "r": 226, "g": 194, "b": 116, "a": 255 },
+                    "alignment": { "h": "center", "v": "center" },
+                    "dropShadow": "$DefaultDropShadow"
+                }
+            }
+        },
+        {
+            "type": "TextBoxWidget", "name": "PD2RToastUrgent",
+            "fields": {
+                "visible": false,
+                "truncateWithEllipsis": true,
+                "rect": { "x": -640, "y": -290, "width": 1280, "height": 50 },
+                "style": {
+                    "fontFace": "BlizzardGlobal",
+                    "pointSize": 32,
+                    "fontColor": { "r": 255, "g": 92, "b": 77, "a": 255 },
+                    "alignment": { "h": "center", "v": "center" },
+                    "dropShadow": "$DefaultDropShadow"
+                }
+            }
+        }
+    ]
+}

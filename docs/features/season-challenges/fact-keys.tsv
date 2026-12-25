@@ -1,0 +1,79 @@
+key	group	map	monster	row	levels	difficulty	merge	note
+kill:910	tier1	m01 Fall of Caldeum Map	act2hireTraitorBoss	910	185 Fall of Caldeum	hell	sum	
+kill:878	tier1	m03 Ancestral Trial Map	IceBoss	878	178 Ice Map	hell	sum	
+kill:896	tier1	m04 Torajan Jungle Map	torajanBoss	896	180 Jungle Map	hell	sum	
+kill:763	tier1	m06 Phlegethon Map	megademonboss	763	177 Lava	hell	sum	
+kill:767	tier1	m13 Ruins of Viz'jun Map	unravelerboss	767	175 Kurast	hell	sum	
+kill:1013	tier1	m16 Shadows of Westmarch Map	westmarchMapBoss	1013	192 WestmarchMap	hell	sum	
+kill:1014	tier1	m20 Sanatorium Map	doomknight3LibraryBoss	1014	191 LibraryMap	hell	sum	
+kill:887	tier1	m23 Tomb of Zoltun Kulle Map	TombBoss	887	183 Tomb Map	hell	sum	
+kill:932	tier1	m24 Lost Temple Map	spiderboss	932	187 Lost Temple	hell	sum	
+kill:1259	tier1	m26 Poisoned Well Map	PoisonedWellBoss	1259	221 PoisonedWellMap	hell	sum	
+kill:899	tier2	m02 Throne of Insanity Map	ThroneBoss	899	182 Throne Map	hell	sum	
+kill:980	tier2	m05 Canyon of Sescheron Map	CanyonBoss	980	188 Canyon Map	hell	sum	
+kill:817	tier2	m08 Horazon's Memory Map	ArcaneBoss	817	174 ArcaneMap	hell	sum	
+kill:1042	tier2	m10 Ashen Plains Map	AshenBoss	1042	196 Ashen Plains	hell	sum	
+kill:911	tier2	m15 Pandemonium Citadel Map	archerBoss	911	186 Pandemonium Citadel	hell	sum	
+kill:901	tier2	m17 Sewers of Harrogath Map	SewerBoss	901	173 Sewers	hell	sum	
+kill:1043	tier2	m21 Ruined Cistern Map	lernaeanhydra2	1043	171 Ruined Cistern	hell	sum	
+kill:1166	tier2	m25 Halls of Torture Map	TortureHallsBoss	1166	211 HallsOfTortureMap	hell	sum	
+kill:1257	tier2	m28 Fortress of Aranoch Map	DarkTempleBoss	1257	222 DarkTempleMap	hell	sum	
+kill:1260	tier2	m29 Descent from Mount Arreat Map	DescentBoss	1260	223 DescentMap	hell	sum	
+kill:772	tier3	m07 River of Blood Map	baalminionboss	772	176 River Of Blood	hell	sum	
+kill:770	tier3	m07 River of Blood Map	griswoldmap	770	176 River Of Blood	hell	sum	
+kill:900	tier3	m09 Arreat Battlefield Map	SiegeBoss	900	172 Siege Map	hell	sum	
+kill:981	tier3	m11 Kehjistan Marketplace Map	MarketBoss	981	179 Desert Map	hell	sum	
+kill:843	tier3	m12 Blood Moon Map	CowBoss	843	184 Graveyard Map	hell	sum	
+kill:1139	tier3	m14 Skovos Stronghold Map	SkovosBoss	1139	208 Skovos Stronghold	hell	sum	
+kill:826	tier3	m18 Bastion Keep Map	BastionBoss	826	181 Fortress Map	hell	sum	
+kill:1209	tier3	m19 Kyovashad Map	KyovoshadBoss	1209	219 KyovashadMap	hell	sum	
+kill:1015	tier3	m22 Royal Crypts Map	leoricMapBoss	1015	193 CryptsMap	hell	sum	
+kill:1138	tier3	m27 Demon Road Map	DemonRoadBoss	1138	209 Demon Road	hell	sum	
+kill:764	dungeon	m30 Plains of Torment Map	fingermageboss	764	190 Hole Map	hell	sum	
+kill:1017	dungeon	m31 Sanctuary of Sin Map	siegebeastMapBoss	1017	195 BlackAbyssMap	hell	sum	
+kill:1120	dungeon	m32 Steppes of Daken-Shar Map	KanemithBoss	1120	207 KanemithDungeon	hell	sum	
+kill:1075	unique	m33 Zhar's Sanctum Map	ZharTheMad	1075	197 ZharLibraryMap	hell	sum	
+kill:1077	unique	m34 Warlord of Blood Map	WarlordOfBlood	1077	203 HellcavesFortressMap	hell	sum	
+kill:1113	unique	m35 Fallen Gardens Map	Rakanoth	1113	204 FallenGardensMap	hell	sum	
+kill:1111	unique	m35 Fallen Gardens Map	Iskatu	1111	205 DiamondGateMap	hell	sum	
+kill:1165	unique	m36 Imperial Palace Map	ImperialPalaceMiniBoss	1165	210 ImperialPalaceMap	hell	sum	
+kill:1183	unique	m36 Imperial Palace Map	ImperialPalaceBoss	1183	212 ImperialPalaceBossMap	hell	sum	
+kill:1191	unique	m38 City of Ureh Map	CityofUrehBoss	1191	214 NemyrMonasteryMap	hell	sum	
+kill:1212	unique	m39 Djinn's Domain Map	DjinnLightBoss	1212	215 DjinnsDomainMap,217 DjinnsDomainBossMap	hell	sum	
+kill:1213	unique	m39 Djinn's Domain Map	DjinnDarkBoss	1213	216 DjinnsDomainRedMap	hell	sum	
+kill:1211	unique	m40 Na-Krul's Abyss Map	NaKrulBoss	1211	218 NaKrulAbyssMap	hell	sum	
+kill:910@201	outervoid	m37 Outer Void Map	act2hireTraitorBoss	910	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:878@201	outervoid	m37 Outer Void Map	IceBoss	878	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:896@201	outervoid	m37 Outer Void Map	torajanBoss	896	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:763@201	outervoid	m37 Outer Void Map	megademonboss	763	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:767@201	outervoid	m37 Outer Void Map	unravelerboss	767	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:1013@201	outervoid	m37 Outer Void Map	westmarchMapBoss	1013	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:1014@201	outervoid	m37 Outer Void Map	doomknight3LibraryBoss	1014	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:887@201	outervoid	m37 Outer Void Map	TombBoss	887	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:932@201	outervoid	m37 Outer Void Map	spiderboss	932	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:1259@201	outervoid	m37 Outer Void Map	PoisonedWellBoss	1259	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:899@201	outervoid	m37 Outer Void Map	ThroneBoss	899	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:980@201	outervoid	m37 Outer Void Map	CanyonBoss	980	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:817@201	outervoid	m37 Outer Void Map	ArcaneBoss	817	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:1042@201	outervoid	m37 Outer Void Map	AshenBoss	1042	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:911@201	outervoid	m37 Outer Void Map	archerBoss	911	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:901@201	outervoid	m37 Outer Void Map	SewerBoss	901	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:1043@201	outervoid	m37 Outer Void Map	lernaeanhydra2	1043	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:1166@201	outervoid	m37 Outer Void Map	TortureHallsBoss	1166	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:1257@201	outervoid	m37 Outer Void Map	DarkTempleBoss	1257	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:1260@201	outervoid	m37 Outer Void Map	DescentBoss	1260	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:772@201	outervoid	m37 Outer Void Map	baalminionboss	772	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:900@201	outervoid	m37 Outer Void Map	SiegeBoss	900	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:981@201	outervoid	m37 Outer Void Map	MarketBoss	981	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:843@201	outervoid	m37 Outer Void Map	CowBoss	843	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:1139@201	outervoid	m37 Outer Void Map	SkovosBoss	1139	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:826@201	outervoid	m37 Outer Void Map	BastionBoss	826	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:1015@201	outervoid	m37 Outer Void Map	leoricMapBoss	1015	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:1138@201	outervoid	m37 Outer Void Map	DemonRoadBoss	1138	201 OuterVoidMap	hell	sum	Outer Void step boss
+kill:544@hell	actboss		baalcrab	544	132 The Worldstone Chamber	hell	sum	Hell Baal
+clear:ubertristram	uber		ubermephisto,uberdiablo,uberbaal	704,705,709	136 Tristram	any	sum	solo full encounter; last listed monster to die completes it
+clear:dclone	uber		uberdiablonew	806	170 The Pandemonium Fortress	any	sum	solo full encounter; last listed monster to die completes it
+clear:rathma	uber		rathmaBoneClone,rathmaPoisonClone	952,953	224 RathmaMap2,225 RathmaMap1,226 RathmaMap3	any	sum	solo full encounter; last listed monster to die completes it
+clear:lucion	uber		Lucion	1129	227 LucionArenaMap	any	sum	solo full encounter; last listed monster to die completes it
+clear:colossalancients	uber		colossal1,colossal2,colossal3	745,746,747	137 ColossalSummit	any	sum	solo full encounter; last listed monster to die completes it
+level	character					any	max	highest character level in the mode

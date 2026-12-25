@@ -56,7 +56,7 @@ namespace pd2r::skills {
 // The skill's rolled poison as D2R's fill makes it (poison +0x38 = min + rand(max - min), length ELen).
 auto SkillPoison(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_t {
 	uint8_t damage[0x180] {};  // the damage block size Leap's knockback uses (LeapKnockback)
-	d2r::Engine<void (*)(Unit*, uint8_t*, int32_t, int32_t) noexcept>(d2r::rva::ElementalDamage)(unit, damage, skillId,
+	d2r::Engine<void (*)(Unit*, uint8_t*, int32_t, int32_t) noexcept>(d2r::sig::ElementalDamage)(unit, damage, skillId,
 	                                                                                             level);
 	return At<int32_t>(damage, d2r::rva::DmgPoison);
 }
@@ -66,8 +66,8 @@ auto SkillPoison(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_t
 // PD2 adds a skill's poison to a missile's own (Poison Dagger's clouds, Cobra Strike's charge missiles).
 void AddMissilePoison(Unit* missile, int32_t poison) noexcept {
 	using namespace d2r::rva;
-	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
-	const auto setStat = d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(SetUnitStat);
+	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
+	const auto setStat = d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat);
 	setStat(missile, StatPoisonMin, unitStat(missile, StatPoisonMin, 0) + poison, 0);
 	setStat(missile, StatPoisonMax, unitStat(missile, StatPoisonMax, 0) + poison, 0);
 }
@@ -91,10 +91,10 @@ auto SrvDoPoisonDagger(Game* game, Unit* unit, int32_t skillId, int32_t level) n
 	using namespace d2r::rva;
 	const uint32_t dataFlag = d2r::DataFlag(game);
 	const uint8_t* skill = d2r::api.getSkillRecord(dataFlag, skillId);
-	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(SkillTargetUnit)(game, unit);
+	Unit* target = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::SkillTargetUnit)(game, unit);
 	int32_t tx = 0, ty = 0;
 	const bool aimed = skill != nullptr && target != nullptr && d2r::UnitXY(target, &tx, &ty);  // before the hit kills it
-	const int64_t ran = VanillaSlot<SrvDoFn>(SrvDoTable, d2r::rva::SrvDoPoisonDagger)(game, unit, skillId, level);
+	const int64_t ran = VanillaSlot<SrvDoFn>(d2r::sig::SrvDoTable, d2r::rva::SrvDoPoisonDagger)(game, unit, skillId, level);
 	if (!aimed) {
 		return ran;
 	}
@@ -108,7 +108,7 @@ auto SrvDoPoisonDagger(Game* game, Unit* unit, int32_t skillId, int32_t level) n
 	const int32_t poison = SkillPoison(unit, skillId, level);
 
 	d2r::MissileParams params = SkillMissileParams(unit, MissileAtXY | MissileAimOffset, missile, tx, ty, skillId, level);
-	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
+	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	const int32_t count = At<int32_t>(skill, SkParam3);
 	int32_t cloudPoison = 0, cloudLength = 0;  // as a cloud carries them, for the log
 	const int32_t created = Ring(count, [&](int32_t dx, int32_t dy) {
@@ -136,7 +136,7 @@ auto CltDoPoisonDagger(Unit* unit, int32_t skillId, int32_t level) noexcept -> i
 	}
 	const uint32_t dataFlag = d2r::api.unitDataFlag(unit);
 	const uint8_t* skill = d2r::api.getSkillRecord(dataFlag, skillId);
-	Unit* target = d2r::Engine<Unit* (*)(Unit*) noexcept>(ClientSkillTargetUnit)(unit);
+	Unit* target = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientSkillTargetUnit)(unit);
 	int32_t tx = 0, ty = 0;
 	if (skill == nullptr || target == nullptr || !d2r::UnitXY(target, &tx, &ty)) {
 		return 0;

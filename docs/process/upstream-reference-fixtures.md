@@ -79,7 +79,7 @@ obtained separately can confirm a guessed small table.
 Generator checks bind the source generator and any committed inputs used for its output digests. The generation step
 reads the actual stock inputs, runs the generator and computes digests of its outputs. The existing synthetic tests
 cover isolated behavior. Optional extract and art-build tests already skipped by both tiers in
-[the audit](https://github.com/synpoox/pd2-resurrected/issues/3243#issuecomment-7637908673)
+[the audit](https://github.com/Project-Resurrected/pd2-resurrected/issues/3243#issuecomment-7637908673)
 are outside the 12-case migration.
 
 ## Maintainer refresh

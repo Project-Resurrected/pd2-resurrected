@@ -44,5 +44,7 @@ auto ReadReplicaTimes() noexcept -> std::optional<CharacterTimes>;
 void RememberLocal(d2r::Game* game, d2r::Unit* unit, const persistence::HomeIdentity& identity,
                    int64_t fileCreatedUnixSeconds, persistence::ProgressMode mode) noexcept;
 auto ResolveLocalProgress(d2r::Game* game, uint32_t unitId, persistence::LanWrite& write) noexcept -> bool;
+// The host or single-player character's mode and unit in `game` (any game when null); Unknown when none is bound.
+auto LocalMode(d2r::Game* game, uint32_t* unitId) noexcept -> persistence::ProgressMode;
 
 }  // namespace pd2::playtime

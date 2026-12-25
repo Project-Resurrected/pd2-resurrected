@@ -11,6 +11,7 @@
 #include "altar_page.h"
 #include "crash_guard.h"
 #include "property_ids.h"
+#include "entry_uses.h"
 #include "image_gate.h"
 #include "log.h"
 #include "map_events.h"
@@ -28,7 +29,7 @@
 #define MODKIT_PLUGIN_NAME "core-events"
 #endif
 #ifndef MODKIT_PLUGIN_VERSION
-#define MODKIT_PLUGIN_VERSION "0.9.0"
+#define MODKIT_PLUGIN_VERSION "0.10.0"
 #endif
 
 namespace {
@@ -57,7 +58,7 @@ void InstallParts(const D2RL::PluginContext* context) noexcept {
 	if (parts::RegistryOverflowed()) {
 		plog::Warn("parts registry full: some parts or counters are not registered");
 	}
-	image_gate::InstallAll(list, count, context, Info.id, g_imageKnown);  // the off list is core-maps-off.txt
+	image_gate::InstallAll(list, count, context, Info.id, g_imageKnown, pd2r::EntriesOk);  // the off list is core-maps-off.txt
 }
 
 auto StatusCommand(D2R::Game::Client* client, const D2RL::ConsoleCommandContext* command, void* userData) noexcept
@@ -76,9 +77,10 @@ auto StatusCommand(D2R::Game::Client* client, const D2RL::ConsoleCommandContext*
 	if (test.kind != pd2::test_cmd::Cmd::Kind::None || (args != nullptr && std::strncmp(args, "kill", 4) == 0)) {
 		char why[120] = "usage: kill <class> | kill unit <id>";
 		if (test.kind != pd2::test_cmd::Cmd::Kind::None && !g_imageKnown) {
-			std::snprintf(why, sizeof(why), "off: unknown game image");  // the commands call fixed RVAs
+			std::snprintf(why, sizeof(why), "off: unknown game image");
 		}
-		const bool queued = test.kind != pd2::test_cmd::Cmd::Kind::None && g_imageKnown && QueueTestCommand(g_context, test, why, sizeof(why));
+		const bool queued = test.kind != pd2::test_cmd::Cmd::Kind::None && g_imageKnown &&
+		                    pd2r::EntriesOk("command", "status", why, sizeof(why)) && QueueTestCommand(g_context, test, why, sizeof(why));
 		std::snprintf(line, sizeof(line), queued ? "%s: queued, see the log" : "%s: %s", PluginName, why);
 		command->plugin->WriteConsoleMessage(line);
 		plog::Info("%s", line);
@@ -98,6 +100,12 @@ auto StatusCommand(D2R::Game::Client* client, const D2RL::ConsoleCommandContext*
 		if (!percentRead || classEnd == end || percent < 0 || percent > 100 || classId <= 0) {
 			std::snprintf(line, sizeof(line), "%s: usage: %s life <percent 0-100> <merged monstats class>", PluginName,
 			              PluginName);
+			command->plugin->WriteConsoleMessage(line);
+			return D2RL::ConsoleCommandResult::Failed;
+		}
+		char why[120];
+		if (!g_imageKnown || !pd2r::EntriesOk("command", "status", why, sizeof(why))) {
+			std::snprintf(line, sizeof(line), "%s: %s", PluginName, g_imageKnown ? why : "off: unknown game image");
 			command->plugin->WriteConsoleMessage(line);
 			return D2RL::ConsoleCommandResult::Failed;
 		}

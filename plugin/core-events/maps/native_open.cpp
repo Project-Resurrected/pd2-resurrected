@@ -17,6 +17,8 @@
 // spell 18 (core-rules' use slot 14) run from the tables behind these dispatchers.
 #include "native_open.h"
 
+#include "entrance_look.h"
+
 #include "native_map.h"
 #include "native_stats.h"
 #include "part_registry.h"
@@ -134,13 +136,13 @@ auto MapRecord(Game* game, Unit* item) noexcept -> const uint8_t* {
 	if (game == nullptr || item == nullptr) {
 		return nullptr;
 	}
-	const int32_t row = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(UnitClassOf)(item, __FILE__, __LINE__);
-	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(ItemRecord)(d2r::DataFlag(game), row);
+	const int32_t row = d2r::Engine<int32_t (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitClassOf)(item, __FILE__, __LINE__);
+	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ItemRecord)(d2r::DataFlag(game), row);
 	return record != nullptr && At<int32_t>(record, ItemPSpell) == native_map::MapItemSpell ? record : nullptr;
 }
 
 auto MapLevel(Game* game, Unit* player, Unit* item, const uint8_t* record) noexcept -> int32_t {
-	return d2r::Engine<int32_t (*)(uint32_t, Unit*, Unit*, uint32_t) noexcept>(d2r::rva::ItemCalc)(
+	return d2r::Engine<int32_t (*)(uint32_t, Unit*, Unit*, uint32_t) noexcept>(d2r::sig::ItemCalc)(
 		d2r::DataFlag(game), player, item, At<uint32_t>(record, d2r::rva::ItemLenCalc));
 }
 
@@ -157,17 +159,17 @@ auto CounterValue(Game* game, uint32_t key) noexcept -> int32_t {
 
 auto RiteDone(Unit* player) noexcept -> bool {
 	using namespace d2r::rva;
-	const uint8_t* data = d2r::Engine<const uint8_t* (*)(Unit*) noexcept>(UnitPlayerData)(player);
+	const uint8_t* data = d2r::Engine<const uint8_t* (*)(Unit*) noexcept>(d2r::sig::UnitPlayerData)(player);
 	void* quests = data != nullptr ? At<void*>(data, PlayerQuests + native_open::Hell * 8) : nullptr;
 	return quests != nullptr &&
-	       d2r::Engine<int32_t (*)(void*, int32_t, int32_t) noexcept>(QuestFlag)(quests, RiteOfPassage, 0) != 0;
+	       d2r::Engine<int32_t (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::QuestFlag)(quests, RiteOfPassage, 0) != 0;
 }
 
 auto RefusalFor(Game* game, Unit* player, int32_t level) noexcept -> Refusal {
 	return native_open::RefusalOf({
 		.tier = native_open::TierOf(level),
 		.difficulty = At<uint8_t>(game, d2r::rva::GameDifficulty),
-		.charLevel = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(player, StatLevel, 0),
+		.charLevel = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(player, StatLevel, 0),
 		.riteDone = RiteDone(player),
 		.where = PlayerLevelId(player),
 		.openings = CounterValue(game, OpenKey),
@@ -188,7 +190,7 @@ auto SpellCheck(Game* game, Unit* player, Unit* item, Unit* target) noexcept -> 
 	}
 	plog::Info("native map: level %d refused: %s (%u refused this way)", level, RefusalText[static_cast<int>(why)],
 	           ++g_refused[static_cast<int>(why)]);
-	d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::rva::ClientMessage)(player, CantDoThat, player);
+	d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::sig::ClientMessage)(player, CantDoThat, player);
 	return 0;
 }
 
@@ -205,9 +207,11 @@ auto SpellUse(Game* game, Unit* player, Unit* item, Unit* target) noexcept -> ui
 		++g_kept;
 		return native_open::UseConsumeKeep;
 	}
+	entrance_look::Opening(game, player, level);  // before D2R builds the entrance on any client (#3523)
 	const int32_t opened = d2r::Engine<int32_t (*)(Game*, Unit*, uint32_t, int32_t, int32_t) noexcept>(
 		d2r::sig::OpenRedPortal)(game, player, OpenKey, level, 1);
 	if (opened == 0) {
+		entrance_look::Failed(level);
 		plog::Warn("native map: no red portal to level %d (D2R refused), %s (%u failed)", level,
 		           g_keepOnFail ? "the map is kept" : "the map is used up", ++g_failed);
 		g_kept += g_keepOnFail ? 1 : 0;

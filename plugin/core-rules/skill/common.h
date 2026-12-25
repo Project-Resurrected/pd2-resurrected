@@ -7,11 +7,15 @@
 #include "log.h"
 #include "pd2_engine.h"
 #include "sig.h"
+#include "../skill_functions.h"  // HirelingClasses
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
+#include <optional>
 
 namespace d2r {
 struct Game;
@@ -258,6 +262,14 @@ extern std::atomic<uint32_t> g_doubleThrowCasts;
 
 extern std::atomic<uint32_t> g_doubleThrowClientCasts;
 
+// Which copy of the thrower's weapon a throw reads: the server's (UnitWeapon) or the client's (ClientUnitWeapon).
+enum class ThrowSide { Server, Client };
+
+// PD2's srvmissile/cltmissile column (0-2) for a thrower, shared by Double Throw and Split Throw: a monster throws
+// column a, a player throws by the weapon's missiletype (axe a, knife b, javelin, glaive and pilum c, else a). Empty
+// for a player with no weapon: each skill decides (Double Throw throws nothing, Split Throw throws column a).
+auto ThrowerColumn(Unit* unit, ThrowSide side) noexcept -> std::optional<int>;
+
 // The unit's list on `state` dropped, state off and list freed, as RemoveSkillState (0x4370b0) does per state. That
 // one removes by states.txt group and does nothing for a state with none (temp_skill_buff, the progressive states).
 void DropStateList(uint32_t dataFlag, Unit* unit, int32_t state) noexcept;
@@ -278,8 +290,8 @@ extern std::atomic<uint32_t> g_splashStarts;
 
 // D2R's own function in table `table` slot `slot`.
 template <typename Fn>
-auto VanillaSlot(uint64_t table, int slot) noexcept -> Fn {
-	return *reinterpret_cast<Fn*>(d2r::imageBase + table + static_cast<uint64_t>(slot) * 8);
+auto VanillaSlot(const sigscan::Entry& table, int slot) noexcept -> Fn {
+	return *reinterpret_cast<Fn*>(table.address + static_cast<uint64_t>(slot) * 8);
 }
 
 // PD2's Find guard: a corpse whose owner is a player (a summon or minion) can't be searched. D2R's unowned units
@@ -299,12 +311,12 @@ struct StatValue {
 inline auto TimedStatList(uint32_t dataFlag, Unit* owner, Unit* unit, int32_t skillId, int32_t level, int32_t frames,
                    int32_t state, const StatValue* first, const StatValue* last) noexcept -> const char* {
 	using namespace d2r::rva;
-	void* old = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(unit, state);
-	const auto listInt = [](uint64_t fn, void* list) { return d2r::Engine<int32_t (*)(void*) noexcept>(fn)(list); };
-	const bool extends = old != nullptr && listInt(ListSkill, old) == skillId && listInt(ListLevel, old) == level;
+	void* old = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, state);
+	const auto listInt = [](const sigscan::Entry& fn, void* list) { return d2r::Engine<int32_t (*)(void*) noexcept>(fn)(list); };
+	const bool extends = old != nullptr && listInt(d2r::sig::ListSkill, old) == skillId && listInt(d2r::sig::ListLevel, old) == level;
 	d2r::StateListRequest request {owner, unit, skillId, level, frames, -1, 0, state,
-	                               d2r::Engine<void (*)()>(SkillStateExpired)};
-	void* list = d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(NewStateList)(&request);
+	                               d2r::Engine<void (*)()>(d2r::sig::SkillStateExpired)};
+	void* list = d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(d2r::sig::NewStateList)(&request);
 	if (list == nullptr) {
 		return "refused";
 	}
@@ -312,10 +324,10 @@ inline auto TimedStatList(uint32_t dataFlag, Unit* owner, Unit* unit, int32_t sk
 		return "extended";
 	}
 	for (const StatValue* s = first; s != last; ++s) {
-		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(SetListStat)(dataFlag, list, s->stat,
+		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat)(dataFlag, list, s->stat,
 		                                                                                          s->value, 0);
 	}
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateGfxFlag)(unit, state, 1);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(unit, state, 1);
 	return "new";
 }
 
@@ -345,8 +357,8 @@ inline auto SkillMissileParams(Unit* unit, int32_t flags, int32_t missile, int32
 // RingStep: one at every step-th direction (1.13c's ring helpers, D2Game 0x93d60, take the step).
 template <typename Create>
 auto RingStep(int32_t step, Create create) noexcept -> int32_t {
-	const auto* dx = reinterpret_cast<const int32_t*>(d2r::imageBase + d2r::rva::DirectionX);
-	const auto* dy = reinterpret_cast<const int32_t*>(d2r::imageBase + d2r::rva::DirectionY);
+	const auto* dx = reinterpret_cast<const int32_t*>(d2r::sig::DirectionX.address);
+	const auto* dy = reinterpret_cast<const int32_t*>(d2r::sig::DirectionY.address);
 	int32_t created = 0;
 	for (int32_t i = 0; i < 64; i += step) {
 		created += create(dx[i], dy[i]) ? 1 : 0;
@@ -618,6 +630,15 @@ constexpr auto LifePercent(int32_t life, int32_t maxLife) noexcept -> int32_t {
 constexpr auto ImmuneHalved(int32_t value, int32_t stat, bool monsterNotHireling, int32_t current) noexcept -> int32_t {
 	const bool resist = stat == 36 || stat == 37 || stat == 39 || stat == 41 || stat == 43 || stat == 45;
 	return resist && value < 1 && monsterNotHireling && current > 99 ? value / 2 : value;
+}
+
+// `s` as PD2 puts it on `victim`: ImmuneHalved with the victim's current resist
+inline auto HalvedOnImmune(Unit* victim, const StatValue& s) noexcept -> StatValue {
+	const int32_t classId = At<int32_t>(victim, d2r::rva::UnitClassId);
+	const bool monster = At<int32_t>(victim, d2r::rva::UnitType) != 0 &&
+	                     std::find(std::begin(HirelingClasses), std::end(HirelingClasses), classId) == std::end(HirelingClasses);
+	const int32_t current = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(victim, s.stat, 0);
+	return {s.stat, ImmuneHalved(s.value, s.stat, monster, current)};
 }
 
 constexpr size_t AuraStats = 6;  // aurastat1-6

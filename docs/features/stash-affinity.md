@@ -22,7 +22,7 @@ Both graphics modes use the same shared pages, tier and base selection, and item
 - While Maps or Bossing is up, the stock page arrows are hidden, so the page stays put; a stock tab returns to D2R's tabs.
 
 core-ui's `tabs` part (`stash_tabs.cpp`) runs the buttons in `bankexpansionlayouthd.json` and `bankexpansionlayout.json`.
-`tools/make_legacy_stash.py` regenerates the Legacy layout and art from the stash page plan. A tab click switches the stash to Shared through D2R's tab-bar select (found by signature; no SDK service does
+A tab click switches the stash to Shared through D2R's tab-bar select (found by signature; no SDK service does
 it), then the stash's page arrows open the page.
 The tab's page is published to the drop filter (`ViewPage`) only once every arrow was sent (proof: the filter follows the open page);
 an arrow that fails is retried for 30 frames, then the page stays unknown (no filter) and a warning is logged. The stash's page count

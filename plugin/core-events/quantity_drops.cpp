@@ -2,7 +2,7 @@
 // percent chance of one more for the rest, so every item the TC can give is included. Cartographer puts the stat on the
 // player in an unidentified map (+30%); any item can carry it too (property `item-quantity`).
 // The trigger is key_drops' monster-death listener (the SDK's). No SDK service rolls a monster's TC, so the drop is
-// D2R's own MonsterTcDrop, as uber_deaths' extra drop; every engine call resolves by signature.
+// D2R's own MonsterTcDrop, as native_area.cpp's extra drops; every engine call resolves by signature.
 #include "quantity_drops.h"
 
 #include "kill_owner.h"

@@ -71,6 +71,39 @@ int main() {
 	std::memcpy(counts + 0x04, &junk, 4);
 	check("region rooms: a negative made count is no rooms", ReadRooms(counts, 0x04, 0x0c).total == 0);
 
+	// Phlegethon (#3504): D2R counts 1,024 rooms; each DS1 file has its own walkable rooms, and only those count
+	namespace nm = pd2::nativemaprooms;
+	const nm::Variant* lava[] = {nm::Find(177, 0), nm::Find(177, 1), nm::Find(177, 2)};
+	check("native map: Phlegethon has 3 files, each a 32 x 32 grid with fewer walkable rooms",
+	      lava[0] && lava[1] && lava[2] && !nm::Find(177, 3) && lava[0]->columns == 32 && lava[0]->rows == 32 &&
+	      lava[0]->walkable < 1024 && lava[2]->walkable < lava[0]->walkable);
+	check("Den of Evil (8) is no native map", nm::Any(8) == nullptr);
+	static LevelRoom grid[1024];
+	const auto tally = [&](const nm::Variant& v, int32_t walkableMade, int32_t voidMade) {
+		int32_t n = 0;
+		for (int32_t r = 0; r < 32; ++r) {
+			for (int32_t c = 0; c < 32; ++c) {
+				const bool w = nm::Walkable(v, c, r);
+				const bool m = w ? walkableMade-- > 0 : voidMade-- > 0;
+				grid[n++] = {1000 + c * 8, 2000 + r * 8, m};
+			}
+		}
+		return WalkableRooms(v, 1000, 2000, grid, n);
+	};
+	for (const nm::Variant* v : lava) {
+		const int32_t need = (v->walkable * 9 + 9) / 10;  // 90%, rounded up
+		char name[96];
+		std::snprintf(name, sizeof name, "native map: file %d, %d walkable rooms: %d made is 50+, %d is explored", v->file,
+		              v->walkable, need - 1, need);
+		check(name, !Explored(tally(*v, need - 1, 1024)) && Explored(tally(*v, need, 0)) && tally(*v, need, 0).total == v->walkable);
+		check("native map: made lava or void rooms never count", tally(*v, 0, 1024).made == 0);
+	}
+	Text(0, Explored(tally(*lava[0], lava[0]->walkable, 0)), text, sizeof text);
+	check("native map: cleared and explored reads 0", std::strcmp(text, "Monsters Remaining: 0") == 0);
+	const LevelRoom outside[] = {{0, 0, true}, {1000 + 40 * 8, 2000, true}};
+	check("native map: rooms outside the grid or before the origin never count",
+	      WalkableRooms(*lava[0], 1000, 2000, outside, 2).made == 0);
+
 	namespace wire = monsters_remaining::sync;
 	wire::Host host;
 	wire::Request poll {1, 12, 2}, decoded {};

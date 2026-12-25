@@ -36,13 +36,13 @@ namespace pd2r::skills {
 // one removes by states.txt group and does nothing for a state with none (temp_skill_buff, the progressive states).
 void DropStateList(uint32_t dataFlag, Unit* unit, int32_t state) noexcept {
 	using namespace d2r::rva;
-	void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(UnitStateList)(unit, state);
+	void* list = d2r::Engine<void* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, state);
 	if (list == nullptr) {
 		return;
 	}
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(SetStateBit)(unit, state, 0);
-	d2r::Engine<void (*)(Unit*, void*) noexcept>(DetachStatList)(unit, list);
-	d2r::Engine<void (*)(uint32_t, void*) noexcept>(FreeStatList)(dataFlag, list);
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(unit, state, 0);
+	d2r::Engine<void (*)(Unit*, void*) noexcept>(d2r::sig::DetachStatList)(unit, list);
+	d2r::Engine<void (*)(uint32_t, void*) noexcept>(d2r::sig::FreeStatList)(dataFlag, list);
 }
 
 // --- Split Throw's start buff (PD2 srvstfunc 79)---------------------------------------------------------------------

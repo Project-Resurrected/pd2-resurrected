@@ -38,6 +38,9 @@ inline constexpr int32_t ItemStatCostRows = 655;  // itemstatcost.txt rows in fi
 inline constexpr int NpcMenuTyrael = 0x15;
 inline constexpr int NpcTableTyrael = 30;
 inline constexpr uint16_t MonTyrael2 = 0x16f;
+// NPC table row byte: the player level from which this NPC hires without its gate quest (0 = never). Tyrael's gate is
+// Terror's End, his travel gate; D2R applies it to hiring too.
+inline constexpr int NpcTableHireLevel = 0x11;
 
 // The cube number-of-inputs jump's nop (the toolkit holds D2R's bytes, CubeNumInputsJumpOrig, not our patch).
 inline constexpr uint8_t CubeNumInputsJumpOff[] = {0x66, 0x0f, 0x1f, 0x44, 0x00, 0x00};  // 6-byte nop
@@ -47,12 +50,10 @@ inline constexpr uint8_t CubeNumInputsJumpOff[] = {0x66, 0x0f, 0x1f, 0x44, 0x00,
 // hooks identify every inventory and Cube item (PD2: "Identifies all items at once"). keep is also read by the client
 // (0x161f20 allows a use only from inputs passing bit (keep != 0) + 1), not by the use-item handler 0x4f40c0.
 inline constexpr int32_t UnlimitedPortalSpell = 17, UnlimitedIdentifySpell = 18;
-// The item spell USE handler table (.data, 16 pointers of bool fn(game, player, item) noexcept, indexed by an entry's
+// d2r::sig::ItemSpellUseTable, the item spell USE handler table (.data, 16 pointers of bool fn(game, player, item) noexcept, indexed by an entry's
 // use index; the dispatcher 0x581680 calls it for every spell but core-events' 16). Slot 14 reads the deciphered
 // Scroll of Inifuss. Core-rules writes Almanac entry 18 as {0, 14, keep 1} and preserves the stock handler for the scroll.
-inline constexpr uint64_t ItemSpellUseTable = 0x1d3ea90;
 inline constexpr int32_t AlmanacUseSlot = 14;
-inline constexpr uint64_t AlmanacUseSlotOriginal = 0x580f10;  // Sends the Cairn Stone order via 0x5d9710, returns 1.
 
 // --- core-events: the Uber Tristram primes' drop (UB3, #228): our patch over the toolkit's PrimesDropOrig ---------------
 inline constexpr uint8_t PrimesDropOff[] = {0xc3, 0x90, 0x90, 0x90, 0x90};  // ret
@@ -62,16 +63,14 @@ static_assert(sizeof(PrimesDropOrig) == sizeof(PrimesDropOff));
 inline constexpr uint8_t WeaponDurabilityPd2[] = {2, 5};
 
 // --- core-rules: socketed gems and runes apply their mods once (#450; D2Game\src\Items\ItemMode.cpp) -------------------
-// 0x475140 (dataFlag, filler, parent item, 0) applies a socketed filler's gems.txt mods; every insert path calls it
+// d2r::sig::SocketFillerMods 0x475140 (dataFlag, filler, parent item, 0) applies a socketed filler's gems.txt mods; every insert path calls it
 // (0x46eb00 and its siblings 0x46e670, 0x46ea70, 0x46e8c0, 0x46ef30, 0x470ca0, 0x4744a0, 0x475090). It takes the mods
 // into the filler's own stat list when the filler is a gem (item type row 0x14) or a rune (0x4b), unless that list was
 // saved and sent too: the save/packet writer 0x37ffd0 writes the compact form (no stats) when item data +0x18 has bit
 // 0x200000 (`flags >> 0x15 & 1`), and the client and the loader then apply the mods once, from gems.txt.
 // Our misc.txt has compactsave=0 for every gem (PD2's stacks), so the flag is set here instead. Not in the toolkit yet.
-inline constexpr uint64_t SocketFillerMods = 0x475140;
 inline constexpr uint8_t SocketFillerModsEntry[] = {0x48, 0x89, 0x5c, 0x24, 0x20, 0x56, 0x57, 0x41,
                                                     0x56, 0x48, 0x83, 0xec, 0x30};
-inline constexpr uint64_t UnitItemData = 0x34a500;  // (item) -> item data, null for a non-item
 inline constexpr int ItemDataFlags = 0x18;          // uint32 item flags
 inline constexpr uint32_t ItemFlagCompactSave = 0x200000;
 inline constexpr int ItemTypeCharm = 13;  // itemtypes row char, the parent of every charm type
@@ -84,6 +83,20 @@ inline constexpr int DrlgRoomLevel = 0x90;   // a drlg room's drlg level
 inline constexpr int DrlgRoomNext = 0x48;    // a drlg room's next room in its level's list
 
 }  // namespace d2r::rva
+
+// PD2R's own engine addresses as signature entries (#1080), beside the toolkit's shared ones: image_gate::Bind resolves both.
+// Made with the toolkit's tools/make_signatures.py; each matches once, at the RVA in its comment, on the 1.3.1 image and on the
+// 1.4.0 image with our plugins' hooks in. A new one: add it here and to Pd2r[], and list it in the part's `uses` or a pd2r::Require.
+namespace d2r::sig {
+#define PD2R_SIG(name, kind, at, next, pattern) inline sigscan::Entry name {#name, "pd2r", Kind::kind, at, next, pattern};
+#include "pd2r_signatures.inc"
+#undef PD2R_SIG
+inline sigscan::Entry* const Pd2r[] = {
+#define PD2R_SIG(name, ...) &name,
+#include "pd2r_signatures.inc"
+#undef PD2R_SIG
+};
+}  // namespace d2r::sig
 
 // /set-home (#1144), read in 93847's save read 0x41df40 and its join (0x409305 state 1): the client's character name
 // (strncpy in 0x531e70) and its act, which SetAct 0x4860c0 writes (+0x2b9 = old act) and 0x485350 places the player by.

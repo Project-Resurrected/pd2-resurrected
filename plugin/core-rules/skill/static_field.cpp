@@ -124,7 +124,7 @@ auto StaticFieldOne(d2r::AreaContext* area, Unit* victim) noexcept -> int32_t {
 	        std::end(NoStaticField)) {
 		return 0;
 	}
-	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
+	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	const int32_t life = unitStat(victim, StatLife, 0), maxLife = unitStat(victim, StatMaxLife, 0);
 	if (life < 0x100 || static_cast<uint32_t>(LifePercent(life, maxLife)) <= static_cast<uint32_t>(hit->fieldMin)) {
 		return 0;
@@ -134,12 +134,12 @@ auto StaticFieldOne(d2r::AreaContext* area, Unit* victim) noexcept -> int32_t {
 	d2r::LeapKnockback damage;
 	damage.resultFlags = 0x4001;
 	constexpr uint32_t Lightning = 2;  // PD2 deals lightning whatever the row's EType
-	d2r::Engine<void (*)(Unit*, void*, uint32_t, int32_t, int32_t, void*, void*) noexcept>(AddElementDamage)(
+	d2r::Engine<void (*)(Unit*, void*, uint32_t, int32_t, int32_t, void*, void*) noexcept>(d2r::sig::AddElementDamage)(
 		area->unit, &damage, Lightning, amount, 0, nullptr, nullptr);
 	*reinterpret_cast<uint32_t*>(reinterpret_cast<uint8_t*>(&damage) + DmgHitClass) |= 0xd;
 	*(reinterpret_cast<uint8_t*>(&damage) + DamageFlag148) = 1;
-	d2r::Engine<void (*)(Game*, Unit*, Unit*, int32_t, void*) noexcept>(HitEvents)(game, area->unit, victim, 1, &damage);
-	d2r::Engine<void (*)(Game*, Unit*, Unit*, void*) noexcept>(DealDamage)(game, area->unit, victim, &damage);
+	d2r::Engine<void (*)(Game*, Unit*, Unit*, int32_t, void*) noexcept>(d2r::sig::HitEvents)(game, area->unit, victim, 1, &damage);
+	d2r::Engine<void (*)(Game*, Unit*, Unit*, void*) noexcept>(d2r::sig::DealDamage)(game, area->unit, victim, &damage);
 	ReleaseDamage(damage);
 	if (hit->hits++ == 0) {
 		hit->life = life;
@@ -164,14 +164,9 @@ auto StaticFieldDebuffOne(d2r::AreaContext* area, Unit* victim) noexcept -> int3
 	if (victim == nullptr || game == nullptr || debuff->frames < 1) {
 		return 0;
 	}
-	const int32_t classId = At<int32_t>(victim, UnitClassId);
-	const bool monster = At<int32_t>(victim, UnitType) != 0 &&
-	                     std::find(std::begin(HirelingClasses), std::end(HirelingClasses), classId) == std::end(HirelingClasses);
-	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(UnitStat);
 	StatValue stats[AuraStats] {};
 	for (size_t i = 0; i < debuff->count; i++) {
-		const StatValue& s = debuff->stats[i];
-		stats[i] = {s.stat, ImmuneHalved(s.value, s.stat, monster, unitStat(victim, s.stat, 0))};
+		stats[i] = HalvedOnImmune(victim, debuff->stats[i]);
 	}
 	const char* list = TimedStatList(d2r::DataFlag(game), area->unit, victim, debuff->skillId, debuff->level,
 	                                 debuff->frames, debuff->state, stats, stats + debuff->count);
@@ -192,7 +187,7 @@ auto SrvDoStaticField(Game* game, Unit* unit, int32_t skillId, int32_t level) no
 	using namespace d2r::rva;
 	const uint32_t dataFlag = d2r::DataFlag(game);
 	const uint8_t* skill = d2r::api.getSkillRecord(dataFlag, skillId);
-	const auto* difficulty = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(DifficultyRecord)(
+	const auto* difficulty = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::DifficultyRecord)(
 		dataFlag, At<uint8_t>(game, GameDifficulty));
 	if (skill == nullptr || difficulty == nullptr) {
 		return 0;
@@ -201,8 +196,8 @@ auto SrvDoStaticField(Game* game, Unit* unit, int32_t skillId, int32_t level) no
 	StaticFieldHit hit {calc(SkCalc1), calc(SkCalc2), At<int32_t>(difficulty, DiffStaticFieldMin)};
 	const int32_t radius = calc(SkAuraRangeCalc);
 	const auto mask = At<uint32_t>(skill, SkAuraFilter);
-	d2r::AreaCenter center {d2r::Engine<void* (*)(Unit*) noexcept>(UnitRoom)(unit), 0, 0};  // 0, 0: at the caster
-	const auto area = d2r::Engine<AreaFn>(AreaUnits);
+	d2r::AreaCenter center {d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(unit), 0, 0};  // 0, 0: at the caster
+	const auto area = d2r::Engine<AreaFn>(d2r::sig::AreaUnits);
 	area(game, unit, &center, radius, mask, StaticFieldOne, &hit, 0);
 
 	StaticFieldDebuff debuff {skillId, level, calc(SkAuraLenCalc), At<int16_t>(skill, SkAuraTargetState)};

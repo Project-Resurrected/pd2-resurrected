@@ -118,7 +118,7 @@ auto ToStorage(D2RL::PlayerHandle player, items::ItemInfo& item) noexcept -> ite
 // and boss parts (#1628: a stack the game draws as 2 read q0), and no SDK call merges two stacks (item.h: Debit, Edit,
 // Move, splitStack), so Merge sets the sum with editItem. 0 when the read fails.
 void ReadQuantity(const D2RL::PluginContext*, void* native, void* user) noexcept {
-	*static_cast<int32_t*>(user) = d2r::Engine<int32_t (*)(d2r::Unit*, int32_t, int32_t) noexcept>(d2r::rva::UnitStat)(
+	*static_cast<int32_t*>(user) = d2r::Engine<int32_t (*)(d2r::Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(
 	    static_cast<d2r::Unit*>(native), d2r::rva::StatQuantity, 0);
 }
 

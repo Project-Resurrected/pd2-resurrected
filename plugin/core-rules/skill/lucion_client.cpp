@@ -98,7 +98,7 @@ auto CltDoLucionDash(Unit* unit, int32_t skillId, int32_t level) noexcept -> int
 		int32_t velocity = 0;
 		if (At<int32_t>(unit, UnitType) == UnitMonster) {
 			const uint8_t* mon =
-				d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MonStatsRecord)(dataFlag, At<int32_t>(unit, UnitClassId));
+				d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(dataFlag, At<int32_t>(unit, UnitClassId));
 			velocity = mon != nullptr ? At<int16_t>(mon, MonRun) << 9 : 0;
 		} else {
 			velocity = 0xb00 + d2r::api.evalSkillCalc(dataFlag, unit, At<int32_t>(skill, SkCltCalc2), skillId, level) * 0x50;
@@ -133,7 +133,7 @@ PD2R_SLOT(47, CltDo, 114, static_cast<CltDoFn>(CltDoLucionDash), "lucion dash")
 // sub-missiles and hit delays run normally in both renderers.
 void pd2::lucion::draw(const Cast& cast) noexcept {
 	using namespace d2r::rva;
-	Unit* owner = d2r::Engine<Unit* (*)(uint32_t, int32_t) noexcept>(ClientFindUnit)(cast.owner, UnitMonster);
+	Unit* owner = d2r::Engine<Unit* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ClientFindUnit)(cast.owner, UnitMonster);
 	if (!owner || At<int32_t>(owner, UnitClassId) != 1129) return;
 	const bool punish = cast.wave == Wave::Punish;
 	const int skillId = punish ? 645 : 640;
@@ -142,8 +142,8 @@ void pd2::lucion::draw(const Cast& cast) noexcept {
 	if (!skill) return;
 	const int missile = At<int16_t>(skill, SkSrvMissileA + (cast.wave == Wave::Fast ? 2 : 0));
 	if (!d2r::ValidMissile(bank, missile)) return;
-	const auto* dx = reinterpret_cast<const int32_t*>(d2r::imageBase + DirectionX);
-	const auto* dy = reinterpret_cast<const int32_t*>(d2r::imageBase + DirectionY);
+	const auto* dx = reinterpret_cast<const int32_t*>(d2r::sig::DirectionX.address);
+	const auto* dy = reinterpret_cast<const int32_t*>(d2r::sig::DirectionY.address);
 	for (int i = 0; i < cast.count; ++i) {
 		if (!cast.includes(i)) continue;
 		auto params = SkillMissileParams(owner, MissileAtXY | MissileAimOffset, missile, cast.x, cast.y, skillId, cast.level);

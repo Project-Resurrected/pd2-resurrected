@@ -19,8 +19,7 @@ CharmActiveFn g_charmActiveOriginal = nullptr;
 std::atomic<uint32_t> g_charmChecks {0};
 std::atomic<uint32_t> g_charmOffChecks {0};
 
-// A unique charm of the same name in the active rows too (#1288): D2R's (item) -> unique row + 1, the cube executor's read.
-constexpr uint64_t ItemUniqueRow = 0x36ce70;
+// A unique charm of the same name in the active rows too (#1288): ItemUniqueRow, the cube executor's read.
 constexpr int32_t QualityUnique = 7;
 
 // Stats follow the policy only when the engine asks it: link (0x475140 -> StatListLink 0x2f81a0) happens on a yes from the add
@@ -29,17 +28,15 @@ constexpr int32_t QualityUnique = 7;
 // runs the refresh (0x471e90 / 0x472590). So: on any ask about a unique charm with a twin, answer no and unlink every linked
 // copy (the item too) with StatListUnlink 0x2f8290; when a copy leaves, the refresh asks about the other one, finds no twin and
 // links it. No return address is needed: the rule is the same whoever asks.
-constexpr uint64_t ItemStatsAttached = 0x2f8120;  // (item, int* out) -> the item's stat list's owner, 0 when not linked
-constexpr uint64_t StatListUnlink = 0x2f8290;     // (owner, item), toolkit stats.h
 constexpr uint32_t CharmTwinLogCap = 200;
 std::atomic<uint32_t> g_charmTwinLogs {0};
 
 // Unlinks item if its stats are on; true when it did.
 auto UnlinkIfAttached(Unit* item, Unit* player) noexcept -> bool {
-	if (d2r::Engine<uint64_t (*)(Unit*, int32_t*) noexcept>(ItemStatsAttached)(item, nullptr) == 0) {
+	if (d2r::Engine<uint64_t (*)(Unit*, int32_t*) noexcept>(d2r::sig::ItemStatsAttached)(item, nullptr) == 0) {
 		return false;
 	}
-	d2r::Engine<void (*)(Unit*, Unit*) noexcept>(StatListUnlink)(player, item);
+	d2r::Engine<void (*)(Unit*, Unit*) noexcept>(d2r::sig::StatListUnlink)(player, item);
 	return true;
 }
 
@@ -49,17 +46,17 @@ auto UnlinkIfAttached(Unit* item, Unit* player) noexcept -> bool {
 // 0x1c9610 only on a yes, so a leaving copy gets D2RCore's answer. A twin D2RCore refuses (unidentified, requirements) still counts.
 auto CountTwins(Unit* item, Unit* player, uint32_t* unlinked) noexcept -> uint32_t {
 	using namespace d2r::rva;
-	if (player == nullptr || d2r::Engine<int32_t (*)(Unit*) noexcept>(ItemQuality)(item) != QualityUnique) {
+	if (player == nullptr || d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemQuality)(item) != QualityUnique) {
 		return 0;
 	}
-	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(UnitInventory)(player, __FILE__, __LINE__);
+	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(player, __FILE__, __LINE__);
 	if (inventory == nullptr) {
 		return 0;
 	}
-	const auto uniqueRow = d2r::Engine<int32_t (*)(Unit*) noexcept>(ItemUniqueRow);
-	const auto next = d2r::Engine<Unit* (*)(Unit*) noexcept>(InventoryNextItem);
+	const auto uniqueRow = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemUniqueRow);
+	const auto next = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::InventoryNextItem);
 	const int32_t mine = uniqueRow(item);
-	Unit* const first = d2r::Engine<Unit* (*)(void*) noexcept>(InventoryFirstItem)(inventory);
+	Unit* const first = d2r::Engine<Unit* (*)(void*) noexcept>(d2r::sig::InventoryFirstItem)(inventory);
 	Unit* listed = first;
 	while (listed != nullptr && listed != item) {
 		listed = next(listed);
@@ -70,10 +67,10 @@ auto CountTwins(Unit* item, Unit* player, uint32_t* unlinked) noexcept -> uint32
 	uint32_t found = 0;
 	for (Unit* other = first; other != nullptr; other = next(other)) {
 		if (other != item && At<int32_t>(other, UnitType) == 4 &&
-		    d2r::Engine<uint32_t (*)(Unit*) noexcept>(UnitModeOf)(other) == 0 &&
-		    d2r::Engine<uint8_t (*)(Unit*) noexcept>(ItemPage)(other) == 0 &&
-		    (d2r::Engine<uint32_t (*)(Unit*) noexcept>(UnitPackedXY)(other) >> 16) >= CharmFirstActiveRow &&
-		    d2r::Engine<int32_t (*)(Unit*) noexcept>(ItemQuality)(other) == QualityUnique && uniqueRow(other) == mine) {
+		    d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::UnitModeOf)(other) == 0 &&
+		    d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemPage)(other) == 0 &&
+		    (d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::UnitPackedXY)(other) >> 16) >= CharmFirstActiveRow &&
+		    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemQuality)(other) == QualityUnique && uniqueRow(other) == mine) {
 			++found;
 			if (unlinked != nullptr) {
 				*unlinked += UnlinkIfAttached(other, player) ? 1 : 0;
@@ -88,8 +85,8 @@ auto CharmSwitchedOff(Unit* item, Unit* player, uint32_t& xy, uint8_t& page) noe
 	if (item == nullptr || g_charmActiveOriginal(item, player) == 0) {
 		return false;
 	}
-	page = d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::rva::ItemPage)(item);
-	xy = d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::rva::UnitPackedXY)(item);
+	page = d2r::Engine<uint8_t (*)(Unit*) noexcept>(d2r::sig::ItemPage)(item);
+	xy = d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::UnitPackedXY)(item);
 	return page == 0 && (xy >> 16) < CharmFirstActiveRow;  // a custom page is never judged by its grid row
 }
 
@@ -97,7 +94,7 @@ auto CharmSwitchedOff(Unit* item, Unit* player, uint32_t& xy, uint8_t& page) noe
 // `unlinked` is given, so the draw path (#1377) shares it without changing state.
 auto CharmTwinOff(Unit* item, Unit* player, uint32_t xy, uint8_t page, uint32_t* unlinked) noexcept -> bool {
 	return page == 0 && (xy >> 16) >= CharmFirstActiveRow &&
-	       d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::rva::UnitModeOf)(item) == 0 && CountTwins(item, player, unlinked) != 0;
+	       d2r::Engine<uint32_t (*)(Unit*) noexcept>(d2r::sig::UnitModeOf)(item) == 0 && CountTwins(item, player, unlinked) != 0;
 }
 
 // PD2's answer from D2R's: active comes from IsCharmUsable (the swapped slot, or a relay's native answer)

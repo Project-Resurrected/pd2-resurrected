@@ -48,7 +48,7 @@ auto IsPrimeEvil(Game* game, Unit* target) noexcept -> bool {
 	if (At<int32_t>(target, UnitType) != UnitMonster) {
 		return false;
 	}
-	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(MonStatsRecord)(
+	const auto* record = d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MonStatsRecord)(
 	    d2r::DataFlag(game), At<int32_t>(target, UnitClassId));
 	return record != nullptr && (At<uint32_t>(record, MonFlags) & MonPrimeEvil) != 0;
 }

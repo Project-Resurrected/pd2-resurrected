@@ -43,9 +43,9 @@ auto ApplyLifeRequest(Unit* unit, int32_t classId) noexcept -> void {
 	if (percent < 0) {
 		return;
 	}
-	const int64_t max = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::rva::UnitMaxLife)(unit);
+	const int64_t max = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitMaxLife)(unit);
 	const auto life = static_cast<int32_t>(std::max<int64_t>(256, max * percent / 100));
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::rva::SetUnitStat)(unit, d2r::rva::StatLife,
+	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(unit, d2r::rva::StatLife,
 	                                                                                      life, 0);
 	plog::Info("ai hooks: test aid: class %d unit %u life set to %d%% (%d of %lld)", classId,
 	           At<uint32_t>(unit, d2r::rva::UnitIdField), percent, life, static_cast<long long>(max));
@@ -83,7 +83,7 @@ auto MarkBossAlone(Unit* boss) noexcept -> void {
 
 auto IdleWindow(Game* game, Unit* boss, bool playerInLevel) noexcept -> bool {
 	uint32_t key = IdleWindowKey;
-	int32_t& window = *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::rva::GameCounter)(
+	int32_t& window = *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
 		reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
 	for (auto& slot : g_alone) {
 		Unit* marked = boss;
@@ -107,9 +107,9 @@ auto ImmunityStates(d2r::Game* game, d2r::Unit* unit, bool on, bool setState) no
 	if (setState) {
 		// A bare state: SetStateBit is the bit UnitHasState reads (Rathma's shared life skips a resist_all partner),
 		// SetStateGfxFlag after it on 1, as D2R's 0x56bfe0 (#623)
-		d2r::Engine<void (*)(d2r::Unit*, int32_t, int32_t) noexcept>(SetStateBit)(unit, StateResistAll, on ? 1 : 0);
+		d2r::Engine<void (*)(d2r::Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(unit, StateResistAll, on ? 1 : 0);
 		if (on) {
-			d2r::Engine<void (*)(d2r::Unit*, int32_t, int32_t) noexcept>(SetStateGfxFlag)(unit, StateResistAll, 1);
+			d2r::Engine<void (*)(d2r::Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(unit, StateResistAll, 1);
 		}
 	}
 	int stripped = 0;
@@ -119,13 +119,13 @@ auto ImmunityStates(d2r::Game* game, d2r::Unit* unit, bool on, bool setState) no
 	const uint32_t dataFlag = d2r::DataFlag(game);
 	for (const int32_t s : StripStates) {
 		for (int k = 0; k < 20; ++k) {
-			void* list = d2r::Engine<void* (*)(d2r::Unit*, int32_t) noexcept>(UnitStateList)(unit, s);
+			void* list = d2r::Engine<void* (*)(d2r::Unit*, int32_t) noexcept>(d2r::sig::UnitStateList)(unit, s);
 			if (list == nullptr) {
 				break;
 			}
-			d2r::Engine<void (*)(d2r::Unit*, int32_t, int32_t) noexcept>(SetStateBit)(unit, s, 0);
-			d2r::Engine<void (*)(d2r::Unit*, void*) noexcept>(DetachStatList)(unit, list);
-			d2r::Engine<void (*)(uint32_t, void*) noexcept>(FreeStatList)(dataFlag, list);
+			d2r::Engine<void (*)(d2r::Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(unit, s, 0);
+			d2r::Engine<void (*)(d2r::Unit*, void*) noexcept>(d2r::sig::DetachStatList)(unit, list);
+			d2r::Engine<void (*)(uint32_t, void*) noexcept>(d2r::sig::FreeStatList)(dataFlag, list);
 			++stripped;
 		}
 	}
