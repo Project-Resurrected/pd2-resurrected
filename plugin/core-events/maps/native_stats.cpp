@@ -159,6 +159,8 @@ auto Apply(Game* game, Unit* unit, char which, bool clearResists = false) noexce
 			d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(unit, StatMaxLife,
 			                                                                             static_cast<int32_t>(scaled), 0);
 			set(dataFlag, list, MaxHpScaledMark, 1, 0);
+		} else if (type == UnitMonster && native_area::ReadAtDeath(stat)) {
+			d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(unit, stat, value != 0 ? value : 1, layer);
 		} else {
 			set(dataFlag, list, stat, value != 0 ? value : 1, layer);
 		}

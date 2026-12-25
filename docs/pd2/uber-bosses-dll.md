@@ -344,7 +344,7 @@ multipliers for mesh stream 11 and billboard stream A, retaining alpha.
 
 ## 7. Key drop rule (`0x103799d0`)
 
-This runs for every monster death, after the drop chain. Each roll is `0x10375ee0(tc, mult, players)`: it takes the
+This runs for every monster death, after the drop chain, except a monster marked as dropping nothing (unit flag 0x20000, `0x1037a44d`), such as one a shaman raised. Each roll is `0x10375ee0(tc, mult, players)`: it takes the
 odds-only TC row *tc* + difficulty and drops on `rand % (Unique × max(Set, 1)) < mult`. A Unique of 0 means no drop.
 With more than one player (`game+0x90`, where values above 8 count as 1), Unique is scaled by
 (127 − 2×(players − 1))/127. *mult* is 1, or 2 for monsters with stat 493 (`map_glob_skirmish_mode`) that are no

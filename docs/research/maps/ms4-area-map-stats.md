@@ -196,6 +196,15 @@ Sewer Bosses stood at the preset. The Library map can't show it: its DS1's boss 
 (monpreset act 1, row 49) that PD2's wrapper replaces with doomknight3LibraryBoss, which is MS7's preset rewrite (`0x1038b990`, ported by
 [#614](https://github.com/synpoox/pd2-resurrected/issues/614)).
 
+## Map stats at a monster's death
+
+PD2 replaces the death mode's start function (D2Game `+0xfa498`) with `0x1037a3a0`, which runs every death step and only then
+calls the original, so its steps read the monster's `map` stat list. D2R's death start (`0x444f50`) first runs the cleanup
+`0x448a30`, whose `0x2f7ad0` frees each stat list whose state has no `monstaydeath` (`map` has none, in PD2 too), then
+drops (`0x444fbe`), and D2RLoader calls the monster-death listener after that. A stat in the list therefore reads 0 there.
+The stats only a death step reads (`native_area.h`, `ReadAtDeath`: `map_glob_skirmish_mode`, `map_glob_dropbonus` and the
+drop stats) go on the monster itself instead ([#3623](https://github.com/Project-Resurrected/pd2-resurrected/issues/3623)).
+
 ## [MS4e](https://github.com/synpoox/pd2-resurrected/issues/494): the unique map drop (`0x10381510`)
 
 **The roll.** `0x103799d0`, PD2's odds-only TC rolls on a monster's death, calls `0x10381510(game, unit)` when the unit's

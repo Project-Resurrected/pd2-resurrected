@@ -133,6 +133,10 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	QuantityDrops(death);
 	native_area::MapDeathDrops(death);  // a native map's extra drops and drop stats (#2363)
 	SpireShadowDied(game, monster, event->levelId, seed);
+	// PD2 0x1037a44d: a monster marked as dropping nothing, such as one a shaman raised, rolls no key drops
+	if ((At<uint32_t>(monster, UnitMainFlags) & UnitNoTreasure) != 0) {
+		return;
+	}
 	// PD2's mult: 2 on a fortified monster (stat 493, ported as 546) that is no map boss, else 1 (#3176, #3609)
 	const auto mult = static_cast<uint32_t>(native_area::DropRollMultiplier(
 		d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(monster, native_area::SkirmishStat, 0),
@@ -147,9 +151,7 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 			continue;
 		}
 		if (r.code == AnyT1Map) {
-			// PD2 skips a monster marked as dropping nothing, such as one a shaman raised
-			if ((At<uint32_t>(monster, UnitMainFlags) & UnitNoTreasure) == 0 &&
-			    DropUniqueAt(game, monster, T1Maps[d2r::RandomBelow(seed, static_cast<uint32_t>(std::size(T1Maps)))], -1,
+			if (DropUniqueAt(game, monster, T1Maps[d2r::RandomBelow(seed, static_cast<uint32_t>(std::size(T1Maps)))], -1,
 			                 T1MapItemLevel, QualityNormal)) {
 				g_hits[i].fetch_add(1, std::memory_order_relaxed);
 			}

@@ -199,6 +199,8 @@ target_link_libraries(plugin_aa_settings_host PRIVATE core_common)
 # extra production source names it in PD2R_CHECK_EXTRA_<name>.
 set(PD2R_CHECK_EXTRA_altar_page_check core-events/altar_page.cpp)
 set(PD2R_CHECK_EXTRA_invader_owner_check core-events/quantity_drops.cpp)
+set(PD2R_CHECK_EXTRA_fortify_death_check core-events/maps/native_stats.cpp core-events/maps/native_area.cpp
+	core-events/quantity_drops.cpp core-events/tc_roll.cpp)
 set(PD2R_CHECK_EXTRA_stack_split_network_check core-rules/item/stack_split_network.cpp)
 set(PD2R_CHECK_EXTRA_presentation_flow_check core-rules/cosmetics/presentation_link.cpp)
 set(PD2R_CHECK_EXTRA_account_grant_check core-rules/cosmetics/device_key.cpp)

@@ -277,6 +277,15 @@ inline constexpr StatDrop StatDrops[] = {
 inline constexpr int32_t SkirmishStat = 546;   // map_glob_skirmish_mode: fortify's mark on the monster
 inline constexpr int32_t DropBonusStat = 399;  // map_glob_dropbonus
 
+// The map stats only a death step reads. PD2 wraps the monster's death start (0x1037a3a0) and reads them before anything
+// else runs. D2R's death start (0x444f50) first frees every stat list whose state does not stay on death (0x448a30), state
+// `map` among them, then drops and only then calls the death listener. So native_stats.cpp keeps these on the monster
+// itself. Making the state stay on death would fortify a monster a Necromancer revives.
+constexpr auto ReadAtDeath(int32_t stat) noexcept -> bool {
+	return stat == SkirmishStat || stat == DropBonusStat ||
+	       std::ranges::any_of(StatDrops, [stat](const StatDrop& d) noexcept { return d.stat == stat; });
+}
+
 }  // namespace native_area
 
 namespace d2r {
