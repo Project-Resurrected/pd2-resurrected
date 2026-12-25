@@ -378,6 +378,8 @@ using NativeTimerMetadata = Internal::TimerMetadata;
 // (+0x90) and secondary/suppressed (+0x98) chains and returns the first state
 // match. If that first match is non-temporary or suppressed, walk the active
 // +0x90 chain directly so an active timer is never hidden by a secondary list.
+// No match at all means that chain holds no list of the state, so there is
+// nothing to walk: the usual case for each catalog state on every game frame.
 [[nodiscard]] bool FindActiveTimerOnUnit(
     void* unit,
     std::uint32_t expectedState,
@@ -391,8 +393,8 @@ using NativeTimerMetadata = Internal::TimerMetadata;
     if (unit == nullptr || expectedState == 0 || currentFrame == 0) return false;
     if (GetStatListFromUnitAndState != nullptr) {
         void* candidate = GetStatListFromUnitAndState(unit, static_cast<std::int32_t>(expectedState));
-        if (candidate != nullptr
-            && TryResolveStatListTimer(
+        if (candidate == nullptr) return false;
+        if (TryResolveStatListTimer(
                 candidate, expectedState, configuredSkill, currentFrame, skill, expiry, requiredSkill)) {
             return true;
         }
