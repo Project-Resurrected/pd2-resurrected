@@ -79,7 +79,7 @@
         },
         {
             "type": "Widget", "name": "FilterRows",
-            "fields": { "rect": { "x": 0, "y": 40 } },
+            "fields": { "rect": { "x": 0, "y": 0 } },
             "children": [
                 {
                     "type": "TableWidget", "name": "FilterTable",

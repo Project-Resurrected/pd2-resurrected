@@ -80,4 +80,4 @@ auto InstallTargetDebuff(const D2RL::PluginContext* context, char* report, size_
 	return on;
 }
 
-PD2R_RULE(InstallTargetDebuff, 700)
+PD2R_RULE(InstallTargetDebuff, 710)

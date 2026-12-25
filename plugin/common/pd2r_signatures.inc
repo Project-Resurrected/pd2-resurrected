@@ -23,4 +23,5 @@ PD2R_SIG(ItemPicture, Code, -19, 0, "48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 84 24 1
 PD2R_SIG(TextDraw, Code, -15, 0, "0f 29 74 24 60 49 8b f0 0f 28 f3")  // 0x902e20: (text, int32 rect[4] screen px, D2WinFont*, scale), TextBoxWidget::Draw 0x86d410 calls it
 PD2R_SIG(ClientRemoveMissile, Code, -14, 0, "48 8b f9 48 89 5c 24 30 e8 ?? ?? ?? ?? 41 b8 3b 20 00 00")  // 0x1b8500: (missile) off the client at once, its own or the host's; how D2R's client do functions end one
 PD2R_SIG(InventoryGridVtable, Rip, 3, 7, "48 8d 05 ?? ?? ?? ?? 48 89 03 33 d2")  // 0x1cf3800: InventoryGridWidget's vtable
+PD2R_SIG(MissileStoredToHit, Code, 0, 0, "8b c7 4d 85 f6 74 0e 45 33 c0 8d 57 13 49 8b ce e8 ?? ?? ?? ?? 48 8b 4c 24 40 41 b9 01 00 00 00 44 8b c0 49 8b d7 e8")  // 0x463c39: missile collision reads the missile's stat 19 for its to-hit roll (missile/attack_rating.cpp)
 PD2R_SIG(HirelingClass, Code, -41, 0, "83 39 01 75 34 f7 81 24 01 00 00 00 02 00 00 74 28 0f b6 89 bd 01 00 00 33 d2 44 8b 40 04")  // 0x3473d0: (unit) -> a hireling's hireling.txt EquivalentCharClass, 8 = none

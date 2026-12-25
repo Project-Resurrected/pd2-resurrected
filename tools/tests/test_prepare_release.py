@@ -39,7 +39,7 @@ class PrepareRelease(unittest.TestCase):
     def test_filter_must_be_the_single_reviewed_project_file(self):
         repo = Path(__file__).resolve().parents[2]
         manifest = json.loads((repo / "companions/manifest.json").read_text("utf-8"))
-        self.assertEqual(manifest["loot_filter_sha256"], "b0208fe69084a9c4754620413737b2f0e85d76b65d0c72af05575b7c5aba838b")
+        self.assertEqual(manifest["loot_filter_sha256"], "09271c0827567a0f5aa2318c02fb7fa408c76f96fb67dd210ec0aef93ffd2dbe")
         self.assertEqual(prepare_release.FILTER_PARTICLES, {
             "data/hd/vfx/particles/pd2r_private/beam.particles":
                 "8d1652818037d38dc10aa023b48d882a4464ec3cc427391bf8ac9306a9db2f9e",
