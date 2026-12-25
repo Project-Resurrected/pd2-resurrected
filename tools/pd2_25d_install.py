@@ -70,8 +70,8 @@ ESRGAN_ZIP = ("https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0
 # files/data tables carry D2R's column names and some of D2R's lamp values, so the classic light reads these
 LAMPS = TOOLS / "data" / "pd2_25d_lamps"
 # {key as computed now: the key its unchanged content is cached under} (#3629): narrowing the keys built nothing again.
-# Made on the shared cache's 581c8b56 tree; a pair goes with its entry, and the file with the last one.
-MOVED = json.loads((TOOLS / "data" / "pd2_25d_moved_keys.json").read_text("utf-8"))
+# Made by tools/moved_25d_keys.py on the shared cache's 581c8b56 tree; its test fails once the key code moves on.
+MOVED = json.loads((TOOLS / "data" / "pd2_25d_moved_keys.json").read_text("utf-8"))["keys"]
 
 
 def default_cache() -> str:
@@ -284,14 +284,27 @@ def lamp_rows(ds1: Path, d2r: dict) -> list:
             [r for r in read_table(LAMPS / "objects.txt") if r["Id"] in lit]]
 
 
+def d2r_used(m: dict, d2r: dict, *tables) -> dict:
+    """{path: sha} of the D2R files map M reads and of TABLES, in lower case: d2r_extract stores a file in the spelling of
+    the first map that names it."""
+    mine = {f.lower() for f in (*d2r_files([m]), *(f"data/global/excel/{t}.txt" for t in tables))}
+    return {k.lower(): v for k, v in d2r.items() if k.lower() in mine}
+
+
+def pd2_tiles(m: dict, data: Path) -> dict:
+    """{path in lower case: sha} of map M's PD2 tile files."""
+    return {r.lower(): sha_bytes((data / "global/tiles" / r).read_bytes()) for r in m["dt1"] if r.lower().startswith("pd2assets/")}
+
+
 def cache_key(d2r: dict, data: Path, mxl_rev: str, esrgan: str, MAPS: list) -> str:
     """The installed tree's key. files/data's tables count only as the MAPS they give and those levels' light; its
     model_lod_desc.bin is checked, not keyed (git_digests)."""
     repo = {}
-    files = [*(data / "global/tiles/pd2r25d").glob("*.ds1"), *(data / "global/tiles/PD2assets").glob("*.dt1"),
-             *LAMPS.glob("*.txt"), A.MANIFEST, L.OVERRIDES]
-    for f in sorted(files):
-        repo[f"{f.parent.name}/{f.name}"] = sha_bytes(f.read_bytes())
+    for m in MAPS:
+        repo[m["name"].lower()] = sha_bytes((data / "global/tiles" / m["name"]).read_bytes())
+        repo.update(pd2_tiles({"dt1": [r for r in m["dt1"] if r.lower() not in repo]}, data))   # each shared file once
+    for f in (*LAMPS.glob("*.txt"), A.MANIFEST, L.OVERRIDES):   # text: the same on an LF and a CRLF checkout
+        repo[f"{f.parent.name}/{f.name}"] = sha_bytes(f.read_bytes().replace(b"\r\n", b"\n"))
     code = {f.name: sha_bytes(f.read_bytes()) for f in sorted(TOOLS.glob("pd2_25d_*.py"))}
     if FINE_KEYS:   # the steps' code and install's own that writes images, not every pd2_25d_* file
         code = {k: v for n in STEP_TOOLS for k, v in code_used(n).items()}
@@ -333,12 +346,10 @@ def map_key(m: dict, data: Path, d2r: dict, env: dict) -> str:
     No table of files/data is in it (#3629): MXL loads S.EXCEL_READ, but a DS1 file's build (sprite_scene.handles_for ->
     MapHandle.from_file) takes only the tile files from them; maps() already turned the map's rows into M. Of D2R's
     tables pd2_25d_stage.fog_ids reads objpreset.txt; filelist.txt only feeds a name check and maps_hd.plan."""
-    mine = {*d2r_files([m]), "data/global/excel/objpreset.txt"}
     blob = json.dumps({
         "map": m, "ds1": sha_bytes((data / "global/tiles" / m["name"]).read_bytes()),
-        "dt1": {r: sha_bytes((data / "global/tiles" / r).read_bytes()) for r in m["dt1"] if r.lower().startswith("pd2assets/")},
-        # the map's own D2R files (stock DT1s, palette, biome, LOD table and donor)
-        "d2r": {k: v for k, v in d2r.items() if k in mine},
+        "dt1": pd2_tiles(m, data),
+        "d2r": d2r_used(m, d2r, "objpreset"),   # stock DT1s, palette, biome, LOD table and donor
         "code": code_of("pd2_25d_stage.py"), "mxl": MXL_REV, "esrgan": U.PINS, "env": env}, sort_keys=True)
     key = sha_bytes(blob.encode("utf-8"))[:24]
     return MOVED.get(key, key)
@@ -514,10 +525,9 @@ def light_key(m: dict, data: Path, d2r: dict, stage_sha: str, env: dict) -> str:
     DS1 places, the D2R files it reads and pd2_25d_light.py (verify is the same file, so a cached light output is a verified
     one); the map's gain override (#2944) only when it has one, so a map without a row keeps its key."""
     ds1 = data / "global/tiles" / m["name"]
-    mine = {*d2r_files([m]), *(f"data/global/excel/{t}.txt" for t in ("levels", "objects", "objpreset"))}
     gain = L.read_overrides().get(Path(m["name"]).stem)
     key = step_key(step="light", map=m, stage=stage_sha, level=ambients(data, [m["level"]]), ds1=sha_bytes(ds1.read_bytes()),
-                   lamps=lamp_rows(ds1, d2r), d2r={k: v for k, v in d2r.items() if k in mine},
+                   lamps=lamp_rows(ds1, d2r), d2r=d2r_used(m, d2r, "levels", "objects", "objpreset"),
                    code=code_of("pd2_25d_light.py"), mxl=MXL_REV, esrgan=U.PINS, env=env,
                    **({} if gain is None else {"gain": gain}))
     return MOVED.get(key, key)

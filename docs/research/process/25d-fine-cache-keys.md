@@ -41,7 +41,8 @@ light overrides, the art manifest and the code that writes images (`IMAGE_CODE`)
 `model_lod_desc.bin` is checked for the maps' own models, so a new monster model leaves the tree valid.
 
 `tools/data/pd2_25d_moved_keys.json` maps each new key to the one its content was already cached under, so the change built
-nothing. A real change to a map gives a key the file does not list.
+nothing. A real change to a map gives a key the file does not list. `test_moved_25d_keys` fails when the key code or the
+steps' code moves on: remake the file with `tools/moved_25d_keys.py`, or empty its `keys` when the maps must be built again.
 
 ## Measured (2026-12-03, `migration/loader-1.4.0` at cbe14c69)
 

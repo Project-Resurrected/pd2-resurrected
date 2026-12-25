@@ -1,7 +1,6 @@
 """pd2_25d_install (#2418): only images leave the build unchecked, and laying them keeps files/data in step."""
 import json
 import os
-import struct
 import sys
 import tempfile
 import unittest
@@ -10,6 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pd2_25d_install as I  # noqa: E402
+from moved_25d_keys import ds1  # noqa: E402
 
 
 def put(root: Path, files: dict):
@@ -20,12 +20,6 @@ def put(root: Path, files: dict):
 
 def table(*rows) -> bytes:
     return ("\r\n".join("\t".join(r) for r in rows) + "\r\n").encode()
-
-
-def ds1(*objects, act=3) -> bytes:
-    """An empty 1x1 version 18 DS1 of header act ACT (0-based) with OBJECTS: (type, id)."""
-    return struct.pack("<8i", 18, 0, 0, act, 0, 0, 1, 1) + bytes(16) + struct.pack("<i", len(objects)) + \
-        b"".join(struct.pack("<5i", t, i, 0, 0, 0) for t, i in objects) + bytes(4)
 
 
 class CheckTests(unittest.TestCase):
@@ -124,14 +118,14 @@ class MapKeyTests(unittest.TestCase):
                     "monstats2.txt": table(("Id", "Light"), ("lampx", "9"), ("otherx", "9")),
                     "objects.txt": table(("Id", "Lit0"), ("50", "9"), ("51", "9"), ("52", "9"))})
         put(self.data, {"global/tiles/pd2r25d/a.ds1": ds1((2, 7), (1, 5)), "global/tiles/pd2r25d/b.ds1": ds1((2, 8)),
-                        "global/tiles/PD2assets/a.dt1": b"a", "global/tiles/PD2assets/b.dt1": b"b",
+                        "global/tiles/PD2assets/Sub/a.dt1": b"a", "global/tiles/PD2assets/b.dt1": b"b",
                         "global/excel/levels.txt": table(self.LV, ("104", "3", "28", "1", "9", "9", "9", "9"),
                                                          ("300", "3", "28", "1", "100", "9", "9", "9"),
                                                          ("301", "3", "28", "1", "100", "9", "9", "9")),
                         "global/excel/lvlprest.txt": table(self.PR, ("300", "1", "pd2r25d/a.ds1", "3"),
                                                            ("301", "1", "pd2r25d/b.ds1", "5")),
                         "global/excel/lvltypes.txt": table(("Id", "File 1", "File 2", "File 3"),
-                                                           ("28", "ACT4/Lava/lavay.dt1", "PD2assets/a.dt1", "PD2assets/b.dt1"))})
+                                                           ("28", "ACT4/Lava/lavay.dt1", "PD2assets/Sub/a.dt1", "PD2assets/b.dt1"))})
         for t in ("skills", "missiles", "monstats", "monstats2", "states", "overlay", "itemtypes", "objects", "objpreset",
                   "monpreset", "lvlmaze", "automap"):
             put(self.data, {f"global/excel/{t}.txt": table(("Id", "x"), ("1", "1"), ("50", "1"))})
@@ -169,7 +163,7 @@ class MapKeyTests(unittest.TestCase):
         excel = "global/excel/"
         for want, root, rel, old, new in (
                 (both, self.data, "global/tiles/pd2r25d/a.ds1", ds1((2, 7), (1, 5)), ds1((2, 7))),
-                ({"tree", ("a", "stage")}, self.data, "global/tiles/PD2assets/a.dt1", b"a", b"a2"),   # light: by the stage's output
+                ({"tree", ("a", "stage")}, self.data, "global/tiles/PD2assets/Sub/a.dt1", b"a", b"a2"),   # light: by the stage's output
                 (both, self.data, excel + "lvlprest.txt", b"a.ds1\t3", b"a.ds1\t7"),   # Dt1Mask: its tile files
                 (both, self.data, excel + "levels.txt", b"300\t3", b"300\t4"),   # Pal: its act
                 (light, self.data, excel + "levels.txt", b"300\t3\t28\t1\t100", b"300\t3\t28\t1\t90"),   # Intensity
@@ -191,6 +185,29 @@ class MapKeyTests(unittest.TestCase):
         self.assertEqual(moved(**{"data/global/excel/levels.txt": "9"}), {("a", "light"), ("b", "light")})   # the stock ambient
         self.assertEqual(moved(**{I.OBJECT_IDS: {**D[I.OBJECT_IDS], "4 7": "52"}}), {("a", "light")})
         self.assertEqual(moved(**{"data/global/excel/skills.txt": "9", "filelist.txt": "9", "data/global/tiles/ACT5/x.dt1": "9"}), set())
+
+    def test_the_spelling_a_stock_tile_file_was_stored_in_moves_no_key(self):
+        # d2r_extract stores it once, in the first map's spelling
+        base, rel = self.keys(), "data/global/tiles/ACT4/Lava/lavay.dt1"
+        other = {**{k: v for k, v in self.D2R.items() if k != rel}, "data/global/tiles/act4/Lava/LavaY.dt1": "2"}
+        self.assertEqual(self.keys(other), base)
+        changed = self.keys({**other, "data/global/tiles/act4/Lava/LavaY.dt1": "9"})
+        self.assertEqual({k for k in base if base[k] != changed[k]}, {(m, s) for m in "ab" for s in ("stage", "light")})
+
+    def test_line_ends_of_the_text_inputs_move_no_key(self):
+        base = self.keys()
+        for f in self.lamps.iterdir():
+            f.write_bytes(f.read_bytes().replace(b"\r\n", b"\n"))
+        art = Path(self.lamps.parent / "art.json")
+        self.assertEqual(self.keys(), base)
+        for attr in ((I.A, "MANIFEST"), (I.L, "OVERRIDES")):
+            got = []
+            for blob in (b"a\nb\n", b"a\r\nb\r\n", b"a\nc\n"):
+                art.write_bytes(blob)
+                with mock.patch.object(*attr, art):
+                    got.append(I.cache_key({}, self.data, "", "", I.maps(self.data)))
+            self.assertEqual(got[0], got[1])
+            self.assertNotEqual(got[0], got[2])
 
     def test_the_moved_keys_find_the_old_entries_until_an_input_changes(self):
         todo = I.maps(self.data)
