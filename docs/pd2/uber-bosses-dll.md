@@ -347,7 +347,8 @@ multipliers for mesh stream 11 and billboard stream A, retaining alpha.
 This runs for every monster death, after the drop chain. Each roll is `0x10375ee0(tc, mult, players)`: it takes the
 odds-only TC row *tc* + difficulty and drops on `rand % (Unique × max(Set, 1)) < mult`. A Unique of 0 means no drop.
 With more than one player (`game+0x90`, where values above 8 count as 1), Unique is scaled by
-(127 − 2×(players − 1))/127. *mult* is 1, or 2 for monsters with stat 493 (`map_glob_skirmish_mode`).
+(127 − 2×(players − 1))/127. *mult* is 1, or 2 for monsters with stat 493 (`map_glob_skirmish_mode`) that are no
+map boss (death context `+0x50`, [`map_bosses.h`](../../plugin/common/map_bosses.h)).
 
 | Item | Condition | TC rows (N/NM/H) | Hell odds |
 |---|---|---|---|

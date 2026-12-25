@@ -133,12 +133,15 @@ roll multiplier `+0x50`: 2 for a fortified non-boss, else 1. For a monster that 
 | Rule | PD2 | Port (`MapDeathDrops`, `plugin/core-maps/map_stats.cpp`) |
 |---|---|---|
 | Fortify | one extra drop, 25% for a map boss | the same, through D2R's monster TC drop `0x447b80` (1.13c `0x6fc95680`, PD2's `0x103843d0`) |
-| Level set `0x105dea8c` | one extra drop in Zhar's Sanctum (PD2 176-179) and the uber levels 137, 161, 168, 188 | port 172-175, 138, 160, 184 (168, the Uber Ancients, is cut) |
-| Djinn's Domain | one extra drop in PD2 197-199 | port 193-195 |
+| Level set `0x105dea8c` (`0x10199570`), flag `+0x34` | one extra drop in the dungeons: PD2 152, 153 (Monastery Map), 164, 165 (Plains of Torment), 171, 172 (Sanctuary of Sin), 186, 187 (Steppes of Daken-Shar) | native 189, 190, 194, 195, 206, 207 (`ExtraDropLevels`, `native_area.h`); 153 is cut and no map item opens 152 (native 231) |
+| Djinn's Domain | one extra drop in PD2 197-199 | native 215-217 (`ExtraDropLevels`) |
 | Drop bonus | `rand % 100 < v`: one extra drop | the same |
 | Drop stats | per stat, `rand % 100 < v x mult`: TC rows 982-988 (`MapStat Drop*`) or the class ear TCs (list `0x1044ed20`: stat, row), dropped by 1.13c's TC drop at the monster's level | the same TCs by name through `0x4404f0` |
 
-The key rolls (`key_drops.cpp`) now take their multiplier from the same rule (`MapRollMultiplier`), not from the area slot.
+Until [#3609](https://github.com/Project-Resurrected/pd2-resurrected/issues/3609) the port read the level set from the wrong constants, as Zhar's Sanctum (PD2 176-179) and
+the uber levels 137, 161, 168 and 188. Neither has an extra drop in PD2, and the dungeons lacked theirs.
+
+The key rolls (`key_drops.cpp`) take their multiplier from the same rule (`DropRollMultiplier`, `plugin/common/map_bosses.h`), not from the area slot.
 Not ported here: the unique map roll (rows 1020/1021, then `0x10381510`), [MS4e](https://github.com/synpoox/pd2-resurrected/issues/494).
 
 **Game check** (Slot2, Hell, the level 95 Paladin, level 139 by `cheat goto`): a `cheat mspawnwithstats` zombie with
@@ -149,27 +152,28 @@ drops lay on the ground. Not seen: a minion skipped, a map boss's 25%, an ear dr
 ## Slot 5, the extra boss ([MS4c](https://github.com/synpoox/pd2-resurrected/issues/289))
 
 `0x1038bfc0` wraps 1.13c D2Game's preset spawn (`0x6fd013b0`, game, room, preset). After the normal spawn, in a map area
-with slot 5 > 0, it spawns a monster preset (type 1) a second time when its id is in a PD2 set (`0x10371290`) or is
-1044.
+with slot 5 > 0, it spawns a monster preset (type 1) a second time when its id is in a PD2 set (`0x10371290`, installed
+`0x10371300`) or is 1044 (`0x1038d297`).
 
 **The set.** `0x10371290` tests the id (in `ecx`) against six std containers, `0x105de938`, `0x105de7d4`, `0x105de9c8`,
 `0x105de9d8`, `0x105de9b0` and `0x105de818`, each filled at start from an int array by `0x10190e30`, `0x10190f10`,
 `0x10190ff0`, `0x101910b0`, `0x10191110` and `0x101911f0` (constants at `0x104506f0`-`0x10450870` and immediates). In
-PD2 monstats ids, then the port's (`tools/pd2_port.py` `monstats_ids`):
+PD2 monstats ids; the port's rows are 17 higher here, by name:
 
 | Set | PD2 ids | Monsters |
 |---|---|---|
-| `0x105de938` | 1026, 800, 1025, 894, 923, 924, 926, 927, 1242, 997 | lernaeanhydra2, ArcaneBoss, AshenBoss, archerBoss, the four NihlMinions, PoisonedWellBoss, doomknight3LibraryBoss |
-| `0x105de7d4` | 746, 996, 750, 915, 1166, 1164, 1175, 1174, 1240, 1243 | megademonboss, westmarchMapBoss, unravelerboss, spiderboss, ImperialPalaceBoss and its minion, CityofUrehMiniBoss, CityofUrehBoss, DarkTempleBoss, DescentBoss |
-| `0x105de9c8` | 247, 248, 249, 824, 970-973 | frogdemon1-3, frogdemonThrone, voidKnightCorridor, overseerRat, unraveler3Rat, skeleton4Rat |
+| `0x105de938` | 746, 750, 861, 870, 879, 893, 915, 996, 997, 1242 | megademonboss, unravelerboss, IceBoss, TombBoss, torajanBoss, act2hireTraitorBoss, spiderboss, westmarchMapBoss, doomknight3LibraryBoss, PoisonedWellBoss |
+| `0x105de7d4` | 800, 882, 884, 894, 963, 1025, 1026, 1149, 1240, 1243 | ArcaneBoss, ThroneBoss, SewerBoss, archerBoss, CanyonBoss, AshenBoss, lernaeanhydra2, TortureHallsBoss, DarkTempleBoss, DescentBoss |
+| `0x105de9c8` | 755, 809, 826, 883, 964, 998, 1121, 1122 | baalminionboss, BastionBoss, CowBoss, SiegeBoss, MarketBoss, leoricMapBoss, DemonRoadBoss, SkovosBoss |
 | `0x105de9d8` | 747, 1000, 1103 | fingermageboss, siegebeastMapBoss, KanemithBoss |
 | `0x105de9b0` | 743, 1104, 1105 | willowispboss, RadamentBoss, SharpToothBoss |
-| `0x105de818` | 968, 969, 1106, 1107, 884, 963, 882, 1149, 1183-1186 | the four voidKnights, SewerBoss, CanyonBoss, ThroneBoss, TortureHallsBoss, the four Invaders |
+| `0x105de818` | 1058, 1060-1063, 1094, 1096, 1148, 1164, 1166, 1174, 1175 | ZharTheMad, WarlordOfBlood, Zhar's three minibosses, Iskatu, Rakanoth, ImperialPalaceMiniBoss, ImperialPalaceBossMinion, ImperialPalaceBoss, CityofUrehBoss, CityofUrehMiniBoss |
 | (immediate) | 1044 | lernaeanhydra1 |
 
-Port ids: 247-249, 760, 763, 764, 767, 817, 841, 899, 901, 911, 932, 940, 941, 943, 944, 980, 985-990, 1013, 1014, 1017,
-1042, 1043, 1061, 1120-1124, 1166, 1181, 1183, 1191, 1192, 1200-1203, 1257, 1259, 1260 (checked against the merged
-`monstats.txt` by name).
+Port ids: `plugin/common/map_bosses.h`, the one list for the extra boss, Crushing Blow's divisor 30, the death drops and
+the kill counters. Every one is a `primeevil`. KyovoshadBoss (1192) and griswoldmap (753) are in no set, so PD2 treats
+them as ordinary prime evils. Until [#3609](https://github.com/Project-Resurrected/pd2-resurrected/issues/3609) this table was read one 16-byte row off: it missed 20 bosses (those of 12
+tiered maps among them) and held 20 ordinary monsters.
 
 **D2R's preset spawn** is `0x4926b0(game, room, preset)` (`D2Game\src\Unit\SUnit.cpp`), the only callee of the room's
 preset loop `0x48f190` (1.13c `0x6fd01430`: the same 0x85-0x88 uber level cases, preset ids 0x18d, 0x192, 0x10c, 0x1a,

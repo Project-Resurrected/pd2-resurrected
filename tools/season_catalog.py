@@ -48,7 +48,7 @@ TIER_BOSSES = {
                ("m38", "CityofUrehBoss", 214), ("m39", "DjinnLightBoss", (215, 217)), ("m39", "DjinnDarkBoss", 216),
                ("m40", "NaKrulBoss", 218)],
 }
-OUTER_VOID = 201  # m37: its three placeholders become random tier bosses (native_area.h MaterialBossesA-C)
+OUTER_VOID = 201  # m37: its three placeholders become random tier bosses (map_bosses.h MaterialBossesA-C)
 UBERS = [  # clear key, levels, completing monsters (the last of them to die completes the encounter)
     ("ubertristram", (136,), ("ubermephisto", "uberdiablo", "uberbaal")),
     ("dclone", (170,), ("uberdiablonew",)),

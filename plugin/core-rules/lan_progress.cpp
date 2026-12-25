@@ -221,7 +221,7 @@ void OnMonsterDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterDe
 	kill.eventId = EventId(host.game, event->monster.id);
 	kill.counter = LanCounter::MonsterKills;
 	kill.amount = 1;
-	if (native_map::IsNativeMapLevel(event->levelId) && !combat::FortifyBoss(event->monster.classId)) {
+	if (native_map::IsNativeMapLevel(event->levelId) && !native_area::IsMapBoss(event->monster.classId)) {
 		auto* monster = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(host.game, 1, event->monster.id);
 		if (monster && d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(
 		                   monster, native_area::SkirmishStat, 0) != 0) kill.amount = 2;

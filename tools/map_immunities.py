@@ -6,7 +6,7 @@
 A map item (misc m01-m40) opens the level in its `len`, plus that level's other levels (native_area.h MultiLevels).
 Each level's monsters are:
 - its Hell pool, levels.txt nmon1-25, when NumMon spawns any;
-- its bosses: native_area.h's placeholder swaps, the Outer Void's three boss lists in the same header, and a `*Boss`
+- its bosses: native_area.h's placeholder swaps, the Outer Void's three boss lists (common/map_bosses.h), and a `*Boss`
   its DS1s place by name (Demon Road has no swap).
 A damage type shows when the highest base Hell resist among them is 100 or more. Map affixes, random unique mods, map
 events and added groups are rolled per map, so they never count. The line is static text: the map's spelldescstr is its
@@ -69,7 +69,8 @@ def pools() -> dict[str, tuple[int, set[str]]]:
         bosses.setdefault(int(imperial if level == "ImperialBossRoom" else level), set()).add(monstats[int(row)])
     multi = {int(entry): [int(n) for n in more.split(",")]
              for entry, more in re.findall(r"\{(\d+), \{([\d, ]+)\}\}", area)}
-    for ids in re.findall(r"MaterialBosses[ABC]\[\] = \{([\d, ]+)\};", area):
+    sets = (MAPS.parents[1] / "common/map_bosses.h").read_text("utf-8")
+    for ids in re.findall(r"MaterialBosses[ABC]\[\] = \{([\d, ]+)\};", sets):
         bosses.setdefault(OUTER_VOID, set()).update(monstats[int(n)] for n in ids.split(","))
 
     def level_monsters(level: int) -> set[str]:
