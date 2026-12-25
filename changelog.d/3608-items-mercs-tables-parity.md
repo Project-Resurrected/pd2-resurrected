@@ -1,0 +1,6 @@
+- Remove the extra D2R mercenaries from hire, the Frenzy Barbarian included; hired ones stay (#3608)
+- Bring back the Nightmare Defiance mercenary and name each Act 2 mercenary's aura correctly (#3608)
+- Stop cube rerolls and sockets on corrupted items and gem rerolls of stacked magic maps (#3608)
+- Fix the Hustle armor runeword, which made D2R's version instead of PD2's (#3608)
+- Fix Splashing on cube-made dungeon maps (#3608)
+- Remove clubs and Assassin claws from gambling, as in PD2 (#3608)

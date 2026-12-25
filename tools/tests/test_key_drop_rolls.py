@@ -36,8 +36,10 @@ class KeyDropRolls(unittest.TestCase):
                 self.assertIn(name, tcs)
 
     def test_fortified_mult(self):
-        # PD2 drops on rand % odds < mult, mult 2 on a monster with stat 493 (ported as 546), else 1 (#3176)
-        self.assertRegex(TEXT, r"UnitStat\)\(monster, native_area::SkirmishStat, 0\) > 0 \? 2 : 1;")
+        # PD2 drops on rand % odds < mult, mult 2 on a monster with stat 493 (ported as 546) that is no map boss,
+        # else 1 (#3176, #3609)
+        self.assertRegex(TEXT, r"native_area::DropRollMultiplier\(\s+[^;]+UnitStat\)\(monster, native_area::SkirmishStat, 0\),"
+                               r"\s+At<int32_t>\(monster, UnitClassId\)\)\);")
         self.assertIn("RandomBelow(seed, static_cast<uint32_t>(odds)) >= mult)", TEXT)
         self.assertNotIn("RandomBelow(seed, static_cast<uint32_t>(odds)) != 0", TEXT)
 

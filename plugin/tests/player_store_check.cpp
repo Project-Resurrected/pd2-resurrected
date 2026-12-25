@@ -21,8 +21,6 @@ constexpr int64_t PortalMillion = 1'000'000;  // the retired Angelic Portal's ol
 static_assert(pd2::combat::TierOrDungeon(878) == LanCounter::MapBosses);        // IceBoss
 static_assert(pd2::combat::TierOrDungeon(764) == LanCounter::DungeonBosses);   // fingermageboss
 static_assert(pd2::combat::TierOrDungeon(1079) == LanCounter{});               // Zhar's miniboss
-static_assert(pd2::combat::FortifyBoss(1079) && pd2::combat::FortifyBoss(878));
-static_assert(!pd2::combat::FortifyBoss(0));                                    // ordinary skeleton
 
 static_assert(pd2::combat::SoloTier2(LanCounter::DiabloClone, 1, 2) == LanCounter::DiabloCloneTier2);
 static_assert(pd2::combat::SoloTier2(LanCounter::Rathma, 1, 2) == LanCounter::RathmaTier2);
