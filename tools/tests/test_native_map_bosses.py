@@ -8,7 +8,7 @@ import data_tables
 
 ROOT = Path(__file__).resolve().parents[2]
 HEADER = (ROOT / "plugin/core-events/maps/native_area.h").read_text("utf-8")
-SETS = (ROOT / "plugin/common/map_bosses.h").read_text("utf-8")
+SETS = (ROOT / "plugin/common/boss_sets.h").read_text("utf-8")
 IMPERIAL = int(re.search(r"ImperialBossRoom = (\d+);", HEADER).group(1))
 # (native level, placeholder): PD2's boss there, named from PD2 s14-alliance's raw MonStats (the PD2 row its swap
 # branch spawns), never from the header's own comments

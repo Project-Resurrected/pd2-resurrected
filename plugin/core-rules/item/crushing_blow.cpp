@@ -3,7 +3,7 @@
 #include "shared.h"
 #include "dps_credit_v1.h"
 #include "kill_owner.h"
-#include "map_bosses.h"
+#include "boss_sets.h"
 
 #include <vector>
 
@@ -63,7 +63,7 @@ auto CreditBlow(Game* game, Unit* unit, Unit* target, double blow, int32_t lifeA
 }
 
 // PD2's divisor: 10 on a player or hireling; on a prime evil (monstats flag) 30 when it is a map boss (installed
-// 0x10371300, PD2.gpr 0x10371290: common/map_bosses.h), else 70 + 10 per missing life percent
+// 0x10371300, PD2.gpr 0x10371290: common/boss_sets.h), else 70 + 10 per missing life percent
 // (1.13c's D2Common #11027 is the life percent); 8 on others; a monster then adds its player count's life bonus / 50.
 auto BlowDivisor(Game* game, Unit* target) noexcept -> double {
 	using namespace d2r::rva;

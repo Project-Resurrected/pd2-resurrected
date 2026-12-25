@@ -141,7 +141,7 @@ roll multiplier `+0x50`: 2 for a fortified non-boss, else 1. For a monster that 
 Until [#3609](https://github.com/Project-Resurrected/pd2-resurrected/issues/3609) the port read the level set from the wrong constants, as Zhar's Sanctum (PD2 176-179) and
 the uber levels 137, 161, 168 and 188. Neither has an extra drop in PD2, and the dungeons lacked theirs.
 
-The key rolls (`key_drops.cpp`) take their multiplier from the same rule (`DropRollMultiplier`, `plugin/common/map_bosses.h`), not from the area slot.
+The key rolls (`key_drops.cpp`) take their multiplier from the same rule (`DropRollMultiplier`, `plugin/common/boss_sets.h`), not from the area slot.
 Not ported here: the unique map roll (rows 1020/1021, then `0x10381510`), [MS4e](https://github.com/synpoox/pd2-resurrected/issues/494).
 
 **Game check** (Slot2, Hell, the level 95 Paladin, level 139 by `cheat goto`): a `cheat mspawnwithstats` zombie with
@@ -170,8 +170,8 @@ PD2 monstats ids; the port's rows are 17 higher here, by name:
 | `0x105de818` | 1058, 1060-1063, 1094, 1096, 1148, 1164, 1166, 1174, 1175 | ZharTheMad, WarlordOfBlood, Zhar's three minibosses, Iskatu, Rakanoth, ImperialPalaceMiniBoss, ImperialPalaceBossMinion, ImperialPalaceBoss, CityofUrehBoss, CityofUrehMiniBoss |
 | (immediate) | 1044 | lernaeanhydra1 |
 
-Port ids: `plugin/common/map_bosses.h`, the one list for the extra boss, Crushing Blow's divisor 30, the death drops and
-the kill counters. Every one is a `primeevil`. KyovoshadBoss (1192) and griswoldmap (753) are in no set, so PD2 treats
+Port ids: `plugin/common/boss_sets.h`, the one list for the extra boss, Crushing Blow's divisor 30, the death drops and
+the kill counters. Every one is a `primeevil`. KyovoshadBoss (port 1209, PD2 1192) and griswoldmap (port 770, PD2 753) are in no set, so PD2 treats
 them as ordinary prime evils. Until [#3609](https://github.com/Project-Resurrected/pd2-resurrected/issues/3609) this table was read one 16-byte row off: it missed 20 bosses (those of 12
 tiered maps among them) and held 20 ordinary monsters.
 

@@ -8,7 +8,7 @@
 // port's monstats rows, unchanged since. PD2's ids are in the comments.
 #pragma once
 
-#include "map_bosses.h"
+#include "boss_sets.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -167,7 +167,7 @@ constexpr auto OtherLevels(int32_t entry) noexcept -> const int16_t* {
 	return nullptr;
 }
 
-// --- The death drops (PD2 0x103799d0); the boss sets are common/map_bosses.h ------------------------------------------
+// --- The death drops (PD2 0x103799d0); the boss sets are common/boss_sets.h ------------------------------------------
 
 // 0x10379400 takes the first matching set and rolls once from the dead monster's seed.
 constexpr auto EssenceDropOdds(int32_t monsterClass) noexcept -> uint32_t {

@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import season_catalog as sc  # noqa: E402
 
 AREA = (ROOT / "plugin/core-events/maps/native_area.h").read_text("utf-8")
-SETS = (ROOT / "plugin/common/map_bosses.h").read_text("utf-8")
+SETS = (ROOT / "plugin/common/boss_sets.h").read_text("utf-8")
 LAN = (ROOT / "plugin/core-rules/lan_progress.cpp").read_text("utf-8")
 
 

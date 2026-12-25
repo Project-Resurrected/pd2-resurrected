@@ -1,6 +1,6 @@
 #pragma once
 
-#include "map_bosses.h"
+#include "boss_sets.h"
 #include "player_store.h"
 
 #include <algorithm>
