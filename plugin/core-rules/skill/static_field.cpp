@@ -164,14 +164,9 @@ auto StaticFieldDebuffOne(d2r::AreaContext* area, Unit* victim) noexcept -> int3
 	if (victim == nullptr || game == nullptr || debuff->frames < 1) {
 		return 0;
 	}
-	const int32_t classId = At<int32_t>(victim, UnitClassId);
-	const bool monster = At<int32_t>(victim, UnitType) != 0 &&
-	                     std::find(std::begin(HirelingClasses), std::end(HirelingClasses), classId) == std::end(HirelingClasses);
-	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	StatValue stats[AuraStats] {};
 	for (size_t i = 0; i < debuff->count; i++) {
-		const StatValue& s = debuff->stats[i];
-		stats[i] = {s.stat, ImmuneHalved(s.value, s.stat, monster, unitStat(victim, s.stat, 0))};
+		stats[i] = HalvedOnImmune(victim, debuff->stats[i]);
 	}
 	const char* list = TimedStatList(d2r::DataFlag(game), area->unit, victim, debuff->skillId, debuff->level,
 	                                 debuff->frames, debuff->state, stats, stats + debuff->count);

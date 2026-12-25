@@ -13,6 +13,7 @@
 #include <string_view>
 
 namespace d2r {
+struct Game;
 struct Unit;
 }
 
@@ -37,6 +38,10 @@ auto SwapThunkSlot(const D2RL::PluginContext* context, const sigscan::Entry& ent
 // byte patch with the stock call as expected bytes; the call's old target goes to `original` first.
 auto RedirectCall(const D2RL::PluginContext* context, const char* pattern, uint32_t callAt, uint64_t entry,
                   uint64_t* original) noexcept -> bool;
+
+// Puts the curse `skillId` names (auratargetstate, auralencalc, aurastat1-6) on `target` through D2R's ApplyCurse, so the
+// curse rules (curse limit, curse resistance and length) apply.
+auto SkillCurse(d2r::Game* game, d2r::Unit* caster, d2r::Unit* target, int32_t skillId, int32_t level) noexcept -> void;
 
 // The row of state `name` in the mod's states.txt (D2R numbers states by row under the header), or -1.
 auto StateRow(const D2RL::PluginContext* context, std::string_view name) noexcept -> int32_t;

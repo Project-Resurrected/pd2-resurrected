@@ -399,7 +399,6 @@ auto CurseApply(Unit* target, d2r::CurseParams* params) noexcept -> int64_t {
 // PD2's callback casts MonAmplifyDamage (PD2 424, merged 494; test_boss_curse.py checks the row); the level stays the
 // handler's, from row 66
 constexpr int32_t SkillMonAmplifyDamage = 494;
-constexpr int SkAuraTargetState = 0xa2;     // int16 auratargetstate: the state the callback puts
 
 // ApplyCurse reads past CurseParams: 0x60 and 0x68 hold the skill's +0xa4 and +0xac, which its state send reads
 struct BossCurseParams {
@@ -409,6 +408,36 @@ struct BossCurseParams {
 };
 static_assert(offsetof(BossCurseParams, sendA) == 0x60 && offsetof(BossCurseParams, sendB) == 0x68);
 
+}  // namespace itemrules
+
+auto SkillCurse(d2r::Game* game, d2r::Unit* caster, d2r::Unit* target, int32_t skillId, int32_t level) noexcept -> void {
+	using namespace itemrules;
+	using namespace d2r::rva;
+	const uint8_t* skill = d2r::api.getSkillRecord(d2r::DataFlag(game), skillId);
+	if (skill == nullptr || At<int16_t>(skill, SkAuraTargetState) < 0) {
+		return;
+	}
+	BossCurseParams p {};
+	d2r::CurseParams& c = p.curse;
+	c.game = game;
+	c.caster = caster;
+	c.skill = skillId;
+	c.level = level;
+	c.key = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitStateKey)(caster);
+	c.frames = d2r::EvalCalc(game, caster, skill, SkAuraLenCalc, skillId, level);
+	for (int i = 0; i < 6; ++i) {
+		const int16_t stat = At<int16_t>(skill, SkAuraStat1 + 2 * i);
+		c.stats[i] = stat < 0 ? -1 : stat;
+		c.values[i] = stat < 0 ? 0 : d2r::EvalCalc(game, caster, skill, SkAuraStatCalc1 + 4 * i, skillId, level);
+	}
+	c.state = At<int16_t>(skill, SkAuraTargetState);
+	p.sendA = At<uint64_t>(skill, SkSendStateA);
+	p.sendB = At<uint64_t>(skill, SkSendStateB);
+	d2r::Engine<ApplyCurseFn>(d2r::sig::ApplyCurse)(target, &c);  // its entry, so CurseApply when the curse hook is on
+}
+
+namespace itemrules {
+
 BossCurseFn g_bossCurseOriginal = nullptr;  // never called: the replacement does the whole job
 int32_t (*g_bossCurseHostile)(Game*, Unit*, Unit*) noexcept = nullptr;
 
@@ -417,27 +446,7 @@ auto BossCurse(Game* game, Unit* caster, Unit* target, int32_t level) noexcept -
 	if (game == nullptr || caster == nullptr || target == nullptr || g_bossCurseHostile(game, caster, target) == 0) {
 		return;  // the callback's own first check, ahead of MakeRoom touching the target's curses
 	}
-	const uint8_t* skill = d2r::api.getSkillRecord(d2r::DataFlag(game), SkillMonAmplifyDamage);
-	if (skill == nullptr || At<int16_t>(skill, SkAuraTargetState) < 0) {
-		return;
-	}
-	BossCurseParams p {};
-	d2r::CurseParams& c = p.curse;
-	c.game = game;
-	c.caster = caster;
-	c.skill = SkillMonAmplifyDamage;
-	c.level = level;
-	c.key = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitStateKey)(caster);
-	c.frames = d2r::EvalCalc(game, caster, skill, SkAuraLenCalc, SkillMonAmplifyDamage, level);
-	for (int i = 0; i < 6; ++i) {
-		const int16_t stat = At<int16_t>(skill, SkAuraStat1 + 2 * i);
-		c.stats[i] = stat < 0 ? -1 : stat;
-		c.values[i] = stat < 0 ? 0 : d2r::EvalCalc(game, caster, skill, SkAuraStatCalc1 + 4 * i, SkillMonAmplifyDamage, level);
-	}
-	c.state = At<int16_t>(skill, SkAuraTargetState);
-	p.sendA = At<uint64_t>(skill, SkSendStateA);
-	p.sendB = At<uint64_t>(skill, SkSendStateB);
-	const int64_t applied = CurseApply(target, &c);
+	SkillCurse(game, caster, target, SkillMonAmplifyDamage, level);
 }
 
 }  // namespace itemrules

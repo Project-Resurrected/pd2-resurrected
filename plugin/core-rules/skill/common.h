@@ -7,11 +7,14 @@
 #include "log.h"
 #include "pd2_engine.h"
 #include "sig.h"
+#include "../skill_functions.h"  // HirelingClasses
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <optional>
 
 namespace d2r {
@@ -627,6 +630,15 @@ constexpr auto LifePercent(int32_t life, int32_t maxLife) noexcept -> int32_t {
 constexpr auto ImmuneHalved(int32_t value, int32_t stat, bool monsterNotHireling, int32_t current) noexcept -> int32_t {
 	const bool resist = stat == 36 || stat == 37 || stat == 39 || stat == 41 || stat == 43 || stat == 45;
 	return resist && value < 1 && monsterNotHireling && current > 99 ? value / 2 : value;
+}
+
+// `s` as PD2 puts it on `victim`: ImmuneHalved with the victim's current resist
+inline auto HalvedOnImmune(Unit* victim, const StatValue& s) noexcept -> StatValue {
+	const int32_t classId = At<int32_t>(victim, d2r::rva::UnitClassId);
+	const bool monster = At<int32_t>(victim, d2r::rva::UnitType) != 0 &&
+	                     std::find(std::begin(HirelingClasses), std::end(HirelingClasses), classId) == std::end(HirelingClasses);
+	const int32_t current = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(victim, s.stat, 0);
+	return {s.stat, ImmuneHalved(s.value, s.stat, monster, current)};
 }
 
 constexpr size_t AuraStats = 6;  // aurastat1-6
