@@ -71,7 +71,8 @@ ESRGAN_ZIP = ("https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0
 LAMPS = TOOLS / "data" / "pd2_25d_lamps"
 # {key as computed now: the key its unchanged content is cached under} (#3629): narrowing the keys built nothing again.
 # Made by tools/moved_25d_keys.py on the shared cache's 581c8b56 tree; its test fails once the key code moves on.
-MOVED = json.loads((TOOLS / "data" / "pd2_25d_moved_keys.json").read_text("utf-8"))["keys"]
+MOVED = {new: old for kind in json.loads((TOOLS / "data" / "pd2_25d_moved_keys.json").read_text("utf-8"))["keys"].values()
+         for new, old in kind.items()}
 
 
 def default_cache() -> str:
@@ -359,7 +360,7 @@ FINE_KEYS = os.environ.get("PD2R_25D_FINE_KEYS") != "0"   # #2505: the default; 
 STEP_TOOLS = ("pd2_25d_stage.py", "pd2_25d_upscale.py", "pd2_25d_light.py", "pd2_25d_art.py")   # what the map steps run
 # The installed tree's key follows install's code from IMAGE_CODE, but not into NOT_IMAGE_CODE: what picks, checks or prunes
 # cache entries cannot change an image. A new helper build() calls is keyed until it is listed here.
-IMAGE_CODE = ("maps", "d2r_extract", "pd2r_names", "build")
+IMAGE_CODE = ("maps", "d2r_files", "d2r_extract", "pd2r_names", "build")
 NOT_IMAGE_CODE = (None, "map_key", "light_key", "art_key", "upscale_key", "step_key", "kept_sha", "cached_step", "map_env",
                   "Devices", "jobs", "prune_maps", "check_references", "upscale_miss")
 
