@@ -28,6 +28,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `loot_filter_upgrade.ps1` backs up the previous filter and keeps player settings and profiles during installation.
 - `mirror_base_bank.py`: copies the RotW tables into the Classic/LoD bank, `excel/base/` (#1853).
 - `model_lod_records.py`: the loader's saved model records for the mod's models (#2732).
+- `prewarm_model_lod.py` reads the installed 2.5D model headers in parallel before launch (#3124).
 - `loader140_cache.py`: generates `plugin/common/loader140_cache.inc`, the loader 1.4.0 image build cache (#2680). No test: run once per loader image; its output is committed.
 
 ## Multiplayer
