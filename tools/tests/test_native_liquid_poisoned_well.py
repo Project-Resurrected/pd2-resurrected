@@ -57,6 +57,48 @@ class Geometry(unittest.TestCase):
         self.assertTrue(well.matches(layers, {(20, 1): (20, 10)}, 0.5, 0.5, 100, 50))
         self.assertFalse(well.matches(layers, {(20, 1): (20, 60)}, 0.5, 0.5, 100, 50))
 
+    def test_v3_band_edges_project_onto_bed_and_stay_under_props(self):
+        import native_lava as nl
+
+        # V3's crossing at cell (62, 74), in chunk (3, 4). Each adjacent
+        # band's sheet can stop at a different distance from the chunk origin.
+        scale = 160.03514099121094
+        unit = scale / 32767
+        w = round(np.log2(scale) * 32767 / 13)
+        bed, boards = round(0.04 / unit), round(0.05 / unit)
+        floor = {"ExtendedData": SimpleNamespace(obj={"VertexScale": scale}),
+                 "PrimaryVertexData": {"Vertices": SimpleNamespace(obj=[
+                     {"Position": [0, boards, 0, w]}, {"Position": [0, bed, 0, w]}])}}
+        ray = np.sqrt(1.5)
+        for axis, edge in enumerate((14, 10)):
+            boundaries = []
+            for side, height in ((-1, 0.03), (1, 0.0)):
+                origin = dict(x=480 + height * ray, y=height, z=640 + height * ray)
+                original = origin.copy()
+                corners = np.array([[13, 9], [13, 10], [14, 10], [14, 9]])
+                if side > 0:
+                    corners[:, axis] += 1
+                mesh = {"PrimaryVertexData": {"Vertices": SimpleNamespace(obj=[nl.dm.Obj(None)])},
+                        "PrimaryTopology": {"Indices16": [0], "Groups": [{}]},
+                        "ExtendedData": SimpleNamespace(obj={"ReflectivePlanes": []}), "BoneBindings": [{}]}
+                pos = well.align_sheet(mesh, floor, origin, corners * well.GRID,
+                                       np.array([[0, 1, 2], [0, 2, 3]]), 48, 64)
+                self.assertEqual(origin, original)
+                self.assertLess(height + bed * unit, pos["y"])
+                self.assertLess(pos["y"], height + boards * unit)
+                self.assertLess(pos["y"], height + 0.06)  # wall skirts
+                verts, xyz, _, _ = nl.geometry(mesh)
+                self.assertTrue(all(v["Position"][3] == w for v in verts))
+                projected = xyz + [pos["x"], pos["z"]] - pos["y"] * ray
+                expected = np.rint(corners * 10 / unit) * unit + [480, 640] - bed * unit * ray
+                np.testing.assert_allclose(projected, expected, atol=1e-6, rtol=0)
+                boundaries.append(projected[corners[:, axis] == edge, axis])
+                for end, bound in (("Min", np.min), ("Max", np.max)):
+                    box = mesh["ExtendedData"].obj["bb" + end]
+                    self.assertEqual(box, mesh["BoneBindings"][0]["OBB" + end])
+                    np.testing.assert_array_equal(box[::2], np.float32(bound(xyz, axis=0)))
+            np.testing.assert_allclose(*boundaries, atol=1e-6, rtol=0)
+
     def test_bands_and_partial_last_chunk_cover_the_mask_once(self):
         bands = np.arange(17)[None, :] % 3
         wet = np.ones((well.GRID, 17 * well.GRID), bool)

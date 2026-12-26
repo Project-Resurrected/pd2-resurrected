@@ -210,8 +210,35 @@ def current(mask, out, texture):
     nl.dt.write_bc3(out / texture, rgba, side.bit_length())
 
 
-def generate(name, mod, export, out):
+def align_sheet(mesh, floor, origin, points, tris, i, j):
+    """Keep water on the painted pixels even where two floor bands have different heights."""
     import numpy as np
+    import native_lava as nl
+
+    # The floor writer rounds to the nearest short at a common 16-cell scale.
+    # fill normally rounds up at each sheet's own scale, leaving different edges.
+    verts = floor["PrimaryVertexData"]["Vertices"].obj
+    scale = floor["ExtendedData"].obj["VertexScale"]
+    w = verts[0]["Position"][3]
+    unit = scale / 32767
+    packed = np.rint(points * (nl.CELL / GRID) / unit).astype(int)
+    if packed.max() > 32767:
+        raise ValueError("water exceeds its floor band's vertex scale")
+    x, z = (packed * unit).T
+    nl.fill(mesh, np.column_stack((x, np.zeros_like(x), z)), (points / GRID + [i, j]) / nl.SPAN, tris)
+    mesh["ExtendedData"].obj["VertexScale"] = scale
+    for vertex, (px, pz) in zip(mesh["PrimaryVertexData"]["Vertices"].obj, packed.tolist(), strict=True):
+        vertex["Position"] = [px, 0, pz, w]
+
+    # stack_flat already moved the band's origin. Lift only the remaining distance
+    # along the view ray, starting at the decoded bed, below the boards and skirts.
+    bed = min(v["Position"][1] for v in verts) * unit
+    position = dict(origin, y=origin["y"] + bed)
+    nl.st.view_move(position, 0.044 - bed)
+    return position
+
+
+def generate(name, mod, export, out):
     import native_lava as nl
 
     mask, bands = painted(name, export)
@@ -226,21 +253,19 @@ def generate(name, mod, export, out):
     for i, j, band, block in blocks(mask, bands):
         chunk = f"{i // BLOCK}_{j // BLOCK}_{band}"
         like = chunks["mxc_" + chunk]
-        origin = like["components"][0]["position"]
+        transform, model = like["components"][:2]
+        _, floor = nl.tree_of((mod / nl.lod0(model["filename"])).read_bytes())
         points, tris = surface(block)
-        x, z = (points * (nl.CELL / GRID)).T
         g, tree = nl.tree_of(donor)
         if not nl.rename(tree, "/default_water.texture", texture):
             raise ValueError("sewer water has no flow texture")
         mesh = tree["Meshes"][0]
         material(mesh)
-        nl.fill(mesh, np.column_stack((x, 0 * x, z)), (points / GRID + [i, j]) / nl.SPAN, tris)
+        position = align_sheet(mesh, floor["Meshes"][0], transform["position"], points, tris, i, j)
         ident = f"water_{chunk}"
         path = f"data/hd/env/model/pd2r_poisoned_well/{name}/{ident}.model"
         nl.save(out, frag, path, WATER, g, tree)
-        # stack_flat raises each atlas band separately along the camera ray. Keep
-        # water between the two quantised floors (0.0391, 0.0488) of its own band.
-        frag["add"].append(nl.surface_entity(like, ident, path, origin["x"], origin["y"] + 0.044, origin["z"]))
+        frag["add"].append(nl.surface_entity(like, ident, path, **position))
     frag["deps"] = {"textures": [t["FromFileName"] for t in tree["Textures"]]}
     (out / "frag.json").write_text(json.dumps(frag), "utf-8")
 
