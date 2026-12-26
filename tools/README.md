@@ -94,6 +94,8 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `native_liquid_mountain.py` selects the rivers in Descent, Daken-Shar and Hidden Waterways.
 - `native_liquid_icecave.py` fits ice cave water around floes, shelves and planks in five layouts.
 - `native_lava_maps.py`: applies native liquids to finished maps for `install.ps1` and, with `--require`, `release.yml` (#3644, #3646). Its docstring describes how to opt in with `native_liquid_<slug>.py`. Generated files stay in `PD2R_CACHE\native-lava` and out of Git.
+- `native_liquid_blood.py` fits Travincal blood around bones and terraces in River of Blood and the Temple of the Triune moat.
+- `native_liquid_sewers.py` fits moving water around masonry, algae and boats in the Sewers of Harrogath.
 - `native_liquid_lava.py`: opts the three Phlegethon layouts into moving lava using `native_lava.py` and `native_lava_dress.py`.
 - `native_lava.py`: one Phlegethon map's lava surface, rock bank and terrain, fitted to the painted lava, as a preset fragment.
 - `native_lava_dress.py`: D2R's own lava effects and lights for that map, within an entity budget, as a second fragment.
@@ -111,6 +113,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
   For Ice Cave water, use `preset="hd/env/preset/expansion/icecave/riverice01.json"`,
   `model=native_water.ICE_MODEL + "riverice01.model"` and `flow_suffix="/riverice01_flow.texture"`.
   The builder checks the four material maps before replacing the biome placeholder or empty texture list.
+- `native_liquid_torajan_jungle.py` fits Act III river water to the painted banks in all three Torajan Jungle layouts (#3649).
 - `check_clean_rebuild.py`: a clean rebuild of the 2.5D maps equals the cached installed tree, by sha256 (#2938).
 - `pd2_25d_art.py`: puts stored per-tile repaint art on the 4x atlases between the upscale and the stage 4x (#2920).
 - `moved_25d_keys.py`: pairs new 2.5D cache keys with the entries they already have, so a key edit builds nothing (#3629).
