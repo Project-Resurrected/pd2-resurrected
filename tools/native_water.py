@@ -10,11 +10,47 @@ import native_lava as liquid
 RIVER = "data/hd/env/model/act3/jungle/act3_jungle_water_flow/rive.model"
 PRESET = "hd/env/preset/act3/jungle/rive.json"
 SIDE = liquid.SPAN * liquid.T
+ICE_MODEL = "data/hd/env/model/expansion/icecave/expansion_icecave_water_flow/"
+ICE_BIOME = {"riverice01", "riverice02", "riverice03", "riverice04", "poolroom02"}
+ICE_EMPTY = {"riverice05", "poolroom01", "poolroom03"}
 
 
-def _material(tree, texture, flow_suffix, transmission, foam, direction):
+def _ice_textures(tree, mat, name):
+    """Stock Ice Cave exports keep the real texture objects only in the material."""
+    constants = mat["ExtendedData"].obj
+    if (mat.get("Name") != f"{name}_water" or constants.get("technique") != "WaterMaterial"
+            or constants.get("UseFlowTexture") != 1):
+        raise ValueError("expected an Ice Cave water material with flow")
+    top = tree["Textures"]
+    if name in ICE_BIOME:
+        if len(top) != 1 or Path(top[0].get("FromFileName") or "").name != "expansion_icecave.biome":
+            raise ValueError("expected only the Ice Cave biome placeholder")
+    elif top:
+        raise ValueError("expected an empty Ice Cave texture list")
+
+    expected = (
+        ("NormalTexture", "data/hd/env/texture/global/water/water_ocean01_NRM.texture"),
+        ("DetailNormalTexture", "data/hd/env/texture/global/water/water_ocean02_NRM.texture"),
+        ("FoamMaskTexture", "data/hd/env/texture/global/water/foam_ocean01_MSK.texture"),
+        ("WaterFlowTexture", f"data/hd/env/texture/global/flow/expansion/icecave/{name}_FLOW.texture"),
+    )
+    textures = []
+    for entry, (usage, path) in zip(mat["Maps"], expected, strict=True):
+        source = entry.get("Map")
+        texture = source.get("Texture") if source else None
+        if entry.get("Usage") != usage or not texture or texture.get("FromFileName") != path:
+            raise ValueError(f"expected Ice Cave {usage} map {path}")
+        textures.append(texture)
+    return textures
+
+
+def _material(tree, texture, flow_suffix, transmission, foam, direction, *, model=RIVER):
     mat, = tree["Materials"]
     constants = mat["ExtendedData"].obj
+    name = Path(model).stem.lower()
+    ice = None
+    if model.lower() == f"{ICE_MODEL}{name}.model" and name in ICE_BIOME | ICE_EMPTY:
+        ice = _ice_textures(tree, mat, name)
     settings = {"WaterTransmissionDistanceMax": transmission, "ShoreFoamDepth": foam}
     if flow_suffix is None:
         if constants.get("UseFlowTexture") != 0:
@@ -30,8 +66,13 @@ def _material(tree, texture, flow_suffix, transmission, foam, direction):
     paths = [m["Map"]["Texture"]["FromFileName"] for m in mat["Maps"]]
     if flow_suffix is not None and texture not in paths:
         raise ValueError("flow map missing from water material")
-    for t, path in zip(tree["Textures"], paths, strict=True):  # replace exporter's .tga placeholders
-        t["FromFileName"] = path
+    if ice is not None:
+        if paths[-1] != texture:
+            raise ValueError("expected a private Ice Cave flow map")
+        tree["Textures"] = ice
+    else:
+        for t, path in zip(tree["Textures"], paths, strict=True):  # replace exporter's .tga placeholders
+            t["FromFileName"] = path
     return paths
 
 
@@ -100,7 +141,7 @@ def emit(name: str, blocks: dict[tuple[int, int, float], list[np.ndarray]], wet:
     mesh, = tree["Meshes"]
     folder = f"pd2r_{namespace}/{name}"
     texture = f"data/hd/env/texture/{folder}/river_flow.texture"
-    paths = _material(tree, texture, flow_suffix, transmission, foam, direction)
+    paths = _material(tree, texture, flow_suffix, transmission, foam, direction, model=model)
     frag = {"map": name, "add": [], "models": {}, "deps": {"textures": paths}}
     for (bx, bz, band), pieces in blocks.items():
         if not all(isinstance(i, (int, np.integer)) and 0 <= i < liquid.SPAN // liquid.BLOCK for i in (bx, bz)):
