@@ -88,7 +88,8 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `pd2_25d_automap.py`: automap rows and checks for a staged preset (#2325).
 - `pd2_25d_install.py`: builds the 2.5D floor and wall images (#2418).
 - `link_maps.py`: links an install to 2.5D maps already built, no key and no build (#3054).
-- `native_lava_maps.py`: replaces the painted lava of the three Phlegethon maps by D2R's moving lava in finished mod data (#3644), for `install.ps1` and, with `--require`, `release.yml`. Made from the game's own files with `native_lava.py`, `native_lava_dress.py` and `native_lava_overlay.py`, never committed; kept by its inputs in `PD2R_CACHE\native-lava`.
+- `native_lava_maps.py`: applies native liquids to finished maps for `install.ps1` and, with `--require`, `release.yml` (#3644, #3646). Its docstring describes how to opt in with `native_liquid_<slug>.py`. Generated files stay in `PD2R_CACHE\native-lava` and out of Git.
+- `native_liquid_lava.py`: opts the three Phlegethon layouts into moving lava using `native_lava.py` and `native_lava_dress.py`.
 - `native_lava.py`: one Phlegethon map's lava surface, rock bank and terrain, fitted to the painted lava, as a preset fragment.
 - `native_lava_dress.py`: D2R's own lava effects and lights for that map, within an entity budget, as a second fragment.
 - `native_lava_overlay.py`: merges fragments into the map's preset, `model_lod_desc.bin` and model records; `size` measures the packed growth.

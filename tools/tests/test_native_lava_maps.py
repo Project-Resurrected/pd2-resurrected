@@ -1,5 +1,7 @@
-"""tools/native_lava_maps.py: nothing is written through a link, a rerun starts from the painted map, a missing input. No game data."""
+"""Native liquid discovery, cache isolation, linked installs and strict packing. No game data."""
+import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -7,10 +9,15 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import native_lava_maps as N  # noqa: E402
+import native_liquid_lava as lava  # noqa: E402
+import pd2_table  # noqa: E402, F401  (put the pinned toolkit on sys.path for individual tests)
+
+PRESETS = [N.preset(m) for m in lava.MAPS]
 
 BIN, RECORDS = N.rec.LOD_DESC, N.rec.RECORDS
 MODEL = "hd/env/model/pd2r_lava/lava1/a_lod0.model"
@@ -33,10 +40,10 @@ class NativeLavaMaps(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         self.records = N.rec.text([{"path": "data/hd/env/model/pd2r25d/x.model"}])
-        self.painted = {**dict.fromkeys(N.PRESETS, "painted"), BIN: "bin"}
+        self.painted = {**dict.fromkeys(PRESETS, "painted"), BIN: "bin"}
         self.source = tree(self.tmp / "source", self.painted)
         self.overlay = tree(self.tmp / "overlay", {
-            **dict.fromkeys(N.PRESETS, "lava"), BIN: "bin+", MODEL: "m", "done": "",
+            **dict.fromkeys(PRESETS, "lava"), BIN: "bin+", MODEL: "m", "done": "",
             RECORDS: N.rec.text([{"path": "data/hd/env/model/pd2r25d/x.model"}, {"path": "data/hd/env/model/pd2r_lava/lava1/a.model"}])})
 
     def test_the_shared_cache_is_never_written_through_a_link(self):
@@ -50,7 +57,7 @@ class NativeLavaMaps(unittest.TestCase):
             subprocess.run(["cmd", "/c", "mklink", "/J", str(mod / "hd/env/model/pd2r25d"), str(cache / "hd/env/model/pd2r25d")],
                            check=True, capture_output=True)
         self.assertEqual(N.lay(self.overlay, mod), 6)
-        self.assertEqual((mod / N.PRESETS[0]).read_text(), "lava")
+        self.assertEqual((mod / PRESETS[0]).read_text(), "lava")
         self.assertTrue(N.restore(mod, self.source))
         self.assertEqual(read(cache), before)
         if os.name == "nt":
@@ -66,7 +73,7 @@ class NativeLavaMaps(unittest.TestCase):
         self.assertNotEqual(read(mod), before)
         self.assertTrue(N.restore(mod, self.source))
         self.assertEqual(read(mod), before)
-        self.assertFalse(any((mod / d).exists() for d in N.OWN))
+        self.assertFalse(any((mod / d).exists() for d in N.own("lava")))
 
     def test_an_interrupted_lay_leaves_nothing_behind_after_a_rerun(self):
         put = N.put
@@ -87,10 +94,9 @@ class NativeLavaMaps(unittest.TestCase):
             N.lay(self.overlay, mod)
             self.assertEqual(read(mod), {k: v for k, v in read(self.overlay).items() if k != "done"})
 
-    def overlay_from(self, fits, dll=True):
-        """overlay_of with a newer and an older export per map; `fits` names the ones the installed models came from."""
-        exports = {m: [tree(self.tmp / age, {f"{m}_floor_atlas{x}": age for x in (".json", ".png")}) for age in ("newer", "older")]
-                   for m in N.MAPS}
+    def frags_from(self, fits, dll=True):
+        """fragments_of with a newer and an older export per map; `fits` names the ones the installed models came from."""
+        exports = {m: {self.tmp / age: age for age in ("newer", "older")} for m in lava.MAPS}
         lib = tree(self.tmp / "lib", {"CascLib.dll": ""}) / ("CascLib.dll" if dll else "none.dll")
 
         def floor(_name, _mod, export):
@@ -98,23 +104,227 @@ class NativeLavaMaps(unittest.TestCase):
                 raise AssertionError("a floor triangle has no tile")
             return mock.Mock()
 
-        def build(out, _mod, _game, _toolkit, _rows, chosen):
+        def build(out, _mod, _game, _slug, _module, _rows, chosen):
             tree(out, {"from": " ".join(e.name for e in chosen.values())})
 
         with mock.patch.object(N, "inputs", return_value=({}, exports)), mock.patch.object(N, "key_of", return_value="k"), \
                 mock.patch.object(N, "CACHE", self.tmp / "cache"), mock.patch.object(N, "build", build), \
                 mock.patch("native_lava.Floor", floor), mock.patch.dict(os.environ, MODKIT_CASCLIB=str(lib)):
-            return (N.overlay_of(self.tmp, self.tmp, self.tmp) / "from").read_text()
+            return (N.fragments_of(self.tmp, self.tmp, self.tmp, "lava", lava) / "from").read_text()
 
     def test_a_newer_export_that_does_not_fit_is_passed_over(self):
-        self.assertEqual(self.overlay_from({"older"}), "older older older")
-        self.assertEqual(self.overlay_from({}, dll=False), "older older older")      # finished: neither read nor built again
+        self.assertEqual(self.frags_from({"older"}), "older older older")
+        self.assertEqual(self.frags_from({}, dll=False), "older older older")      # finished: neither read nor built again
 
     def test_no_fitting_export_or_no_casclib_is_a_missing_input(self):
         with self.assertRaisesRegex(N.Missing, "fits the installed lava1, lava3, lava5"):
-            self.overlay_from({})
+            self.frags_from({})
         with self.assertRaisesRegex(N.Missing, "no CascLib"):
-            self.overlay_from({"newer"}, dll=False)
+            self.frags_from({"newer"}, dll=False)
+
+    def test_single_page_default_does_not_require_lava(self):
+        exports = {"m": [self.tmp]}
+        with mock.patch("native_lava.Floor", return_value=mock.Mock(**{"lava_cells.side_effect": SystemExit})):
+            self.assertEqual(N.fitting(self.tmp, exports), {"m": self.tmp})
+            with self.assertRaises(N.Missing):
+                N.fitting(self.tmp, exports, lava.fits)
+            tree(self.tmp, {"m_x1_floor_atlas.json": "{}"})
+            with self.assertRaises(N.Missing):
+                N.fitting(self.tmp, exports)
+
+    def test_the_lava_module_is_found_and_its_key_ignores_other_modules(self):
+        self.assertEqual(N.modules()["lava"].MAPS, ("lava1", "lava3", "lava5"))
+        import cosmetics_art as art
+        with mock.patch.object(art, "renderer", return_value=b"r"):
+            keyed = []
+            real = art.digest
+            with mock.patch.object(art, "digest", lambda files, *p, base: keyed.extend(files) or real(files, *p, base=base)):
+                N.key_of(self.tmp, self.tmp, self.tmp, lava, {})
+        names = {f.name for f in keyed}
+        self.assertEqual({n for n in names if n.startswith("native_liquid_")}, {"native_liquid_lava.py"})
+        for name in names:   # no native helper a keyed file imports is left out
+            for dep in re.findall(r"^\s*(?:from|import) (native_\w+)", (N.TOOLS / name).read_text("utf-8"), re.M):
+                self.assertIn(dep + ".py", names, name)
+
+    def test_modules_that_name_a_map_twice_or_badly_are_refused(self):
+        with mock.patch.object(N, "TOOLS", self.tmp):
+            tree(self.tmp, {"native_liquid_a.py": "MAPS = ('taken',)\ndef build(context): pass"})
+            for bad in ((), ["a"], ("../a",), ("a", "a"), ("taken",), (1,)):
+                tree(self.tmp, {"native_liquid_b.py": f"MAPS = {bad!r}\ndef build(context): pass"})
+                with self.assertRaises(ValueError):
+                    N.modules()
+
+    def test_second_page_and_original_geometry_belong_to_their_module_only(self):
+        import pd2_25d_install as install
+        tools = tree(self.tmp / "tools", {**dict.fromkeys(N.SHARED, ""), "native_liquid_pool.py": ""})
+        original = tools / "original.ds1"
+        original.write_bytes(b"first")
+        mod = tree(self.tmp / "mod", {N.preset("pool"): '{"dependencies":{"models":[]}}'})
+        for folder in install.IMAGES:
+            (mod / folder).mkdir(parents=True)
+        pages = {f"pool{x}_floor_atlas{ext}": "same" for x in ("", "_x1") for ext in (".json", ".png")}
+        newer, older = [tree(self.tmp / age, pages) for age in ("newer", "older")]
+        second = "pool_x1_floor_atlas.json"
+        (newer / second).write_text("wrong UVs")
+        liquid = SimpleNamespace(__file__=tools / "native_liquid_pool.py", MAPS=("pool",), extra_inputs=lambda m: [original],
+                                 fits=lambda m, mod, export: (export / second).read_text() == "same")
+        with mock.patch.object(N, "TOOLS", tools), mock.patch.object(N, "CACHE", self.tmp / "cache"), \
+                mock.patch.object(install, "maps", return_value=[{"name": "pool.ds1", "dt1": []}]), \
+                mock.patch("pd2_art_gen.exports_of", return_value=[newer, older]), mock.patch("cosmetics_art.renderer", return_value=b"r"), \
+                mock.patch.object(N, "casclib"), mock.patch.object(N, "build") as build:
+            def cached():
+                return N.fragments_of(mod, self.tmp, self.tmp, "pool", liquid)
+
+            first = cached()
+            self.assertEqual(build.call_args.args[-1], {"pool": older})
+            tree(tools, {"native_liquid_other.py": "new module"})
+            self.assertEqual(cached(), first)
+            build.assert_called_once()
+            (older / "pool_x1_floor_atlas.png").write_bytes(b"repainted")
+            painted = cached()
+            self.assertNotEqual(painted, first)
+            original.write_bytes(b"changed")
+            self.assertNotEqual(cached(), painted)
+            (older / second).write_text("wrong UVs")
+            with self.assertRaisesRegex(N.Missing, "fits the installed pool"):
+                cached()
+            original.unlink()
+            with self.assertRaisesRegex(N.Missing, "geometry"):
+                cached()
+
+    def test_a_fragment_outside_the_modules_folders_is_refused(self):
+        def module(rel):
+            def make(context):
+                if rel:
+                    tree(context.out / "f", {"data/" + rel: "x"})
+                return [context.out / "f"]
+            return SimpleNamespace(MAPS=("lava1",), build=make)
+
+        storage = mock.patch.dict(sys.modules, {"modkit": mock.Mock(), "modkit.casc": mock.Mock()})
+        for i, rel in enumerate(("hd/env/model/pd2r25d/x.model", None)):
+            with storage, self.assertRaisesRegex(RuntimeError, "must be below"):
+                N.build(tree(self.tmp / f"out{i}", {"k": ""}), self.tmp, self.tmp, "water", module(rel), {"lava1": {"dt1": []}},
+                        {"lava1": self.tmp})
+        out = tree(self.tmp / "good", {"k": ""})
+        with storage:
+            N.build(out, self.tmp, self.tmp, "water", module("hd/env/model/pd2r_water/a.model"), {"lava1": {"dt1": []}},
+                    {"lava1": self.tmp})
+        self.assertEqual(json.loads((out / "fragments.json").read_text()), {"lava1": {"dirs": ["lava1/f"], "limit": 6000}})
+
+    def test_one_modules_missing_input_leaves_the_others_their_liquid(self):
+        mod = tree(self.tmp / "mod", self.painted)
+        game = tree(self.tmp / "game", {".build.info": ""})
+        found = {"lava": lava, "water": SimpleNamespace(MAPS=("pool",))}
+
+        def fragments(_mod, _game, _toolkit, slug, _module):
+            if slug == "water":
+                raise N.Missing("no export of pool")
+            return slug
+
+        for require, code, laid in ((False, 0, 1), (True, 1, 0)):
+            with mock.patch.object(N, "modules", return_value=found), mock.patch.object(N, "fragments_of", fragments), \
+                    mock.patch.object(N, "restore"), mock.patch.object(N, "overlay_of", return_value=self.overlay) as merged, \
+                    mock.patch.object(N, "lay", return_value=1), mock.patch("cosmetics_art.prune"), mock.patch.dict(os.environ), \
+                    redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                self.assertEqual(N.main([str(mod), "--game", str(game)] + ["--require"] * require), code)
+            self.assertEqual(merged.call_count, laid)
+            if laid:
+                self.assertEqual(merged.call_args.args[2], ["lava"])
+
+    def test_strict_pack_and_install_use_the_same_overlay_and_restore_both_modules(self):
+        from assetkit.view import casc
+
+        game = tree(self.tmp / "game", {".build.info": "build", "lib": ""})
+        maps = (*lava.MAPS, "pool")
+        scene = json.dumps({"entities": [], "terrain": {}, "dependencies": dict.fromkeys(("models", "textures", "particles", "physics"), [])})
+        painted = {**dict.fromkeys(map(N.preset, maps), scene), BIN: "\0" * 8, RECORDS: self.records, N.preset("dry"): "untouched"}
+        source = tree(self.tmp / "source", painted)
+        install_data = tree(self.tmp / "install", painted)
+        pack = tree(self.tmp / "out/data", painted)
+        exports = {m: {self.tmp / m: m} for m in maps}
+        rows = {m: {"name": m + ".ds1", "dt1": []} for m in maps}
+        calls = {m: [] for m in lava.MAPS}
+
+        def fragment(folder, m, slug):
+            tree(folder, {"frag.json": json.dumps({"map": m, "add": [{"id": 1, "name": m, "components": []}]}),
+                          f"data/hd/env/texture/pd2r_{slug}/{m}.texture": m})
+            return [folder]
+
+        def run(cmd, **kwargs):
+            script, *args = cmd[1:]
+            m = args[args.index("--map") + 1]
+            out = Path(args[args.index("--out") + 1])
+            calls[m].append(Path(script).name)
+            self.assertEqual(args[-6:], ["--map", m, "--mod", str(install_data), "--export", str(self.tmp / m)])
+            if out.name == "surface":
+                fragment(out, m, "lava")
+            else:
+                self.assertEqual(args[:2], ["--surface", str(out.parent / "surface")])
+                self.assertEqual(args[4:6], ["--budget", "6000"])
+                tree(out, {"frag.json": json.dumps({"map": m, "add": [{"id": 2, "name": "dress", "components": []}]})})
+            return SimpleNamespace(returncode=0)
+
+        water = SimpleNamespace(MAPS=("pool",), __file__=lava.__file__, fits=lambda *args: True,
+                                build=lambda c: fragment(c.out / "water", c.map, "water"))
+        found = {"lava": lava, "water": water}
+        with mock.patch.object(N, "modules", return_value=found), mock.patch.object(N, "CACHE", self.tmp / "cache"), \
+                mock.patch.object(N, "inputs", side_effect=lambda mod, names: ({m: rows[m] for m in names}, {m: exports[m] for m in names})), \
+                mock.patch("native_lava.Floor"), mock.patch("modkit.casc.Storage"), mock.patch.object(casc, "from_site") as stock, \
+                mock.patch.object(N.subprocess, "run", run), mock.patch.dict(os.environ, MODKIT_CASCLIB=str(game / "lib")), \
+                redirect_stdout(StringIO()):
+            self.assertEqual(N.main([str(install_data), "--game", str(game)]), 0)
+            for m in lava.MAPS:
+                self.assertEqual(calls[m], ["native_lava.py", "native_lava_dress.py"])
+                scene = json.loads((install_data / N.preset(m)).read_text())
+                self.assertEqual([e["name"] for e in scene["entities"]], [m, "dress"])
+            self.assertEqual(json.loads((install_data / N.preset("pool")).read_text())["entities"][0]["name"], "pool")
+            self.assertEqual((install_data / N.preset("dry")).read_text(), "untouched")
+            os.environ["MODKIT_CASCLIB"] = str(game / "missing")
+            self.assertEqual(N.main([str(pack), "--game", str(game), "--require"]), 0)
+            stock.assert_called_once()
+            self.assertEqual(read(pack), read(install_data))
+            self.assertTrue(N.restore(install_data, source))
+            self.assertEqual(read(install_data), painted)
+
+    def test_only_explicit_already_oversized_layouts_get_the_extra_entities(self):
+        code = """MAPS = ('large', 'normal', 'other')
+ENTITY_LIMITS = {'large': 6200, 'normal': 6200}
+def build(context):
+    d = context.out / 'data/hd/env/texture/pd2r_pool'
+    d.mkdir(parents=True)
+    (d / 'budget').write_text(str(context.max_entities))
+    return [context.out]
+"""
+        with mock.patch.object(N, "TOOLS", self.tmp):
+            for bad in ("6201", "6200.5"):
+                tree(self.tmp, {"native_liquid_pool.py": code.replace("6200", bad)})
+                with self.assertRaisesRegex(ValueError, "ENTITY_LIMITS"):
+                    N.modules()
+            tree(self.tmp, {"native_liquid_pool.py": code})
+            module = N.modules()["pool"]
+        mod = tree(self.tmp / "mod", {N.preset(m): json.dumps({"entities": [0] * n})
+                                      for m, n in zip(module.MAPS, (6151, 6000, 6001))})
+        out = self.tmp / "out"
+        out.mkdir()
+        with mock.patch("modkit.casc.Storage"):
+            N.build(out, mod, self.tmp, "pool", module, dict.fromkeys(module.MAPS, {"dt1": []}), dict.fromkeys(module.MAPS, self.tmp))
+        manifest = json.loads((out / "fragments.json").read_text())
+        for m, limit in zip(module.MAPS, (6200, 6000, 6000)):
+            self.assertEqual((out / m / "data/hd/env/texture/pd2r_pool/budget").read_text(), str(limit))
+            self.assertEqual(manifest[m]["limit"], limit)
+
+    def test_caps_apply_to_every_module_before_lay(self):
+        from assetkit.view import casc
+        for limit, count, size in ((6000, 6001, 1), (6200, 6200, 7_000_000), (6200, 6201, 1), (6200, 1, 7_000_001)):
+            out = tree(self.tmp / "out", {N.preset("pool"): "x" * size})
+            with mock.patch.object(N, "casclib"), mock.patch.object(casc, "from_site"), mock.patch.dict(os.environ), \
+                    mock.patch("native_lava_overlay.merge", return_value={"entities": count, "new_models": 0}), \
+                    redirect_stdout(StringIO()):
+                if count == limit:
+                    N.merge(out, self.tmp, self.tmp, {"pool": ([], limit)})
+                else:
+                    with self.assertRaisesRegex(RuntimeError, f"pool's preset is over {limit}"):
+                        N.merge(out, self.tmp, self.tmp, {"pool": ([], limit)})
 
     def test_a_missing_input_keeps_the_paint_but_stops_a_release(self):
         mod = tree(self.tmp / "mod", self.painted)
@@ -125,7 +335,7 @@ class NativeLavaMaps(unittest.TestCase):
             with inputs, mock.patch.dict(os.environ), redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
                 self.assertEqual(N.main(args), 0)
                 self.assertEqual(N.main([*args, "--require"]), 1)
-            self.assertEqual(len([x for x in out.getvalue().splitlines() if x.startswith("native lava")]), 1)
+            self.assertIn("the painted liquid stays", out.getvalue())
             self.assertIn("a release needs it", err.getvalue())
         self.assertEqual(read(mod), self.painted)
 
