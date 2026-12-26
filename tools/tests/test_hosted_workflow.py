@@ -86,7 +86,7 @@ class HostedWorkflow(unittest.TestCase):
                           "/files/data/global/excel/itemstatcost.txt", "/toolkit.version", "/tools/check_plugin_repro.py",
                           "/tools/entry_uses.py", "/tools/guest_item_grid.py", "/files/data/global/excel/armor.txt",
                           "/files/data/global/excel/weapons.txt", "/files/data/global/excel/misc.txt"])
-        self.assertEqual(JOBS["hosted-native"]["env"], {"CMAKE_BUILD_PARALLEL_LEVEL": "2", "PD2R_MSVC_MP": "2"})
+        self.assertEqual(JOBS["hosted-native"]["env"], {"CMAKE_BUILD_PARALLEL_LEVEL": "4", "PD2R_MSVC_MP": "2"})
 
 
 def bash_executable():

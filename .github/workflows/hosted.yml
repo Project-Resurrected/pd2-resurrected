@@ -100,7 +100,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 35
     env:
-      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+      # Most check projects have one source, so /MP alone cannot fill the four runner CPUs.
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
       PD2R_MSVC_MP: '2'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
