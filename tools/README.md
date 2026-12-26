@@ -101,6 +101,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
   Override the Act III river with `preset`, `model`, `flow_suffix`, `transmission` and `foam`. The default `lift=0.015`
   places water at band y + 0.055. For other encodings supply `write_flow(wet, path)` and `direction` in radians.
   Pass `flow_suffix=None` to retain a constant-current donor's direction and skip the flow texture (`UseFlowTexture=0`).
+- `native_liquid_torajan_jungle.py` fits Act III river water to the painted banks in all three Torajan Jungle layouts (#3649).
 - `check_clean_rebuild.py`: a clean rebuild of the 2.5D maps equals the cached installed tree, by sha256 (#2938).
 - `pd2_25d_art.py`: puts stored per-tile repaint art on the 4x atlases between the upscale and the stage 4x (#2920).
 - `moved_25d_keys.py`: pairs new 2.5D cache keys with the entries they already have, so a key edit builds nothing (#3629).
