@@ -107,6 +107,27 @@ class ShoreTests(unittest.TestCase):
                     shore.surface(floor(), cells, paint, conform_cells={cell})
             shore.surface(floor(), {**cells, (64, 0): ((0, 0.03),)}, paint, conform_cells={(63, 0)})
 
+    def test_displaced_join_ignores_empty_batches_when_measuring_block_scale(self):
+        full, empty = ((0, 0),), ((0, 0), (1, 0.03))
+        cells = {(65, 0): empty, (63, 0): full, (64, 0): full, (126, 0): empty}
+
+        def build(layout, selected):
+            outlines = [np.empty((0, 3, 2)), strips([0, 1, 43, 64])[:, ::-1]]
+            with patch.object(shore.liquid, "outline_tris", side_effect=outlines):
+                return shore.surface(floor(), layout, paint, conform_cells=selected)
+
+        # The last populated piece sets the scale even with an empty first batch.
+        compatible = {**cells, (127, 0): full}
+        plain, flow = build(compatible, ())
+        blocks, wet = build(compatible, {(63, 0)})
+        np.testing.assert_array_equal(wet, flow)
+        self.assertEqual([len(p) for p in blocks[1, 0, 0]], [0, 6, 0, 6])
+        for key, origin in (((0, 0, 0), (0, 0)), ((1, 0, 0), (64, 0))):
+            np.testing.assert_array_equal(packed_triangles(blocks[key], origin, with_uv=True),
+                                          packed_triangles(plain[key], origin, with_uv=True))
+        with self.assertRaisesRegex(ValueError, "incompatible packed water join"):
+            build(cells, {(63, 0)})
+
     def test_displaced_join_allows_compatible_partial_block(self):
         # The last piece stops just short of the far edge but rounds to the same shader scale.
         full = strips([0, 64])
