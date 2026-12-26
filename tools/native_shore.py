@@ -187,11 +187,13 @@ def edge_caps(pieces, adjacent, height, axis):
     return np.flatnonzero(here & there).tolist()
 
 
-def surface(floor, cells, paint, *, ease=0.75):
+def surface(floor, cells, paint, *, ease=0.75, precise_stacks=()):
     """Return blocks and wet for native_water.emit. paint(key, rgba) selects wet source pixels.
 
     Sample once per variant and triangulate once per distinct stack. An opaque upper
     pixel always hides the lower layer, even when the upper layer is entirely dry.
+    Pass stack tuples from cells.values() in precise_stacks to limit their outline
+    easing to a quarter sample at fine cutouts. Other stacks keep the usual tolerance.
     """
     t = liquid.T
     wet = np.zeros((liquid.SPAN * t,) * 2, bool)
@@ -230,7 +232,7 @@ def surface(floor, cells, paint, *, ease=0.75):
             # Keep a common sample grid on touching layers. Independently easing
             # their outlines can separate them by more than a packed position step.
             joins = []
-            tolerance = ease
+            tolerance = min(ease, 0.25) if stack in precise_stacks else ease
             if len(visible) > 1:
                 other = flow & ~mask
                 if (nd.binary_dilation(mask) & other).any():
