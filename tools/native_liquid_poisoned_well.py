@@ -50,7 +50,6 @@ def floors(name):
 
 def fits(m, mod, export):
     """Check each installed floor triangle against its DS1 tile on the correct page and band."""
-    import numpy as np
     from PIL import Image
     import native_lava as nl
 
