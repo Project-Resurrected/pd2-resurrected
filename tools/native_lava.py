@@ -534,11 +534,8 @@ def flow_pixels(v: np.ndarray) -> np.ndarray:
     return np.rint(rgb).astype(np.uint8)
 
 
-def fill(mesh, pos: np.ndarray, uv: np.ndarray, tris: np.ndarray, normal=(0, 1, 0), tangent=(1, 0, 0, -1),
-         *, position_max=None) -> None:
-    """Put a sheet of our own into a stock mesh: positions (x and z from 0 up), UVs, triangles, unit normals and tangents."""
-    assert len(pos) < 65536 and pos[:, ::2].min() >= 0
-    one, tri = mesh["PrimaryVertexData"]["Vertices"].obj[0], mesh["PrimaryTopology"]["Indices16"][0]
+def pack_vertices(pos, uv, position_max):
+    """Encode positions and UVs for the stock mesh, including its shader scale."""
     # the vertex shaders scale a position by 2^(13 * w)
     if position_max is None:
         position_max = abs(pos).max()
@@ -546,12 +543,20 @@ def fill(mesh, pos: np.ndarray, uv: np.ndarray, tris: np.ndarray, normal=(0, 1, 
     scale = float(np.float32(2 ** (13 * w / 32767)))
     raw = pos / scale * 32767
     # x and z rounded up: a block's far edge overlaps the next block by a hair and never leaves a gap
-    raw = np.stack([np.ceil(raw[:, 0]), np.rint(raw[:, 1]), np.ceil(raw[:, 2])], 1).clip(-32767, 32767).astype(int).tolist()
-    half = uv.astype(np.float16).view("i2").tolist()
+    raw = np.stack([np.ceil(raw[:, 0]), np.rint(raw[:, 1]), np.ceil(raw[:, 2])], 1).clip(-32767, 32767).astype(int)
+    return w, scale, raw, uv.astype(np.float16).view("i2")
+
+
+def fill(mesh, pos: np.ndarray, uv: np.ndarray, tris: np.ndarray, normal=(0, 1, 0), tangent=(1, 0, 0, -1),
+         *, position_max=None) -> None:
+    """Put a sheet of our own into a stock mesh: positions (x and z from 0 up), UVs, triangles, unit normals and tangents."""
+    assert len(pos) < 65536 and pos[:, ::2].min() >= 0
+    one, tri = mesh["PrimaryVertexData"]["Vertices"].obj[0], mesh["PrimaryTopology"]["Indices16"][0]
+    w, scale, raw, half = pack_vertices(pos, uv, position_max)
     n, t = (np.rint(np.broadcast_to(v, (len(pos), len(np.atleast_2d(v)[0]))) * 127).astype(int).tolist() for v in (normal, tangent))
     mesh["PrimaryVertexData"]["Vertices"].obj[:] = [
         dm.Obj(one.td, {"Position": [*p, w], "Normal": [*a, 0], "Tangent": b, "TextureCoordinates0": c})
-        for p, a, b, c in zip(raw, n, t, half)]
+        for p, a, b, c in zip(raw.tolist(), n, t, half.tolist())]
     topo = mesh["PrimaryTopology"]
     short = tris.astype(np.uint16).ravel().view("i2").tolist()
     topo["Indices16"] = [dm.Obj(tri.td, {"Int16": i}) for i in short] if isinstance(tri, dm.Obj) else short
