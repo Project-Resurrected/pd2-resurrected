@@ -1,6 +1,9 @@
 """Run hosted Python discovery and fail if a required test unexpectedly skips."""
+import io
 import sys
 import unittest
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
 
 # Only cases with optional local extracts or 2.5D source inputs may skip in hosted Windows CI.
@@ -36,6 +39,12 @@ EXPECTED_SKIPS = {
     "test_vendor_sell_refusals.VendorSellRefusals.test_pd2s_type_ids_are_those_codes": MISSING_PD2,
 }
 
+# Keep the two longest suites in separate processes with smaller suites that use their own fixtures.
+WORKER_MODULES = (
+    ("test_archangels_wake", "test_hosted_workflow"),
+    ("test_install_plugins", "test_upstream_reference"),
+)
+
 
 def required_tests_passed(result):
     if not result.wasSuccessful() or result.testsRun <= len(result.skipped):
@@ -48,7 +57,45 @@ def required_tests_passed(result):
     return True
 
 
+def test_cases(suite):
+    for test in suite:
+        if isinstance(test, unittest.TestSuite):
+            yield from test_cases(test)
+        else:
+            yield test
+
+
+def run_suite(suite, stream=None):
+    return required_tests_passed(unittest.TextTestRunner(stream=stream, verbosity=2).run(suite))
+
+
+def run_worker(suite):
+    stream = io.StringIO()
+    passed = run_suite(suite, stream)
+    return passed, stream.getvalue()
+
+
+def run_hosted_tests(discovered):
+    main = unittest.TestSuite()
+    workers = [unittest.TestSuite() for _ in WORKER_MODULES]
+    worker_by_module = {module: suite for modules, suite in zip(WORKER_MODULES, workers) for module in modules}
+    for test in test_cases(discovered):
+        worker_by_module.get(test.id().partition(".")[0], main).addTest(test)
+
+    workers = [suite for suite in workers if suite.countTestCases()]
+    if not workers:
+        return run_suite(main)
+
+    with ProcessPoolExecutor(max_workers=len(workers), mp_context=get_context("spawn")) as pool:
+        results = [pool.submit(run_worker, suite) for suite in workers]
+        passed = not main.countTestCases() or run_suite(main)
+        for result in results:
+            worker_passed, output = result.result()
+            sys.stderr.write(output)
+            passed &= worker_passed
+    return passed
+
+
 if __name__ == "__main__":
     tests = unittest.defaultTestLoader.discover(str(Path(__file__).resolve().parent / "tests"))
-    result = unittest.TextTestRunner(verbosity=2).run(tests)
-    sys.exit(0 if required_tests_passed(result) else 1)
+    sys.exit(0 if run_hosted_tests(tests) else 1)
