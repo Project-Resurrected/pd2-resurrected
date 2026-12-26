@@ -18,11 +18,10 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import model_lod_records as rec  # noqa: E402
-import pd2_table  # noqa: E402
+import pd2_table  # noqa: E402, F401  (puts the toolkit on sys.path when none is there yet)
 import standalone_package as sp  # noqa: E402
 from pd2_25d_stage import LOD_DESC, lod_entries  # noqa: E402
 
-TOOLKIT = pd2_table.toolkit(Path(__file__).resolve().parent.parent)
 HEADROOM = 505_249_114   # MAX_MPQ minus release 0.10.0's packed MPQ
 
 
@@ -63,8 +62,6 @@ def files_of(root: Path) -> list:
 
 
 def formats():
-    if str(TOOLKIT) not in sys.path:
-        sys.path.insert(0, str(TOOLKIT))
     from assetkit.formats import d2r_model, model_lod_desc
     return d2r_model, model_lod_desc
 

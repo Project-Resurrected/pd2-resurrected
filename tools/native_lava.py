@@ -1,6 +1,6 @@
 """Swap a 2.5D map's painted lava floor for D2R's animated LavaMaterial surface: a fragment for native_lava_overlay.py.
 
-    py -3 tools/native_lava.py probe|surface --map lava1 --mod MOD_DATA --export ATLAS_EXPORT_DIR --out DIR
+    py -3 tools/native_lava.py --map lava1 --mod MOD_DATA --export ATLAS_EXPORT_DIR --out DIR
 
 MOD_DATA is an installed mod's data folder, ATLAS_EXPORT_DIR the map's 1x floor atlas (<map>_floor_atlas.json/.png);
 both are only read. Stock files come from the game's CASC (toolkit assetkit config).
@@ -865,15 +865,14 @@ def surface_entity(like: dict, name: str, model: str, x: float, y: float, z: flo
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=("probe", "surface"))
     ap.add_argument("--map", required=True)
     ap.add_argument("--mod", type=Path, required=True)
     ap.add_argument("--export", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--drop", type=float, default=0.8, help="surface: units below the floor (stock 2)")
+    ap.add_argument("--drop", type=float, default=0.8, help="units below the floor (stock 2)")
     ap.add_argument("--set", action="append", default=[], metavar="[LAYER.]NAME=VALUE",
-                    help="surface: a LavaConstants value, or a LavaLayerConstants one of layer 0-2 (default: stock's)")
-    ap.add_argument("--flow", type=Path, help="surface: also save the velocity field and land mask here (.npz)")
+                    help="a LavaConstants value, or a LavaLayerConstants one of layer 0-2 (default: stock's)")
+    ap.add_argument("--flow", type=Path, help="also save the velocity field and land mask here (.npz)")
     a = ap.parse_args(argv)
     if (a.out / "data").exists():
         shutil.rmtree(a.out / "data")
@@ -882,34 +881,28 @@ def main(argv=None) -> int:
     frag = {"map": a.map, "add": [], "replace_model": {}, "remove": [], "models": {},
             "deps": {"models": [], "textures": [], "particles": []}}
     cells = floor.lava_cells()
-    if a.what == "surface":
-        trimmed = floor.trim()
-        print("shore quads trimmed:", len(trimmed))
+    trimmed = floor.trim()
+    print("shore quads trimmed:", len(trimmed))
     quads = land_only(floor, a.out, frag)
     assert quads == len(cells)
     preset = json.loads(read(STOCK_PRESET))
     like = next(e for e in preset["entities"] if any(c.get("filename", "").lower() == STOCK for c in e["components"]))
     floor.like = like
-    if a.what == "probe":
-        for x, z in np.unique(cells * CELL // ROOM, axis=0):
-            frag["add"].append(surface_entity(like, f"pd2r_lava_{x}_{z}", STOCK, x * ROOM, 0, z * ROOM))
-        frag["deps"]["models"].append(STOCK)
-    else:
-        v = fitted(floor, cells, like, read(lod0(STOCK)), a.out, frag, a.drop, a.set)
-        foot = np.zeros((SPAN, SPAN), bool)
-        foot[cells[:, 1], cells[:, 0]] = True
-        art = floor.land(FINE)
-        ground = terrain(floor, art, preset, read, a.out, frag).repeat(FINE // (2 * T), 0).repeat(FINE // (2 * T), 1)
-        lava = foot.repeat(FINE, 0).repeat(FINE, 1)
-        # the bank follows the art itself: a closed notch would leave a spot of lava above the bank
-        shape = bank_shape(art, lava & ~art, a.drop)
-        print("bank triangles:", bank(floor, shape, read, a.out, frag))
-        old, new = floor.painted(FINE, cells), lava & ~art & ~ground & ~behind(shape, SPAN * FINE)
-        if a.flow:
-            np.savez_compressed(a.flow, v=v.astype(np.float32), land=floor.land(), cells=cells, fine=floor.land(FINE), old=old, new=new,
-                                trimmed=np.array(list(trimmed)), rims=np.array(list(trimmed.values())))
-        if not footprint(old, new):
-            raise SystemExit("native_lava: the bank hides too much of the painted lava: no fragment written")
+    v = fitted(floor, cells, like, read(lod0(STOCK)), a.out, frag, a.drop, a.set)
+    foot = np.zeros((SPAN, SPAN), bool)
+    foot[cells[:, 1], cells[:, 0]] = True
+    art = floor.land(FINE)
+    ground = terrain(floor, art, preset, read, a.out, frag).repeat(FINE // (2 * T), 0).repeat(FINE // (2 * T), 1)
+    lava = foot.repeat(FINE, 0).repeat(FINE, 1)
+    # the bank follows the art itself: a closed notch would leave a spot of lava above the bank
+    shape = bank_shape(art, lava & ~art, a.drop)
+    print("bank triangles:", bank(floor, shape, read, a.out, frag))
+    old, new = floor.painted(FINE, cells), lava & ~art & ~ground & ~behind(shape, SPAN * FINE)
+    if a.flow:
+        np.savez_compressed(a.flow, v=v.astype(np.float32), land=floor.land(), cells=cells, fine=floor.land(FINE), old=old, new=new,
+                            trimmed=np.array(list(trimmed)), rims=np.array(list(trimmed.values())))
+    if not footprint(old, new):
+        raise SystemExit("native_lava: the bank hides too much of the painted lava: no fragment written")
     listed = {d["path"].lower() for d in preset["dependencies"]["textures"]}
     _, tree = tree_of(read(lod0(STOCK)))
     frag["deps"]["textures"] = [t for t in (x["FromFileName"] for x in tree["Textures"]) if t.lower() in listed]

@@ -68,13 +68,61 @@ class NativeLavaMaps(unittest.TestCase):
         self.assertEqual(read(mod), before)
         self.assertFalse(any((mod / d).exists() for d in N.OWN))
 
+    def test_an_interrupted_lay_leaves_nothing_behind_after_a_rerun(self):
+        put = N.put
+        for good in range(6):     # the step dies after this many files
+            mod = tree(self.tmp / f"mod{good}", {**self.painted, RECORDS: self.records})
+            before = read(mod)
+            calls = iter(range(6))
+
+            def dying(*args):
+                if next(calls) == good:
+                    raise KeyboardInterrupt
+                put(*args)
+
+            with mock.patch.object(N, "put", dying), self.assertRaises(KeyboardInterrupt):
+                N.lay(self.overlay, mod)
+            N.restore(mod, self.source)
+            self.assertEqual(read(mod), before)
+            N.lay(self.overlay, mod)
+            self.assertEqual(read(mod), {k: v for k, v in read(self.overlay).items() if k != "done"})
+
+    def overlay_from(self, fits, dll=True):
+        """overlay_of with a newer and an older export per map; `fits` names the ones the installed models came from."""
+        exports = {m: [tree(self.tmp / age, {f"{m}_floor_atlas{x}": age for x in (".json", ".png")}) for age in ("newer", "older")]
+                   for m in N.MAPS}
+        lib = tree(self.tmp / "lib", {"CascLib.dll": ""}) / ("CascLib.dll" if dll else "none.dll")
+
+        def floor(_name, _mod, export):
+            if export.name not in fits:
+                raise AssertionError("a floor triangle has no tile")
+            return mock.Mock()
+
+        def build(out, _mod, _game, _toolkit, _rows, chosen):
+            tree(out, {"from": " ".join(e.name for e in chosen.values())})
+
+        with mock.patch.object(N, "inputs", return_value=({}, exports)), mock.patch.object(N, "key_of", return_value="k"), \
+                mock.patch.object(N, "CACHE", self.tmp / "cache"), mock.patch.object(N, "build", build), \
+                mock.patch("native_lava.Floor", floor), mock.patch.dict(os.environ, MODKIT_CASCLIB=str(lib)):
+            return (N.overlay_of(self.tmp, self.tmp, self.tmp) / "from").read_text()
+
+    def test_a_newer_export_that_does_not_fit_is_passed_over(self):
+        self.assertEqual(self.overlay_from({"older"}), "older older older")
+        self.assertEqual(self.overlay_from({}, dll=False), "older older older")      # finished: neither read nor built again
+
+    def test_no_fitting_export_or_no_casclib_is_a_missing_input(self):
+        with self.assertRaisesRegex(N.Missing, "fits the installed lava1, lava3, lava5"):
+            self.overlay_from({})
+        with self.assertRaisesRegex(N.Missing, "no CascLib"):
+            self.overlay_from({"newer"}, dll=False)
+
     def test_a_missing_input_keeps_the_paint_but_stops_a_release(self):
         mod = tree(self.tmp / "mod", self.painted)
         game = tree(self.tmp / "game", {".build.info": ""})
         no_export = mock.patch.object(N, "inputs", side_effect=N.Missing("no export of lava1"))
         for folder, inputs in ((self.tmp / "no-game", mock.patch.object(N, "inputs")), (game, no_export)):
             args = [str(mod), "--game", str(folder)]
-            with inputs, redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
+            with inputs, mock.patch.dict(os.environ), redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
                 self.assertEqual(N.main(args), 0)
                 self.assertEqual(N.main([*args, "--require"]), 1)
             self.assertEqual(len([x for x in out.getvalue().splitlines() if x.startswith("native lava")]), 1)

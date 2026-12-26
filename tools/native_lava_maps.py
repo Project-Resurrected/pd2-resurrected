@@ -10,6 +10,7 @@ painted lava stays (--require, for a release: an error).
 """
 import argparse
 import contextlib
+import itertools
 import json
 import os
 import shutil
@@ -24,7 +25,6 @@ sys.dont_write_bytecode = True
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 import model_lod_records as rec  # noqa: E402
-import pd2_table  # noqa: E402
 
 DATA = TOOLS.parent / "files/data"
 MAPS = ("lava1", "lava3", "lava5")
@@ -80,7 +80,8 @@ def lay(overlay: Path, mod: Path) -> int:
 
 
 def inputs(mod: Path) -> tuple[dict, dict]:
-    """({map: its row of pd2_25d_install.maps}, {map: its 1x export folder}); Missing when one is not here."""
+    """({map: its row of pd2_25d_install.maps}, {map: its 1x export folders, newest first, one per content}); Missing when one is not
+    here. The shared cache also holds other branches' exports, so the newest need not be the installed map's."""
     try:
         import scipy  # noqa: F401  (the lava tools need it)
     except ImportError:
@@ -90,32 +91,77 @@ def inputs(mod: Path) -> tuple[dict, dict]:
     rows = {Path(m["name"]).stem: m for m in install.maps(DATA)}
     exports = {}
     for m in MAPS:
-        try:
-            exports[m] = pd2_art_gen.export_of(Path(install.default_cache()), m)
-        except SystemExit:
-            raise Missing(f"the 2.5D cache has no finished export of {m}") from None
+        found = {}
+        for export in pd2_art_gen.exports_of(Path(install.default_cache()), m):
+            found.setdefault(atlas(export, m), export)
+        if not found:
+            raise Missing(f"the 2.5D cache has no finished export of {m}")
+        exports[m] = list(found.values())
     if not all((mod / d).is_dir() for d in install.IMAGES):
         raise Missing(f"{mod} has no 2.5D map images")
     return {m: rows[m] for m in MAPS}, exports
 
 
-def key_of(mod: Path, game: Path, toolkit: Path, rows: dict, exports: dict) -> str:
+def atlas(export: Path, m: str) -> tuple:
+    return tuple((export / f"{m}_floor_atlas{x}").read_bytes() for x in (".json", ".png"))
+
+
+def fitting(mod: Path, exports: dict) -> dict:
+    """{map: the newest export whose atlas the installed floor models were cut from}."""
+    import native_lava
+
+    def fits(m, export):
+        try:
+            native_lava.Floor(m, mod, export).lava_cells()
+        except (AssertionError, LookupError, ValueError, SystemExit):   # triangles without a tile, a tile it lacks, no lava
+            return False
+        return True
+
+    out = {m: next((e for e in found if fits(m, e)), None) for m, found in exports.items()}
+    if lost := [m for m, e in out.items() if e is None]:
+        raise Missing(f"no finished export in the 2.5D cache fits the installed {', '.join(lost)}")
+    return out
+
+
+def key_of(mod: Path, game: Path, toolkit: Path, rows: dict) -> str:
+    """The digest of everything the result follows from but the exports."""
     import cosmetics_art as art
+    import numpy
+    import scipy
     from pd2_25d_install import IMAGES
-    root = art.digest([*TOOLS.glob("native_*.py"), *(TOOLS / f for f in ("model_lod_records.py", "pd2_25d_stage.py"))],
-                      art.renderer(game, toolkit), base=TOOLS)
+    root = art.digest([*TOOLS.glob("native_*.py"), *(TOOLS / f for f in ("model_lod_records.py", "pd2_25d_stage.py", "pd2_blank_tiles.py"))],
+                      art.renderer(game, toolkit), numpy.__version__.encode(), scipy.__version__.encode(), base=TOOLS)
     files = [mod / f for f in (*PRESETS, rec.LOD_DESC, rec.RECORDS)]
     for rel in PRESETS:
         for d in json.loads((mod / rel).read_text("utf-8"))["dependencies"]["models"]:
             f = mod / d["path"][len("data/"):].replace(".model", "_lod0.model")
             if d["path"].startswith("data/" + IMAGES[0]):
                 files.append(f)
-    # the floor textures are the exports' pictures upscaled: their names are in the models, their bytes follow from the export
-    parts = [json.dumps(rows, sort_keys=True).encode(), *((exports[m] / f"{m}_floor_atlas{x}").read_bytes()
-                                                          for m in MAPS for x in (".json", ".png"))]
+    parts = [json.dumps(rows, sort_keys=True).encode()]
     parts += [(DATA / "global/tiles" / r).read_bytes() for m in MAPS for r in (rows[m]["name"], *rows[m]["dt1"])
               if (DATA / "global/tiles" / r).is_file()]
     return art.digest(list(dict.fromkeys(files)), root.encode(), *parts, base=mod)
+
+
+def overlay_of(mod: Path, game: Path, toolkit: Path) -> Path:
+    """The finished overlay for MOD from the cache, built when it is not there."""
+    import cosmetics_art as art
+    rows, exports = inputs(mod)
+    base = key_of(mod, game, toolkit, rows).encode()
+
+    def key(chosen):   # the floor textures are the exports' pictures upscaled: their bytes follow from the export
+        return art.digest([], base, *(part for m in MAPS for part in atlas(chosen[m], m)), base=mod)
+
+    for combo in itertools.product(*(exports[m] for m in MAPS)):   # a finished overlay proves that its exports fit
+        done = CACHE / f"lava-{key(dict(zip(MAPS, combo)))}"
+        if (done / "done").is_file():
+            os.utime(done / "done")   # last used, for prune
+            return done
+    dll = Path(os.environ["MODKIT_CASCLIB"])
+    if not dll.is_file():
+        raise Missing(f"no CascLib at {dll} (toolkit tools/build_casclib.ps1, or set MODKIT_CASCLIB)")
+    chosen = fitting(mod, exports)
+    return art.cached("lava", key(chosen), lambda out: build(out, mod, game, toolkit, rows, chosen), CACHE)
 
 
 def build(out: Path, mod: Path, game: Path, toolkit: Path, rows: dict, exports: dict) -> None:
@@ -131,7 +177,7 @@ def build(out: Path, mod: Path, game: Path, toolkit: Path, rows: dict, exports: 
             storage.close()
         # its own AssetKit config: a machine's own one may wait for a game slot's lock, which the running install holds
         (tmp / "site.toml").write_text(f"[paths]\nwork = {json.dumps((tmp / 'casc').as_posix())}\n", "utf-8")
-        env = {**os.environ, "ASSETKIT_CONFIG": str(tmp / "site.toml"), "ASSETKIT_CASC_GAME": str(game), "D2R_TOOLKIT": str(toolkit)}
+        env = {**os.environ, "ASSETKIT_CONFIG": str(tmp / "site.toml"), "ASSETKIT_CASC_GAME": str(game)}
 
         def tool(script, m, *args):
             r = subprocess.run([sys.executable, str(TOOLS / script), *args, "--map", m, "--mod", str(mod), "--export", str(exports[m])],
@@ -141,16 +187,15 @@ def build(out: Path, mod: Path, game: Path, toolkit: Path, rows: dict, exports: 
 
         def fragments(m):
             surface, dress = tmp / m / "surface", tmp / m / "dress"
-            tool("native_lava.py", m, "surface", "--out", str(surface))
+            tool("native_lava.py", m, "--out", str(surface))
             tool("native_lava_dress.py", m, "--surface", str(surface), "--tiles", str(tmp / "tiles"), "--budget", str(MOST_ENTITIES),
                  "--out", str(dress))
             return [surface, dress]
 
         with ThreadPoolExecutor(len(MAPS)) as pool:
             frags = dict(zip(MAPS, pool.map(fragments, MAPS)))
-        os.environ.update({k: env[k] for k in ("ASSETKIT_CONFIG", "ASSETKIT_CASC_GAME", "D2R_TOOLKIT")})
+        os.environ.update({k: env[k] for k in ("ASSETKIT_CONFIG", "ASSETKIT_CASC_GAME")})
         import native_lava_overlay as overlay
-        overlay.formats()
         from assetkit.view import casc
         stock = casc.from_site()
         for m, rel in zip(MAPS, PRESETS):
@@ -169,24 +214,26 @@ def main(argv=None) -> int:
     ap.add_argument("--require", action="store_true", help="fail when an input is missing (a release)")
     a = ap.parse_args(argv)
     started = time.monotonic()
-    toolkit = (a.toolkit or pd2_table.toolkit(TOOLS.parent)).resolve()
+    if a.toolkit:
+        os.environ["D2R_TOOLKIT"] = str(a.toolkit.resolve())   # pd2_table looks for a toolkit as soon as it is imported
+    import pd2_table
+    toolkit = pd2_table.toolkit(TOOLS.parent).resolve()
     if str(toolkit) not in sys.path:
         sys.path.insert(0, str(toolkit))
+    os.environ["D2R_TOOLKIT"] = str(toolkit)   # for the lava tools
     os.environ.setdefault("MODKIT_CASCLIB", str(toolkit / "build/CascLib/Release/CascLib.dll"))
     game = a.game.resolve()
     try:
         restore(a.mod)
         if not (game / ".build.info").is_file():
             raise Missing(f"no D2R game files in {game}")
-        rows, exports = inputs(a.mod)
+        done = overlay_of(a.mod, game, toolkit)
     except Missing as e:
         print(f"native lava: {e}; " + ("a release needs it" if a.require else "the Phlegethon maps keep their painted lava"),
               file=sys.stderr if a.require else sys.stdout)
         return 1 if a.require else 0
-    import cosmetics_art as art
-    done = art.cached("lava", key_of(a.mod, game, toolkit, rows, exports),
-                      lambda out: build(out, a.mod, game, toolkit, rows, exports), CACHE)
     print(f"native lava: {lay(done, a.mod)} files from {done} in {time.monotonic() - started:.0f} s")
+    import cosmetics_art as art
     with contextlib.suppress(OSError):   # another install may prune the same entries
         art.prune(CACHE)
     return 0
