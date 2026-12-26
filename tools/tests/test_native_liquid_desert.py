@@ -23,6 +23,22 @@ def tile(colour):
 
 
 class DesertWaterTests(unittest.TestCase):
+    @patch.object(shore, "emit", autospec=True)
+    def test_only_caldeum_water_sits_between_packed_floor_and_mist(self, emit):
+        # The referenced upper floor vertices and fog quads use steps 10 and 11.
+        step = 160.03514 / 32767
+        for name in desert.MAPS:
+            with self.subTest(name=name):
+                desert.generate(name, None, None, Path("unused"))
+                options = emit.call_args.kwargs
+                if name in ("caldeum", "caldeum2", "caldeum3"):
+                    self.assertIn("lift", options)
+                    y = 0.04 + options["lift"]
+                    self.assertGreater(y - 10 * step, 0.0024)
+                    self.assertGreater(11 * step - y, 0.0024)
+                else:
+                    self.assertNotIn("lift", options)
+
     def test_scope_and_only_market_gets_more_room(self):
         self.assertCountEqual(desert.MAPS, (
             "caldeum", "caldeum2", "caldeum3", "market2", "ruinedcistern", "ruinedcisternv2",

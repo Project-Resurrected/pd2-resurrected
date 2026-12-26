@@ -2,6 +2,9 @@
 from pathlib import Path
 
 CALDEUM = ("caldeum", "caldeum2", "caldeum3")
+# The packed upper floor sits at .04884 and the pier mist at .05372 in all
+# three layouts. Lift from .04 to their midpoint along the emitter's view ray.
+CALDEUM_LIFT = 0.0113
 DJINN = ("djinnsdomain", "djinnsdomainred")
 MAPS = (*CALDEUM, "market2", "ruinedcistern", "ruinedcisternv2", "ruinedcisternv3",
         "darktemple", "darktemplev2", "darktemplev3", *DJINN)
@@ -87,7 +90,8 @@ def build(context):
 
 def generate(name, mod, export, out):
     import native_shore as shore
-    shore.emit(name, mod, export, out, layout, paint, namespace="desert", ease=1.0)
+    options = {"lift": CALDEUM_LIFT} if name in CALDEUM else {}
+    shore.emit(name, mod, export, out, layout, paint, namespace="desert", ease=1.0, **options)
 
 
 if __name__ == "__main__":
