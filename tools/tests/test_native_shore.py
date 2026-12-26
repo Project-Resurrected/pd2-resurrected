@@ -32,9 +32,11 @@ def packed_triangles(pieces):
     mesh = {"PrimaryVertexData": {"Vertices": variant(None, [obj(None)])},
             "PrimaryTopology": {"Indices16": [0], "Groups": [{}]},
             "ExtendedData": variant(None, {"ReflectivePlanes": [{}]}), "BoneBindings": [{}]}
-    native_water._sheet(mesh, np.zeros(2), pieces)
-    _, pos, _, tris = shore.liquid.geometry(mesh)
-    return pos[tris] / shore.liquid.CELL
+    packed = []
+    for sheet in native_water._sheets(mesh, np.zeros(2), pieces):
+        _, pos, _, tris = shore.liquid.geometry(sheet)
+        packed.append(pos[tris])
+    return np.concatenate(packed) / shore.liquid.CELL
 
 
 def covered(blocks, points):
