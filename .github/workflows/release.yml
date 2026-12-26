@@ -69,7 +69,7 @@ jobs:
         with:
           main: ${{ vars.D2R_TOOLKIT }}
       - name: Python packages
-        run: py -3 -m pip install --quiet --disable-pip-version-check numpy Pillow PyYAML
+        run: py -3 -m pip install --quiet --disable-pip-version-check numpy Pillow PyYAML scipy
       - name: Tool tests
         run: py -3 -m unittest discover -s tools/tests
       - name: Plugins
@@ -89,6 +89,8 @@ jobs:
           # validates (#171): a validation error or a validator crash exits non-zero and stops the release here
           py -3 -m modkit build .; if ($LASTEXITCODE) { throw "modkit build or validation failed" }
           py -3 tools/mirror_base_bank.py; if ($LASTEXITCODE) { throw "mirror_base_bank failed" }
+          # moving lava for the Phlegethon maps, from the game's own files (#3644): --require, so painted lava never ships
+          py -3 tools/native_lava_maps.py out/data --game "$game34" --toolkit "$env:D2R_TOOLKIT" --require; if ($LASTEXITCODE) { throw "native lava failed" }
       - name: Package
         env:
           # a second D2R.exe (another build): with two exes each manifest entry is labelled from its own .build.info, not release.toml (#1796)

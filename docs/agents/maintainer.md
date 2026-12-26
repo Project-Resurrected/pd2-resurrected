@@ -90,3 +90,16 @@ build (#2353). Read it before designing or briefing build, cache or install work
 - A prewarm calls the install's own path with the same tables and export; prove 100% cache hits on one DS1 before
   running it wide.
 - Never hand-assemble an install tree for a slot or check (AGENTS.md's `install.ps1 -Data .`).
+
+### Moving lava in the Phlegethon maps
+
+`tools/native_lava_maps.py` (#3644) patches finished mod data: `install.ps1` runs it after the maps are linked, `release.yml` on
+`out/data` before staging. It never rebuilds a map and is not part of the map cache key.
+
+- Per map it runs `native_lava.py` (lava, bank, terrain), `native_lava_dress.py` (effects, lights) and `native_lava_overlay.py` (merge).
+  The result comes from the game's own files: never commit it. It is cached by its inputs in `PD2R_CACHE\native-lava`; the last 3 stay.
+- Map images can be links into the shared cache. Replace a file by a rename, never write through it (`put`; a test covers this).
+- Game files, a map's 1x export or `scipy` missing: an install says so and keeps the painted lava, a release (`--require`) stops.
+- D2R reads the terrain only from a preset's `entities` list, not from its `terrain` key. Without it a black plane covers the sunken lava.
+- `link_maps.py` first puts the painted presets back, so run the lava step after it.
+- Limits per preset: 6,000 entities, 7,000,000 bytes. `native_lava_overlay.py size` gives the packed growth.
