@@ -3,8 +3,7 @@ import sys
 import unittest
 from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(TOOLS))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import native_lava_maps as maps
 import native_liquid_mountain as mountain
 from native_map_rooms import NO_WALK
@@ -30,8 +29,9 @@ class MountainTests(unittest.TestCase):
             import native_shore as shore
         except (ImportError, ValueError) as e:
             self.skipTest(str(e))
+        tiles = Path(__file__).resolve().parents[2] / "files/data/global/tiles/pd2r25d"
         for name, expected in (("dakenshar", 4417), ("zharrivers", 6916)):
-            ds = shore.Ds1.read(TOOLS.parent / f"files/data/global/tiles/pd2r25d/{name}.ds1")
+            ds = shore.Ds1.read(tiles / f"{name}.ds1")
             count = 0
             for layer in ds.floors():
                 visible = (layer & shore.liquid.st.HIDDEN) == 0

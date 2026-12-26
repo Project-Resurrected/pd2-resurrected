@@ -4,8 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(TOOLS))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import native_lava_maps as maps
 import native_liquid_stony as stony
 
@@ -29,7 +28,7 @@ class StonyTests(unittest.TestCase):
             import native_shore as shore
         except (ImportError, ValueError) as e:
             self.skipTest(str(e))
-        data = TOOLS.parent / "files/data"
+        data = Path(__file__).resolve().parents[2] / "files/data"
         layers = shore.Ds1.read(data / "global/tiles/pd2r25d/tristmap.ds1").floors()
         blocks = set()
         for layer in layers:
