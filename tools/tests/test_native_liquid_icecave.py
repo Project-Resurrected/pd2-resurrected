@@ -28,8 +28,40 @@ class IceCaveTests(unittest.TestCase):
     def test_only_icecave_water_and_all_five_layouts(self):
         self.assertEqual(maps.modules()["icecave"].MAPS, (
             "frozenriver1", "frozenriver2", "frozenriver3", "tombsofkanemith", "zharice"))
-        for style in (5, 6, 50, 60):
-            self.assertFalse(ice.paint("zharice", (0, style, 1, 0), tile()).any())
+        for style, seq in ((5, 1), (6, 1), (50, 2), (50, 15), (60, 1)):
+            self.assertFalse(ice.paint("zharice", (0, style, seq, 0), tile()).any())
+
+    @patch.object(shore, "layout")
+    @patch.object(native_water, "emit", autospec=True)
+    def test_zhar_water_copy_is_visible_only_through_stair_cutouts(self, emit, layout):
+        keys = [(0, 7, 0, i) for i in range(3)] + [(0, 50, 1, 0), (0, 30, 4, 0)]
+        floor = SimpleNamespace(keys=keys, tiles=[tile() for _ in keys])
+        # The opaque upper stair must hide even identically coloured water below.
+        floor.tiles[4][:, :74, 3] = 0
+        layout.return_value = floor, {(0, 0): ((3, 0), (4, 0.03)), (1, 0): ((0, 0),)}
+        with patch.object(shore.liquid, "outline_tris", wraps=shore.liquid.outline_tris) as outline:
+            ice.generate("zharice", None, None, Path("unused"))
+            self.assertEqual([call.args[2] for call in outline.call_args_list], [0.25, 0.75])
+        candidate = layout.call_args.kwargs["candidate"]
+        self.assertTrue(candidate((50, 1)))
+        self.assertFalse(candidate((50, 15)))
+        _, blocks, wet, _ = emit.call_args.args
+        self.assertEqual(set(blocks), {(0, 0, 0)})
+        tris, _ = blocks[0, 0, 0]
+        seen = shore.liquid.covered(tris * shore.FINE, shore.FINE)
+        expected = floor.tiles[4][shore.SAMPLES][..., 3] < 128
+        expected[-1, -1] = False  # the missing atlas tip is supported by the opaque stair
+        np.testing.assert_array_equal(seen, expected)
+        self.assertTrue(wet[3, 0])
+        self.assertFalse(wet[0, 3])
+
+        for name in set(ice.MAPS) - {"zharice"}:
+            ice.layout(name, None, None)
+            self.assertFalse(layout.call_args.kwargs["candidate"]((50, 1)))
+            self.assertFalse(ice.paint(name, keys[3], floor.tiles[3]).any())
+        floor.tiles[3][40, 80, :3] = 0
+        with self.assertRaisesRegex(ValueError, "50.1"):
+            ice.layout("zharice", None, None)
 
     def test_floes_shelves_and_planks_cut_holes_in_teal(self):
         art = tile()
