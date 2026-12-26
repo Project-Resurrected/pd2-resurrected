@@ -30,6 +30,26 @@ def donor(flow):
     return obj(None, {"Materials": [mat], "Meshes": [mesh], "Textures": [{"FromFileName": "x.tga"} for _ in paths]})
 
 
+ICE_PATHS = ["data/hd/env/texture/global/water/water_ocean01_NRM.texture",
+             "data/hd/env/texture/global/water/water_ocean02_NRM.texture",
+             "data/hd/env/texture/global/water/foam_ocean01_MSK.texture"]
+
+
+def ice_donor(name="riverice01", biome=True):
+    tree = donor(f"data/hd/env/texture/global/flow/expansion/icecave/{name}_FLOW.texture")
+    mat, = tree["Materials"]
+    mat["Name"] = f"{name}_water"
+    mat["ExtendedData"].obj["technique"] = "WaterMaterial"
+    normal, flow = mat["Maps"]
+    mat["Maps"] = [normal, copy.deepcopy(normal), copy.deepcopy(normal), flow]
+    for entry, usage, path in zip(mat["Maps"][:3], ("NormalTexture", "DetailNormalTexture", "FoamMaskTexture"), ICE_PATHS):
+        entry["Usage"] = usage
+        entry["Map"]["Texture"]["FromFileName"] = path
+    flow["Usage"] = "WaterFlowTexture"
+    tree["Textures"] = [{"FromFileName": "env/biome/expansion_icecave.biome"}] if biome else []
+    return tree
+
+
 class WaterTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -41,7 +61,7 @@ class WaterTests(unittest.TestCase):
         self.blocks = {(1, 0, 0): [self.tris[:1], self.tris[1:]]}
         self.saved = {}
 
-    def emit(self, flow="data/hd/rive_flow.texture", **options):
+    def emit(self, flow="data/hd/rive_flow.texture", tree=None, **options):
         model = options.get("model", water.RIVER)
         components = [{"type": "TransformDefinitionComponent"},
                       {"type": "ModelDefinitionComponent", "filename": model.upper()}, {"type": "PhysicsComponent"}]
@@ -54,7 +74,7 @@ class WaterTests(unittest.TestCase):
             frag["models"][path] = source
 
         with patch.object(liquid, "stock", return_value=files.__getitem__), \
-                patch.object(liquid, "tree_of", return_value=(None, donor(flow))) as parse, \
+                patch.object(liquid, "tree_of", return_value=(None, tree or donor(flow))) as parse, \
                 patch.object(liquid, "save", save):
             water.emit("delta", self.blocks, self.wet, self.out, **options)
         parse.assert_called_once_with(b"donor")
@@ -129,6 +149,63 @@ class WaterTests(unittest.TestCase):
         self.assertEqual(frag["deps"]["textures"], ["data/hd/normal.texture"])
         self.assertFalse(list(self.out.rglob("*.texture")))
         self.assertEqual(next(iter(self.saved.values()))["Materials"][0]["ExtendedData"].obj["WaterFlowDirection"], 0.25)
+
+    def check_ice(self, name, biome):
+        frag = self.emit(tree=ice_donor(name, biome), model=f"{water.ICE_MODEL}{name}.model",
+                         flow_suffix=f"/{name}_flow.texture", write_flow=lambda wet, path: path.write_bytes(b"flow"))
+        expected = [*ICE_PATHS, "data/hd/env/texture/pd2r_water/delta/river_flow.texture"]
+        self.assertEqual(frag["deps"]["textures"], expected)
+        tree, = self.saved.values()
+        self.assertEqual([t["FromFileName"] for t in tree["Textures"]], expected)
+        self.assertEqual(tree["Textures"], [m["Map"]["Texture"] for m in tree["Materials"][0]["Maps"]])
+
+    def test_ice_biome_placeholder_uses_material_textures(self):
+        self.check_ice("riverice01", True)
+
+    def test_ice_empty_list_uses_material_textures(self):
+        self.check_ice("poolroom01", False)
+
+    def reject_ice(self, tree, model=water.ICE_MODEL + "riverice01.model", suffix="/riverice01_flow.texture"):
+        with self.assertRaises(ValueError):
+            self.emit(tree=tree, model=model, flow_suffix=suffix)
+        self.assertFalse(self.out.exists())
+
+    def test_ice_rejects_malformed_cardinality(self):
+        for count in (0, 1, 3, 5):
+            with self.subTest(maps=count):
+                tree = ice_donor()
+                mat, = tree["Materials"]
+                mat["Maps"] = (mat["Maps"] * 2)[:count]
+                self.reject_ice(tree)
+        for count in (0, 2, 4):
+            with self.subTest(textures=count):
+                tree = ice_donor()
+                tree["Textures"] *= count
+                self.reject_ice(tree)
+        self.reject_ice(ice_donor(), suffix="/water_ocean01_NRM.texture")
+
+    def test_ice_rejects_wrong_references_and_material(self):
+        for i in range(4):
+            with self.subTest(index=i):
+                tree = ice_donor()
+                tex = tree["Materials"][0]["Maps"][i]["Map"]["Texture"]
+                tex["FromFileName"] = "other/" + Path(tex["FromFileName"]).name
+                self.reject_ice(tree)
+        tree = ice_donor()
+        tree["Textures"][0]["FromFileName"] = "other.biome"
+        self.reject_ice(tree)
+        tree = ice_donor()
+        tree["Materials"][0]["Maps"][1]["Usage"] = "NormalTexture"
+        self.reject_ice(tree)
+        tree = ice_donor()
+        tree["Materials"][0]["ExtendedData"].obj["technique"] = "LavaMaterial"
+        self.reject_ice(tree)
+
+    def test_unrelated_donors_still_require_matching_texture_counts(self):
+        for model in (water.RIVER, "data/hd/env/model/other/riverice01.model", water.ICE_MODEL + "riverice06.model"):
+            for biome in (False, True):
+                with self.subTest(model=model, biome=biome):
+                    self.reject_ice(ice_donor(biome=biome), model=model)
 
     def test_invalid_inputs_never_publish_a_fragment(self):
         for opts in ({"flow_suffix": None}, {"flow_suffix": "/wrong.texture"}, {"namespace": "../escape"}, {"lift": 0.02}):
