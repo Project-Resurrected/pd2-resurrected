@@ -12,9 +12,9 @@ tools/native_liquid_<slug>.py (native_liquid_lava.py is the example):
     def extra_inputs(m: str) -> list[Path]: ...   # optional, additional files read by fits or build, e.g. the original DS1
 
 build returns fragment folders below context.out, in merge order (format: native_lava_overlay.py). Every new file of a
-fragment goes below hd/env/model/pd2r_<slug>/ or hd/env/texture/pd2r_<slug>/. Each map ships at least one file so restore()
-can detect a previous run. List extra scripts and helpers from tools/ in SOURCES for the fragment cache key. The module
-itself and SHARED are always included. Keep imports cheap because link_maps.py loads every module before checking the maps.
+fragment goes below hd/env/model/pd2r_<slug>/ or hd/env/texture/pd2r_<slug>/. Each map ships at least one file.
+List extra scripts and helpers from tools/ in SOURCES for the fragment cache key. The module itself and SHARED are
+always included. A sibling inventory outside MOD_DATA lets link_maps.py undo even a retired module or an interrupted copy.
 The driver keys every <map>[_xN]_floor_atlas JSON/PNG pair. For multiple pages supply fits to check all pages against the
 installed geometry. Return False for a mismatch. The driver tries older candidates before falling back to painted art.
 
@@ -25,6 +25,7 @@ game's files or a module's 1x exports its maps keep the painted liquid (--requir
 """
 import argparse
 import contextlib
+import hashlib
 import importlib.util
 import itertools
 import json
@@ -127,34 +128,119 @@ def put(src: Path, root: Path, rel: str) -> None:
         tmp.unlink(missing_ok=True)
 
 
-def restore(mod: Path, source: Path = DATA, liquids=None) -> bool:
-    """Take a former run's liquids off MOD: the painted presets, the bin and the records as before it. link_maps.py compares them."""
-    if liquids is None:
-        liquids = modules()
-    laid = {slug: module for slug, module in liquids.items() if any((mod / d).exists() for d in own(slug))}
-    if not laid:
+def inventory(mod: Path) -> Path:
+    """Beside the data tree so this never becomes a packed game file."""
+    return mod.with_name(f".{mod.name}.native-liquids.json")
+
+
+def digest(path: Path) -> str:
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def assets(mod: Path, applied: dict, files) -> set[str]:
+    """Validate the entire inventory before touching anything. Never follow a replaced parent into a shared cache."""
+    if not applied or not all(re.fullmatch(r"[a-z0-9_]+", name) for slug, maps in applied.items() for name in (slug, *maps)):
+        raise ValueError("invalid native liquid inventory")
+    shared = {rec.LOD_DESC, rec.RECORDS, *(preset(m) for maps in applied.values() for m in maps)}
+    prefixes = tuple(d + "/" for slug in applied for d in own(slug))
+    root = mod.resolve()
+    for rel in files:
+        if (rel not in shared and not rel.startswith(prefixes) or ".." in Path(rel).parts or ":" in rel
+                or Path(rel).as_posix() != rel or (mod / rel).resolve() != root / rel):
+            raise ValueError(f"unsafe native liquid output: {rel}")
+    return set(files) - shared
+
+
+def remember(mod: Path, applied: dict, root: Path, files) -> dict:
+    """Commit the complete write plan before the first replacement. Restore can run again after any interruption."""
+    plan = {"modules": applied, "files": {rel: digest(root / rel) for rel in files}}
+    with tempfile.NamedTemporaryFile(dir=mod.parent, delete=False, mode="w", encoding="utf-8") as tmp:
+        json.dump(plan, tmp)
+    os.replace(tmp.name, inventory(mod))
+    return plan
+
+
+def legacy(mod: Path) -> dict | None:
+    """#3645 had no inventory. Only adopt Phlegethon models identified by the scene AND matching loader records."""
+    models, textures = own("lava")
+    if not (mod / models).is_dir() or not (mod / rec.RECORDS).is_file():
+        return None
+    records = {r["path"]: r for r in json.loads((mod / rec.RECORDS).read_text("utf-8"))["models"]}
+    maps, files = [], [rec.LOD_DESC, rec.RECORDS]
+    for m in ("lava1", "lava3", "lava5"):
+        scene = mod / preset(m)
+        if not scene.is_file() or b"pd2r_lava_" not in (raw := scene.read_bytes()):
+            continue
+        refs = {d["path"] for d in json.loads(raw)["dependencies"]["models"]}
+        prefix = f"data/{models}/{m}/"
+        if prefix + "terrain.model" not in refs:
+            continue
+        maps.append(m)
+        files.append(preset(m))
+        flow = f"{textures}/{m}/lava_flow.texture"
+        for path in refs:
+            if not re.fullmatch(prefix + r"(terrain|rock_\d+_\d+_\d+|(?:bank|lava)_\d+_\d+)\.model", path):
+                continue
+            rel = path[5:-6] + "_lod0.model"
+            lod = records[path]["lods"][0]
+            if rec.size_crc(mod / rel) != (lod["file_size"], lod["file_crc"]):
+                raise ValueError(f"modified legacy lava model: {rel}")
+            files.append(rel)
+            if flow not in files and (mod / rel).name.startswith("lava_") and ("data/" + flow).encode() in (mod / rel).read_bytes():
+                files.append(flow)
+    if not maps:
+        return None
+    applied = {"lava": maps}
+    assets(mod, applied, files)
+    return remember(mod, applied, mod, files)
+
+
+def restore(mod: Path, source: Path = DATA) -> bool:
+    """Restore exactly the previous run, even after a module drops a layout or disappears."""
+    journal = inventory(mod)
+    plan = json.loads(journal.read_text("utf-8")) if journal.is_file() else legacy(mod)
+    if not plan:
         return False
-    folders = [mod / d for slug in laid for d in own(slug) if (mod / d).exists()]
-    for folder in folders:
-        if folder.resolve() != mod.resolve() / folder.relative_to(mod):
-            raise ValueError(f"refusing to remove linked folder {folder}")
-    for rel in [*(preset(m) for module in laid.values() for m in module.MAPS), rec.LOD_DESC]:
+    files = plan["files"]
+    added = assets(mod, plan["modules"], files)
+    # A base install may already have replaced or removed part of the previous overlay.
+    ours = {rel for rel in files if (mod / rel).is_file() and digest(mod / rel) == files[rel]}
+    for rel in ours - added - {rec.RECORDS}:
         put(source / rel, mod, rel)
-    records = mod / rec.RECORDS
-    if records.is_file():
-        prefixes = tuple(f"data/{own(slug)[0]}/" for slug in laid)
-        kept = [r for r in json.loads(records.read_text("utf-8"))["models"] if not r["path"].startswith(prefixes)]
+    if rec.RECORDS in ours:
+        models = {"data/" + rel.removesuffix("_lod0.model") + ".model" for rel in added if rel.endswith("_lod0.model")}
+        kept = [r for r in json.loads((mod / rec.RECORDS).read_text("utf-8"))["models"] if r["path"] not in models]
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "r").write_text(rec.text(kept), "utf-8", newline="\n")
             put(Path(tmp) / "r", mod, rec.RECORDS)
-    for folder in folders:
-        shutil.rmtree(folder)
+    for rel in ours & added:
+        (mod / rel).unlink()
+    for rel in added:
+        folder = (mod / rel).parent
+        while len(folder.relative_to(mod).parts) >= 4:   # stop after pd2r_<slug>, and at any other file
+            try:
+                folder.rmdir()
+            except OSError:
+                break
+            folder = folder.parent
+    journal.unlink()
     return True
 
 
-def lay(overlay: Path, mod: Path) -> int:
+def lay(overlay: Path, mod: Path, liquids=None) -> int:
     """Copy the overlay into MOD, the presets last: until then the painted map stays whole."""
     files = [f.relative_to(overlay).as_posix() for f in overlay.rglob("*") if f.is_file() and f != overlay / "done"]
+    if inventory(mod).exists():
+        raise ValueError("restore the previous native liquids before applying another overlay")
+    if liquids is None:
+        liquids = modules()
+    applied = {slug: [m for m in module.MAPS if preset(m) in files] for slug, module in liquids.items()}
+    applied = {slug: maps for slug, maps in applied.items() if maps}
+    for rel in assets(mod, applied, files):
+        if os.path.lexists(mod / rel):
+            raise ValueError(f"native liquid output already exists: {rel}")
+    remember(mod, applied, overlay, files)
     for rel in sorted(files, key=lambda f: (f.startswith("hd/env/preset/"), f in (rec.LOD_DESC, rec.RECORDS), f)):
         put(overlay / rel, mod, rel)
     return len(files)
@@ -196,9 +282,11 @@ def atlas(export: Path, m: str) -> str:
     return art.digest([export / (page + ext) for page in pages for ext in (".json", ".png")], base=export)
 
 
-def fitting(mod: Path, exports: dict, fits=None) -> dict:
+def fitting(mod: Path, exports: dict, fits=None, proven=None) -> dict:
     """{map: the newest export whose atlas the installed floor models were cut from}."""
     def matches(m, export):
+        if proven and export == proven[m]:
+            return True
         try:
             if fits is not None:
                 return fits(m, mod, export)
@@ -214,6 +302,21 @@ def fitting(mod: Path, exports: dict, fits=None) -> dict:
     if lost := [m for m, e in out.items() if e is None]:
         raise Missing(f"no finished export in the 2.5D cache fits the installed {', '.join(lost)}")
     return out
+
+
+def floor_headers(mod: Path, files: list[Path]):
+    """Floor uses the installed albedo dimensions to locate bands. Follow the model's actual (possibly shared) atlas."""
+    from pd2_25d_stage import _texture_refs
+    textures = {ref for f in files if f.name.startswith("rock_") for ref in _texture_refs(f.read_bytes())
+                if ref.endswith(b"_alb.texture")}
+    for ref in sorted(textures):
+        path = mod / ref.decode().removeprefix("data/")
+        with path.open("rb") as f:
+            header = f.read(16)
+        if len(header) < 16 or not all(int.from_bytes(header[i:i+4], "little") for i in (8, 12)):
+            raise Missing(f"invalid floor texture header: {path}")
+        yield ref
+        yield header
 
 
 def key_of(mod: Path, game: Path, toolkit: Path, module: ModuleType, rows: dict) -> str:
@@ -234,11 +337,13 @@ def key_of(mod: Path, game: Path, toolkit: Path, module: ModuleType, rows: dict)
     parts += [(DATA / "global/tiles" / r).read_bytes() for m in rows for r in (rows[m]["name"], *rows[m]["dt1"])
               if (DATA / "global/tiles" / r).is_file()]
     try:
+        files = list(dict.fromkeys(files))
+        parts.extend(floor_headers(mod, files))
         if hasattr(module, "extra_inputs"):
             for m in rows:
                 for path in module.extra_inputs(m):
                     parts.extend((m.encode(), path.name.encode(), path.read_bytes()))
-        return art.digest(list(dict.fromkeys(files)), root.encode(), *parts, base=mod)
+        return art.digest(files, root.encode(), *parts, base=mod)
     except FileNotFoundError as e:
         raise Missing(f"missing geometry input: {e}") from e
 
@@ -262,17 +367,23 @@ def fragments_of(mod: Path, game: Path, toolkit: Path, slug: str, module) -> Pat
     rows, exports = inputs(mod, maps)
     base = key_of(mod, game, toolkit, module, rows).encode()
 
-    def key(chosen):   # the floor textures are the exports' pictures upscaled: their bytes follow from the export
+    def key(chosen):
         return art.digest([], base, *(exports[m][chosen[m]].encode() for m in maps), base=mod)
 
-    for combo in itertools.product(*(exports[m] for m in maps)):   # finished fragments prove that their exports fit
-        done = CACHE / f"frag-{slug}-{key(dict(zip(maps, combo)))}"
-        if (done / "done").is_file():
-            os.utime(done / "done")   # last used, for prune
-            return done
-    casclib()
-    chosen = fitting(mod, exports, getattr(module, "fits", None))
-    return art.cached(f"frag-{slug}", key(chosen), lambda out: build(out, mod, game, slug, module, rows, chosen), CACHE)
+    # A hit proves that combination fits, but each layout may also have a newer fitting export.
+    proven = None
+    for combo in itertools.product(*(exports[m] for m in maps)):
+        candidate = dict(zip(maps, combo))
+        if (CACHE / f"frag-{slug}-{key(candidate)}" / "done").is_file():
+            proven = candidate
+            break
+    chosen = fitting(mod, exports, getattr(module, "fits", None), proven)
+
+    def make(out):
+        casclib()
+        build(out, mod, game, slug, module, rows, chosen)
+
+    return art.cached(f"frag-{slug}", key(chosen), make, CACHE)
 
 
 def build(out: Path, mod: Path, game: Path, slug: str, module, rows: dict, exports: dict) -> None:
@@ -365,7 +476,7 @@ def main(argv=None) -> int:
     found = modules()
     everything = [m for module in found.values() for m in module.MAPS]
     try:
-        restore(a.mod, liquids=found)
+        restore(a.mod)
         if not (game / ".build.info").is_file():
             raise Missing(f"no D2R game files in {game}")
         done = []
@@ -382,7 +493,7 @@ def main(argv=None) -> int:
     except Missing as e:
         missing(e, everything)
         return 1 if a.require else 0
-    print(f"native liquid: {lay(overlay, a.mod)} files from {overlay} in {time.monotonic() - started:.0f} s")
+    print(f"native liquid: {lay(overlay, a.mod, found)} files from {overlay} in {time.monotonic() - started:.0f} s")
     import cosmetics_art as art
     with contextlib.suppress(OSError):   # another install may prune the same entries
         art.prune(CACHE)

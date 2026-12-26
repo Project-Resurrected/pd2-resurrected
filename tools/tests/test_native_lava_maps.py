@@ -75,6 +75,64 @@ class NativeLavaMaps(unittest.TestCase):
         self.assertEqual(read(mod), before)
         self.assertFalse(any((mod / d).exists() for d in N.own("lava")))
 
+    def test_restore_uses_previous_modules_and_maps_and_preserves_unowned_files(self):
+        pool = N.preset("pool")
+        texture = "hd/env/texture/pd2r_water/pool/flow.texture"
+        tree(self.source, {pool: "painted"})
+        tree(self.overlay, {pool: "water", texture: "flow"})
+        mod = tree(self.tmp / "mod", {**self.painted, pool: "painted", RECORDS: self.records, MODEL: "unrelated"})
+        before = read(mod)
+        liquids = {"lava": lava, "water": SimpleNamespace(MAPS=("pool",))}
+        self.assertFalse(N.restore(mod, self.source))
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            N.lay(self.overlay, mod, liquids)
+        self.assertEqual(read(mod), before)
+        self.assertFalse(N.inventory(mod).exists())
+        (mod / MODEL).unlink()
+        del before[MODEL]
+        N.lay(self.overlay, mod, liquids)
+        self.assertEqual(json.loads(N.inventory(mod).read_text())["modules"], {"lava": list(lava.MAPS), "water": ["pool"]})
+        extra = {"hd/env/model/pd2r_lava/lava1/unrelated": "mine", texture: "replaced"}
+        tree(mod, extra)
+        with mock.patch.object(N, "modules", return_value={"lava": SimpleNamespace(MAPS=("lava1",))}):
+            self.assertTrue(N.restore(mod, self.source))
+        self.assertEqual(read(mod), {**before, **extra})
+        self.assertFalse(N.inventory(mod).exists())
+
+    def test_restore_refuses_a_link_substituted_for_an_output_folder(self):
+        mod = tree(self.tmp / "mod", {**self.painted, RECORDS: self.records})
+        N.lay(self.overlay, mod)
+        folder = (mod / MODEL).parent
+        target = self.tmp / "other"
+        folder.rename(target)
+        if os.name == "nt":
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(folder), str(target)], check=True, capture_output=True)
+        else:
+            folder.symlink_to(target, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "unsafe native liquid output"):
+            N.restore(mod, self.source)
+        self.assertEqual((target / "a_lod0.model").read_text(), "m")
+        self.assertTrue(N.inventory(mod).exists())
+
+    def test_legacy_phlegethon_uses_scene_and_records_not_directory_ownership(self):
+        prefix = "hd/env/model/pd2r_lava/lava1/"
+        flow = "hd/env/texture/pd2r_lava/lava1/lava_flow.texture"
+        unrelated = {prefix + "unrelated.model": "keep", prefix + "rock_1_2_3_lod0.model": "keep"}
+        mod = tree(self.tmp / "mod", {**self.painted, **unrelated, BIN: "bin+", flow: "flow"})
+        models = []
+        records = json.loads(self.records)["models"]
+        for name in ("terrain", "lava_0_0"):
+            path = prefix + name + "_lod0.model"
+            tree(mod, {path: "data/" + flow})
+            size, crc = N.rec.size_crc(mod / path)
+            row = {"path": "data/" + prefix + name + ".model"}
+            models.append(row)
+            records.append({**row, "lods": [{"file_size": size, "file_crc": crc}]})
+        tree(mod, {PRESETS[0]: json.dumps({"entities": [{"name": "pd2r_lava_0_0"}], "dependencies": {"models": models}}),
+                   RECORDS: N.rec.text(records)})
+        self.assertTrue(N.restore(mod, self.source))
+        self.assertEqual(read(mod), {**self.painted, **unrelated, RECORDS: self.records})
+
     def test_an_interrupted_lay_leaves_nothing_behind_after_a_rerun(self):
         put = N.put
         for good in range(6):     # the step dies after this many files
@@ -89,7 +147,9 @@ class NativeLavaMaps(unittest.TestCase):
 
             with mock.patch.object(N, "put", dying), self.assertRaises(KeyboardInterrupt):
                 N.lay(self.overlay, mod)
-            N.restore(mod, self.source)
+            with mock.patch.object(N, "modules", return_value={}):
+                self.assertTrue(N.restore(mod, self.source))
+            self.assertFalse(N.inventory(mod).exists())
             self.assertEqual(read(mod), before)
             N.lay(self.overlay, mod)
             self.assertEqual(read(mod), {k: v for k, v in read(self.overlay).items() if k != "done"})
@@ -114,7 +174,33 @@ class NativeLavaMaps(unittest.TestCase):
 
     def test_a_newer_export_that_does_not_fit_is_passed_over(self):
         self.assertEqual(self.frags_from({"older"}), "older older older")
-        self.assertEqual(self.frags_from({}, dll=False), "older older older")      # finished: neither read nor built again
+        self.assertEqual(self.frags_from({}, dll=False), "older older older")      # cached older choice still works without CascLib
+        self.assertEqual(self.frags_from({"newer", "older"}), "newer newer newer")
+
+    def test_only_the_referenced_floor_texture_header_affects_a_hit(self):
+        model = "hd/env/model/pd2r25d/m/lava1/rock_1_0_0"
+        tex = "hd/env/texture/pd2r25d/wallsprite/m/alias_floor0_alb.texture"
+        scene = {"dependencies": {"models": [{"path": f"data/{model}.model"}]}}
+        mod = tree(self.tmp / "mod", {PRESETS[0]: json.dumps(scene), model + "_lod0.model": "data/" + tex + "\0"})
+        header = bytes(8) + (1024).to_bytes(4, "little") + (512).to_bytes(4, "little")
+        rows = {"lava1": {"name": "map.ds1", "dt1": []}}
+        with mock.patch("cosmetics_art.renderer", return_value=b"r"):
+            def key():
+                return N.key_of(mod, self.tmp, self.tmp, lava, rows)
+
+            tree(mod, {tex: ""})
+            (mod / tex).write_bytes(header + b"image")
+            original = key()
+            (mod / tex).write_bytes(header + b"other pixels")
+            self.assertEqual(key(), original)
+            (mod / tex).write_bytes(header[:12] + (256).to_bytes(4, "little"))
+            self.assertNotEqual(key(), original)
+            (mod / tex).write_bytes(header[:12])
+            with self.assertRaisesRegex(N.Missing, "header"):
+                key()
+            (mod / tex).unlink()
+            with self.assertRaisesRegex(N.Missing, "geometry"):
+                key()
 
     def test_no_fitting_export_or_no_casclib_is_a_missing_input(self):
         with self.assertRaisesRegex(N.Missing, "fits the installed lava1, lava3, lava5"):
@@ -180,12 +266,19 @@ class NativeLavaMaps(unittest.TestCase):
             tree(tools, {"native_liquid_other.py": "new module"})
             self.assertEqual(cached(), first)
             build.assert_called_once()
-            (older / "pool_x1_floor_atlas.png").write_bytes(b"repainted")
+            # The old fitting export and its cache entry remain when a second matching export appears.
+            (newer / second).write_text("same")
+            (newer / "pool_x1_floor_atlas.png").write_bytes(b"repainted")
             painted = cached()
             self.assertNotEqual(painted, first)
+            self.assertEqual(build.call_args.args[-1], {"pool": newer})
+            with mock.patch.object(N, "CACHE", self.tmp / "cold"):
+                self.assertEqual(cached().name, painted.name)
+                self.assertEqual(build.call_args.args[-1], {"pool": newer})
             original.write_bytes(b"changed")
             self.assertNotEqual(cached(), painted)
             (older / second).write_text("wrong UVs")
+            (newer / second).write_text("wrong UVs")
             with self.assertRaisesRegex(N.Missing, "fits the installed pool"):
                 cached()
             original.unlink()

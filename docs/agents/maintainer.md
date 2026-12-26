@@ -104,6 +104,11 @@ build (#2353). Read it before designing or briefing build, cache or install work
   `native_lava_overlay.py` merges all modules. Never commit the resulting game files. The cache in `PD2R_CACHE\native-lava`
   keeps the last three entries for each module's fragments and the last three merged overlays.
 - Map images can be links into the shared cache. Replace a file by a rename, never write through it (`put`; a test covers this).
+- Before the first copy the driver writes `.data.native-liquids.json` beside `data`. Keep it with the install. It records
+  the modules, layouts and file digests so restore can undo an interrupted copy or a retired module without deleting
+  unrelated files. Older Phlegethon installs are recognized by their presets and matching model records.
+- The newest fitting export wins even on a cache hit. The key includes the headers of the installed floor textures
+  referenced by the models, since their dimensions determine which band of the atlas each model uses.
 - If game files, CascLib, `scipy` or a matching 1x export are missing, an install reports it and keeps the affected maps painted.
   A release (`--require`) stops before applying any partial overlay.
 - D2R reads the terrain only from a preset's `entities` list, not from its `terrain` key. Without it a black plane covers the sunken lava.
