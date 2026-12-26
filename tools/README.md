@@ -88,6 +88,11 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `pd2_25d_automap.py`: automap rows and checks for a staged preset (#2325).
 - `pd2_25d_install.py`: builds the 2.5D floor and wall images (#2418).
 - `link_maps.py`: links an install to 2.5D maps already built, no key and no build (#3054).
+- `native_liquid_waterways.py` selects water in the Kurast, Fallen Gardens and Rathma layouts.
+- `native_liquid_desert.py` selects canal and oasis water in Caldeum, Marketplace, Cistern, Aranoch and the Djinn ponds.
+- `native_liquid_stony.py` selects river beds and mixed bridge tiles in Blood Moon and Skovos Stronghold.
+- `native_liquid_mountain.py` selects the rivers in Descent, Daken-Shar and Hidden Waterways.
+- `native_liquid_icecave.py` fits ice cave water around floes, shelves and planks in five layouts.
 - `native_lava_maps.py`: applies native liquids to finished maps for `install.ps1` and, with `--require`, `release.yml` (#3644, #3646). Its docstring describes how to opt in with `native_liquid_<slug>.py`. Generated files stay in `PD2R_CACHE\native-lava` and out of Git.
 - `native_liquid_blood.py` fits Travincal blood around bones and terraces in River of Blood and the Temple of the Triune moat.
 - `native_liquid_sewers.py` fits moving water around masonry, algae and boats in the Sewers of Harrogath.
