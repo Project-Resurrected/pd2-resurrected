@@ -36,8 +36,11 @@ class DesertWaterTests(unittest.TestCase):
                     y = 0.04 + options["lift"]
                     self.assertGreater(y - 10 * step, 0.0024)
                     self.assertGreater(11 * step - y, 0.0024)
+                    self.assertEqual(options["shallow_rgba"], (0.32, 0.38, 0.20, 0))
+                    self.assertEqual(options["transmission"], 1)
+                    self.assertEqual(options["normal_intensity"], 4)
                 else:
-                    self.assertNotIn("lift", options)
+                    self.assertEqual(options, {"namespace": "desert", "ease": 1.0})
 
     def test_scope_and_only_market_gets_more_room(self):
         self.assertCountEqual(desert.MAPS, (

@@ -4,7 +4,10 @@ from pathlib import Path
 CALDEUM = ("caldeum", "caldeum2", "caldeum3")
 # The packed upper floor sits at .04884 and the pier mist at .05372 in all
 # three layouts. Lift from .04 to their midpoint along the emitter's view ray.
-CALDEUM_LIFT = 0.0113
+# The blended mist doesn't write depth. Let it show through the shallow
+# layer and retain visible ripple highlights from the native flow normals.
+CALDEUM_WATER = {"lift": 0.0113, "shallow_rgba": (0.32, 0.38, 0.20, 0.0),
+                 "transmission": 1.0, "normal_intensity": 4.0}
 DJINN = ("djinnsdomain", "djinnsdomainred")
 MAPS = (*CALDEUM, "market2", "ruinedcistern", "ruinedcisternv2", "ruinedcisternv3",
         "darktemple", "darktemplev2", "darktemplev3", *DJINN)
@@ -90,7 +93,7 @@ def build(context):
 
 def generate(name, mod, export, out):
     import native_shore as shore
-    options = {"lift": CALDEUM_LIFT} if name in CALDEUM else {}
+    options = CALDEUM_WATER if name in CALDEUM else {}
     shore.emit(name, mod, export, out, layout, paint, namespace="desert", ease=1.0, **options)
 
 
