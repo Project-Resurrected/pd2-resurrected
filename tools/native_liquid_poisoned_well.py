@@ -177,16 +177,22 @@ def surface(mask):
 
 
 def material(mesh):
-    """Act III sewer water with the Well's olive shallows and dark green depths."""
+    """Keep the Well's green tint independent of scene-depth precision on the flat bed."""
     import numpy as np
 
     params = mesh["MaterialBindings"][0]["Material"]["ExtendedData"].obj
-    for key, rgb in (("ShallowAlbedo", (109, 127, 51)), ("DeepAlbedo", (45, 84, 36)), ("FoamAlbedo", (161, 158, 75))):
-        params[key] = (np.array(rgb, np.float32) / 255).tolist()
+    # At only 0.00986 units of view depth, the shallow/deep and foam blends
+    # amplify tiny depth differences into stripes and visible atlas bands.
+    # Use the original linear-light mix at that depth (mean swamp mask 0.164)
+    # for all three inputs. The flowing normals and Fresnel highlights remain.
+    tint = (np.array([69, 97, 41], np.float32) / 255).tolist()
+    for key in ("ShallowAlbedo", "DeepAlbedo", "FoamAlbedo"):
+        params[key] = tint.copy()
         for axis, value in zip("XYZ", params[key]):
             params[key + axis] = value
+    params["ShallowAlpha"] = params["DeepAlpha"] = float(np.float32(0.974))
     params["UseFlowTexture"] = 1
-    for key, value in dict(ShallowAlpha=0.9, DeepAlpha=0.99, WaterTransmissionDistanceMax=0.012,
+    for key, value in dict(WaterTransmissionDistanceMax=0.012,
                            ShoreFoamDepth=0.018, ShoreFoamAnimationSpeed=0.28, WaterFlowNormalSpeed=0.8,
                            SimulationDisplacementScale=0.0, WaterFlowNormalIntensity=1.45,
                            WaterFlowDirection=0, WaterFlowIntensity=2.0).items():

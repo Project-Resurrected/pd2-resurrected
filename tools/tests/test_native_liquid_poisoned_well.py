@@ -30,6 +30,31 @@ class Geometry(unittest.TestCase):
         except (ImportError, ValueError) as exc:
             raise unittest.SkipTest(str(exc))
 
+    def test_depth_and_foam_cannot_reveal_bands_in_the_green_water(self):
+        params = {}
+        material = {"ExtendedData": SimpleNamespace(obj=params)}
+        well.material({"MaterialBindings": [{"Material": material}]})
+
+        # WaterMaterial interpolates in linear light. Reconstruct the intended
+        # colour at the measured bed gap, with the mean of the swamp foam mask.
+        depth = (0.044 - 8 * 160.03514099121094 / 32767) / np.sin(np.radians(30))
+        k = depth / 0.012
+        edge = 1 - depth / 0.018
+        foam = edge**2 * (0.164 + (1 - 0.164) * edge**12)
+        rgb = np.array([[109, 127, 51], [45, 84, 36], [161, 158, 75]]) / 255
+        shallow, deep, scum = ((rgb + 0.055) / 1.055) ** 2.4
+        mixed = ((1 - k) * shallow + k * deep) * (1 - foam) + foam * scum
+        expected = 1.055 * mixed ** (1 / 2.4) - 0.055
+        np.testing.assert_allclose(params["ShallowAlbedo"], expected, atol=0.5 / 255)
+        for key in ("ShallowAlbedo", "DeepAlbedo", "FoamAlbedo"):
+            self.assertEqual(params[key], params["ShallowAlbedo"])
+            self.assertEqual([params[key + axis] for axis in "XYZ"], params[key])
+        self.assertEqual(params["ShallowAlpha"], params["DeepAlpha"])
+        self.assertAlmostEqual(params["ShallowAlpha"], 0.9 + 0.09 * k, places=3)
+        self.assertEqual(params["UseFlowTexture"], 1)
+        self.assertGreater(params["WaterFlowNormalSpeed"], 0)
+        self.assertGreater(params["WaterFlowNormalIntensity"], 0)
+
     def test_high_sequence_water_under_a_bridge_on_a_different_page(self):
         with tempfile.TemporaryDirectory() as folder:
             pool, bank = Path(folder) / "pool.png", Path(folder) / "bank.png"
