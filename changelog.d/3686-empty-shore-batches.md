@@ -1,0 +1,1 @@
+- Empty shoreline batches no longer prevent water from building in the Colonnades.

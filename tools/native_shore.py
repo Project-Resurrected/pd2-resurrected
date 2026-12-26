@@ -218,7 +218,11 @@ def _check_block_joins(blocks, boundary, selected):
         key = bx, bz, height
         origin = np.array([bx, bz]) * liquid.BLOCK
         if key not in maxima:
-            maxima[key] = max((p - origin).max() for p in blocks[key]) * liquid.CELL
+            # Match _sheets' concatenated extent without copying the whole block.
+            extent = max(((p - origin).max() for p in blocks[key] if len(p)), default=None)
+            if extent is None:
+                raise ValueError(f"expected nonempty (n, 3, 2) water triangles in block {key}")
+            maxima[key] = extent * liquid.CELL
         pos = np.zeros((len(points), 3))
         pos[:, ::2] = (points - origin) * liquid.CELL
         _, scale, raw, uv = liquid.pack_vertices(pos, points / liquid.SPAN, maxima[key])
