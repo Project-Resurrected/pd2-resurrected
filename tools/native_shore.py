@@ -187,18 +187,18 @@ def edge_caps(pieces, adjacent, height, axis):
     return np.flatnonzero(here & there).tolist()
 
 
-def _split_diagonals(tris):
-    """Share T-junction vertices before packing can round them off a diagonal."""
-    points = np.unique(tris.reshape(-1, 2), axis=0)
+def _split_edges(tris, shared=None):
+    """Packing can bend a diagonal. Displacement can bend any edge, even across cells."""
+    points = np.unique(tris.reshape(-1, 2) if shared is None else shared, axis=0)
     pending = list(tris[::-1])
     result = []
     while pending:
         a, b, c = pending.pop()
         for _ in range(3):
             dx, dz = b - a
-            if dx and dz:  # axis-aligned edges stay aligned at any scale
+            if shared is not None or (dx and dz):
                 x, z = (points - a).T
-                inside = points[(x * dz == z * dx) & (x * (x - dx) < 0)]
+                inside = points[(x * dz == z * dx) & (x * (x - dx) + z * (z - dz) < 0)]
                 if len(inside):
                     m = inside[len(inside) // 2]
                     pending.extend(((m, b, c), (a, m, c)))
@@ -209,13 +209,15 @@ def _split_diagonals(tris):
     return np.asarray(result, dtype=tris.dtype).reshape(-1, 3, 2)
 
 
-def surface(floor, cells, paint, *, ease=0.75, precise_stacks=()):
+def surface(floor, cells, paint, *, ease=0.75, precise_stacks=(), conform_cells=()):
     """Return blocks and wet for native_water.emit. paint(key, rgba) selects wet source pixels.
 
     Sample once per variant and triangulate once per distinct stack. An opaque upper
     pixel always hides the lower layer, even when the upper layer is entirely dry.
     Pass stack tuples from cells.values() in precise_stacks to limit their outline
     easing to a quarter sample at fine cutouts. Other stacks keep the usual tolerance.
+    For displaced water, conform_cells selects (x, z) tiles whose internal and
+    shared edges need matching subdivisions on both sides within each floor band.
     """
     t = liquid.T
     wet = np.zeros((liquid.SPAN * t,) * 2, bool)
@@ -262,12 +264,29 @@ def surface(floor, cells, paint, *, ease=0.75, precise_stacks=()):
                     joins = list(internal_joins(mask, other))
             tris = liquid.outline_tris(mask, mask, tolerance)[:, ::-1]
             if stack in precise_stacks:
-                tris = _split_diagonals(tris)
+                tris = _split_edges(tris)
             tris = tris / FINE
             pieces[height] = (np.concatenate([tris, *joins]) if joins else tris), mask
         return pieces, flow.reshape(t, FINE // t, t, FINE // t).mean((1, 3)) > 0.5
 
     shapes = {stack: shape(stack) for stack in dict.fromkeys(cells.values())}
+
+    def conform(x, z, height, tris):
+        # Only split at existing vertices. Leave the cached variant alone since
+        # another occurrence of it may have completely different neighbours.
+        selected = (x, z) in conform_cells
+        points = [tris.reshape(-1, 2)] if selected else []
+        for dx, dz in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            neighbour = x + dx, z + dz
+            if neighbour not in cells or not (selected or neighbour in conform_cells):
+                continue
+            adjacent, _ = shapes[cells[neighbour]]
+            if height in adjacent:
+                other = adjacent[height][0].reshape(-1, 2) + (dx, dz)
+                edge = other[(other[:, 0] == max(dx, 0)) if dx else (other[:, 1] == max(dz, 0))]
+                if len(edge):
+                    points.append(edge)
+        return _split_edges(tris, np.concatenate(points)) if points else tris
 
     def wet_corner(cell, row, col):
         return cell in cells and any(m[row, col] for _, m in shapes[cells[cell]][0].values())
@@ -277,6 +296,8 @@ def surface(floor, cells, paint, *, ease=0.75, precise_stacks=()):
         for height, (triangles, mask) in pieces.items():
             block = x // liquid.BLOCK, z // liquid.BLOCK, height
             batch = blocks.setdefault(block, [])
+            if conform_cells:
+                triangles = conform(x, z, height, triangles)
             batch.append(triangles + (x, z))
             for axis, neighbour in enumerate(((x + 1, z), (x, z + 1))):
                 # Adjacent blocks start at zero, which is exact at every scale.

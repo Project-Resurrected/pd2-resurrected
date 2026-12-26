@@ -1,0 +1,1 @@
+- Water surfaces can now share edge vertices so waves stay joined as they move.
