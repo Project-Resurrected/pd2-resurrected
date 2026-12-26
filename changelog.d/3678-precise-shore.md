@@ -1,0 +1,1 @@
+- Shoreline tools can now fit water more precisely through small openings in layered floors.
