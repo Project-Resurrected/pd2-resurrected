@@ -10,11 +10,47 @@ import native_lava as liquid
 RIVER = "data/hd/env/model/act3/jungle/act3_jungle_water_flow/rive.model"
 PRESET = "hd/env/preset/act3/jungle/rive.json"
 SIDE = liquid.SPAN * liquid.T
+ICE_MODEL = "data/hd/env/model/expansion/icecave/expansion_icecave_water_flow/"
+ICE_BIOME = {"riverice01", "riverice02", "riverice03", "riverice04", "poolroom02"}
+ICE_EMPTY = {"riverice05", "poolroom01", "poolroom03"}
 
 
-def _material(tree, texture, flow_suffix, transmission, foam, direction):
+def _ice_textures(tree, mat, name):
+    """Stock Ice Cave exports keep the real texture objects only in the material."""
+    constants = mat["ExtendedData"].obj
+    if (mat.get("Name") != f"{name}_water" or constants.get("technique") != "WaterMaterial"
+            or constants.get("UseFlowTexture") != 1):
+        raise ValueError("expected an Ice Cave water material with flow")
+    top = tree["Textures"]
+    if name in ICE_BIOME:
+        if len(top) != 1 or Path(top[0].get("FromFileName") or "").name != "expansion_icecave.biome":
+            raise ValueError("expected only the Ice Cave biome placeholder")
+    elif top:
+        raise ValueError("expected an empty Ice Cave texture list")
+
+    expected = (
+        ("NormalTexture", "data/hd/env/texture/global/water/water_ocean01_NRM.texture"),
+        ("DetailNormalTexture", "data/hd/env/texture/global/water/water_ocean02_NRM.texture"),
+        ("FoamMaskTexture", "data/hd/env/texture/global/water/foam_ocean01_MSK.texture"),
+        ("WaterFlowTexture", f"data/hd/env/texture/global/flow/expansion/icecave/{name}_FLOW.texture"),
+    )
+    textures = []
+    for entry, (usage, path) in zip(mat["Maps"], expected, strict=True):
+        source = entry.get("Map")
+        texture = source.get("Texture") if source else None
+        if entry.get("Usage") != usage or not texture or texture.get("FromFileName") != path:
+            raise ValueError(f"expected Ice Cave {usage} map {path}")
+        textures.append(texture)
+    return textures
+
+
+def _material(tree, texture, flow_suffix, transmission, foam, direction, *, model=RIVER):
     mat, = tree["Materials"]
     constants = mat["ExtendedData"].obj
+    name = Path(model).stem.lower()
+    ice = None
+    if model.lower() == f"{ICE_MODEL}{name}.model" and name in ICE_BIOME | ICE_EMPTY:
+        ice = _ice_textures(tree, mat, name)
     settings = {"WaterTransmissionDistanceMax": transmission, "ShoreFoamDepth": foam}
     if flow_suffix is None:
         if constants.get("UseFlowTexture") != 0:
@@ -30,12 +66,38 @@ def _material(tree, texture, flow_suffix, transmission, foam, direction):
     paths = [m["Map"]["Texture"]["FromFileName"] for m in mat["Maps"]]
     if flow_suffix is not None and texture not in paths:
         raise ValueError("flow map missing from water material")
-    for t, path in zip(tree["Textures"], paths, strict=True):  # replace exporter's .tga placeholders
-        t["FromFileName"] = path
+    if ice is not None:
+        if paths[-1] != texture:
+            raise ValueError("expected a private Ice Cave flow map")
+        tree["Textures"] = ice
+    else:
+        for t, path in zip(tree["Textures"], paths, strict=True):  # replace exporter's .tga placeholders
+            t["FromFileName"] = path
     return paths
 
 
-def _sheet(mesh, origin, pieces):
+def _parts(points, tris):
+    """Keep the longest prefix of whole triangles that fits, in source order."""
+    limit = 65535
+    if len(points) <= limit:
+        yield points, tris
+        return
+
+    def remap(batch):
+        used, indices = np.unique(batch, return_inverse=True)
+        return points[used], indices.reshape(-1, 3)
+
+    start, seen = 0, set()
+    for i, tri in enumerate(tris):
+        seen.update(tri)
+        if len(seen) > limit:
+            yield remap(tris[start:i])
+            start, seen = i, set(tri)
+    yield remap(tris[start:])
+
+
+def _sheets(mesh, origin, pieces):
+    """Refill the donor in place. Save each sheet before advancing to the next."""
     triangles = np.concatenate(pieces).astype(float, copy=False)
     if triangles.shape[1:] != (3, 2) or not len(triangles):
         raise ValueError("expected nonempty (n, 3, 2) water triangles")
@@ -46,10 +108,16 @@ def _sheet(mesh, origin, pieces):
     if ((b[0] - a[0]) * (c[1] - a[1]) >= (b[1] - a[1]) * (c[0] - a[0])).any():
         raise ValueError("water triangles must face up")
     points, at = np.unique(triangles.reshape(-1, 2), axis=0, return_inverse=True)
-    if len(points) >= 65536:
-        raise ValueError(f"water block at {origin} exceeds 16-bit vertex budget")
-    x, z = ((points - origin) * liquid.CELL).T
-    liquid.fill(mesh, np.stack([x, np.zeros_like(x), z], 1), points / liquid.SPAN, at.reshape(-1, 3))
+    # All parts need the unsplit block's scale so shared edges round to identical shorts.
+    position_max = local.max() * liquid.CELL
+    for part, tris in _parts(points, at.reshape(-1, 3)):
+        x, z = ((part - origin) * liquid.CELL).T
+        liquid.fill(mesh, np.stack([x, np.zeros_like(x), z], 1), part / liquid.SPAN, tris, position_max=position_max)
+        _packed_bounds(mesh)
+        yield mesh
+
+
+def _packed_bounds(mesh):
     # fill rounds x and z up to signed shorts. Bound the positions the shader actually sees.
     ext = mesh["ExtendedData"].obj
     pos = np.array([v["Position"][:3] for v in mesh["PrimaryVertexData"]["Vertices"].obj])
@@ -100,7 +168,7 @@ def emit(name: str, blocks: dict[tuple[int, int, float], list[np.ndarray]], wet:
     mesh, = tree["Meshes"]
     folder = f"pd2r_{namespace}/{name}"
     texture = f"data/hd/env/texture/{folder}/river_flow.texture"
-    paths = _material(tree, texture, flow_suffix, transmission, foam, direction)
+    paths = _material(tree, texture, flow_suffix, transmission, foam, direction, model=model)
     frag = {"map": name, "add": [], "models": {}, "deps": {"textures": paths}}
     for (bx, bz, band), pieces in blocks.items():
         if not all(isinstance(i, (int, np.integer)) and 0 <= i < liquid.SPAN // liquid.BLOCK for i in (bx, bz)):
@@ -109,15 +177,16 @@ def emit(name: str, blocks: dict[tuple[int, int, float], list[np.ndarray]], wet:
         if not np.isfinite(band):
             raise ValueError("invalid water floor height")
         origin = np.array([bx, bz], dtype=int) * liquid.BLOCK
-        _sheet(mesh, origin, pieces)
-        suffix = f"{bx}_{bz}_{band}".replace(".", "_")
-        path = f"data/hd/env/model/{folder}/water_{suffix}.model"
-        liquid.save(out, frag, path, model, gr2, tree)
         # Default just above both floor layers (.04/.05), below skirts (.06), relative to the band.
         # Put y on the entity (640-wide meshes round to .02), moving along the 30-degree view ray.
         dy = lift + band
         ox, oz = origin * liquid.CELL + dy * liquid.VIEW / np.sqrt(2)
-        frag["add"].append(liquid.surface_entity(like, f"{namespace}_water_{suffix}", path, ox, 0.04 + dy, oz))
+        block = f"{bx}_{bz}_{band}".replace(".", "_")
+        for i, _ in enumerate(_sheets(mesh, origin, pieces)):
+            suffix = f"{block}_part{i}" if i else block
+            path = f"data/hd/env/model/{folder}/water_{suffix}.model"
+            liquid.save(out, frag, path, model, gr2, tree)
+            frag["add"].append(liquid.surface_entity(like, f"{namespace}_water_{suffix}", path, ox, 0.04 + dy, oz))
     if flow_suffix is not None:
         flow_path = out / texture
         flow_path.parent.mkdir(parents=True, exist_ok=True)

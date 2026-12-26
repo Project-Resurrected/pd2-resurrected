@@ -534,12 +534,15 @@ def flow_pixels(v: np.ndarray) -> np.ndarray:
     return np.rint(rgb).astype(np.uint8)
 
 
-def fill(mesh, pos: np.ndarray, uv: np.ndarray, tris: np.ndarray, normal=(0, 1, 0), tangent=(1, 0, 0, -1)) -> None:
+def fill(mesh, pos: np.ndarray, uv: np.ndarray, tris: np.ndarray, normal=(0, 1, 0), tangent=(1, 0, 0, -1),
+         *, position_max=None) -> None:
     """Put a sheet of our own into a stock mesh: positions (x and z from 0 up), UVs, triangles, unit normals and tangents."""
     assert len(pos) < 65536 and pos[:, ::2].min() >= 0
     one, tri = mesh["PrimaryVertexData"]["Vertices"].obj[0], mesh["PrimaryTopology"]["Indices16"][0]
     # the vertex shaders scale a position by 2^(13 * w)
-    w = int(np.ceil(np.log2(abs(pos).max()) / 13 * 32767))
+    if position_max is None:
+        position_max = abs(pos).max()
+    w = int(np.ceil(np.log2(position_max) / 13 * 32767))
     scale = float(np.float32(2 ** (13 * w / 32767)))
     raw = pos / scale * 32767
     # x and z rounded up: a block's far edge overlaps the next block by a hair and never leaves a gap
