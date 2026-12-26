@@ -9,6 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import native_lava_dress as D  # noqa: E402
+from native_lava_common import Cells  # noqa: E402
 
 
 def light(name: str, x: float, *more) -> dict:
@@ -44,6 +45,14 @@ class NativeLavaDress(unittest.TestCase):
 
         self.assertEqual(at("walk"), {(13, 0)})
         self.assertEqual(at("lava"), {(13, 1)})           # (0, 11) is off every player's screen
+
+    def test_walkable_follows_the_dt1_blocks(self):     # native_lava_common.py
+        cells = Cells.__new__(Cells)
+        tile = 1 << 20 | 2 << 8
+        cells.floors, cells.walls, cells.orient = [np.array([[0, tile]])], [np.array([[0, 0]])], [np.array([[0, 0]])]
+        cells.blocks = {(0, 1, 2): 1 << (4 - 0) * 5 + 3}      # sub-tile x 3, y 0
+        self.assertFalse(cells.walkable(0, 0).any())          # no floor
+        self.assertEqual(np.argwhere(~cells.walkable(1, 0)).tolist(), [[0, 3]])
 
     def test_the_screen_reaches_farther_along_the_grid_than_across_it(self):
         walk = np.zeros((41, 41), bool)
