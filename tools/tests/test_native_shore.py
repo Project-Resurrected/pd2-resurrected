@@ -68,6 +68,39 @@ class ShoreTests(unittest.TestCase):
             shore.stacks(f, {(11, 0)})
         self.assertEqual(shore.stacks(f, {(11, 0)}, candidate=lambda key: False), {})
 
+    @patch.object(shore.Ds1, "read")
+    def test_duplicate_key_needs_two_complete_quads_at_distinct_layer_lifts(self, read):
+        # Descent v4 (98, 63). Reverse the face order so UV order alone cannot pass.
+        read.return_value.floors.return_value = np.full((2, 1, 1), 0x2018C2)
+        f = floor()
+        f.keys = [(0, 2, 24, 1), (0, 2, 24, 2)]
+        f.preset = {"entities": [{"name": "mxc_0", "components": [{"position": {"y": 0.03}}]}]}
+        vertices = [{"Position": [0, y, 0, 0]} for y in [10] * 4 + [8] * 4]
+        indices = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]
+        mesh = {"PrimaryVertexData": {"Vertices": SimpleNamespace(obj=vertices)},
+                "PrimaryTopology": {"Indices16": indices},
+                "ExtendedData": SimpleNamespace(obj={"VertexScale": 160.04})}
+        f.chunks = [dict(entity="mxc_0", cell=np.zeros((4, 2), int), key=np.array([1, 1, 0, 0]),
+                         tree={"Meshes": [mesh]}, pos=np.array([[0, 0], [0, 10], [10, 10], [10, 0]] * 2)[indices].reshape(4, 3, 2))]
+        self.assertEqual(shore.stacks(f), {(0, 0): ((0, 0.03), (1, 0.03))})
+        for bad in ([8] * 4, [10, 10, 10, 9]):
+            for v, y in zip(vertices[:4], bad):
+                v["Position"][1] = y
+            with self.assertRaisesRegex(ValueError, "ambiguous"):
+                shore.stacks(f)
+        for v in vertices[:4]:
+            v["Position"][1] = 10
+        with patch.dict(f.chunks[0], key=np.array([0, 1, 0, 1])):
+            with self.assertRaisesRegex(ValueError, "ambiguous"):
+                shore.stacks(f)
+        indices[5] = 1
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            shore.stacks(f)
+        indices[5] = 3
+        read.return_value.floors.return_value[1, 0, 0] = 0
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            shore.stacks(f)
+
     def test_bridge_island_and_alpha_hole_clip_the_lower_sheet(self):
         f = floor()
         f.tiles[1][:, 72:88] = (50, 30, 20, 255)
