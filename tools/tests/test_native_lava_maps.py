@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,10 @@ def tree(root: Path, files: dict) -> Path:
 
 def read(root: Path) -> dict:
     return {f.relative_to(root).as_posix(): f.read_text() for f in root.rglob("*") if f.is_file()}
+
+
+def snapshot(root: Path) -> dict:
+    return {f.relative_to(root): f.read_bytes() for f in root.rglob("*") if f.is_file()}
 
 
 class NativeLavaMaps(unittest.TestCase):
@@ -75,6 +80,29 @@ class NativeLavaMaps(unittest.TestCase):
         self.assertEqual(read(mod), before)
         self.assertFalse(any((mod / d).exists() for d in N.own("lava")))
 
+    def test_modified_preset_stops_restore_before_any_change(self):
+        flow = "hd/env/texture/pd2r_lava/lava5/lava_flow.texture"
+        scene = json.dumps({"dependencies": {"textures": [{"path": "data/" + flow}]}})
+        tree(self.overlay, {flow: "flow", PRESETS[-1]: scene})
+        mod = tree(self.tmp / "mod", {**self.painted, RECORDS: self.records})
+        before = read(mod)
+        N.lay(self.overlay, mod)
+        journal = N.inventory(mod).read_bytes()
+        for rel in (PRESETS[-1], BIN, RECORDS):
+            with self.subTest(rel=rel):
+                original = (mod / rel).read_bytes()
+                (mod / rel).write_bytes(original + b"\n")
+                changed = read(mod)
+                with self.assertRaisesRegex(ValueError, "modified"):
+                    N.restore(mod, self.source)
+                self.assertEqual(read(mod), changed)
+                self.assertEqual(N.inventory(mod).read_bytes(), journal)
+                (mod / rel).write_bytes(original)
+        # A known painted preset can already be back after an interrupted restore.
+        N.put(self.source / PRESETS[0], mod, PRESETS[0])
+        self.assertTrue(N.restore(mod, self.source))
+        self.assertEqual(read(mod), before)
+
     def test_restore_uses_previous_modules_and_maps_and_preserves_unowned_files(self):
         pool = N.preset("pool")
         texture = "hd/env/texture/pd2r_water/pool/flow.texture"
@@ -114,24 +142,62 @@ class NativeLavaMaps(unittest.TestCase):
         self.assertEqual((target / "a_lod0.model").read_text(), "m")
         self.assertTrue(N.inventory(mod).exists())
 
-    def test_legacy_phlegethon_uses_scene_and_records_not_directory_ownership(self):
-        prefix = "hd/env/model/pd2r_lava/lava1/"
-        flow = "hd/env/texture/pd2r_lava/lava1/lava_flow.texture"
-        unrelated = {prefix + "unrelated.model": "keep", prefix + "rock_1_2_3_lod0.model": "keep"}
-        mod = tree(self.tmp / "mod", {**self.painted, **unrelated, BIN: "bin+", flow: "flow"})
-        models = []
+    def legacy_install(self, written):
+        """#3645 after the bin and records, with only the first 'written' presets copied."""
+        unrelated = {"hd/env/model/pd2r_lava/lava1/rock_1_2_3_lod0.model": "keep",
+                     "hd/env/texture/pd2r_lava/lava1/unrelated": "keep"}
+        mod = tree(self.tmp / f"mod{written}", {**self.painted, **unrelated})
+        (mod / RECORDS).write_bytes(self.records.encode())
         records = json.loads(self.records)["models"]
-        for name in ("terrain", "lava_0_0"):
-            path = prefix + name + "_lod0.model"
-            tree(mod, {path: "data/" + flow})
-            size, crc = N.rec.size_crc(mod / path)
-            row = {"path": "data/" + prefix + name + ".model"}
-            models.append(row)
-            records.append({**row, "lods": [{"file_size": size, "file_crc": crc}]})
-        tree(mod, {PRESETS[0]: json.dumps({"entities": [{"name": "pd2r_lava_0_0"}], "dependencies": {"models": models}}),
-                   RECORDS: N.rec.text(records)})
-        self.assertTrue(N.restore(mod, self.source))
-        self.assertEqual(read(mod), {**self.painted, **unrelated, RECORDS: self.records})
+
+        def table():
+            # One shared LOD block with no meshes, one entry per model.
+            rows = [struct.pack("<I24xB3x3I", N.rec.fnv1a(r["path"]), 2, 1, (len(records) - i) * 44 - 36, 5)
+                    for i, r in enumerate(records)]
+            return struct.pack("<2i", len(rows), 4) + b"".join(rows) + bytes(12)
+
+        (self.source / BIN).write_bytes(table())
+        (mod / BIN).write_bytes(table())
+        before = snapshot(mod)
+        for i, m in enumerate(lava.MAPS):
+            prefix = f"hd/env/model/pd2r_lava/{m}/"
+            flow = f"hd/env/texture/pd2r_lava/{m}/lava_flow.texture"
+            tree(mod, {flow: "flow"})
+            models = []
+            for name in ("terrain", "lava_0_0"):
+                path = prefix + name + "_lod0.model"
+                tree(mod, {path: "header" * 20 + "data/" + flow})
+                size, crc = N.rec.size_crc(mod / path)
+                row = {"path": "data/" + prefix + name + ".model"}
+                models.append(row)
+                records.append({**row, "lods": [{"file_size": size, "file_crc": crc}]})
+            if i < written:
+                tree(mod, {N.preset(m): json.dumps({"entities": [{"name": "pd2r_lava_0_0"}], "dependencies": {"models": models}})})
+        tree(mod, {RECORDS: N.rec.text(records)})
+        (mod / BIN).write_bytes(table())
+        return mod, before
+
+    def test_legacy_phlegethon_uses_scene_and_records_not_directory_ownership(self):
+        for written in range(4):
+            with self.subTest(written=written):
+                mod, before = self.legacy_install(written)
+                self.assertTrue(N.restore(mod, self.source))
+                self.assertEqual(snapshot(mod), before)
+                self.assertFalse(N.inventory(mod).exists())
+
+    def test_ambiguous_legacy_install_preserves_all_files(self):
+        mod, _ = self.legacy_install(0)
+        for rel, replacement in ((BIN, (self.source / BIN).read_bytes()), (PRESETS[1], b"unknown"),
+                                 ("hd/env/model/pd2r_lava/lava3/terrain_lod0.model", b"changed")):
+            with self.subTest(rel=rel):
+                original = (mod / rel).read_bytes()
+                (mod / rel).write_bytes(replacement)
+                before = snapshot(mod)
+                with self.assertRaisesRegex(ValueError, "legacy lava"):
+                    N.restore(mod, self.source)
+                self.assertEqual(snapshot(mod), before)
+                self.assertFalse(N.inventory(mod).exists())
+                (mod / rel).write_bytes(original)
 
     def test_an_interrupted_lay_leaves_nothing_behind_after_a_rerun(self):
         put = N.put

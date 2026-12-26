@@ -161,58 +161,89 @@ def remember(mod: Path, applied: dict, root: Path, files) -> dict:
     return plan
 
 
-def legacy(mod: Path) -> dict | None:
-    """#3645 had no inventory. Only adopt Phlegethon models identified by the scene AND matching loader records."""
+def legacy(mod: Path, source: Path) -> dict | None:
+    """#3645 wrote assets, the LOD table and records before any scenes. Verify ownership even between those scene writes."""
     models, textures = own("lava")
     if not (mod / models).is_dir() or not (mod / rec.RECORDS).is_file():
         return None
     records = {r["path"]: r for r in json.loads((mod / rec.RECORDS).read_text("utf-8"))["models"]}
-    maps, files = [], [rec.LOD_DESC, rec.RECORDS]
+    maps, files, added = [], [rec.LOD_DESC, rec.RECORDS], set()
+    interrupted = False
     for m in ("lava1", "lava3", "lava5"):
         scene = mod / preset(m)
-        if not scene.is_file() or b"pd2r_lava_" not in (raw := scene.read_bytes()):
-            continue
-        refs = {d["path"] for d in json.loads(raw)["dependencies"]["models"]}
         prefix = f"data/{models}/{m}/"
-        if prefix + "terrain.model" not in refs:
+        pattern = re.compile(prefix + r"(terrain|rock_\d+_\d+_\d+|(?:bank|lava)_\d+_\d+)\.model")
+        registered = {path for path in records if pattern.fullmatch(path)}
+        raw = scene.read_bytes() if scene.is_file() else None
+        if raw and b"pd2r_lava_" in raw:
+            refs = {d["path"] for d in json.loads(raw)["dependencies"]["models"] if pattern.fullmatch(d["path"])}
+            files.append(preset(m))
+        elif registered:
+            # No scene evidence yet. Require unchanged paint, matching models and an exact LOD-table delta below.
+            if raw != (source / preset(m)).read_bytes():
+                raise ValueError(f"unrecognized legacy lava preset: {m}")
+            interrupted = True
+            refs = registered
+        else:
             continue
+        if prefix + "terrain.model" not in refs or not refs <= registered:
+            raise ValueError(f"incomplete legacy lava records: {m}")
         maps.append(m)
-        files.append(preset(m))
         flow = f"{textures}/{m}/lava_flow.texture"
         for path in refs:
-            if not re.fullmatch(prefix + r"(terrain|rock_\d+_\d+_\d+|(?:bank|lava)_\d+_\d+)\.model", path):
-                continue
             rel = path[5:-6] + "_lod0.model"
             lod = records[path]["lods"][0]
             if rec.size_crc(mod / rel) != (lod["file_size"], lod["file_crc"]):
                 raise ValueError(f"modified legacy lava model: {rel}")
+            added.add(rec.fnv1a(path))
             files.append(rel)
             if flow not in files and (mod / rel).name.startswith("lava_") and ("data/" + flow).encode() in (mod / rel).read_bytes():
                 files.append(flow)
+        if flow not in files:
+            raise ValueError(f"no verified legacy lava flow reference: {m}")
     if not maps:
         return None
     applied = {"lava": maps}
     assets(mod, applied, files)
+    if interrupted:
+        before = rec.lod_entries((source / rec.LOD_DESC).read_bytes())
+        after = rec.lod_entries((mod / rec.LOD_DESC).read_bytes())
+        if after.keys() - before.keys() != added or any(after.get(k) != v for k, v in before.items()):
+            raise ValueError("legacy lava records do not explain the installed LOD table")
     return remember(mod, applied, mod, files)
 
 
 def restore(mod: Path, source: Path = DATA) -> bool:
     """Restore exactly the previous run, even after a module drops a layout or disappears."""
     journal = inventory(mod)
-    plan = json.loads(journal.read_text("utf-8")) if journal.is_file() else legacy(mod)
+    plan = json.loads(journal.read_text("utf-8")) if journal.is_file() else legacy(mod, source)
     if not plan:
         return False
     files = plan["files"]
     added = assets(mod, plan["modules"], files)
-    # A base install may already have replaced or removed part of the previous overlay.
+    # A base install or a previous restore may have put some originals back. Check the entire set before
+    # removing any model or texture: even a whitespace edit can leave a scene pointing at those assets.
     ours = {rel for rel in files if (mod / rel).is_file() and digest(mod / rel) == files[rel]}
+    shared = {preset(m) for maps in plan["modules"].values() for m in maps}
+    if rec.LOD_DESC in files:
+        shared.add(rec.LOD_DESC)
+    for rel in shared - ours:
+        if (mod / rel).exists() and digest(mod / rel) != digest(source / rel):
+            raise ValueError(f"cannot restore a modified native liquid file: {rel}")
+    models = {"data/" + rel.removesuffix("_lod0.model") + ".model" for rel in added if rel.endswith("_lod0.model")}
+    restored_records = None
+    if models and (mod / rec.RECORDS).is_file():
+        records = json.loads((mod / rec.RECORDS).read_text("utf-8"))["models"]
+        kept = [r for r in records if r["path"] not in models]
+        if rec.RECORDS in ours:
+            restored_records = rec.text(kept)
+        elif len(kept) != len(records):
+            raise ValueError("modified loader records still reference native liquid models")
     for rel in ours - added - {rec.RECORDS}:
         put(source / rel, mod, rel)
-    if rec.RECORDS in ours:
-        models = {"data/" + rel.removesuffix("_lod0.model") + ".model" for rel in added if rel.endswith("_lod0.model")}
-        kept = [r for r in json.loads((mod / rec.RECORDS).read_text("utf-8"))["models"] if r["path"] not in models]
+    if restored_records is not None:
         with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "r").write_text(rec.text(kept), "utf-8", newline="\n")
+            (Path(tmp) / "r").write_text(restored_records, "utf-8", newline="\n")
             put(Path(tmp) / "r", mod, rec.RECORDS)
     for rel in ours & added:
         (mod / rel).unlink()
