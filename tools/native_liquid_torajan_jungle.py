@@ -82,16 +82,26 @@ def river(floor):
                 raise ValueError(f"{floor.name}: floor tile {i} appears at different band heights")
     t = liquid.T
     wet = np.zeros((liquid.SPAN * t,) * 2, bool)
-    for (x, z), i in surface_tiles(floor).items():
-        if i not in shapes:
-            mask = water(floor.tiles[i])
-            # Keep the wood, roots and stones within a river tile, including holes in the water.
-            tris = liquid.outline_tris(mask, mask)[:, ::-1] / FINE
-            shapes[i] = tris, mask.reshape(t, FINE // t, t, FINE // t).mean((1, 3)) > 0.5
-        tris, flow = shapes[i]
+    top = surface_tiles(floor)
+    for i in set(top.values()):
+        mask = water(floor.tiles[i])
+        # Keep the wood, roots and stones within a river tile, including holes in the water.
+        tris = liquid.outline_tris(mask, mask)[:, ::-1] / FINE
         if len(tris):
-            blocks.setdefault((x // liquid.BLOCK, z // liquid.BLOCK, bands[i]), []).append(tris + (x, z))
-            wet[z * t:(z + 1) * t, x * t:(x + 1) * t] = flow
+            shapes[i] = tris, mask.reshape(t, FINE // t, t, FINE // t).mean((1, 3)) > 0.5
+    for (x, z), i in top.items():
+        if i not in shapes:
+            continue
+        tris, flow = shapes[i]
+        # Each band's mesh rounds up at its own scale. Lap a wet join by one worst-case
+        # position step (64 / 32767 cells). At a block boundary the next mesh starts at zero.
+        scale = [1., 1.]
+        for axis, neighbour in enumerate(((x + 1, z), (x, z + 1))):
+            j = top.get(neighbour)
+            if j in shapes and bands[j] != bands[i] and neighbour[axis] % liquid.BLOCK:
+                scale[axis] += liquid.BLOCK / 32767
+        blocks.setdefault((x // liquid.BLOCK, z // liquid.BLOCK, bands[i]), []).append(tris * scale + (x, z))
+        wet[z * t:(z + 1) * t, x * t:(x + 1) * t] = flow
     return blocks, wet
 
 

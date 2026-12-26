@@ -42,16 +42,20 @@ class TorajanTests(unittest.TestCase):
         self.assertFalse(seen[19, 45])
         self.assertTrue(seen[45, 19])
 
-    @patch.object(jungle, "surface_tiles", return_value={(63, 3): 0, (64, 3): 1, (65, 3): 2})
+    @patch.object(jungle, "surface_tiles", return_value={(63, 3): 0, (64, 3): 1, (65, 3): 2, (64, 4): 0})
     def test_masks_follow_floor_bands_across_chunk_boundary(self, _tiles):
         entities = [{"name": f"mxc_{i}", "components": [{"position": {"y": y}}]}
                     for i, y in enumerate((0, 0.03))]
         floor = SimpleNamespace(preset={"entities": entities}, tiles=[tile(), tile(), np.zeros_like(tile())],
                                 chunks=[{"entity": "mxc_0", "key": [0, 2]}, {"entity": "mxc_1", "key": [1]}])
         blocks, wet = jungle.river(floor)
-        self.assertEqual(set(blocks), {(0, 0, 0), (1, 0, 0.03)})
-        self.assertEqual(wet.sum(), 2 * liquid.T ** 2)
+        self.assertEqual(set(blocks), {(0, 0, 0), (1, 0, 0.03), (1, 0, 0)})
+        self.assertEqual(wet.sum(), 3 * liquid.T ** 2)
         self.assertTrue(wet[3 * liquid.T:4 * liquid.T, 63 * liquid.T:65 * liquid.T].all())
+        self.assertEqual(blocks[0, 0, 0][0][..., 0].max(), 64)  # next block starts at zero
+        middle = blocks[1, 0, 0.03][0]
+        self.assertEqual(middle[..., 0].max(), 65)  # dry neighbour
+        self.assertGreaterEqual(middle[..., 1].max() - 4, 0.00195)  # cover the next band's rounding
         for pieces in blocks.values():
             self.assertTrue(all(liquid.area(t) < 0 for t in pieces[0]))
 
