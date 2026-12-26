@@ -195,6 +195,13 @@ modkit_add_plugin(aa-settings-host VERSION "${SETTINGS_HOST_VERSION}" SOURCES
 )
 target_link_libraries(plugin_aa_settings_host PRIVATE core_common)
 
+# Parse the common C++ and engine headers once per core plugin instead of once per source file.
+if(MSVC)
+	foreach(_target plugin_core_rules plugin_core_events plugin_core_ui)
+		target_precompile_headers(${_target} PRIVATE <algorithm> <atomic> <map> <mutex> <string> <vector> <d2r.h>)
+	endforeach()
+endif()
+
 # Native checks: every tests/<name>_check.cpp is a host executable (not shipped, not in `all`). A check that needs an
 # extra production source names it in PD2R_CHECK_EXTRA_<name>.
 set(PD2R_CHECK_EXTRA_altar_page_check core-events/altar_page.cpp)
