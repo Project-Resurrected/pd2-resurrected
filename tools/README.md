@@ -93,6 +93,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `native_liquid_sewers.py` fits moving water around masonry, algae and boats in the Sewers of Harrogath.
 - `native_liquid_lava.py`: opts the three Phlegethon layouts into moving lava using `native_lava.py` and `native_lava_dress.py`.
 - `native_lava.py`: one Phlegethon map's lava surface, rock bank and terrain, fitted to the painted lava, as a preset fragment.
+- `native_liquid_demon_road.py` fits moving lava beneath the bridges in all four Demon Road layouts (#3647).
 - `native_lava_dress.py`: D2R's own lava effects and lights for that map, within an entity budget, as a second fragment.
 - `native_lava_overlay.py`: merges fragments into the map's preset, `model_lod_desc.bin` and model records; `size` measures the packed growth.
 - `native_shore.py` matches installed floor variants to DS1 layers and traces water around opaque cutouts.
