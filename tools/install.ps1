@@ -251,6 +251,9 @@ if ($Data) {
                 py -3 $maps25d --game $Game --data $Data --toolkit $Toolkit --link $modData
             }
             if ($LASTEXITCODE -ne 0) { throw "2.5D maps failed ($LASTEXITCODE)" }
+            # The Phlegethon maps' painted lava becomes D2R's moving lava (#3644); unchanged inputs only copy files
+            py -3 (Join-Path $Data "tools\native_lava_maps.py") $modData --game $Game --toolkit $Toolkit
+            if ($LASTEXITCODE -ne 0) { throw "native_lava_maps failed ($LASTEXITCODE)" }
             # Under 150 GB free, prune the 2.5D cache in the background (#3032); its failure never fails the install
             py -3 (Join-Path $Data "tools\prune_25d_cache.py") --auto --game $Game --toolkit $Toolkit
         }

@@ -1,0 +1,1 @@
+- The Phlegethon's lava now flows and glows like the lava of D2R's own maps.

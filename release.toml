@@ -117,7 +117,7 @@ groups = [
   {name = "art-act3-travincal", paths = ["PD2Resurrected.mpq/data/hd/env/*/pd2r25d/wallsprite/t/act3-travincal-*"]},
   {name = "art-act4-diab", paths = ["PD2Resurrected.mpq/data/hd/env/*/pd2r25d/wallsprite/t/act4-diab-*"]},
   {name = "art-act4-fort", paths = ["PD2Resurrected.mpq/data/hd/env/*/pd2r25d/wallsprite/t/act4-fort-*"]},
-  {name = "art-act4-lava", paths = ["PD2Resurrected.mpq/data/hd/env/*/pd2r25d/wallsprite/t/act4-lava-*"]},
+  {name = "art-act4-lava", paths = ["PD2Resurrected.mpq/data/hd/env/*/pd2r25d/wallsprite/t/act4-lava-*", "PD2Resurrected.mpq/data/hd/env/*/pd2r_lava/*"]},
   {name = "art-act4-mesa", paths = ["PD2Resurrected.mpq/data/hd/env/*/pd2r25d/wallsprite/t/act4-mesa-*"]},
   {name = "art-expansion-baallair", paths = ["PD2Resurrected.mpq/data/hd/env/*/pd2r25d/wallsprite/t/expansion-baallair-*"]},
   {name = "art-expansion-icecave", paths = ["PD2Resurrected.mpq/data/hd/env/*/pd2r25d/wallsprite/t/expansion-icecave-*"]},

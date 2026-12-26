@@ -63,7 +63,7 @@ py -3 <toolkit>/release/companions.py install --game DIR
 Before you push, run the tool tests that cover your change (no PD2 data needed); docs-only changes need none unless a test reads the changed file. The first line installs their dependencies at the CI pins (`.github/workflows/hosted.yml`):
 
 ```bash
-py -3 -m pip install numpy==2.5.4 Pillow==13.0.0 PyYAML==6.0.3
+py -3 -m pip install numpy==2.5.4 Pillow==13.0.0 PyYAML==6.0.3 scipy==1.18.1
 py -3 -m unittest discover -s tools/tests -p "test_<area>.py"
 ```
 
