@@ -11,3 +11,4 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | Function numbers of the exact data rows (Monster frenzy, Baal Corpse Explode client start, `*12` server hit, and `skilldelay`) | `missiles.royalstrikechainlightning.pSrvHitFunc` `missiles.royalstrikechainlightning.pCltHitFunc` `missiles.boichaosice.pSrvHitFunc` `missiles.boichaosice.pCltHitFunc` |
 | PD2 cells that name a row no table defines, or hold a note in a number column, are blank; two property codes are lowercased | `missiles.leapattacknova.ExplosionMissile` `missiles.sharptoothchainpoison.ProgOverlay` |
 | Fists of Fire meteor: center row hits as SrvHit 14 with fofmeteor's damage | `missiles.fofmeteorcenter.*` |
+| Rabies' plague missile: collision Size 3 | `missiles.rabiesplague.Size` |
