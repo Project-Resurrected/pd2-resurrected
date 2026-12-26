@@ -1,7 +1,6 @@
 """Fit Act III's river material to Torajan Jungle's painted water (#3649)."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -9,10 +8,9 @@ if TYPE_CHECKING:
     from native_lava_maps import Context
 
 MAPS = ("jungle1", "jungle2", "jungle3")
+SOURCES = ("native_water.py",)
 # The painted preset already has 6,151 entities. Keep every fading canopy piece (#2846).
 ENTITY_LIMITS = {"jungle1": 6200}
-RIVER = "data/hd/env/model/act3/jungle/act3_jungle_water_flow/rive.model"
-PRESET = "hd/env/preset/act3/jungle/rive.json"
 FINE = 64  # samples across a cell, before simplifying each distinct bank outline
 
 
@@ -99,62 +97,10 @@ def river(floor):
 
 def generate(name, mod, export, out):
     import native_lava as liquid
+    import native_water
 
-    floor = liquid.Floor(name, mod, export)
-    blocks, wet = river(floor)
-    emit(name, blocks, wet, out)
-
-
-def emit(name, blocks, wet, out):
-    """Write one Act III water sheet per occupied block and floor height, sharing a layout-wide current."""
-    import numpy as np
-    import native_lava as liquid
-
-    read = liquid.stock()
-    preset = json.loads(read(PRESET))
-    like = next(e for e in preset["entities"] if any(c.get("filename", "").lower() == RIVER for c in e["components"]))
-    donor = read(liquid.lod0(RIVER))
-    frag = {"map": name, "add": [], "models": {}}
-    texture = f"data/hd/env/texture/pd2r_torajan_jungle/{name}/river_flow.texture"
-    pixels = liquid.flow_pixels(liquid.flow(~wet))
-    side = len(wet)
-    levels = liquid.dt._dds_levels(pixels, side.bit_length(), "DXT1", "RGB")
-    liquid.dt.write_texture(out / texture, liquid.FMT_BC1_LIN, side, side, levels)
-    for (bx, bz, band), pieces in blocks.items():
-        points, at = np.unique(np.concatenate(pieces).reshape(-1, 2), axis=0, return_inverse=True)
-        gr2, tree = liquid.tree_of(donor)
-        mat = tree["Materials"][0]
-        constants = mat["ExtendedData"].obj
-        # flow_pixels encodes a quarter turn. Scale the stock depth response to the painted bed.
-        constants["WaterFlowDirection"] = float(np.float32(np.pi / 2))
-        constants["WaterTransmissionDistanceMax"] = float(np.float32(0.05))
-        constants["ShoreFoamDepth"] = float(np.float32(0.08))
-        if liquid.rename(tree, "/rive_flow.texture", texture) != 1:
-            raise ValueError("expected one river flow map")
-        paths = [m["Map"]["Texture"]["FromFileName"] for m in mat["Maps"]]
-        for t, path in zip(tree["Textures"], paths, strict=True):  # replace the exporter's .tga placeholders
-            t["FromFileName"] = path
-        frag["deps"] = {"textures": paths}
-        # Keep the sheet between the floor layers (.04/.05) and the tree skirts (.06).
-        # Set y on the entity: a mesh 640 units wide rounds its heights to steps of .02.
-        # Move along the 30-degree view ray so the surface covers the painted pixels.
-        lift = 0.015 + band
-        origin = np.array([bx, bz]) * liquid.BLOCK
-        x, z = ((points - origin) * liquid.CELL).T
-        mesh = tree["Meshes"][0]
-        liquid.fill(mesh, np.stack([x, np.zeros_like(x), z], 1), points / liquid.SPAN, at.reshape(-1, 3))
-        # Bound the stored positions, including the rounding to signed shorts in fill().
-        ext = mesh["ExtendedData"].obj
-        pos = np.array([v["Position"][:3] for v in mesh["PrimaryVertexData"]["Vertices"].obj])
-        for end, bound in (("Min", np.min), ("Max", np.max)):
-            coords = np.float32(bound(pos, axis=0) * ext["VertexScale"] / 32767).tolist()
-            ext["bb" + end] = mesh["BoneBindings"][0]["OBB" + end] = coords
-        suffix = f"{bx}_{bz}_{round(band * 100)}"
-        path = f"data/hd/env/model/pd2r_torajan_jungle/{name}/water_{suffix}.model"
-        liquid.save(out, frag, path, RIVER, gr2, tree)
-        ox, oz = origin * liquid.CELL + lift * liquid.VIEW / np.sqrt(2)
-        frag["add"].append(liquid.surface_entity(like, f"torajan_water_{suffix}", path, ox, 0.04 + lift, oz))
-    (out / "frag.json").write_text(json.dumps(frag), "utf-8")
+    blocks, wet = river(liquid.Floor(name, mod, export))
+    native_water.emit(name, blocks, wet, out, namespace="torajan_jungle")
 
 
 if __name__ == "__main__":
