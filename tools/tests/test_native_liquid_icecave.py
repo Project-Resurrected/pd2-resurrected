@@ -43,6 +43,37 @@ class IceCaveTests(unittest.TestCase):
         self.assertFalse(seen[50, 10] or seen[22, 42] or seen.diagonal().any())
         self.assertTrue(seen[10, 50])
 
+    def test_mixed_ice_threshold_is_in_source_pixels_only(self):
+        art = tile()
+        art[..., :3] = (52, 56, 60)
+        art[30:46, 70:86, :3] = ice.TEAL
+        for n in (4, 5, 6):
+            self.assertEqual(ice.paint("frozenriver2", (0, 7, n, 0), art).sum(), 256)
+        art[30, 70, :3] = 0
+        self.assertFalse(ice.paint("frozenriver2", (0, 7, 4, 0), art).any())
+        self.assertTrue(ice.paint("frozenriver2", (0, 7, 0, 0), art)[30, 70])
+        art[30:46, 70:86, :3] = 0
+        art[35:45, 75:85, :3] = ice.TEAL
+        for n in (4, 5, 6):
+            floor = SimpleNamespace(keys=[(0, 7, n, 0), (0, 7, 0, 0)], tiles=[art, tile()])
+            masks, cells = ice.shelves("frozenriver2", floor, {(0, 0): ((0, 0),), (1, 0): ((1, 0),)})
+            self.assertFalse(masks.keys[cells[0, 0][0][0]].any())
+
+    def test_narrow_strips_require_the_matching_exposed_edge(self):
+        bridge = tile()
+        bridge[..., :3] = (56, 48, 40)
+        bridge[14:26, 36:45] = (*ice.TEAL, 255)  # 108 pixels at the left edge
+        bridge[53:67, 113:128] = (*ice.TEAL, 255)
+        bridge[67, 115:119] = (*ice.TEAL, 255)  # 214 at the right
+        floor = SimpleNamespace(keys=[(0, 7, 40, 0), (0, 7, 0, 0), (0, 5, 2, 0)],
+                                tiles=[bridge, tile(), tile()])
+        cells = {(2, 2): ((0, 0),), (1, 2): ((1, 0),), (3, 2): ((1, 0), (2, 0.03)),
+                 (6, 2): ((0, 0),), (7, 2): ((1, 0),), (5, 2): ((2, 0),),
+                 (9, 2): ((0, 0),), (9, 1): ((1, 0),)}
+        masks, stacks = ice.shelves("frozenriver2", floor, cells)
+        for x, expected in ((2, 108), (6, 214), (9, 0)):
+            self.assertEqual(masks.keys[stacks[x, 2][0][0]].sum(), expected)
+
     @patch.object(native_water, "emit", autospec=True)
     def test_ice_donor_and_all_three_fill_variants(self, emit):
         floor = SimpleNamespace(keys=[(0, 7, 0, i) for i in range(3)], tiles=[tile() for _ in range(3)])
