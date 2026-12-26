@@ -100,6 +100,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `native_shore.py` matches installed floor variants to DS1 layers and traces water around opaque cutouts.
 - `native_riverbed.py` identifies cobbles and pond edges in river tiles and their recoloured copies.
 - `native_lava_common.py`: a 2.5D map's DS1 cells and what blocks walking on them, for the two builders.
+- `native_liquid_poisoned_well.py` fits native sewer water to the two floor atlases of each Poisoned Well layout (#3648).
 - `native_water.py` builds a water fragment without opting in any maps. In the map script run by `build(context)`, call
   `native_water.emit(name, blocks, wet, out, namespace="marsh")` and return the fresh fragment directory in the builder's list.
   Key `blocks` by `(x // 64, z // 64, floor_entity_y)`. Each value is a list of upward-facing `(n, 3, 2)` triangle arrays
