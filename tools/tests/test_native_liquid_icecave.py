@@ -25,6 +25,20 @@ def tile():
 
 
 class IceCaveTests(unittest.TestCase):
+    @patch.object(ice, "layout")
+    @patch.object(native_water, "emit")
+    def test_only_zhar_stairs_and_adjoining_water_match_wave_vertices(self, emit, layout):
+        floor = SimpleNamespace(keys=[(0, 50, 1, 0), (0, 7, 0, 0)], tiles=[tile(), tile()])
+        stairs = {(58, 38), (126, 62)}
+        banks = {(58, 39), (126, 63), (59, 38), (125, 62)}
+        cells = {cell: ((int(cell not in stairs), 0),) for cell in stairs | banks | {(58, 40), (80, 30)}}
+        layout.return_value = floor, cells
+        with patch.object(shore, "surface", wraps=shore.surface) as surface:
+            ice.generate("zharice", None, None, Path("unused"))
+            self.assertEqual(surface.call_args.kwargs["conform_cells"], stairs | banks)
+            ice.generate("frozenriver1", None, None, Path("unused"))
+            self.assertFalse(surface.call_args.kwargs["conform_cells"])
+
     def test_only_icecave_water_and_all_five_layouts(self):
         self.assertEqual(maps.modules()["icecave"].MAPS, (
             "frozenriver1", "frozenriver2", "frozenriver3", "tombsofkanemith", "zharice"))

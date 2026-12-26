@@ -136,10 +136,15 @@ def generate(name, mod, export, out):
     floor, cells = layout(name, mod, export)
     masks, stacks = shelves(name, floor, cells)
     # Ordinary easing can cut into individual opaque pixels of the Zhar stairs.
-    precise = set()
+    stairs = set()
     if name == "zharice":
-        precise = {stacks[cell] for cell, stack in cells.items() if floor.keys[stack[0][0]][1:3] == ZHAR_WATER}
-    blocks, wet = native_shore.surface(masks, stacks, lambda mask, tile: mask, precise_stacks=precise)
+        stairs = {cell for cell, stack in cells.items() if floor.keys[stack[0][0]][1:3] == ZHAR_WATER}
+    # The rock beside the stairs subdivides both banks of its tile. Share
+    # those vertices with the open water so displacement cannot pull it apart.
+    joins = {(x + dx, z + dz) for x, z in stairs
+             for dx, dz in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))} & stacks.keys()
+    blocks, wet = native_shore.surface(masks, stacks, lambda mask, tile: mask,
+                                       precise_stacks={stacks[cell] for cell in stairs}, conform_cells=joins)
     native_water.emit(name, blocks, wet, out, namespace="icecave",
                       preset=PRESET, model=MODEL, flow_suffix="/riverice01_flow.texture")
 
