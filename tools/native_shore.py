@@ -11,11 +11,12 @@ FINE = 64
 SAMPLES = liquid.tile_pixels(FINE)
 
 
-def stacks(floor, blank=()):
+def stacks(floor, blank=(), *, candidate=None):
     """Cell -> (installed tile index, entity height) pairs in visible DS1 order, bottom first.
 
     Verify the actual UV variants against the layout. Only explicitly blank DT1 keys may
     lack geometry. Floor.ground omits style 20, which is ordinary paving outside Act IV.
+    Optional candidate((style, sequence)) filters whole cells after verifying their keys.
     """
     heights = {e["name"]: e["components"][0]["position"]["y"] for e in floor.preset["entities"]
                if e["name"].startswith("mxc_")}
@@ -26,8 +27,9 @@ def stacks(floor, blank=()):
             if i < 0 or abs(liquid.area(tri)) <= 0.05:
                 continue
             keys = installed.setdefault(tuple(cell), {})
-            if keys.setdefault(floor.keys[i][1:3], (i, height)) != (i, height):
-                raise ValueError(f"{floor.name}: ambiguous floor variant at {cell}")
+            key = floor.keys[i][1:3]
+            if keys.setdefault(key, (i, height)) != (i, height):
+                keys[key] = None
 
     rel = f"pd2r25d/{floor.name}.ds1"
     layers = Ds1.read(Path(__file__).resolve().parents[1] / "files/data/global/tiles" / rel).floors()
@@ -47,8 +49,13 @@ def stacks(floor, blank=()):
         keys = installed.pop(cell, {})
         if set(order) != keys.keys():
             raise ValueError(f"{floor.name}: different floor at {cell}")
-        if order:
-            result[cell] = tuple(keys[k] for k in order)
+        # Stacked dry paving can use two variants of the same key (market2).
+        # UV centres alone cannot recover their order. Never guess at a crossing.
+        if not order or candidate is not None and not any(map(candidate, order)):
+            continue
+        if None in keys.values():
+            raise ValueError(f"{floor.name}: ambiguous floor variant at {cell}")
+        result[cell] = tuple(keys[k] for k in order)
     if installed:
         raise ValueError(f"{floor.name}: unexpected floor at {next(iter(installed))}")
     return result

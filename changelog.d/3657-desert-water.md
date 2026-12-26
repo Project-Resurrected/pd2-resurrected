@@ -1,0 +1,1 @@
+- Added ripples to the canals and ponds in Caldeum, Marketplace, Cistern, Aranoch and the Djinn maps.
