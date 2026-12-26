@@ -93,6 +93,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `native_lava_dress.py`: D2R's own lava effects and lights for that map, within an entity budget, as a second fragment.
 - `native_lava_overlay.py`: merges fragments into the map's preset, `model_lod_desc.bin` and model records; `size` measures the packed growth.
 - `native_lava_common.py`: a 2.5D map's DS1 cells and what blocks walking on them, for the two builders.
+- `native_liquid_poisoned_well.py` fits native sewer water to the two floor atlases of each Poisoned Well layout (#3648).
 - `check_clean_rebuild.py`: a clean rebuild of the 2.5D maps equals the cached installed tree, by sha256 (#2938).
 - `pd2_25d_art.py`: puts stored per-tile repaint art on the 4x atlases between the upscale and the stage 4x (#2920).
 - `moved_25d_keys.py`: pairs new 2.5D cache keys with the entries they already have, so a key edit builds nothing (#3629).
