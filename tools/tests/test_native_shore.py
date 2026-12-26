@@ -26,17 +26,18 @@ def paint(key, tile):
     return shore.connected((tile[..., :3] == (8, 4, 4)).all(2)) if key[1] == 9 else np.zeros(tile.shape[:2], bool)
 
 
-def packed_triangles(pieces):
+def packed_triangles(pieces, origin=(0, 0), *, with_uv=False):
     """Projected XZ after packing. The entity height shift along the view ray cancels in projection."""
     obj, variant = shore.liquid.dm.Obj, shore.liquid.dm.Variant
     mesh = {"PrimaryVertexData": {"Vertices": variant(None, [obj(None)])},
             "PrimaryTopology": {"Indices16": [0], "Groups": [{}]},
             "ExtendedData": variant(None, {"ReflectivePlanes": [{}]}), "BoneBindings": [{}]}
     packed = []
-    for sheet in native_water._sheets(mesh, np.zeros(2), pieces):
-        _, pos, _, tris = shore.liquid.geometry(sheet)
-        packed.append(pos[tris])
-    return np.concatenate(packed) / shore.liquid.CELL
+    for sheet in native_water._sheets(mesh, np.asarray(origin), pieces):
+        _, pos, uv, tris = shore.liquid.geometry(sheet)
+        cells = pos / shore.liquid.CELL + origin
+        packed.append(np.column_stack((cells, uv))[tris] if with_uv else cells[tris])
+    return np.concatenate(packed)
 
 
 def covered(blocks, points):
@@ -48,13 +49,14 @@ def covered(blocks, points):
     return (side <= 1e-12).all(axis=2).any(axis=1)
 
 
+def strips(stops):
+    return np.array([t for a, b in zip(stops, stops[1:]) for t in (
+        [(0, a), (0, b), (64, b)], [(0, a), (64, b), (64, a)])], float)
+
+
 class ShoreTests(unittest.TestCase):
     def test_displaced_join_shares_every_packed_segment_only_where_selected(self):
         # One long edge faces three segments, including a one-sample sliver.
-        def strips(stops):
-            return np.array([t for a, b in zip(stops, stops[1:]) for t in (
-                [(0, a), (0, b), (64, b)], [(0, a), (64, b), (64, a)])], float)
-
         coarse, fine = strips([0, 64]), strips([0, 1, 43, 64])
         cells = {(x, 0): ((0, 0),) if x % 2 == 0 else ((0, 0), (1, 0.03)) for x in (0, 1, 4, 5)}
 
@@ -85,6 +87,74 @@ class ShoreTests(unittest.TestCase):
             packed = packed_triangles(pieces)
             self.assertEqual(segments(packed[:4]), segments(packed[4:10]))
             self.assertEqual(wave(packed[:4]), wave(packed[4:10]))
+
+    def test_displaced_join_rejects_only_incompatible_selected_seams(self):
+        stack = ((0, 0),)
+        cells = {(62, 0): stack, (63, 0): stack, (64, 0): stack}
+        with patch.object(shore.liquid, "outline_tris", return_value=strips([0, 1, 43, 64])[:, ::-1]):
+            plain, flow = shore.surface(floor(), cells, paint)
+            interior, wet = shore.surface(floor(), cells, paint, conform_cells={(62, 0)})
+            np.testing.assert_array_equal(flow, wet)
+            for key in plain:
+                np.testing.assert_array_equal(plain[key], interior[key])
+            # Same subdivisions, but the small block's scale puts the 43/64 endpoint elsewhere.
+            left = packed_triangles(plain[0, 0, 0]).reshape(-1, 2)
+            right = packed_triangles(plain[1, 0, 0], (64, 0)).reshape(-1, 2)
+            self.assertAlmostEqual(np.unique(left[left[:, 0] >= 64, 1])[2], .672029, places=6)
+            self.assertAlmostEqual(np.unique(right[right[:, 0] == 64, 1])[2], .671888, places=6)
+            for cell in ((63, 0), (64, 0)):
+                with self.assertRaisesRegex(ValueError, r"packed water join .*63, 0.*64, 0.*segment"):
+                    shore.surface(floor(), cells, paint, conform_cells={cell})
+            shore.surface(floor(), {**cells, (64, 0): ((0, 0.03),)}, paint, conform_cells={(63, 0)})
+
+    def test_displaced_join_allows_compatible_partial_block(self):
+        # The last piece stops just short of the far edge but rounds to the same shader scale.
+        full = strips([0, 64])
+        short = full * (0.99999, 1)
+        cells = {(63, 0): ((0, 0),), (64, 0): ((0, 0),), (127, 0): ((0, 0), (1, 0.03))}
+        with patch.object(shore.liquid, "outline_tris", side_effect=[full[:, ::-1], short[:, ::-1]]):
+            blocks, _ = shore.surface(floor(), cells, paint, conform_cells={(63, 0)})
+        self.assertLess(np.max(blocks[1, 0, 0]), 128)
+        a = packed_triangles(blocks[0, 0, 0])
+        b = packed_triangles(blocks[1, 0, 0], (64, 0))
+        np.testing.assert_array_equal(np.unique(a[..., 1]), np.unique(b[..., 1]))
+
+    def test_displaced_join_across_blocks_keeps_overlap_under_uv_waves(self):
+        # Match the second stair's X=128 and Z=64 seams, using real pack/decode arithmetic.
+        for axis, near, far, extent in ((0, (127, 59), (128, 59), (128, 63)),
+                                        (1, (126, 63), (126, 64), (127, 64))):
+            coarse, fine = strips([0, 64]), strips([0, 1, 43, 64])
+            outlines = [t[:, ::-1] if axis == 0 else t[:, :, ::-1] for t in (coarse, fine)]
+            cells = {near: ((0, 0),), far: ((0, 0), (1, 0.03)), extent: ((0, 0),)}
+            with patch.object(shore.liquid, "outline_tris", side_effect=outlines):
+                blocks, _ = shore.surface(floor(), cells, paint, conform_cells={far})
+
+            def seam(cell):
+                bx, bz = (i // 64 for i in cell)
+                tris = packed_triangles(blocks[bx, bz, 0], (64 * bx, 64 * bz), with_uv=True)
+                edges = np.stack([tris, np.roll(tris, -1, axis=1)], axis=2).reshape(-1, 2, 4)
+                hits = edges[(abs(edges[:, :, axis] - far[axis]) < .002).all(axis=1)]
+                hits = hits[hits[:, :, 1 - axis].min(axis=1) < far[1 - axis] + 1]
+                reverse = hits[:, 0, 1 - axis] > hits[:, 1, 1 - axis]
+                hits[reverse] = hits[reverse, ::-1]
+                return hits[hits[:, 0, 1 - axis].argsort()]
+
+            a, b = seam(near), seam(far)
+            self.assertEqual(len(a), 3)
+            np.testing.assert_array_equal(a[:, :, 1 - axis], b[:, :, 1 - axis])
+            np.testing.assert_array_equal(a[:, :, 2:], b[:, :, 2:])
+
+            def wave(points, phase):
+                # Project displaced vertices, then interpolate as the triangle rasterizer does.
+                uv = points[:, :, 2:]
+                shift = .02 * np.sin(phase + 1024 * uv[:, :, 1 - axis])
+                moved = points[:, :, :2] + shift[:, :, None]
+                return np.linspace(moved[:, 0], moved[:, 1], 9)
+
+            for phase in np.linspace(0, 2 * np.pi, 17):
+                left, right = wave(a, phase), wave(b, phase)
+                np.testing.assert_array_equal(left[:, :, 1 - axis], right[:, :, 1 - axis])
+                self.assertTrue((left[:, :, axis] > right[:, :, axis]).all())
 
     def test_precise_diagonal_shares_the_packed_middle_vertex(self):
         # A--B is opposite A--M and M--B. M rounds off the long edge at
