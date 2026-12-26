@@ -49,6 +49,34 @@ def covered(blocks, points):
 
 
 class ShoreTests(unittest.TestCase):
+    def test_precise_cutout_only_limits_the_selected_stack(self):
+        f = floor()
+        f.tiles[1][:, 70:90] = (90, 80, 70, 255)
+        open_water = ((0, 0),)
+        cutout = ((0, 0), (1, 0.03))
+        cells = {(0, 0): open_water, (1, 0): cutout}
+        with patch.object(shore.liquid, "outline_tris", wraps=shore.liquid.outline_tris) as outline:
+            _, before = shore.surface(f, cells, paint)
+            _, after = shore.surface(f, cells, paint, precise_stacks={cutout})
+            self.assertEqual([call.args[2] for call in outline.call_args_list], [0.75, 0.75, 0.75, 0.25])
+        np.testing.assert_array_equal(before, after)
+
+    def test_precise_opening_preserves_dry_samples_and_neighbour_geometry(self):
+        f = floor()
+        f.tiles[1][..., 3] = 255
+        f.tiles[1][35:45, 75:85, 3] = 0
+        # Identical art on two different upper layers. Only the first opts in.
+        cutout = ((0, 0), (1, 0.03))
+        cells = {(0, 0): cutout, (1, 0): ((0, 0), (1, 0.06))}
+        before, _ = shore.surface(f, cells, paint)
+        after, _ = shore.surface(f, cells, paint, precise_stacks={cutout})
+        original, neighbour = before[0, 0, 0]
+        precise, untouched = after[0, 0, 0]
+        np.testing.assert_array_equal(neighbour, untouched)
+        opening = f.tiles[1][shore.SAMPLES][..., 3] < 128
+        self.assertTrue((shore.liquid.covered(original * shore.FINE, shore.FINE) & ~opening).any())
+        np.testing.assert_array_equal(shore.liquid.covered(precise * shore.FINE, shore.FINE), opening)
+
     @patch.object(shore.Ds1, "read")
     def test_ds1_orders_installed_variants_skipping_hidden_and_blank(self, read):
         read.return_value.floors.return_value = np.array([
