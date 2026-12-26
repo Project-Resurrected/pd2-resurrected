@@ -5,6 +5,8 @@
 # Output: build/Release/core-rules.dll, core-events.dll and core-ui.dll -> tools/install.ps1 copies them to <game>/d2rloader/plugins/.
 cmake_minimum_required(VERSION 3.29)
 project(pd2_resurrected_plugins LANGUAGES C CXX RC)
+# No source declares or imports a C++20 module: skip CMake's per-source dependency scan.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 if(MSVC AND DEFINED ENV{PD2R_MSVC_MP})
 	if(NOT "$ENV{PD2R_MSVC_MP}" MATCHES "^[1-4]$")
