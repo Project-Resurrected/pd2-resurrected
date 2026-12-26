@@ -96,6 +96,21 @@ def connected(paint, minimum=32):
     return paint & (np.bincount(labels.ravel())[labels] >= minimum)
 
 
+def join_strips(edge, axis):
+    """Lap wet runs by one position step across a floor-band join (#3649).
+
+    The bands coincide in projection before fill rounds each mesh up at its own
+    scale. Extend only the exposed edge so that interior holes never move.
+    """
+    step = liquid.BLOCK / 32767
+    ends = np.flatnonzero(np.diff(np.r_[False, edge, False])).reshape(-1, 2) / FINE
+    for lo, hi in ends:
+        corners = np.array([[1, lo], [1, hi], [1 + step, hi], [1 + step, lo]])
+        if axis == 1:
+            corners = corners[::-1, ::-1]
+        yield corners[[[0, 1, 2], [0, 2, 3]]]
+
+
 def surface(floor, cells, paint, *, ease=0.75):
     """Return blocks and wet for native_water.emit. paint(key, rgba) selects wet source pixels.
 
@@ -104,7 +119,7 @@ def surface(floor, cells, paint, *, ease=0.75):
     """
     t = liquid.T
     wet = np.zeros((liquid.SPAN * t,) * 2, bool)
-    blocks, samples, shapes = {}, {}, {}
+    blocks, samples = {}, {}
 
     def sample(i):
         tile = floor.tiles[i]
@@ -134,16 +149,25 @@ def surface(floor, cells, paint, *, ease=0.75):
         pieces = {}
         for height, mask in visible.items():
             if mask.any():
-                pieces[height] = liquid.outline_tris(mask, mask, ease)[:, ::-1] / FINE
+                pieces[height] = liquid.outline_tris(mask, mask, ease)[:, ::-1] / FINE, mask
                 flow |= mask
         return pieces, flow.reshape(t, FINE // t, t, FINE // t).mean((1, 3)) > 0.5
 
+    shapes = {stack: shape(stack) for stack in dict.fromkeys(cells.values())}
     for (x, z), stack in cells.items():
-        if stack not in shapes:
-            shapes[stack] = shape(stack)
         pieces, flow = shapes[stack]
-        for height, triangles in pieces.items():
+        for height, (triangles, mask) in pieces.items():
             block = x // liquid.BLOCK, z // liquid.BLOCK, height
-            blocks.setdefault(block, []).append(triangles + (x, z))
+            batch = blocks.setdefault(block, [])
+            batch.append(triangles + (x, z))
+            for axis, neighbour in enumerate(((x + 1, z), (x, z + 1))):
+                # Adjacent blocks start at zero, which is exact at every scale.
+                if not neighbour[axis] % liquid.BLOCK or neighbour not in cells:
+                    continue
+                adjacent, _ = shapes[cells[neighbour]]
+                for band, (_, other) in adjacent.items():
+                    if band != height:
+                        edge = mask[:, -1] & other[:, 0] if axis == 0 else mask[-1] & other[0]
+                        batch.extend(strip + (x, z) for strip in join_strips(edge, axis))
         wet[z * t:(z + 1) * t, x * t:(x + 1) * t] = flow
     return blocks, wet

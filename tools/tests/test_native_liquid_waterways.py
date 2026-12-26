@@ -100,3 +100,22 @@ class WaterwaysTests(unittest.TestCase):
             self.assertTrue(all(shore.liquid.area(t) < 0 for t in tris))
             self.assertEqual(sum(shore.liquid.area(t) for t in tris), -1)
             self.assertEqual(set(tris[..., 0].ravel()), {63 + bx, 64 + bx})
+
+    def test_band_lap_follows_only_wet_edges_and_never_stretches_a_bridge(self):
+        bridge = np.zeros_like(tile())
+        bridge[:, 72:88] = (50, 30, 20, 255)
+        floor = SimpleNamespace(tiles=[tile(), bridge], keys=[(0, 29, 12, 0), (0, 35, 4, 0)])
+        stack = ((0, 0), (1, 0.03))
+        single, _ = shore.surface(floor, {(5, 5): stack}, kurast)
+        cells = {(5, 5): stack, (6, 5): ((0, 0.03),), (5, 6): ((0, 0.03),)}
+        blocks, _ = shore.surface(floor, cells, kurast)
+        base, right, bottom = blocks[0, 0, 0]
+        np.testing.assert_array_equal(base, single[0, 0, 0][0])
+        for axis, strip in enumerate((right, bottom)):
+            self.assertTrue(all(shore.liquid.area(t) < 0 for t in strip))
+            self.assertAlmostEqual(strip[..., axis].max(), 6 + 64 / 32767)
+            self.assertLess(strip[..., 1 - axis].max(), 6)
+        cells[6, 5] = ((1, 0.03),)
+        cells[5, 6] = ((0, 0),)
+        blocks, _ = shore.surface(floor, cells, kurast)
+        self.assertEqual(len(blocks[0, 0, 0]), 2)  # dry edge and same band need no strips
