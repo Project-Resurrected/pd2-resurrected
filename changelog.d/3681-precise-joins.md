@@ -1,0 +1,1 @@
+- Fixed tiny gaps along diagonal water edges at detailed shoreline cutouts.

@@ -187,6 +187,28 @@ def edge_caps(pieces, adjacent, height, axis):
     return np.flatnonzero(here & there).tolist()
 
 
+def _split_diagonals(tris):
+    """Share T-junction vertices before packing can round them off a diagonal."""
+    points = np.unique(tris.reshape(-1, 2), axis=0)
+    pending = list(tris[::-1])
+    result = []
+    while pending:
+        a, b, c = pending.pop()
+        for _ in range(3):
+            dx, dz = b - a
+            if dx and dz:  # axis-aligned edges stay aligned at any scale
+                x, z = (points - a).T
+                inside = points[(x * dz == z * dx) & (x * (x - dx) < 0)]
+                if len(inside):
+                    m = inside[len(inside) // 2]
+                    pending.extend(((m, b, c), (a, m, c)))
+                    break
+            a, b, c = b, c, a
+        else:
+            result.append((a, b, c))
+    return np.asarray(result, dtype=tris.dtype).reshape(-1, 3, 2)
+
+
 def surface(floor, cells, paint, *, ease=0.75, precise_stacks=()):
     """Return blocks and wet for native_water.emit. paint(key, rgba) selects wet source pixels.
 
@@ -238,7 +260,10 @@ def surface(floor, cells, paint, *, ease=0.75, precise_stacks=()):
                 if (nd.binary_dilation(mask) & other).any():
                     tolerance = min(ease, 0.25)
                     joins = list(internal_joins(mask, other))
-            tris = liquid.outline_tris(mask, mask, tolerance)[:, ::-1] / FINE
+            tris = liquid.outline_tris(mask, mask, tolerance)[:, ::-1]
+            if stack in precise_stacks:
+                tris = _split_diagonals(tris)
+            tris = tris / FINE
             pieces[height] = (np.concatenate([tris, *joins]) if joins else tris), mask
         return pieces, flow.reshape(t, FINE // t, t, FINE // t).mean((1, 3)) > 0.5
 
