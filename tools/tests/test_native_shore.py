@@ -49,6 +49,23 @@ def covered(blocks, points):
 
 
 class ShoreTests(unittest.TestCase):
+    def test_precise_diagonal_shares_the_packed_middle_vertex(self):
+        # A--B is opposite A--M and M--B. M rounds off the long edge at
+        # this block's scale, even though the unpacked points are collinear.
+        a, m, b, c, d = (20, 21), (21, 22), (22, 23), (25, 29), (22, 21)
+        tris = np.array([[c, b, a], [a, m, d], [m, b, d]], float)
+        origin = np.array([59, 38])
+        stack = ((0, 0), (1, 0.03))
+        with patch.object(shore.liquid, "outline_tris", return_value=tris[:, ::-1]):
+            plain, _ = shore.surface(floor(), {tuple(origin): stack}, paint)
+            precise, _ = shore.surface(floor(), {tuple(origin): stack}, paint, precise_stacks={stack})
+        np.testing.assert_array_equal(plain[0, 0, 0][0], origin + tris / shore.FINE)
+        for blocks in (plain, precise):
+            blocks[0, 0, 0].append(np.array([[[61, 45], [61, 45.25], [61.375, 45.25]]]))
+        samples = origin + np.array([[20.5, 21.5], [21.5, 22.5], [20.5, 23.5]]) / shore.FINE
+        self.assertFalse(covered(plain, samples).any())
+        np.testing.assert_array_equal(covered(precise, samples), [True, True, False])
+
     def test_precise_cutout_only_limits_the_selected_stack(self):
         f = floor()
         f.tiles[1][:, 70:90] = (90, 80, 70, 255)
