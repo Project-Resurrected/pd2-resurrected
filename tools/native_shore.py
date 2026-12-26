@@ -40,6 +40,54 @@ def emit(name, mod, export, out, layout, paint, *, namespace, ease=0.75, **mater
     native_water.emit(name, blocks, wet, out, namespace=namespace, **material)
 
 
+def _covers_cell(faces, cell, layer, step):
+    """Undo the layer shift and allow half a packed position step at each corner."""
+    origin = np.array(cell) * liquid.CELL + layer * liquid.st.FLOOR_LAYER_LIFT * liquid.st.VIEW_XZ_PER_Y
+    local = faces - origin
+    corners = np.rint(local / liquid.CELL)
+    if not ((corners >= 0) & (corners <= 1) & (abs(local - corners * liquid.CELL) <= step / 2 + 1e-6)).all():
+        return False
+    # Number the four corners by x + 2*z. The shared edge must be a diagonal.
+    a, b = map(set, corners @ [1, 2])
+    return len(a | b) == 4 and (a & b) in ({0, 3}, {1, 2})
+
+
+def _layer_pair(floor, cell, order, heights):
+    """Recover both occurrences of one DS1 key from the packed .04/.05 floor lifts (#3674)."""
+    if len(order) != 2 or order[0] != order[1]:
+        return None
+    quads = []
+    for chunk in floor.chunks:
+        at = (chunk["cell"] == cell).all(axis=1)
+        if at.any():
+            quads.append((chunk, at))
+    if len(quads) != 1:
+        return None
+    chunk, at = quads[0]
+    if at.sum() != 4 or any(abs(liquid.area(t)) <= 0.05 for t in chunk["pos"][at]):
+        return None
+    mesh, = chunk["tree"]["Meshes"]
+    vertices = mesh["PrimaryVertexData"]["Vertices"].obj
+    triangles = liquid.ints(mesh["PrimaryTopology"]["Indices16"]).reshape(-1, 3)[at] & 0xFFFF
+    step = mesh["ExtendedData"].obj["VertexScale"] / 32767
+    y = np.array([[vertices[j]["Position"][1] for j in tri] for tri in triangles])
+    if not 0 < step < liquid.st.FLOOR_LAYER_LIFT:
+        return None
+    pair = []
+    for layer in range(2):
+        lift = 0.04 + layer * liquid.st.FLOOR_LAYER_LIFT
+        faces = (y == round(lift / step)).all(axis=1)
+        if faces.sum() != 2 or len(np.unique(triangles[faces])) != 4:
+            return None
+        if not _covers_cell(chunk["pos"][at][faces], cell, layer, step):
+            return None
+        keys = chunk["key"][at][faces]
+        if keys[0] != keys[1] or keys[0] < 0 or floor.keys[keys[0]][1:3] != order[layer]:
+            return None
+        pair.append((int(keys[0]), heights[chunk["entity"]]))
+    return tuple(pair)
+
+
 def stacks(floor, blank=(), *, candidate=None):
     """Cell -> (installed tile index, entity height) pairs in visible DS1 order, bottom first.
 
@@ -82,9 +130,13 @@ def stacks(floor, blank=(), *, candidate=None):
         # UV centres alone cannot recover their order. Never guess at a crossing.
         if not order or candidate is not None and not any(map(candidate, order)):
             continue
-        if None in keys.values():
-            raise ValueError(f"{floor.name}: ambiguous floor variant at {cell}")
-        result[cell] = tuple(keys[k] for k in order)
+        if len(order) != len(keys) or None in keys.values():
+            pair = _layer_pair(floor, cell, order, heights)
+            if pair is None:
+                raise ValueError(f"{floor.name}: ambiguous floor variant at {cell}")
+            result[cell] = pair
+        else:
+            result[cell] = tuple(keys[k] for k in order)
     if installed:
         raise ValueError(f"{floor.name}: unexpected floor at {next(iter(installed))}")
     return result

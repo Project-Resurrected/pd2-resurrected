@@ -68,6 +68,77 @@ class ShoreTests(unittest.TestCase):
             shore.stacks(f, {(11, 0)})
         self.assertEqual(shore.stacks(f, {(11, 0)}, candidate=lambda key: False), {})
 
+    def stacked_floor(self):
+        # Descent v4 (98, 63). Reverse the face order so UV order alone cannot pass.
+        f = floor()
+        f.keys = [(0, 2, 24, 1), (0, 2, 24, 2)]
+        f.preset = {"entities": [{"name": "mxc_0", "components": [{"position": {"y": 0.03}}]}]}
+        vertices = [{"Position": [0, y, 0, 0]} for y in [10] * 4 + [8] * 4]
+        indices = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]
+        mesh = {"PrimaryVertexData": {"Vertices": SimpleNamespace(obj=vertices)},
+                "PrimaryTopology": {"Indices16": indices},
+                "ExtendedData": SimpleNamespace(obj={"VertexScale": 160.04})}
+        pos = np.array([[0, 0], [0, 10], [10, 10], [10, 0]] * 2, float)
+        pos[:4] += 0.01 * shore.liquid.st.VIEW_XZ_PER_Y
+        step = 160.04 / 32767
+        pos = np.rint(pos / step) * step
+        f.chunks = [dict(entity="mxc_0", cell=np.zeros((4, 2), int), key=np.array([1, 1, 0, 0]),
+                         tree={"Meshes": [mesh]}, pos=pos[indices].reshape(4, 3, 2))]
+        return f, vertices, indices
+
+    @patch.object(shore.Ds1, "read")
+    def test_duplicate_key_needs_two_complete_quads_at_distinct_layer_lifts(self, read):
+        read.return_value.floors.return_value = np.full((2, 1, 1), 0x2018C2)
+        f, vertices, indices = self.stacked_floor()
+        self.assertEqual(shore.stacks(f), {(0, 0): ((0, 0.03), (1, 0.03))})
+        for bad in ([8] * 4, [10, 10, 10, 9]):
+            for v, y in zip(vertices[:4], bad):
+                v["Position"][1] = y
+            with self.assertRaisesRegex(ValueError, "ambiguous"):
+                shore.stacks(f)
+        for v in vertices[:4]:
+            v["Position"][1] = 10
+        with patch.dict(f.chunks[0], key=np.array([0, 1, 0, 1])):
+            with self.assertRaisesRegex(ValueError, "ambiguous"):
+                shore.stacks(f)
+        indices[5] = 1
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            shore.stacks(f)
+        indices[5] = 3
+        read.return_value.floors.return_value[1, 0, 0] = 0
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            shore.stacks(f)
+
+    @patch.object(shore.Ds1, "read")
+    def test_same_variant_still_requires_both_layers(self, read):
+        read.return_value.floors.return_value = np.full((2, 1, 1), 0x2018C2)
+        f, vertices, _ = self.stacked_floor()
+        chunk, = f.chunks
+        chunk["key"][:] = 0
+        self.assertEqual(shore.stacks(f), {(0, 0): ((0, 0.03), (0, 0.03))})
+        with patch.dict(chunk, {k: chunk[k][2:] for k in ("key", "cell", "pos")}):
+            with self.assertRaisesRegex(ValueError, "ambiguous"):
+                shore.stacks(f)
+        for v in vertices[:4]:
+            v["Position"][1] = 8
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            shore.stacks(f)
+
+    @patch.object(shore.Ds1, "read")
+    def test_reject_overlapping_faces_and_short_floor_edges(self, read):
+        read.return_value.floors.return_value = np.full((2, 1, 1), 0x2018C2)
+        f, _, indices = self.stacked_floor()
+        pos = f.chunks[0]["pos"]
+        indices[4] = 1  # shared outside edge (0, 1) instead of diagonal (0, 2)
+        pos[1, 1] = pos[0, 1]
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            shore.stacks(f)
+        indices[4] = 2
+        pos[1, 1] = pos[0, 2]
+        pos[:2, :, 0] *= 0.99
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            shore.stacks(f)
+
     def test_bridge_island_and_alpha_hole_clip_the_lower_sheet(self):
         f = floor()
         f.tiles[1][:, 72:88] = (50, 30, 20, 255)
