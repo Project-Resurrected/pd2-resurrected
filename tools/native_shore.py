@@ -96,19 +96,43 @@ def connected(paint, minimum=32):
     return paint & (np.bincount(labels.ravel())[labels] >= minimum)
 
 
-def join_strips(edge, axis):
+def join_strips(edge, axis, *, at=1.0, caps=()):
     """Lap wet runs by one position step across a floor-band join (#3649).
 
     The bands coincide in projection before fill rounds each mesh up at its own
     scale. Extend only the exposed edge so that interior holes never move.
     """
     step = liquid.BLOCK / 32767
-    ends = np.flatnonzero(np.diff(np.r_[False, edge, False])).reshape(-1, 2) / FINE
-    for lo, hi in ends:
-        corners = np.array([[1, lo], [1, hi], [1 + step, hi], [1 + step, lo]])
+    ends = np.flatnonzero(np.diff(np.r_[False, edge, False])).reshape(-1, 2)
+    for start, end in ends:
+        # Two perpendicular strips stop short of the diagonal mesh. Extend
+        # one strip into the last square only when all four samples are wet.
+        lo, hi = start / FINE, end / FINE + (step if end in caps else 0)
+        corners = np.array([[at, lo], [at, hi], [at + step, hi], [at + step, lo]])
         if axis == 1:
             corners = corners[::-1, ::-1]
         yield corners[[[0, 1, 2], [0, 2, 3]]]
+
+
+def internal_joins(mask, other):
+    """Lap only the positive-facing seams between two visible wet bands inside a tile."""
+    for axis, (here, there) in enumerate(((mask, other), (mask.T, other.T))):
+        seams = here[:, :-1] & there[:, 1:]
+        for i in np.flatnonzero(seams.any(axis=0)):
+            caps = np.flatnonzero(there[:, i] & (there[:, i + 1] | here[:, i + 1])) if axis == 0 else ()
+            yield from join_strips(seams[:, i], axis, at=(i + 1) / FINE, caps=caps)
+
+
+def edge_caps(pieces, adjacent, height, axis):
+    """Where a seam inside this cell meets the edge, cap the external strip."""
+    if len(pieces) == 1:
+        return []
+    # At the strip's far end the next sample on this side must be wet in a
+    # different band, and the next sample across the edge must also be wet.
+    here = np.logical_or.reduce([m[:, -1] if axis == 0 else m[-1]
+                                 for h, (_, m) in pieces.items() if h != height])
+    there = np.logical_or.reduce([m[:, 0] if axis == 0 else m[0] for _, m in adjacent.values()])
+    return np.flatnonzero(here & there).tolist()
 
 
 def surface(floor, cells, paint, *, ease=0.75):
@@ -146,14 +170,29 @@ def surface(floor, cells, paint, *, ease=0.75):
             if cover.all():
                 break
         flow = np.zeros_like(cover)
+        visible = {h: m for h, m in visible.items() if m.any()}
+        for mask in visible.values():
+            flow |= mask
         pieces = {}
         for height, mask in visible.items():
-            if mask.any():
-                pieces[height] = liquid.outline_tris(mask, mask, ease)[:, ::-1] / FINE, mask
-                flow |= mask
+            # Keep a common sample grid on touching layers. Independently easing
+            # their outlines can separate them by more than a packed position step.
+            joins = []
+            tolerance = ease
+            if len(visible) > 1:
+                other = flow & ~mask
+                if (nd.binary_dilation(mask) & other).any():
+                    tolerance = min(ease, 0.25)
+                    joins = list(internal_joins(mask, other))
+            tris = liquid.outline_tris(mask, mask, tolerance)[:, ::-1] / FINE
+            pieces[height] = (np.concatenate([tris, *joins]) if joins else tris), mask
         return pieces, flow.reshape(t, FINE // t, t, FINE // t).mean((1, 3)) > 0.5
 
     shapes = {stack: shape(stack) for stack in dict.fromkeys(cells.values())}
+
+    def wet_corner(cell, row, col):
+        return cell in cells and any(m[row, col] for _, m in shapes[cells[cell]][0].values())
+
     for (x, z), stack in cells.items():
         pieces, flow = shapes[stack]
         for height, (triangles, mask) in pieces.items():
@@ -168,6 +207,10 @@ def surface(floor, cells, paint, *, ease=0.75):
                 for band, (_, other) in adjacent.items():
                     if band != height:
                         edge = mask[:, -1] & other[:, 0] if axis == 0 else mask[-1] & other[0]
-                        batch.extend(strip + (x, z) for strip in join_strips(edge, axis))
+                        caps = edge_caps(pieces, adjacent, height, axis)
+                        if (axis == 0 and edge[-1] and (z + 1) % liquid.BLOCK
+                                and wet_corner((x, z + 1), 0, -1) and wet_corner((x + 1, z + 1), 0, 0)):
+                            caps.append(FINE)
+                        batch.extend(strip + (x, z) for strip in join_strips(edge, axis, caps=caps))
         wet[z * t:(z + 1) * t, x * t:(x + 1) * t] = flow
     return blocks, wet
