@@ -78,32 +78,49 @@ class BloodSewerTests(unittest.TestCase):
         self.assertFalse(seen[30:34, 30:34].any())
         self.assertTrue(seen[4, 4])
 
+    def test_moat_leaves_large_bloodstains_on_the_circular_steps_static(self):
+        art = tile((64, 52, 40))
+        art[32:47, 72:87] = (36, 0, 0, 255)
+        art[24:56, 90:115] = (16, 4, 0, 255)
+        ds1, = blood.extra_inputs("lucionvault")
+        layer = shore.Ds1.read(ds1).floors()[0]
+        for x, z, seq in ((44, 15, 22), (45, 16, 18)):
+            style, sequence = shore.liquid.st.cell_key(int(layer[z, x]))
+            self.assertEqual((style, sequence & 63), (48, seq))
+            wet = blood.paint("lucionvault", (0, style, seq, 0), art)
+            self.assertFalse(wet[32:47, 72:87].any())
+            self.assertTrue(wet[24:56, 90:115].all())
+
     def test_arch_shadows_debris_and_masonry_are_dry(self):
         art = tile(sewers.WATER)
         for style, seq in ((20, 0), (21, 0), (35, 7), (45, 1), (45, 3)):
             self.assertFalse(sewers.paint("sewermap1", (0, style, seq, 0), art).any())
         art[36:44, 73:77] = art[36:44, 83:87] = (20, 28, 4, 255)
+        art[32:48, 53:66] = (12, 8, 0, 255)  # underwater shadow in the basin
         art[:, 105:] = (40, 36, 28, 255)
         art[:, :45, 3] = 0
         wet = sewers.paint("sewermap1", (0, 45, 16, 3), art)
         self.assertFalse(wet[36:44, 73:87].any())
+        self.assertTrue(wet[40, 60])
         for seq in (9, 11, 16, 17, 18, 19, 20):
             wet = sewers.paint("sewermap1", (0, 45, seq, 0), art)
             self.assertFalse(wet[:, :45].any() or wet[:, 105:].any())
-            self.assertTrue(wet[40, 60])
+            self.assertEqual(wet[40, 60], seq == 16)
 
     def test_boat_covers_the_lower_basin_only_where_opaque(self):
         boat = np.zeros((80, 160, 4), np.uint8)
         boat[:, 70:90] = (56, 40, 20, 255)
         floor = SimpleNamespace(keys=[(0, 45, 16, 0), (0, 35, 7, 0)], tiles=[tile(sewers.WATER), boat])
         layers = {(0, 0): ((0, 0), (1, 0.03))}
-        with patch.object(sewers, "layout", return_value=(floor, layers)), patch.object(water, "emit") as emit:
+        hull = (boat[..., 3] >= 128)[shore.SAMPLES]
+        with patch.object(shore, "layout", return_value=(floor, layers)), patch.object(water, "emit") as emit:
             sewers.generate("sewermap2", None, None, Path("out"))
         _, blocks, wet, _ = emit.call_args.args
         self.assertEqual(set(blocks), {(0, 0, 0)})
         tris, = blocks[0, 0, 0]
         seen = shore.liquid.covered(tris * shore.FINE, shore.FINE)
         self.assertFalse(seen.diagonal().any())
+        self.assertFalse((seen & hull).any())
         self.assertTrue(wet[3, 0] and wet[0, 3])
         self.assertEqual(emit.call_args.kwargs["namespace"], "sewers")
         self.assertEqual(emit.call_args.kwargs["flow_suffix"], "/sewerew_flow.texture")

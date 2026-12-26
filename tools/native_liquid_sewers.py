@@ -30,7 +30,12 @@ def paint(name, key, tile):
     # are dry upper layers, including the debris that extends beyond a hull.
     if style != 45 or seq in (1, 3):
         return np.zeros_like(opaque)
-    wet = opaque & (tile[..., :3] == WATER).all(2)
+    if seq == 16:
+        # The four basin variants have no paving. Flow over their dark
+        # underwater shadows, keeping the highlighted weeds above water.
+        wet = opaque & (tile[..., :3].max(2) < 28)
+    else:
+        wet = opaque & (tile[..., :3] == WATER).all(2)
     # Leave a margin around masonry and floating algae before easing the contour.
     dry = nd.maximum_filter(opaque & ~wet, size=(3, 5))
     if seq == 16:
@@ -42,11 +47,20 @@ def paint(name, key, tile):
 
 def layout(name, mod, export):
     import native_shore
+    from scipy import ndimage as nd
 
     floor, cells = native_shore.layout(name, mod, export)
     i = floor.keys.index((0, 45, 16, 0))
-    if paint(name, floor.keys[i], floor.tiles[i])[native_shore.SAMPLES].mean() < 0.99:
+    tile = floor.tiles[i]
+    fill = (tile[..., :3] == WATER).all(2) & (tile[..., 3] >= 128)
+    if fill[native_shore.SAMPLES].mean() < 0.99:
         raise ValueError(f"{name}: unrecognised sewer basin")
+    # Two samples of outline easing can reach the hull through the cutout.
+    # Grow only the in-memory occlusion mask in the 2:1 source art.
+    for i, key in enumerate(floor.keys):
+        if key[1] == 35:
+            alpha = floor.tiles[i][..., 3]
+            alpha[:] = nd.maximum_filter(alpha, size=(7, 11))
     return floor, cells
 
 
@@ -59,7 +73,7 @@ def generate(name, mod, export, out):
     import native_shore
 
     native_shore.emit(name, mod, export, out, layout, paint, namespace="sewers",
-                      preset=PRESET, model=MODEL, flow_suffix=FLOW, ease=2)
+                      preset=PRESET, model=MODEL, flow_suffix=FLOW, foam=0.06, ease=2)
 
 
 if __name__ == "__main__":

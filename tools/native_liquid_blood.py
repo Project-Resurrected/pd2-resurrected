@@ -36,8 +36,10 @@ def paint(name, key, tile):
         bones = opaque & ((r > 56) | (g > 40) | (b > 28) | (r < 8))
         return opaque & ~nd.maximum_filter(bones, size=(3, 5))
     if (style == 48 and seq in TERRACES) or (style == 46 and seq in (12, 13, 14, 15)):
-        # Only continuous dark reds below the masonry. Ignore small spatters.
-        return connected(opaque & (r >= 16) & (r <= 44) & (g <= 16) & (b <= 8) & (r >= 2 * g), 96)
+        # On the circular steps, stains form islands of up to 225 pixels
+        # inside the platform. The adjacent moat patches exceed 2,000.
+        minimum = 512 if style == 48 and seq in (18, 22) else 96
+        return connected(opaque & (r >= 16) & (r <= 44) & (g <= 16) & (b <= 8) & (r >= 2 * g), minimum)
     return np.zeros_like(opaque)  # including 46.16 and 46.18-20, gore on dry paving
 
 
