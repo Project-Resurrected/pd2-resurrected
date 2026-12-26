@@ -187,18 +187,18 @@ def edge_caps(pieces, adjacent, height, axis):
     return np.flatnonzero(here & there).tolist()
 
 
-def _split_diagonals(tris):
-    """Share T-junction vertices before packing can round them off a diagonal."""
-    points = np.unique(tris.reshape(-1, 2), axis=0)
+def _split_edges(tris, shared=None):
+    """Packing can bend a diagonal. Displacement can bend any edge, even across cells."""
+    points = np.unique(tris.reshape(-1, 2) if shared is None else shared, axis=0)
     pending = list(tris[::-1])
     result = []
     while pending:
         a, b, c = pending.pop()
         for _ in range(3):
             dx, dz = b - a
-            if dx and dz:  # axis-aligned edges stay aligned at any scale
+            if shared is not None or (dx and dz):
                 x, z = (points - a).T
-                inside = points[(x * dz == z * dx) & (x * (x - dx) < 0)]
+                inside = points[(x * dz == z * dx) & (x * (x - dx) + z * (z - dz) < 0)]
                 if len(inside):
                     m = inside[len(inside) // 2]
                     pending.extend(((m, b, c), (a, m, c)))
@@ -209,13 +209,63 @@ def _split_diagonals(tris):
     return np.asarray(result, dtype=tris.dtype).reshape(-1, 3, 2)
 
 
-def surface(floor, cells, paint, *, ease=0.75, precise_stacks=()):
+def _check_block_joins(blocks, boundary, selected):
+    """Check the shared parts of selected edges at each unsplit block's packing scale."""
+    maxima = {}
+
+    def packed(cell, height, points):
+        bx, bz = (i // liquid.BLOCK for i in cell)
+        key = bx, bz, height
+        origin = np.array([bx, bz]) * liquid.BLOCK
+        if key not in maxima:
+            maxima[key] = max((p - origin).max() for p in blocks[key]) * liquid.CELL
+        pos = np.zeros((len(points), 3))
+        pos[:, ::2] = (points - origin) * liquid.CELL
+        _, scale, raw, uv = liquid.pack_vertices(pos, points / liquid.SPAN, maxima[key])
+        return origin + raw[:, ::2] * scale / 32767 / liquid.CELL, uv
+
+    def segments(tris, axis, at):
+        a = tris.reshape(-1, 2)
+        b = np.roll(tris, -1, axis=1).reshape(-1, 2)
+        edge = (a[:, axis] == at) & (b[:, axis] == at)
+        return np.sort(np.stack([a[edge], b[edge]], axis=1), axis=1)
+
+    for ((x, z), height), tris in boundary.items():
+        for axis, neighbour in enumerate(((x + 1, z), (x, z + 1))):
+            at = neighbour[axis]
+            if at % liquid.BLOCK or ((x, z) not in selected and neighbour not in selected):
+                continue
+            other = boundary.get((neighbour, height))
+            if other is None:
+                continue
+            tangent = 1 - axis
+            right = segments(other, axis, at)
+            for edge in segments(tris, axis, at):
+                lo, hi = edge[:, tangent]
+                for opposite in right:
+                    start, end = opposite[:, tangent]
+                    if max(lo, start) >= min(hi, end):  # Disjoint water or a single touching corner.
+                        continue
+                    a, u = packed((x, z), height, edge)
+                    b, v = packed(neighbour, height, opposite)
+                    if (not np.array_equal(edge, opposite) or not np.array_equal(u, v)
+                            or not np.array_equal(a[:, tangent], b[:, tangent])
+                            or (a[:, axis] < b[:, axis]).any()):
+                        raise ValueError(f"incompatible packed water join {(x, z)} to {neighbour} "
+                                         f"at height {height}, segment {lo}..{hi}")
+
+
+def surface(floor, cells, paint, *, ease=0.75, precise_stacks=(), conform_cells=()):
     """Return blocks and wet for native_water.emit. paint(key, rgba) selects wet source pixels.
 
     Sample once per variant and triangulate once per distinct stack. An opaque upper
     pixel always hides the lower layer, even when the upper layer is entirely dry.
     Pass stack tuples from cells.values() in precise_stacks to limit their outline
     easing to a quarter sample at fine cutouts. Other stacks keep the usual tolerance.
+    For displaced water, conform_cells selects (x, z) tiles whose internal and
+    shared edges need matching subdivisions on both sides within each floor band.
+    Across blocks, retain the usual overlap but require matching packed along-edge
+    positions and UVs for UV-driven waves. This does not weld world-space positions.
     """
     t = liquid.T
     wet = np.zeros((liquid.SPAN * t,) * 2, bool)
@@ -262,22 +312,44 @@ def surface(floor, cells, paint, *, ease=0.75, precise_stacks=()):
                     joins = list(internal_joins(mask, other))
             tris = liquid.outline_tris(mask, mask, tolerance)[:, ::-1]
             if stack in precise_stacks:
-                tris = _split_diagonals(tris)
+                tris = _split_edges(tris)
             tris = tris / FINE
             pieces[height] = (np.concatenate([tris, *joins]) if joins else tris), mask
         return pieces, flow.reshape(t, FINE // t, t, FINE // t).mean((1, 3)) > 0.5
 
     shapes = {stack: shape(stack) for stack in dict.fromkeys(cells.values())}
 
+    def conform(x, z, height, tris):
+        # Only split at existing vertices. Leave the cached variant alone since
+        # another occurrence of it may have completely different neighbours.
+        selected = (x, z) in conform_cells
+        points = [tris.reshape(-1, 2)] if selected else []
+        for dx, dz in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            neighbour = x + dx, z + dz
+            if neighbour not in cells or not (selected or neighbour in conform_cells):
+                continue
+            adjacent, _ = shapes[cells[neighbour]]
+            if height in adjacent:
+                other = adjacent[height][0].reshape(-1, 2) + (dx, dz)
+                edge = other[(other[:, 0] == max(dx, 0)) if dx else (other[:, 1] == max(dz, 0))]
+                if len(edge):
+                    points.append(edge)
+        return _split_edges(tris, np.concatenate(points)) if points else tris
+
     def wet_corner(cell, row, col):
         return cell in cells and any(m[row, col] for _, m in shapes[cells[cell]][0].values())
 
+    boundary = {}
     for (x, z), stack in cells.items():
         pieces, flow = shapes[stack]
         for height, (triangles, mask) in pieces.items():
             block = x // liquid.BLOCK, z // liquid.BLOCK, height
             batch = blocks.setdefault(block, [])
+            if conform_cells:
+                triangles = conform(x, z, height, triangles)
             batch.append(triangles + (x, z))
+            if conform_cells and any(i % liquid.BLOCK in (0, liquid.BLOCK - 1) for i in (x, z)):
+                boundary[(x, z), height] = batch[-1]
             for axis, neighbour in enumerate(((x + 1, z), (x, z + 1))):
                 # Adjacent blocks start at zero, which is exact at every scale.
                 if not neighbour[axis] % liquid.BLOCK or neighbour not in cells:
@@ -292,4 +364,6 @@ def surface(floor, cells, paint, *, ease=0.75, precise_stacks=()):
                             caps.append(FINE)
                         batch.extend(strip + (x, z) for strip in join_strips(edge, axis, caps=caps))
         wet[z * t:(z + 1) * t, x * t:(x + 1) * t] = flow
+    if boundary:
+        _check_block_joins(blocks, boundary, conform_cells)
     return blocks, wet
