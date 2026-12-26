@@ -76,7 +76,28 @@ def _material(tree, texture, flow_suffix, transmission, foam, direction, *, mode
     return paths
 
 
-def _sheet(mesh, origin, pieces):
+def _parts(points, tris):
+    """Keep the longest prefix of whole triangles that fits, in source order."""
+    limit = 65535
+    if len(points) <= limit:
+        yield points, tris
+        return
+
+    def remap(batch):
+        used, indices = np.unique(batch, return_inverse=True)
+        return points[used], indices.reshape(-1, 3)
+
+    start, seen = 0, set()
+    for i, tri in enumerate(tris):
+        seen.update(tri)
+        if len(seen) > limit:
+            yield remap(tris[start:i])
+            start, seen = i, set(tri)
+    yield remap(tris[start:])
+
+
+def _sheets(mesh, origin, pieces):
+    """Refill the donor in place. Save each sheet before advancing to the next."""
     triangles = np.concatenate(pieces).astype(float, copy=False)
     if triangles.shape[1:] != (3, 2) or not len(triangles):
         raise ValueError("expected nonempty (n, 3, 2) water triangles")
@@ -87,10 +108,16 @@ def _sheet(mesh, origin, pieces):
     if ((b[0] - a[0]) * (c[1] - a[1]) >= (b[1] - a[1]) * (c[0] - a[0])).any():
         raise ValueError("water triangles must face up")
     points, at = np.unique(triangles.reshape(-1, 2), axis=0, return_inverse=True)
-    if len(points) >= 65536:
-        raise ValueError(f"water block at {origin} exceeds 16-bit vertex budget")
-    x, z = ((points - origin) * liquid.CELL).T
-    liquid.fill(mesh, np.stack([x, np.zeros_like(x), z], 1), points / liquid.SPAN, at.reshape(-1, 3))
+    # All parts need the unsplit block's scale so shared edges round to identical shorts.
+    position_max = local.max() * liquid.CELL
+    for part, tris in _parts(points, at.reshape(-1, 3)):
+        x, z = ((part - origin) * liquid.CELL).T
+        liquid.fill(mesh, np.stack([x, np.zeros_like(x), z], 1), part / liquid.SPAN, tris, position_max=position_max)
+        _packed_bounds(mesh)
+        yield mesh
+
+
+def _packed_bounds(mesh):
     # fill rounds x and z up to signed shorts. Bound the positions the shader actually sees.
     ext = mesh["ExtendedData"].obj
     pos = np.array([v["Position"][:3] for v in mesh["PrimaryVertexData"]["Vertices"].obj])
@@ -150,15 +177,16 @@ def emit(name: str, blocks: dict[tuple[int, int, float], list[np.ndarray]], wet:
         if not np.isfinite(band):
             raise ValueError("invalid water floor height")
         origin = np.array([bx, bz], dtype=int) * liquid.BLOCK
-        _sheet(mesh, origin, pieces)
-        suffix = f"{bx}_{bz}_{band}".replace(".", "_")
-        path = f"data/hd/env/model/{folder}/water_{suffix}.model"
-        liquid.save(out, frag, path, model, gr2, tree)
         # Default just above both floor layers (.04/.05), below skirts (.06), relative to the band.
         # Put y on the entity (640-wide meshes round to .02), moving along the 30-degree view ray.
         dy = lift + band
         ox, oz = origin * liquid.CELL + dy * liquid.VIEW / np.sqrt(2)
-        frag["add"].append(liquid.surface_entity(like, f"{namespace}_water_{suffix}", path, ox, 0.04 + dy, oz))
+        block = f"{bx}_{bz}_{band}".replace(".", "_")
+        for i, _ in enumerate(_sheets(mesh, origin, pieces)):
+            suffix = f"{block}_part{i}" if i else block
+            path = f"data/hd/env/model/{folder}/water_{suffix}.model"
+            liquid.save(out, frag, path, model, gr2, tree)
+            frag["add"].append(liquid.surface_entity(like, f"{namespace}_water_{suffix}", path, ox, 0.04 + dy, oz))
     if flow_suffix is not None:
         flow_path = out / texture
         flow_path.parent.mkdir(parents=True, exist_ok=True)
