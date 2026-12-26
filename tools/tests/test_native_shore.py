@@ -49,6 +49,43 @@ def covered(blocks, points):
 
 
 class ShoreTests(unittest.TestCase):
+    def test_displaced_join_shares_every_packed_segment_only_where_selected(self):
+        # One long edge faces three segments, including a one-sample sliver.
+        def strips(stops):
+            return np.array([t for a, b in zip(stops, stops[1:]) for t in (
+                [(0, a), (0, b), (64, b)], [(0, a), (64, b), (64, a)])], float)
+
+        coarse, fine = strips([0, 64]), strips([0, 1, 43, 64])
+        cells = {(x, 0): ((0, 0),) if x % 2 == 0 else ((0, 0), (1, 0.03)) for x in (0, 1, 4, 5)}
+
+        def build(selected):
+            with patch.object(shore.liquid, "outline_tris", side_effect=[coarse[:, ::-1], fine[:, ::-1]]):
+                blocks, wet = shore.surface(floor(), cells, paint, conform_cells=selected)
+            return blocks[0, 0, 0], wet
+
+        def segments(tris):
+            edges = np.stack([tris, np.roll(tris, -1, axis=1)], axis=2).reshape(-1, 2, 2)
+            seam = edges[np.isclose(edges[:, :, 0], 1, atol=.001).all(axis=1)]
+            return sorted(map(tuple, np.sort(seam[:, :, 1], axis=1)))
+
+        def wave(tris):
+            a, b = next(pair for pair in segments(tris) if pair[0] < .5 < pair[1])
+            return np.interp(.5, [a, b], [a ** 2, b ** 2])
+
+        plain, flow = build(())
+        np.testing.assert_array_equal(plain[0], coarse / 64)
+        packed = packed_triangles(plain)
+        self.assertGreater(wave(packed[:2]) - wave(packed[2:8]), .1)
+        for selected in ({(0, 0)}, {(1, 0)}):
+            pieces, wet = build(selected)
+            np.testing.assert_array_equal(wet, flow)
+            for i in (1, 2, 3):
+                np.testing.assert_array_equal(pieces[i], plain[i])
+            self.assertEqual(len(pieces[0]), 4)
+            packed = packed_triangles(pieces)
+            self.assertEqual(segments(packed[:4]), segments(packed[4:10]))
+            self.assertEqual(wave(packed[:4]), wave(packed[4:10]))
+
     def test_precise_diagonal_shares_the_packed_middle_vertex(self):
         # A--B is opposite A--M and M--B. M rounds off the long edge at
         # this block's scale, even though the unpacked points are collinear.
