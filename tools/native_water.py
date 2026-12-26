@@ -1,0 +1,127 @@
+"""Build one native water fragment from a map's shorelines. No map discovery or tile selection here."""
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+
+import native_lava as liquid
+
+RIVER = "data/hd/env/model/act3/jungle/act3_jungle_water_flow/rive.model"
+PRESET = "hd/env/preset/act3/jungle/rive.json"
+SIDE = liquid.SPAN * liquid.T
+
+
+def _material(tree, texture, flow_suffix, transmission, foam, direction):
+    mat, = tree["Materials"]
+    constants = mat["ExtendedData"].obj
+    settings = {"WaterTransmissionDistanceMax": transmission, "ShoreFoamDepth": foam}
+    if flow_suffix is None:
+        if constants.get("UseFlowTexture") != 0:
+            raise ValueError("constant current requires UseFlowTexture=0")
+    else:
+        if liquid.rename(tree, flow_suffix.lower(), texture) != 1:
+            raise ValueError(f"expected one water flow map ending in {flow_suffix}")
+        settings["WaterFlowDirection"] = direction  # flow_pixels encodes a quarter turn
+    for key, value in settings.items():
+        if constants.get(key) is None:
+            raise ValueError(f"water donor lacks {key}")
+        constants[key] = float(np.float32(value))
+    paths = [m["Map"]["Texture"]["FromFileName"] for m in mat["Maps"]]
+    if flow_suffix is not None and texture not in paths:
+        raise ValueError("flow map missing from water material")
+    for t, path in zip(tree["Textures"], paths, strict=True):  # replace exporter's .tga placeholders
+        t["FromFileName"] = path
+    return paths
+
+
+def _sheet(mesh, origin, pieces):
+    triangles = np.concatenate(pieces).astype(float, copy=False)
+    if triangles.shape[1:] != (3, 2) or not len(triangles):
+        raise ValueError("expected nonempty (n, 3, 2) water triangles")
+    local = triangles - origin
+    if not ((local >= 0) & (local <= liquid.BLOCK)).all():
+        raise ValueError(f"water outside block at {origin}")
+    a, b, c = triangles.transpose(1, 2, 0)
+    if ((b[0] - a[0]) * (c[1] - a[1]) >= (b[1] - a[1]) * (c[0] - a[0])).any():
+        raise ValueError("water triangles must face up")
+    points, at = np.unique(triangles.reshape(-1, 2), axis=0, return_inverse=True)
+    if len(points) >= 65536:
+        raise ValueError(f"water block at {origin} exceeds 16-bit vertex budget")
+    x, z = ((points - origin) * liquid.CELL).T
+    liquid.fill(mesh, np.stack([x, np.zeros_like(x), z], 1), points / liquid.SPAN, at.reshape(-1, 3))
+    # fill rounds x and z up to signed shorts. Bound the positions the shader actually sees.
+    ext = mesh["ExtendedData"].obj
+    pos = np.array([v["Position"][:3] for v in mesh["PrimaryVertexData"]["Vertices"].obj])
+    for end, bound in (("Min", np.min), ("Max", np.max)):
+        coords = np.float32(bound(pos, axis=0) * ext["VertexScale"] / 32767).tolist()
+        ext["bb" + end] = mesh["BoneBindings"][0]["OBB" + end] = coords
+
+
+def _current(wet, path):
+    # A sub-texel channel may have no adjacent wet samples, hence no velocity to normalize.
+    if (wet[1:] & wet[:-1]).any() or (wet[:, 1:] & wet[:, :-1]).any():
+        velocity = liquid.flow(~wet)
+    else:
+        velocity = np.zeros((*wet.shape, 2), np.float32)
+    levels = liquid.dt._dds_levels(liquid.flow_pixels(velocity), SIDE.bit_length(), "DXT1", "RGB")
+    liquid.dt.write_texture(path, liquid.FMT_BC1_LIN, SIDE, SIDE, levels)
+
+
+def emit(name: str, blocks: dict[tuple[int, int, float], list[np.ndarray]], wet: np.ndarray, out: Path, *,
+         namespace="water", preset=PRESET, model=RIVER, flow_suffix="/rive_flow.texture", transmission=0.05,
+         foam=0.08, lift=0.015, write_flow=None, direction=np.pi / 2) -> None:
+    """Write frag.json and private assets to a fresh fragment directory.
+
+    (block_x, block_z, floor entity y) -> batches of upward (n, 3, 2) x,z triangles in absolute
+    DS1 cells. Blocks span 64 cells. wet[z, x] covers the layout at four texels per cell.
+    Use a single-mesh WaterMaterial donor. For a constant current pass flow_suffix=None.
+    A custom write_flow(wet, path) writes the .texture. Set direction in radians for its encoding.
+    """
+    if not all(re.fullmatch("[a-z0-9][a-z0-9_-]*", s) for s in (name, namespace)):
+        raise ValueError("expected lowercase map and namespace slugs")
+    if wet.shape != (SIDE, SIDE) or wet.dtype != bool:
+        raise ValueError(f"expected a boolean {SIDE} by {SIDE} wet mask")
+    if not blocks:
+        raise ValueError("expected at least one water block")
+    if not 0 < lift < 0.02:
+        raise ValueError("water must sit above the floor and below the skirts")
+    if not np.isfinite([transmission, foam, direction]).all() or min(transmission, foam) < 0:
+        raise ValueError("expected finite direction and nonnegative water depths")
+    if out.exists() and any(out.iterdir()):
+        raise ValueError(f"water fragment directory is not empty: {out}")
+
+    read = liquid.stock()
+    entities = json.loads(read(preset))["entities"]
+    like = next((e for e in entities if any(c.get("filename", "").lower() == model.lower() for c in e["components"])), None)
+    if like is None:
+        raise ValueError(f"{preset} has no entity for {model}")
+    gr2, tree = liquid.tree_of(read(liquid.lod0(model)))
+    mesh, = tree["Meshes"]
+    folder = f"pd2r_{namespace}/{name}"
+    texture = f"data/hd/env/texture/{folder}/river_flow.texture"
+    paths = _material(tree, texture, flow_suffix, transmission, foam, direction)
+    frag = {"map": name, "add": [], "models": {}, "deps": {"textures": paths}}
+    for (bx, bz, band), pieces in blocks.items():
+        if not all(isinstance(i, (int, np.integer)) and 0 <= i < liquid.SPAN // liquid.BLOCK for i in (bx, bz)):
+            raise ValueError(f"invalid water block {bx}, {bz}")
+        band = float(band)
+        if not np.isfinite(band):
+            raise ValueError("invalid water floor height")
+        origin = np.array([bx, bz], dtype=int) * liquid.BLOCK
+        _sheet(mesh, origin, pieces)
+        suffix = f"{bx}_{bz}_{band}".replace(".", "_")
+        path = f"data/hd/env/model/{folder}/water_{suffix}.model"
+        liquid.save(out, frag, path, model, gr2, tree)
+        # Default just above both floor layers (.04/.05), below skirts (.06), relative to the band.
+        # Put y on the entity (640-wide meshes round to .02), moving along the 30-degree view ray.
+        dy = lift + band
+        ox, oz = origin * liquid.CELL + dy * liquid.VIEW / np.sqrt(2)
+        frag["add"].append(liquid.surface_entity(like, f"{namespace}_water_{suffix}", path, ox, 0.04 + dy, oz))
+    if flow_suffix is not None:
+        flow_path = out / texture
+        flow_path.parent.mkdir(parents=True, exist_ok=True)
+        (write_flow or _current)(wet, flow_path)
+        if not flow_path.is_file():
+            raise ValueError("water flow writer did not produce a texture")
+    (out / "frag.json").write_text(json.dumps(frag), "utf-8")

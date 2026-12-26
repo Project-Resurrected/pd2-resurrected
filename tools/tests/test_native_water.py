@@ -1,0 +1,147 @@
+"""Exercise native_water with a synthetic water donor and no game files."""
+import copy
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    import numpy as np
+    import native_water as water
+    import native_lava as liquid
+    import native_lava_overlay as overlay
+except (ImportError, ValueError) as e:
+    raise unittest.SkipTest(f"native water needs numpy, scipy and the toolkit: {e}")
+
+
+def donor(flow):
+    obj, variant = liquid.dm.Obj, liquid.dm.Variant
+    constants = {"UseFlowTexture": int(flow is not None), "WaterFlowDirection": 0.25,
+                 "WaterTransmissionDistanceMax": 1, "ShoreFoamDepth": 1}
+    paths = ["data/hd/normal.texture"] + ([flow] if flow else [])
+    maps = [obj(None, {"Map": obj(None, {"Texture": obj(None, {"FromFileName": p})})}) for p in paths]
+    mat = obj(None, {"Maps": maps, "ExtendedData": variant(None, constants)})
+    mesh = {"PrimaryVertexData": {"Vertices": variant(None, [obj(None)])},
+            "PrimaryTopology": {"Indices16": [0], "Groups": [{}]},
+            "ExtendedData": variant(None, {"ReflectivePlanes": [{}]}), "BoneBindings": [{}]}
+    return obj(None, {"Materials": [mat], "Meshes": [mesh], "Textures": [{"FromFileName": "x.tga"} for _ in paths]})
+
+
+class WaterTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = Path(tmp.name) / "fragment"
+        self.wet = np.zeros((1024, 1024), bool)
+        self.wet[8:12, 508:512] = True
+        self.tris = np.array([[[127, 2], [127, 3], [128, 3]], [[127, 2], [128, 3], [128, 2]]])
+        self.blocks = {(1, 0, 0): [self.tris[:1], self.tris[1:]]}
+        self.saved = {}
+
+    def emit(self, flow="data/hd/rive_flow.texture", **options):
+        model = options.get("model", water.RIVER)
+        components = [{"type": "TransformDefinitionComponent"},
+                      {"type": "ModelDefinitionComponent", "filename": model.upper()}, {"type": "PhysicsComponent"}]
+        files = {options.get("preset", water.PRESET): json.dumps({"entities": [{"components": components}]}),
+                 liquid.lod0(model): b"donor"}
+
+        def save(out, frag, path, source, gr2, tree):
+            self.saved[path] = copy.deepcopy(tree)
+            liquid.write(out, path, b"sheet")
+            frag["models"][path] = source
+
+        with patch.object(liquid, "stock", return_value=files.__getitem__), \
+                patch.object(liquid, "tree_of", return_value=(None, donor(flow))) as parse, \
+                patch.object(liquid, "save", save):
+            water.emit("delta", self.blocks, self.wet, self.out, **options)
+        parse.assert_called_once_with(b"donor")
+        return json.loads((self.out / "frag.json").read_text("utf-8"))
+
+    def test_one_current_across_blocks_and_floor_bands(self):
+        self.blocks[1, 0, 0.03] = [self.tris[:1]]
+        self.blocks[2, 0, 0] = [self.tris + (1, 0)]
+        with patch.object(liquid, "flow", return_value=np.zeros((1024, 1024, 2), np.float32)) as flow:
+            frag = self.emit(namespace="marsh")
+        flow.assert_called_once()
+        np.testing.assert_array_equal(flow.call_args.args[0], ~self.wet)
+        texture = "data/hd/env/texture/pd2r_marsh/delta/river_flow.texture"
+        fmt, w, h, levels = liquid.dt.parse_texture((self.out / texture).read_bytes())
+        self.assertEqual((fmt, w, h, len(levels)), (57, 1024, 1024, 11))
+        self.assertEqual(len(levels[0]), w * h // 2)
+        self.assertEqual(frag["deps"]["textures"], ["data/hd/normal.texture", texture])
+        self.assertEqual(frag["map"], "delta")
+        self.assertEqual(len(frag["models"]), 3)
+        preset = {"terrain": {}, "entities": [], "dependencies": {k: [] for k in ("models", "textures", "particles", "physics")}}
+        packed = overlay.merge_preset(preset, [frag])
+        self.assertEqual({d["path"] for d in packed["dependencies"]["models"]}, set(frag["models"]))
+        self.assertEqual(len(packed["entities"]), 3)
+        for e, ((bx, bz, band), pieces) in zip(packed["entities"], self.blocks.items(), strict=True):
+            transform, model = e["components"]
+            p = transform["position"]
+            self.assertAlmostEqual(p["y"], 0.055 + band)
+            shift = (0.015 + band) * np.sqrt(1.5)
+            self.assertAlmostEqual(p["x"] - shift, bx * 640)
+            self.assertAlmostEqual(p["z"] - shift, bz * 640)
+            path = model["filename"]
+            self.assertTrue(path.startswith("data/hd/env/model/pd2r_marsh/delta/water_"))
+            self.assertEqual(frag["models"][path], water.RIVER)
+            self.assertTrue((self.out / "data" / liquid.lod0(path)).is_file())
+            tree = self.saved[path]
+            self.assertEqual([t["FromFileName"] for t in tree["Textures"]], frag["deps"]["textures"])
+            self.assertAlmostEqual(tree["Materials"][0]["ExtendedData"].obj["WaterFlowDirection"], np.pi / 2)
+            mesh = tree["Meshes"][0]
+            verts, pos, uv, indices = liquid.geometry(mesh)
+            expected = np.concatenate(pieces)
+            self.assertEqual(len(verts), 4 if len(expected) == 2 else 3)
+            self.assertTrue(all(v["Position"][1] == 0 for v in verts))
+            np.testing.assert_array_equal(uv[indices] * 256, expected)
+            np.testing.assert_allclose(pos[indices], (expected - (bx * 64, bz * 64)) * 10, atol=0.02)
+            for end, bound in (("Min", np.min), ("Max", np.max)):
+                box = mesh["ExtendedData"].obj["bb" + end]
+                self.assertEqual(box, mesh["BoneBindings"][0]["OBB" + end])
+                np.testing.assert_array_equal(box[::2], np.float32(bound(pos, axis=0)))
+
+    def test_custom_donor_material_projection_and_encoding(self):
+        def write(wet, path):
+            self.assertIs(wet, self.wet)
+            path.write_bytes(b"custom")
+
+        model = "data/hd/env/model/sewer.model"
+        frag = self.emit(flow="data/hd/sewer.texture", preset="hd/env/preset/sewer.json", model=model,
+                         flow_suffix="/sewer.texture", write_flow=write, lift=0.004, transmission=0.2, foam=0.1, direction=0)
+        self.assertEqual(list(frag["models"].values()), [model])
+        self.assertEqual((self.out / frag["deps"]["textures"][1]).read_bytes(), b"custom")
+        p = frag["add"][0]["components"][0]["position"]
+        self.assertAlmostEqual(p["y"], 0.044)
+        self.assertAlmostEqual(p["z"], 0.004 * np.sqrt(1.5))
+        constants = next(iter(self.saved.values()))["Materials"][0]["ExtendedData"].obj
+        self.assertAlmostEqual(constants["WaterTransmissionDistanceMax"], 0.2)
+        self.assertAlmostEqual(constants["ShoreFoamDepth"], 0.1)
+        self.assertEqual(constants["WaterFlowDirection"], 0)
+
+    def test_constant_current_keeps_direction_without_a_texture(self):
+        with patch.object(liquid, "flow") as flow:
+            frag = self.emit(flow=None, flow_suffix=None)
+        flow.assert_not_called()
+        self.assertEqual(frag["deps"]["textures"], ["data/hd/normal.texture"])
+        self.assertFalse(list(self.out.rglob("*.texture")))
+        self.assertEqual(next(iter(self.saved.values()))["Materials"][0]["ExtendedData"].obj["WaterFlowDirection"], 0.25)
+
+    def test_invalid_inputs_never_publish_a_fragment(self):
+        for opts in ({"flow_suffix": None}, {"flow_suffix": "/wrong.texture"}, {"namespace": "../escape"}, {"lift": 0.02}):
+            with self.subTest(opts=opts), self.assertRaises(ValueError):
+                self.emit(**opts)
+        for tris in (self.tris[:, ::-1], self.tris + 1, self.tris[0]):
+            self.blocks[1, 0, 0] = [tris]
+            with self.assertRaises(ValueError):
+                self.emit()
+        with self.assertRaises(ValueError):
+            water.emit("delta", self.blocks, self.wet.astype("uint8"), self.out)
+        self.assertFalse(self.out.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

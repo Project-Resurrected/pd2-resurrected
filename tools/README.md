@@ -88,12 +88,20 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `pd2_25d_automap.py`: automap rows and checks for a staged preset (#2325).
 - `pd2_25d_install.py`: builds the 2.5D floor and wall images (#2418).
 - `link_maps.py`: links an install to 2.5D maps already built, no key and no build (#3054).
-- `native_lava_maps.py`: replaces the painted lava of the three Phlegethon maps by D2R's moving lava in finished mod data (#3644), for `install.ps1` and, with `--require`, `release.yml`. Made from the game's own files with `native_lava.py`, `native_lava_dress.py` and `native_lava_overlay.py`, never committed; kept by its inputs in `PD2R_CACHE\native-lava`.
+- `native_lava_maps.py`: applies native liquids to finished maps for `install.ps1` and, with `--require`, `release.yml` (#3644, #3646). Its docstring describes how to opt in with `native_liquid_<slug>.py`. Generated files stay in `PD2R_CACHE\native-lava` and out of Git.
+- `native_liquid_lava.py`: opts the three Phlegethon layouts into moving lava using `native_lava.py` and `native_lava_dress.py`.
 - `native_lava.py`: one Phlegethon map's lava surface, rock bank and terrain, fitted to the painted lava, as a preset fragment.
 - `native_lava_dress.py`: D2R's own lava effects and lights for that map, within an entity budget, as a second fragment.
 - `native_lava_overlay.py`: merges fragments into the map's preset, `model_lod_desc.bin` and model records; `size` measures the packed growth.
 - `native_lava_common.py`: a 2.5D map's DS1 cells and what blocks walking on them, for the two builders.
 - `native_liquid_poisoned_well.py` fits native sewer water to the two floor atlases of each Poisoned Well layout (#3648).
+- `native_water.py` builds a water fragment without opting in any maps. In the map script run by `build(context)`, call
+  `native_water.emit(name, blocks, wet, out, namespace="marsh")` and return the fresh fragment directory in the builder's list.
+  Key `blocks` by `(x // 64, z // 64, floor_entity_y)`. Each value is a list of upward-facing `(n, 3, 2)` triangle arrays
+  in absolute cell coordinates (x, z). Supply a 1024-square boolean `wet[z, x]` mask at four texels per cell.
+  Override the Act III river with `preset`, `model`, `flow_suffix`, `transmission` and `foam`. The default `lift=0.015`
+  places water at band y + 0.055. For other encodings supply `write_flow(wet, path)` and `direction` in radians.
+  Pass `flow_suffix=None` to retain a constant-current donor's direction and skip the flow texture (`UseFlowTexture=0`).
 - `check_clean_rebuild.py`: a clean rebuild of the 2.5D maps equals the cached installed tree, by sha256 (#2938).
 - `pd2_25d_art.py`: puts stored per-tile repaint art on the 4x atlases between the upscale and the stage 4x (#2920).
 - `moved_25d_keys.py`: pairs new 2.5D cache keys with the entries they already have, so a key edit builds nothing (#3629).

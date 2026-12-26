@@ -91,15 +91,31 @@ build (#2353). Read it before designing or briefing build, cache or install work
   running it wide.
 - Never hand-assemble an install tree for a slot or check (AGENTS.md's `install.ps1 -Data .`).
 
-### Moving lava in the Phlegethon maps
+### Native map liquids
 
 `tools/native_lava_maps.py` (#3644) patches finished mod data: `install.ps1` runs it after the maps are linked, `release.yml` on
 `out/data` before staging. It never rebuilds a map and is not part of the map cache key.
 
-- Per map it runs `native_lava.py` (lava, bank, terrain), `native_lava_dress.py` (effects, lights) and `native_lava_overlay.py` (merge).
-  The result comes from the game's own files: never commit it. It is cached by its inputs in `PD2R_CACHE\native-lava`; the last 3 stay.
+- To opt in, add `tools/native_liquid_<slug>.py` with a tuple of export names in `MAPS` and a `build(context)` function.
+  See `native_liquid_lava.py` for Phlegethon and the `native_lava_maps.py` docstring for the interface. Both install and pack
+  discover the module. For split floor atlases supply `fits(m, mod, export)` to validate all pages against the installed models.
+  Declare additional geometry inputs in `extra_inputs(m)` and helper scripts in `SOURCES`.
+- Phlegethon runs `native_lava.py` (lava, bank, terrain) and `native_lava_dress.py` (effects, lights).
+  `native_lava_overlay.py` merges all modules. Never commit the resulting game files. The cache in `PD2R_CACHE\native-lava`
+  keeps the last three entries for each module's fragments and the last three merged overlays.
 - Map images can be links into the shared cache. Replace a file by a rename, never write through it (`put`; a test covers this).
-- Game files, CascLib, `scipy` or a 1x export that fits the installed map missing: an install says so and keeps the painted lava, a release (`--require`) stops.
+- Before the first copy the driver writes `.data.native-liquids.json` beside `data`. Keep it with the install. It records
+  the modules, layouts and file digests so restore can undo an interrupted copy or a retired module without deleting
+  unrelated files. Restore stops before cleanup if a preset matches neither the overlay nor the painted source.
+- If the older Phlegethon installer (#3645) stopped after writing the loader records but before finishing the presets,
+  recovery checks the remaining painted presets, model sizes and CRCs, flow texture references and LOD table. The
+  table must preserve every original entry and add exactly the models identified by the records.
+- The newest fitting export wins even on a cache hit. The key includes the headers of the installed floor textures
+  referenced by the models, since their dimensions determine which band of the atlas each model uses.
+- If game files, CascLib, `scipy` or a matching 1x export are missing, an install reports it and keeps the affected maps painted.
+  A release (`--require`) stops before applying any partial overlay.
 - D2R reads the terrain only from a preset's `entities` list, not from its `terrain` key. Without it a black plane covers the sunken lava.
 - `link_maps.py` first puts the painted presets back, so run the lava step after it.
-- Limits per preset: 6,000 entities, 7,000,000 bytes. `native_lava_overlay.py size` gives the packed growth.
+- Each preset is limited to 6,000 entities and 7,000,000 bytes. Only a painted layout already above 6,000 may opt in to
+  at most 6,200 via `ENTITY_LIMITS = {"name": 6200}` in its module (#2846). Both the builder and the final merge use that
+  limit. The byte cap stays fixed. `native_lava_overlay.py size` gives the packed growth.
