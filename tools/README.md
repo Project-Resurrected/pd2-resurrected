@@ -99,6 +99,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `native_liquid_waterways.py` selects water in the Kurast, Fallen Gardens and Rathma layouts.
 - `native_liquid_desert.py` selects canal and oasis water in Caldeum, Marketplace, Cistern, Aranoch and the Djinn ponds.
 - `native_liquid_stony.py` selects river beds and mixed bridge tiles in Blood Moon and Skovos Stronghold.
+- `native_liquid_mountain.py` selects the rivers in Descent, Daken-Shar and Hidden Waterways.
 - `native_water.py` builds a water fragment without opting in any maps. In the map script run by `build(context)`, call
   `native_water.emit(name, blocks, wet, out, namespace="marsh")` and return the fresh fragment directory in the builder's list.
   Key `blocks` by `(x // 64, z // 64, floor_entity_y)`. Each value is a list of upward-facing `(n, 3, 2)` triangle arrays
