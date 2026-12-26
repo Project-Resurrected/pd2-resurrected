@@ -142,6 +142,43 @@ class WaterTests(unittest.TestCase):
         self.assertAlmostEqual(constants["ShoreFoamDepth"], 0.1)
         self.assertEqual(constants["WaterFlowDirection"], 0)
 
+    def test_shallow_and_normal_defaults_preserve_donor(self):
+        tree = donor(None)
+        original = {"ShallowAlbedo": [0.1, 0.2, 0.3], "ShallowAlpha": 0.55,
+                    "DeepAlpha": 1.0, "WaterFlowNormalIntensity": 0.8}
+        tree["Materials"][0]["ExtendedData"].obj.update(original)
+        self.emit(tree=tree, flow_suffix=None)
+        for model in self.saved.values():
+            constants = model["Materials"][0]["ExtendedData"].obj
+            self.assertEqual({k: constants[k] for k in original}, original)
+
+    def test_shallow_and_normal_overrides_keep_deep_alpha(self):
+        tree = donor(None)
+        constants = tree["Materials"][0]["ExtendedData"].obj
+        constants.update(ShallowAlbedo=[0, 0, 0], ShallowAlpha=1, DeepAlpha=0.75, WaterFlowNormalIntensity=1)
+        self.emit(tree=tree, flow_suffix=None, shallow_rgba=(0.1, 0.2, 1, 0), normal_intensity=2.3)
+        self.assertEqual(constants["ShallowAlbedo"], np.float32([0.1, 0.2, 1]).tolist())
+        self.assertEqual(constants["ShallowAlpha"], 0)
+        self.assertEqual(constants["DeepAlpha"], 0.75)
+        self.assertEqual(constants["WaterFlowNormalIntensity"], float(np.float32(2.3)))
+
+    def test_invalid_shallow_and_normal_overrides(self):
+        for rgba in ((1, 1, 1), (1, 1, 1, -0.1), (1.1, 0, 0, 0), (0, np.nan, 0, 0), (0, 0, 0, np.inf)):
+            with self.subTest(rgba=rgba), self.assertRaisesRegex(ValueError, "RGBA"):
+                self.emit(shallow_rgba=rgba)
+        for value in (-1, np.nan, np.inf, 1e40, [1], "strong"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "normal intensity"):
+                self.emit(normal_intensity=value)
+        with self.assertRaisesRegex(ValueError, "ShallowAlbedo"):
+            self.emit(shallow_rgba=(0, 0, 0, 0))
+        tree = donor(None)
+        tree["Materials"][0]["ExtendedData"].obj["ShallowAlbedo"] = [0, 0, 0]
+        with self.assertRaisesRegex(ValueError, "ShallowAlpha"):
+            self.emit(tree=tree, flow_suffix=None, shallow_rgba=(0, 0, 0, 0))
+        with self.assertRaisesRegex(ValueError, "WaterFlowNormalIntensity"):
+            self.emit(normal_intensity=0)
+        self.assertFalse(self.out.exists())
+
     def test_constant_current_keeps_direction_without_a_texture(self):
         with patch.object(liquid, "flow") as flow:
             frag = self.emit(flow=None, flow_suffix=None)

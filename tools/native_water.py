@@ -44,7 +44,8 @@ def _ice_textures(tree, mat, name):
     return textures
 
 
-def _material(tree, texture, flow_suffix, transmission, foam, direction, *, model=RIVER):
+def _material(tree, texture, flow_suffix, transmission, foam, direction, *, model=RIVER,
+              shallow_rgba=None, normal_intensity=None):
     mat, = tree["Materials"]
     constants = mat["ExtendedData"].obj
     name = Path(model).stem.lower()
@@ -52,6 +53,20 @@ def _material(tree, texture, flow_suffix, transmission, foam, direction, *, mode
     if model.lower() == f"{ICE_MODEL}{name}.model" and name in ICE_BIOME | ICE_EMPTY:
         ice = _ice_textures(tree, mat, name)
     settings = {"WaterTransmissionDistanceMax": transmission, "ShoreFoamDepth": foam}
+    if shallow_rgba is not None:
+        rgba = np.asarray(shallow_rgba, dtype=float)
+        if rgba.shape != (4,) or not ((0 <= rgba) & (rgba <= 1)).all():
+            raise ValueError("expected four shallow RGBA values in [0, 1]")
+        if np.shape(constants.get("ShallowAlbedo")) != (3,):
+            raise ValueError("water donor lacks RGB ShallowAlbedo")
+        constants["ShallowAlbedo"] = rgba[:3].astype(np.float32).tolist()
+        settings["ShallowAlpha"] = rgba[3]
+    if normal_intensity is not None:
+        intensity = np.asarray(normal_intensity)
+        if (intensity.ndim or intensity.dtype.kind not in "iuf"
+                or not 0 <= normal_intensity <= float(np.finfo(np.float32).max)):
+            raise ValueError("expected a nonnegative finite normal intensity")
+        settings["WaterFlowNormalIntensity"] = normal_intensity
     if flow_suffix is None:
         if constants.get("UseFlowTexture") != 0:
             raise ValueError("constant current requires UseFlowTexture=0")
@@ -138,13 +153,15 @@ def _current(wet, path):
 
 def emit(name: str, blocks: dict[tuple[int, int, float], list[np.ndarray]], wet: np.ndarray, out: Path, *,
          namespace="water", preset=PRESET, model=RIVER, flow_suffix="/rive_flow.texture", transmission=0.05,
-         foam=0.08, lift=0.015, write_flow=None, direction=np.pi / 2) -> None:
+         foam=0.08, lift=0.015, write_flow=None, direction=np.pi / 2,
+         shallow_rgba=None, normal_intensity=None) -> None:
     """Write frag.json and private assets to a fresh fragment directory.
 
     (block_x, block_z, floor entity y) -> batches of upward (n, 3, 2) x,z triangles in absolute
     DS1 cells. Blocks span 64 cells. wet[z, x] covers the layout at four texels per cell.
     Use a single-mesh WaterMaterial donor. For a constant current pass flow_suffix=None.
     A custom write_flow(wet, path) writes the .texture. Set direction in radians for its encoding.
+    Leave shallow_rgba (four channels in [0, 1]) and normal_intensity unset to retain donor values.
     """
     if not all(re.fullmatch("[a-z0-9][a-z0-9_-]*", s) for s in (name, namespace)):
         raise ValueError("expected lowercase map and namespace slugs")
@@ -168,7 +185,8 @@ def emit(name: str, blocks: dict[tuple[int, int, float], list[np.ndarray]], wet:
     mesh, = tree["Meshes"]
     folder = f"pd2r_{namespace}/{name}"
     texture = f"data/hd/env/texture/{folder}/river_flow.texture"
-    paths = _material(tree, texture, flow_suffix, transmission, foam, direction, model=model)
+    paths = _material(tree, texture, flow_suffix, transmission, foam, direction, model=model,
+                      shallow_rgba=shallow_rgba, normal_intensity=normal_intensity)
     frag = {"map": name, "add": [], "models": {}, "deps": {"textures": paths}}
     for (bx, bz, band), pieces in blocks.items():
         if not all(isinstance(i, (int, np.integer)) and 0 <= i < liquid.SPAN // liquid.BLOCK for i in (bx, bz)):
