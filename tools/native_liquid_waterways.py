@@ -39,13 +39,9 @@ def paint(name, key, tile):
 
 
 def layout(name, mod, export):
-    import native_lava as liquid
     import native_shore
 
-    if any(export.glob(f"{name}_x*_floor_atlas.json")):
-        raise ValueError(f"{name}: expected a single floor atlas")
-    floor = liquid.Floor(name, mod, export)
-    cells = native_shore.stacks(floor, BLANK.get(name, ()))
+    floor, cells = native_shore.layout(name, mod, export, blank=BLANK.get(name, ()))
     # Garden water has a strip of masonry in every diamond. The other anchors are solid fill.
     anchor, minimum = (29, 12), 0.99
     if name.startswith("necropolis_"):
@@ -65,21 +61,11 @@ def fits(m, mod, export):
 
 def generate(name, mod, export, out):
     import native_shore
-    import native_water
-
-    floor, cells = layout(name, mod, export)
     # Ease the repeating garden masonry by at most one sample to fit 16-bit block indices.
-    blocks, wet = native_shore.surface(floor, cells, lambda k, tile: paint(name, k, tile),
-                                       ease=1.0 if name == "fallengardens" else 0.75)
-    native_water.emit(name, blocks, wet, out, namespace="waterways")
+    native_shore.emit(name, mod, export, out, layout, paint, namespace="waterways",
+                      ease=1.0 if name == "fallengardens" else 0.75)
 
 
 if __name__ == "__main__":
-    import argparse
-
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--map", choices=MAPS, required=True)
-    for key in ("mod", "export", "out"):
-        parser.add_argument(f"--{key}", type=Path, required=True)
-    args = parser.parse_args()
-    generate(args.map, args.mod, args.export, args.out)
+    import native_shore
+    native_shore.main(MAPS, generate)

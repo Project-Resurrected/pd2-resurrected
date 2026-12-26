@@ -59,13 +59,9 @@ def paint(name, key, tile):
 
 
 def layout(name, mod, export):
-    import native_lava as liquid
     import native_shore as shore
 
-    if any(export.glob(f"{name}_x*_floor_atlas.json")):
-        raise ValueError(f"{name}: expected a single floor atlas")
-    floor = liquid.Floor(name, mod, export)
-    cells = shore.stacks(floor, blank(name), candidate=lambda key: colour(name, key))
+    floor, cells = shore.layout(name, mod, export, blank=blank(name), candidate=lambda key: colour(name, key))
     # Require both independent fills in the market. Check the main pigment before
     # including canal reflections so that stone cannot pass the fit check.
     for key, rgb, minimum in (((8, 24), CANAL, 0.88), ((39, 50), OASIS, 0.99)):
@@ -91,19 +87,9 @@ def build(context):
 
 def generate(name, mod, export, out):
     import native_shore as shore
-    import native_water
-
-    floor, cells = layout(name, mod, export)
-    blocks, wet = shore.surface(floor, cells, lambda k, a: paint(name, k, a), ease=1.0)
-    native_water.emit(name, blocks, wet, out, namespace="desert")
+    shore.emit(name, mod, export, out, layout, paint, namespace="desert", ease=1.0)
 
 
 if __name__ == "__main__":
-    import argparse
-
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--map", choices=MAPS, required=True)
-    for key in ("mod", "export", "out"):
-        parser.add_argument(f"--{key}", type=Path, required=True)
-    args = parser.parse_args()
-    generate(args.map, args.mod, args.export, args.out)
+    import native_shore
+    native_shore.main(MAPS, generate)

@@ -95,6 +95,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `native_lava_overlay.py`: merges fragments into the map's preset, `model_lod_desc.bin` and model records; `size` measures the packed growth.
 - `native_lava_common.py`: a 2.5D map's DS1 cells and what blocks walking on them, for the two builders.
 - `native_shore.py` matches installed floor variants to DS1 layers and traces water around opaque cutouts.
+- `native_riverbed.py` identifies cobbles and pond edges in river tiles and their recoloured copies.
 - `native_liquid_waterways.py` selects water in the Kurast, Fallen Gardens and Rathma layouts.
 - `native_liquid_desert.py` selects canal and oasis water in Caldeum, Marketplace, Cistern, Aranoch and the Djinn ponds.
 - `native_water.py` builds a water fragment without opting in any maps. In the map script run by `build(context)`, call

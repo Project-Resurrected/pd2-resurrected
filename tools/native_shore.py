@@ -11,6 +11,35 @@ FINE = 64
 SAMPLES = liquid.tile_pixels(FINE)
 
 
+def layout(name, mod, export, *, blank=(), candidate=None):
+    """Read a single-page floor and verify its cells before fitting or generating."""
+    if any(export.glob(f"{name}_x*_floor_atlas.json")):
+        raise ValueError(f"{name}: expected a single floor atlas")
+    floor = liquid.Floor(name, mod, export)
+    return floor, stacks(floor, blank, candidate=candidate)
+
+
+def main(maps, generate):
+    """Parse the map arguments supplied by native_lava_maps.Context.run."""
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--map", choices=maps, required=True)
+    for key in ("mod", "export", "out"):
+        parser.add_argument(f"--{key}", type=Path, required=True)
+    args = parser.parse_args()
+    generate(args.map, args.mod, args.export, args.out)
+
+
+def emit(name, mod, export, out, layout, paint, *, namespace, ease=0.75, **material):
+    """Use the same checked layout for the build as for the driver's atlas probe."""
+    import native_water
+
+    floor, cells = layout(name, mod, export)
+    blocks, wet = surface(floor, cells, lambda k, a: paint(name, k, a), ease=ease)
+    native_water.emit(name, blocks, wet, out, namespace=namespace, **material)
+
+
 def stacks(floor, blank=(), *, candidate=None):
     """Cell -> (installed tile index, entity height) pairs in visible DS1 order, bottom first.
 
