@@ -138,6 +138,14 @@ auto IsBindRequest(const char* text) noexcept -> bool {
 	return std::strncmp(text, TimeBindPrefix, sizeof(TimeBindPrefix) - 1) == 0;
 }
 
+// Shown to a bound guest at once. Anything else waits for its move (BindMover).
+auto IsDisplay(const char* text, uint32_t size) noexcept -> bool {
+	const bool time = std::strncmp(text, TimeDisplayPrefix, sizeof(TimeDisplayPrefix) - 1) == 0;
+	const bool combat = size == pd2::combat::EnvelopeSize &&
+	                    std::memcmp(text, pd2::combat::DisplayPrefix, sizeof(pd2::combat::DisplayPrefix) - 1) == 0;
+	return time || combat || IsCosmeticDisplay(text, size) || guestchat::Parse(text);
+}
+
 void Expire() noexcept {
 	const uint64_t now = GetTickCount64();
 	for (auto& entry : g_admissions) {
@@ -412,7 +420,7 @@ void ResolvePeer(const D2RL::PluginContext* context, void* token) noexcept {
 	HomeIdentity identity {};
 	uint32_t client = InvalidClient;
 	uint32_t unit = 0;
-	bool display = false;
+	const bool display = IsDisplay(copy.text, copy.size);
 	{
 		std::lock_guard lock(g_lock);
 		for (auto& pending : g_requests) {
@@ -422,10 +430,6 @@ void ResolvePeer(const D2RL::PluginContext* context, void* token) noexcept {
 				break;
 			}
 			pending.player = player;
-			const bool time = std::strncmp(copy.text, TimeDisplayPrefix, sizeof(TimeDisplayPrefix) - 1) == 0;
-			const bool combat = copy.size == pd2::combat::EnvelopeSize &&
-			                    std::memcmp(copy.text, pd2::combat::DisplayPrefix, sizeof(pd2::combat::DisplayPrefix) - 1) == 0;
-			display = time || combat || IsCosmeticDisplay(copy.text, copy.size) || guestchat::Parse(copy.text);
 			if (!display && IsBindRequest(copy.text)) break;
 			for (const auto& entry : g_admissions) {
 				if (!entry.retired && entry.unit && entry.peer == copy.peer && entry.peerPlayer == player) {
@@ -436,6 +440,12 @@ void ResolvePeer(const D2RL::PluginContext* context, void* token) noexcept {
 					if (display) pending = {};  // a command stays until the guest moves (BindMover)
 					break;
 				}
+			}
+			// One request per peer waits for a move, as BindMover refuses two: a command goes before an unbound guest's display.
+			if (display && ticket == Empty && std::any_of(g_requests.begin(), g_requests.end(), [&](const Request& other) {
+				    return other.peer == copy.peer && other.serial != serial;
+			    })) {
+				pending = {};
 			}
 			break;
 		}
@@ -929,20 +939,25 @@ void RequestChat(const D2RL::PluginContext* context, uint64_t channel, uint64_t 
 		std::lock_guard lock(g_lock);
 		if (!g_game) return;
 		Expire();
-		Request* empty = nullptr;
+		const bool display = IsDisplay(text, size);
+		Request* slot = nullptr;
 		for (auto& request : g_requests) {
 			if (request.peer == peer) {
 				// A guest repeats its binding request until it moves: that never replaces a command waiting for the same move.
 				if (IsBindRequest(text) && !IsBindRequest(request.text)) return;
-				empty = &request;
-				break;
+				// Nor does a display, which the guest's client also sends by itself: it takes a slot of its own until ResolvePeer.
+				const bool waits = !IsDisplay(request.text, request.size);
+				if (display && waits) continue;
+				slot = &request;
+				if (display || waits) break;
+			} else if (!slot && request.peer == net::InvalidPeerHandle) {
+				slot = &request;
 			}
-			if (!empty && request.peer == net::InvalidPeerHandle) empty = &request;
 		}
-		if (!empty) return;
+		if (!slot) return;
 		serial = ++g_nextRequest;
-		*empty = {channel, peer, GetTickCount64() + Lifetime, serial, D2RL::InvalidPlayerHandle, size, {}};
-		std::memcpy(empty->text, text, size);
+		*slot = {channel, peer, GetTickCount64() + Lifetime, serial, D2RL::InvalidPlayerHandle, size, {}};
+		std::memcpy(slot->text, text, size);
 	}
 	if (g_threads->runOnGameThread(context, ResolvePeer, reinterpret_cast<void*>(static_cast<uintptr_t>(serial))) !=
 	    D2RL::Threads::Result::Success) {

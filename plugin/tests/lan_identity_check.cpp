@@ -285,6 +285,51 @@ void WaitingCommand() {
 	Tick();
 }
 
+// A guest's client sends displays by itself (its cosmetic choice, twice more after a change), and /played is one too: none
+// of them may cost it a command that waits for its move.
+void DisplayWhileWaiting() {
+	using Chat = std::vector<std::string>;
+	constexpr char noexp[] = "noexp", home[] = "set-home 3", played[] = "time-display 0 30", look[] = "aura-display 4";
+	const auto held = [] {
+		Chat texts;
+		for (const auto& request : g_requests) if (request.peer != net::InvalidPeerHandle) texts.emplace_back(request.text);
+		return texts;
+	};
+	const auto send = [](const auto& text) {
+		RequestChat(nullptr, 1, Peer, text, sizeof(text));
+		Tick();
+	};
+	Admit();
+	send(noexp);
+	send(look);
+	check("an unbound guest's display does not replace its command", held() == Chat {noexp});
+	g_hostChat.clear();
+	Move(GuestClient, Player, 0x03);
+	check("so its first move still runs the command", g_hostChat == Chat {noexp} && held().empty());
+
+	send(noexp);
+	g_hostChat.clear();
+	send(look);
+	send(played);
+	check("a bound guest's displays show at once", g_hostChat == Chat {look, played});
+	check("and leave its command waiting", held() == Chat {noexp});
+	g_hostChat.clear();
+	Move(GuestClient, Player, 0x03);
+	check("until the move runs it", g_hostChat == Chat {noexp} && held().empty());
+
+	send(noexp);
+	send(home);
+	check("a newer command still replaces an older one", held() == Chat {home});
+	GameLeft();
+	Tick();
+
+	Admit();
+	send(look);
+	check("an unbound guest's display alone still waits for its move", held() == Chat {look});
+	GameLeft();
+	Tick();
+}
+
 }  // namespace
 
 // The parts of core-rules this file calls.
@@ -310,6 +355,7 @@ int main() {
 	HostPresentation();
 	RepeatedBinding();
 	WaitingCommand();
+	DisplayWhileWaiting();
 	if (!failures) std::puts("lan identity: OK");
 	return failures != 0;
 }
