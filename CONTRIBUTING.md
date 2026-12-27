@@ -22,7 +22,7 @@ None of this needs the owner's drives, test slots, CI runners or any AI tool.
 - The mod's data is committed in `files/data/`; those tables are the source ([ADR 0007](docs/adr/0007-mod-data-committed-tables-are-the-source.md)). No Blizzard files or PD2 archives are committed.
 - `plugin/` builds the D2RLoader plugins (`core-rules` PD2's engine rules, `core-events` native maps and events, `core-ui` item pictures and stack screens); split by multiplayer scope in [ADR 0004](docs/adr/0004-plugins-split-by-multiplayer-scope.md).
 - `tools/` holds the build, install, import and diff scripts; `tests/` their tests and the in-game checks.
-- Decisions: [`docs/adr/`](docs/adr/). Terms: [`GLOSSARY.md`](GLOSSARY.md). Docs index: [`docs/README.md`](docs/README.md). Plan: [map issue #143](https://github.com/Project-Resurrected/pd2-resurrected/issues/143).
+- Decisions: [`docs/adr/`](docs/adr/). Terms: [`GLOSSARY.md`](GLOSSARY.md). Docs index: [`docs/README.md`](docs/README.md). Plan: [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Setup
 
@@ -111,7 +111,7 @@ Rules for new rules, hooks and logging are in [AGENTS.md](AGENTS.md), "Plugin co
 
 - Branch from and target the repository's default branch (the development branch, `default_branch` in `.d2r-project.toml`). It is `next`; `main` takes only release and hotfix promotions.
 - Open an issue first (or name an existing one). The PR body opens with `Closes #<issue>` (or `Part of #<issue>`).
-- Add `changelog.d/<issue>-<slug>.md` (the issue number, not the PR number), one plain sentence under ~100 characters with no @mentions, for anything a player would notice. Never edit `CHANGELOG.md`.
+- Add `changelog.d/<issue>-<slug>.md` (the issue number, not the PR number), one plain sentence under ~100 characters with no @mentions except [your own credit](#finding-a-task-and-getting-credit), for anything a player would notice. Never edit `CHANGELOG.md`.
 - Findings from one game check go in one PR.
 - Open the PR once your targeted local checks pass. The `next` ruleset requires `hosted-table-diff` and `hosted-unit` on GitHub-hosted runners. Both run alongside independent review. See [CI tiers](docs/agents/ci-tiers.md) for coverage.
 - Data-only changes (tables and JSON in `files/data/`) merge on review plus CI. Cite prior game checks that still cover the behavior. For a specific gameplay change that targeted tests cannot verify, a maintainer can check it in game. Say in the PR what you tested and what remains unverified.
