@@ -946,7 +946,8 @@ void RequestChat(const D2RL::PluginContext* context, uint64_t channel, uint64_t 
 				// A guest repeats its binding request until it moves: that never replaces a command waiting for the same move.
 				if (IsBindRequest(text) && !IsBindRequest(request.text)) return;
 				// Nor does a display, which the guest's client also sends by itself: it takes a slot of its own until ResolvePeer.
-				const bool waits = !IsDisplay(request.text, request.size);
+				// It does replace a binding request, which the guest sends again.
+				const bool waits = !IsDisplay(request.text, request.size) && !IsBindRequest(request.text);
 				if (display && waits) continue;
 				slot = &request;
 				if (display || waits) break;

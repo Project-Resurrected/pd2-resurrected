@@ -290,6 +290,7 @@ void WaitingCommand() {
 void DisplayWhileWaiting() {
 	using Chat = std::vector<std::string>;
 	constexpr char noexp[] = "noexp", home[] = "set-home 3", played[] = "time-display 0 30", look[] = "aura-display 4";
+	constexpr char bind[] = "time-bind 1";
 	const auto held = [] {
 		Chat texts;
 		for (const auto& request : g_requests) if (request.peer != net::InvalidPeerHandle) texts.emplace_back(request.text);
@@ -326,6 +327,18 @@ void DisplayWhileWaiting() {
 	Admit();
 	send(look);
 	check("an unbound guest's display alone still waits for its move", held() == Chat {look});
+	GameLeft();
+	Tick();
+
+	Admit();
+	send(bind);
+	send(look);
+	check("a display takes the place of a binding request, which the guest repeats", held() == Chat {look});
+	send(bind);
+	check("and the repeated request leaves it waiting", held() == Chat {look});
+	g_hostChat.clear();
+	Move(GuestClient, Player, 0x03);
+	check("so the guest's first move shows it", g_hostChat == Chat {look} && held().empty());
 	GameLeft();
 	Tick();
 }
