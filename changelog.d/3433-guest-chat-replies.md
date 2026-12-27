@@ -1,0 +1,1 @@
+- TCP/IP guests now see the chat replies of /aura, /portal, /noexp and /set-home (#3433, thanks @x49QK2S25Jv)

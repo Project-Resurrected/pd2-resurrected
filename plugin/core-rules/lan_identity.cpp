@@ -12,6 +12,7 @@
 #include "mod_resources.h"
 #include "combat_stats.h"
 #include "chat_commands.h"
+#include "guest_chat_reply.h"
 #include "host_game.h"
 #include "image_gate.h"
 #include "sig_hook.h"
@@ -411,6 +412,7 @@ void ResolvePeer(const D2RL::PluginContext* context, void* token) noexcept {
 	HomeIdentity identity {};
 	uint32_t client = InvalidClient;
 	uint32_t unit = 0;
+	bool display = false;
 	{
 		std::lock_guard lock(g_lock);
 		for (auto& pending : g_requests) {
@@ -423,21 +425,30 @@ void ResolvePeer(const D2RL::PluginContext* context, void* token) noexcept {
 			const bool time = std::strncmp(copy.text, TimeDisplayPrefix, sizeof(TimeDisplayPrefix) - 1) == 0;
 			const bool combat = copy.size == pd2::combat::EnvelopeSize &&
 			                    std::memcmp(copy.text, pd2::combat::DisplayPrefix, sizeof(pd2::combat::DisplayPrefix) - 1) == 0;
-			if (!time && !combat && !IsCosmeticDisplay(copy.text, copy.size)) break;
+			display = time || combat || IsCosmeticDisplay(copy.text, copy.size) || guestchat::Parse(copy.text);
+			if (!display && IsBindRequest(copy.text)) break;
 			for (const auto& entry : g_admissions) {
 				if (!entry.retired && entry.unit && entry.peer == copy.peer && entry.peerPlayer == player) {
 					ticket = entry.grant.token;
 					client = entry.client;
 					unit = entry.unitId;
 					IdentityOf(entry, identity);
-					pending = {};
+					if (display) pending = {};  // a command stays until the guest moves (BindMover)
 					break;
 				}
 			}
 			break;
 		}
 	}
-	if (ticket != Empty) QueueBoundHostChat(context, client, unit, ticket, identity, copy.text, copy.size);
+	if (ticket == Empty) return;
+	if (display) {
+		QueueBoundHostChat(context, client, unit, ticket, identity, copy.text, copy.size);
+	} else {
+		// The guest cannot show its own "move" line (#3433), and a message for it would replace the waiting command.
+		char hint[guestchat::MaxText];
+		const uint32_t size = guestchat::Format({guestchat::Reply::Waiting}, hint);
+		QueueBoundHostChat(context, client, unit, ticket, identity, hint, size);
+	}
 }
 
 // Game thread: check each waiting presentation against the slot its peer is bound to, with the name the game gives that
