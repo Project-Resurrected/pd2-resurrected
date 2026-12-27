@@ -1,6 +1,6 @@
-// Chat replies a TCP/IP guest cannot show itself: the loader's local reply never appears there (#3433). The guest sends its
-// host the reply's number, never its text, and the host writes the lines to that guest alone, as /played does
-// (character_time_reply.h). Single-player and the host render the same lines locally.
+// core-rules: chat replies a TCP/IP guest cannot show itself, as the loader's local reply never appears there (#3433).
+// The guest sends its host the reply's number, never its text, and the host writes the lines to that guest alone, as
+// /played does (character_time_reply.h). Single-player and the host render the same lines locally.
 #pragma once
 
 #include <array>
