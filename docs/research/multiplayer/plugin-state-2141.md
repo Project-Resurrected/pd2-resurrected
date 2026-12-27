@@ -5,6 +5,7 @@ them, for the case of several live games in one process.
 
 **Static reading only.** No build and no game run. The findings below need two live games in one process, which is not
 supported today, so none is reported as a current player bug.
+Finding 3 is the exception: a refused second map can also trigger it in a single game (#3691, not seen in game).
 
 They rest on two facts stated in the code: game ids are reused and unit ids restart in each game
 (`core-events/treasure_fallen.cpp`, above `ClearCounts`), and `FindHostGame` expects one authoritative game per process
