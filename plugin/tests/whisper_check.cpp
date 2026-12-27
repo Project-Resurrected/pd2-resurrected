@@ -67,6 +67,12 @@ void Text() {
 	check("short text is one line", Split("To Bob: ", "hi") == std::vector<std::string> {"To Bob: hi"} && Split("", std::string(280, 'a')).size() == 1);
 	check("no colour codes, no control characters",
 	      Plain("\xc3\xbf" "c1red \xff" "c2\n\x1b\xc2\x85 \xc3\xa9") == "yc1red c2    \xc3\xa9");
+	check("nor U+E07E, the game's own colour code, or any private-use character",
+	      Plain("\xee\x81\xbe" "1red \xee\x80\x80\xef\xa3\xbf" "end") == "1red end" && Plain("a\xee\x81") == "a");
+	check("the characters beside them stay", Plain("\xed\x9f\xbf\xef\xa4\x80\xef\xbf\xbd") == "\xed\x9f\xbf\xef\xa4\x80\xef\xbf\xbd");
+	const auto shown = ToShow({.seq = 1, .kind = "from", .name = "Bob", .text = "\xee\x81\xbe" "1Server restart"});
+	check("so another player's whisper cannot change the colour of its line",
+	      shown.lines == std::vector<std::string> {"From Bob: 1Server restart"});
 	check("whispers are the game's FONTCOLOR_WHISPER green, reasons are not", WhisperColour == 2 && NoteColour == 8);
 }
 

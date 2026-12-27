@@ -64,8 +64,9 @@ orange. Text colours of the other lines: global chat 3 (blue), notices 4 (gold),
 - In global chat a player's `[` and `]` become `(` and `)`, so no part of a message looks like a system line or a title.
 
 The "To" line appears once the service has the message. Lines are cut at 280 bytes between characters, each
-with its own prefix, so no part of a message can pose as another player's. Control characters become spaces and
-`U+00FF`, which starts every D2R colour code, becomes `y`.
+with its own prefix, so no part of a message can pose as another player's. Control characters become spaces,
+`U+00FF`, which starts a D2R colour code, becomes `y`, and `U+E07E`, the game's own form of it, is dropped with every
+other private-use character.
 
 The lines go through D2R's own local chat push on the UI thread, with no packet and no host. Both functions are found by
 signature (`plugin/core-ui/whisper/whisper_chat.h`). If either is missing, whispers are off: the log says so once at

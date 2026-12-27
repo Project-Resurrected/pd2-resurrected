@@ -63,7 +63,8 @@ inline auto TooLong(std::string_view text, size_t maxChars = MaxChars, size_t ma
 	return text.size() > maxBytes || static_cast<size_t>(chars) > maxChars;
 }
 
-// Player text as plain text: no control characters, and no U+00FF, which starts every D2R colour code.
+// Player text as plain text: no control characters, and neither character that starts a D2R colour code: U+00FF, and
+// U+E07E, which the game turns it into. The other private-use characters go too: the game has no glyph for them.
 inline auto Plain(std::string_view text) -> std::string {
 	std::string out;
 	for (size_t i = 0; i < text.size(); ++i) {
@@ -72,6 +73,7 @@ inline auto Plain(std::string_view text) -> std::string {
 		if (c < 0x20 || c == 0x7f) out += ' ';
 		else if (c == 0xc3 && next == 0xbf) out += 'y', ++i;
 		else if (c == 0xc2 && next >= 0x80 && next < 0xa0) out += ' ', ++i;
+		else if (c == 0xee || (c == 0xef && next >= 0x80 && next < 0xa4)) i += 2;  // U+E000 to U+F8FF
 		else if (c != 0xff) out += text[i];
 	}
 	return out;
