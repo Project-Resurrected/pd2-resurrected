@@ -1,0 +1,1 @@
+- Right-clicking a second map no longer changes the event odds of the map you have open (#3691, thanks @x49QK2S25Jv)

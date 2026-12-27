@@ -41,6 +41,7 @@
 #include "maps/native_map.h"
 #include "maps/native_unique.h"
 #include "maps/native_dungeon.h"
+#include "maps/used_map.h"
 
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/item.h>
@@ -492,12 +493,11 @@ auto RollEvent(Game* game, int32_t level, int32_t quality, bool forced) noexcept
 // A native map's first room: the game has no event yet (one map per game), so roll it from the map
 // item the player used. The open takes the item inside its spell call, before the first room activates, and the
 // item interaction listener never fired for a right-click (almanac.cpp), so the use-item handler's entry keeps the
-// item's quality and forcing marker (0x4f40c0 (game, player, packet): the packet holds the item's id at +10, the same
-// message spell 16 answers). Without a map use (a map opened another way) it rolls as a normal map.
+// item's quality and forcing marker in the game (maps/used_map.h; 0x4f40c0 (game, player, packet): the packet holds the
+// item's id at +10, the same message spell 16 answers). Without a map use (a map opened another way) it rolls as a
+// normal map.
 // A map item is any item of the map type cmap (merge/ids-itemtypes.tsv)
 constexpr int32_t MapItemType = 245;
-std::atomic<int32_t> g_usedQuality {0};  // 0 none; else the D2R quality of the map item used last
-std::atomic<bool> g_usedForced {false};
 // The tier (1-3) of the map item used last: its tier type t1m-t3m (items: itemtypes rows 112-114, each a child of cmap)
 constexpr int32_t TierMapTypes[] = {112, 113, 114, 115, 217};  // itemtypes.txt t1m-t5m (the Expansion row not counted)
 constexpr uint32_t MapTierKey = 0x4d544952;  // 'MTIR': the open map's tier, 0 when none is known (#1423)
@@ -544,12 +544,11 @@ auto MapItemTier(Unit* item) noexcept -> int32_t {
 	return 0;
 }
 
-void RememberMap(Unit* item) noexcept {
-	using namespace d2r::rva;
-	g_usedQuality = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemQuality)(item);
+auto MapOf(Unit* item) noexcept -> used_map::Map {
 	// The isolated forcing marker is stat 553 on layer 1 only. Layer 0 is a player buff.
-	g_usedForced = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, StatForceEvent,
-	                                                                                 pd2::event_link::MarkerLayer) > 0;
+	return {d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemQuality)(item),
+	        d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, StatForceEvent,
+	                                                                                       pd2::event_link::MarkerLayer) > 0};
 }
 
 // The packet names an item, not its owner. ItemData +0xa0 is the holding inventory (as in gheed_store.cpp).
@@ -614,9 +613,11 @@ auto UseOneOfStack(Game* game, Unit* player, Unit* stack, const uint8_t* packet,
 	std::memcpy(use + 10, &piece.runtimeId, sizeof(piece.runtimeId));
 	use[0x10] = static_cast<uint8_t>(piece.x);
 	use[0x11] = static_cast<uint8_t>(piece.y);
-	RememberMap(stack);
-	g_useOriginal(game, player, use, flag);
-	if (d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(d2r::sig::FindUnit)(game, UnitItem, static_cast<int32_t>(piece.runtimeId)) == nullptr) {
+	const auto useOne = [&]() noexcept { g_useOriginal(game, player, use, flag); };
+	const auto usedUp = [&]() noexcept {
+		return d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(d2r::sig::FindUnit)(game, UnitItem, static_cast<int32_t>(piece.runtimeId)) == nullptr;
+	};
+	if (used_map::Open(game, MapOf(stack), useOne, usedUp)) {
 		Set(game, MapTierKey, MapItemTier(stack));
 		++g_stackUses;
 		return true;
@@ -673,7 +674,8 @@ auto OnUseItem(Game* game, Unit* player, uint8_t* packet, char flag) noexcept ->
 	Unit* item = game != nullptr && packet != nullptr
 	                 ? d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(d2r::sig::FindUnit)(game, UnitItem, At<int32_t>(packet, 10))
 	                 : nullptr;
-	if (item != nullptr && d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType)(item, MapItemType) != 0) {
+	const bool rolls = item != nullptr && d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType)(item, MapItemType) != 0;
+	if (rolls) {
 		const int32_t quantity = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, StatQuantity, 0);
 		if (quantity > 1) {
 			const auto session = event_players::Current();
@@ -689,21 +691,27 @@ auto OnUseItem(Game* game, Unit* player, uint8_t* packet, char flag) noexcept ->
 			++g_stackRefused;  // no map is lost: the stack stays as it was
 			return;
 		}
-		RememberMap(item);
 	}
 	const int32_t itemId = item != nullptr ? At<int32_t>(packet, 10) : 0;
 	const int32_t tier = item != nullptr ? MapItemTier(item) : 0;
-	g_useOriginal(game, player, packet, flag);
+	const auto use = [&]() noexcept { g_useOriginal(game, player, packet, flag); };
+	const auto usedUp = [&]() noexcept {
+		return d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(d2r::sig::FindUnit)(game, UnitItem, itemId) == nullptr;
+	};
+	if (rolls) {
+		used_map::Open(game, MapOf(item), use, usedUp);
+	} else {
+		use();
+	}
 	// the map is consumed only when it opened: a refused use (second map, wrong town or difficulty) leaves the tier alone
-	if (tier != 0 && d2r::Engine<Unit* (*)(Game*, int32_t, int32_t) noexcept>(d2r::sig::FindUnit)(game, UnitItem, itemId) == nullptr) {
+	if (tier != 0 && usedUp()) {
 		Set(game, MapTierKey, tier);
 	}
 }
 
 auto RollNative(Game* game, int32_t level) noexcept -> void {
-	const int32_t quality = g_usedQuality.exchange(0);
-	const bool forced = g_usedForced.exchange(false);
-	RollEvent(game, level, quality != 0 ? quality : d2r::rva::QualityNormal, forced);
+	const auto map = used_map::Take(game);
+	RollEvent(game, level, map.quality != 0 ? map.quality : d2r::rva::QualityNormal, map.forced);
 }
 
 auto Divisor(Game* game, int32_t level, const Tiered* tier) noexcept -> int32_t {
