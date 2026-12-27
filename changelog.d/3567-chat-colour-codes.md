@@ -1,0 +1,1 @@
+- Colour codes in other players' chat messages no longer change how the line looks (#3567, thanks @x49QK2S25Jv)
