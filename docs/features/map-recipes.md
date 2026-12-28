@@ -51,4 +51,4 @@ Every row adds the class ear drop (10), +50% drop bonus (`map-drop-bonus`) and `
 Changes: the ear, Heroic and corrupt roll rows take PD2's `map`, so dungeon maps too (#3738); the refusal rows stop a normal map, and for an ear a unique one. PD2's stat names map to the Cartographer catalogue as in [map-affixes](map-affixes.md); `map_mon_att` (to-hit) is `mon-tohit-pct`.
 
 ## Not ported
-Dungeon and unique map rows, the `isc` and gem drop-test rows, and PD2's disabled rows (no `enabled` value). Listed in `docs/deviations.md`.
+PD2's other dungeon and unique map rows (in the table are: a tier 3 map plus a Horadrim Scarab to a dungeon map, three dungeon maps to one, dungeon corruption, and fortify for unique maps), the `isc` and gem drop-test rows, and PD2's disabled rows (no `enabled` value). Listed in `docs/deviations.md`.
