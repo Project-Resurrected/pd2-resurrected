@@ -117,7 +117,7 @@ void LoadConfig(const wchar_t* configPath) noexcept {
 			while (std::fgets(line, sizeof line, file) != nullptr) {
 				std::string text;
 				for (const char* c = line; *c != '\0' && *c != '#'; ++c) {
-					if (!std::isspace(static_cast<unsigned char>(*c)) && *c != '"') text += static_cast<char>(std::tolower(static_cast<unsigned char>(*c)));
+					if (!std::isspace(static_cast<unsigned char>(*c)) && *c != '"' && *c != '\'') text += static_cast<char>(std::tolower(static_cast<unsigned char>(*c)));
 				}
 				const size_t eq = text.find('=');
 				if (eq == std::string::npos) continue;
@@ -150,6 +150,26 @@ void LoadConfig(const wchar_t* configPath) noexcept {
 	for (int i = 0; i < static_cast<int>(Act::Count); ++i) {
 		plog::Info("hotkeys: %s %s mods %u %s", ActName[i], g_binds[i].on ? "on" : "off", g_binds[i].mods, g_binds[i].right ? "right" : "left");
 	}
+}
+
+// The binds in force, written as in the config file: "drop ctrl+right, stash shift+right, cube off, ..."
+auto BindText() noexcept -> std::string {
+	std::string text;
+	for (int i = 0; i < static_cast<int>(Act::Count); ++i) {
+		const Bind& b = g_binds[i];
+		if (i != 0) text += ", ";
+		text += ActName[i];
+		text += ' ';
+		if (!b.on) {
+			text += "off";
+			continue;
+		}
+		if ((b.mods & ModifierBit(Modifier::Control)) != 0) text += "ctrl+";
+		if ((b.mods & ModifierBit(Modifier::Shift)) != 0) text += "shift+";
+		if ((b.mods & ModifierBit(Modifier::Alt)) != 0) text += "alt+";
+		text += b.right ? "right" : "left";
+	}
+	return text;
 }
 
 auto Match(uint32_t mods, bool right) noexcept -> int {
@@ -465,7 +485,8 @@ auto __cdecl OnActivate(const D2RL::PluginContext*, const D2RL::ItemInteractions
 	// once the host transport accepts it. Other tabs and all explicit binds keep their existing path.
 	if (quick && stash_affinity::SendGuestDeposit(info.runtimeId, info.code, info.x, info.y)) return Decision::Consume;
 	if (g_inventory->getLocalPlayer(g_context, &player) != D2RL::Inventory::Result::Success) return Decision::Continue;
-	if (!Queue(static_cast<Act>(act), player, info, quick ? ClickedItemSound(event, info.runtimeId) : SoundIdentify, quick)) return Decision::Continue;
+	const int sound = act == static_cast<int>(Act::Identify) ? SoundIdentify : ClickedItemSound(event, info.runtimeId);
+	if (!Queue(static_cast<Act>(act), player, info, sound, quick)) return Decision::Continue;
 	return Decision::Consume;
 }
 
@@ -806,7 +827,7 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	} else {
 		plog::Warn("hotkeys: right-click binds are off (signature not found); the left-click binds still work");
 	}
-	std::snprintf(report, size, "inventory hotkeys: Ctrl+right drop, Shift+right stash, Ctrl+Shift+right Cube, Shift+left identify (core-ui-hotkeys.toml)%s",
+	std::snprintf(report, size, "inventory hotkeys: %s (core-ui-hotkeys.toml)%s", BindText().c_str(),
 	              right ? "" : "; right-click binds off");
 }
 
