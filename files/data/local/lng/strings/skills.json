@@ -46631,23 +46631,6 @@
     "zhCN": "在你的攻击中附加魔法伤害: %d-%d"
   },
   {
-    "id": 51727,
-    "Key": "StrSkillHealPercentRange",
-    "enUS": "Heals: %d-%d%%",
-    "zhTW": "治療：%d - %d%%",
-    "deDE": "Heilt: %d-%d%%",
-    "esES": "Curación: %d-%d%%",
-    "frFR": "Soins : %d-%d%%",
-    "itIT": "Cura: %d-%d%%",
-    "koKR": "치유: %d-%d%%",
-    "plPL": "Leczenie: %d-%d%%",
-    "esMX": "Sana: %d-%d%%",
-    "jaJP": "ライフ回復: %d - %d%%",
-    "ptBR": "Cura: %d-%d%%",
-    "ruRU": "Исцеление: %d–%d%%",
-    "zhCN": "治愈: %d-%d%%"
-  },
-  {
     "id": 51728,
     "Key": "StrSkillLifeHealedPerLevelFlat",
     "enUS": "%s: %+d Life Healed per Level",
