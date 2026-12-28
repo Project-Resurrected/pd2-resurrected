@@ -71,9 +71,14 @@ srvmissilea explodingarrowexp3, srvmissileb fireexplosion3. Fire Arrow has no ca
 Skills record offsets (1.13c / D2R): calc1-4 `0x138-0x144` / `0x190-0x19c`, Param1 `0x148` / `0x1b8`, Param4 `0x154` /
 `0x1c4` (D2R field table `0x305e68`).
 
-Deviation (approximated, on the deviation list): core-rules creates all explosions at the hit with
-MissileParams `activation` set to the delay instead of queueing timers, rolls the points on the owner's seed, and lets
-fireexplosion3 play out.
+Deviation (approximated, on the deviation list): core-rules creates all explosions at the hit instead of queueing
+timers, rolls the points on the owner's seed, and lets fireexplosion3 play out. They all go off on the next frame:
+MissileParams `activation` is set to PD2's delay, but D2R's create (`0x5371a0`) reads it only with flag `0x800`
+(`0x53782e`).
+
+fireexplosion3 is the drawn half, and PD2 sends it to every client. D2R's unit assign (`0x538690`) skips a missile's
+owner, so core-rules sends each one with D2R's missile send, as Blade Fury's split fragments
+([w32-blade-fury](w32-blade-fury.md)), and the archer sees them too (#4021).
 
 ## Checks
 

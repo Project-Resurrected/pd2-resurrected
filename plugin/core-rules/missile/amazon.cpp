@@ -53,8 +53,11 @@ static_assert(PierceDamagePercent(9, 20, 20) == 20);
 // shit 63 (PD2 0x3a8800, Fire Arrow and Exploding Arrow): srvhit 4's HitSubMissile1-4, then on a unit hit calc2
 // explosions in a cone past the target, calc3 subtiles deep and Param4 wide, one pair per band, every 2 frames
 // starting calc4 + 2 frames on. Exploding Arrow: min(3 + lvl/5, 8) explosions; Fire Arrow has no calc2, so none.
+// Each fireexplosion3 (srvmissile b, the drawn half) is sent to the clients watching its room, the archer's too: D2R's
+// own unit assign (0x538690) skips a missile's owner, so the archer never saw these explosions (#4021).
 // shortcut: PD2 queues a timer per explosion with its own RNG and creates srvmissile b (fireexplosion3) only to send
-// and remove it; this creates srvmissile a and b at once with `activation` = the delay and rolls on the owner's seed.
+// and remove it; this creates srvmissile a and b at once, all of them going off on the next frame (`activation` is only
+// read with create flag 0x800, D2R 0x53782e), and rolls on the owner's seed.
 // Upgrade if the explosions show at the wrong time or fireexplosion3 lingers in play.
 // Returns srvhit 4's result: 3 (PD2's, deal the arrow's damage), or 1 without a missile row (PD2's early exits).
 auto SrvHitExplodeSpread(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
@@ -115,8 +118,11 @@ auto SrvHitExplodeSpread(Game* game, Unit* missile, Unit* hit) noexcept -> int32
 		params.activation = start + 2 * i;
 		for (int column = 0; column < 2; ++column) {
 			params.missile = At<int16_t>(explode, SkSrvMissileA + column * 2);
-			if (d2r::ValidMissile(dataFlag, params.missile) && d2r::api.createMissile(game, &params) != nullptr) {
-				created += column == 0 ? 1 : 0;
+			Unit* made = d2r::ValidMissile(dataFlag, params.missile) ? d2r::api.createMissile(game, &params) : nullptr;
+			if (made != nullptr && column == 0) {
+				++created;
+			} else if (made != nullptr) {
+				SendToWatchers(game, made);
 			}
 		}
 	}

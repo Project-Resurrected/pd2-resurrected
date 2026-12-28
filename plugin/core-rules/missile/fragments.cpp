@@ -164,26 +164,27 @@ constexpr uint32_t SendMissileAt = 20;
 using SendMissileFn = void (*)(void* client, Game* game, Unit* missile, int32_t flag) noexcept;
 SendMissileFn g_sendMissile = nullptr;
 
-// Sends a split fragment once to each client watching its room (a client that sees it later gets it from D2R's own
-// room change sync; a repeat assign of the same id replaces the client's unit). No retries.
-// shortcut: the packet has no generation, so a client's copy is generation 0 and its wall bounces draw with PD2's
-// first-bounce frames; the server's hits and damage are unchanged. Upgrade if a check shows extra drawn bounces.
-void SendSplit(Game* game, Unit* child) noexcept {
+}  // namespace
+
+// Sends a missile the server made at a hit once to each client watching its room (a client that sees it later gets it
+// from D2R's own room change sync; a repeat assign of the same id replaces the client's unit). No retries.
+// shortcut: the packet has no generation, so a client's copy of a split fragment is generation 0 and its wall bounces
+// draw with PD2's first-bounce frames; the server's hits and damage are unchanged. Upgrade if a check shows extra drawn
+// bounces.
+auto missiles::SendToWatchers(Game* game, Unit* missile) noexcept -> uint32_t {
 	const SendMissileFn send = g_sendMissile;
 	if (send == nullptr) {
-		return;
+		return 0;
 	}
-	const auto* room = static_cast<const uint8_t*>(d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(child));
-	g_fragmentSends += pd2::room_send::ToWatchers(room, [&](void* client) { send(client, game, child, 1); });
+	const auto* room = static_cast<const uint8_t*>(d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(missile));
+	return static_cast<uint32_t>(pd2::room_send::ToWatchers(room, [&](void* client) { send(client, game, missile, 1); }));
 }
-
-}  // namespace
 
 // shit 69 (PD2 34, 0x103a7c70; bladefragment1): a fragment of generation cHitPar3 or more only deals its damage (3).
 // Otherwise a wall hit bounces it (WallBounce, HitSubMissile1) and returns 0; a unit hit splits it with Param1% chance
 // into sHitPar1 - 1 fragments sHitPar2 directions apart from a random one, with the parent's frames less sHitPar3 (0
 // under cHitPar2), and returns 3.
-// Each split fragment then goes to every in-game client watching its room, the shooter's too (SendSplit, #2139).
+// Each split fragment then goes to every in-game client watching its room, the shooter's too (SendToWatchers, #2139).
 // shortcut: the roll is the owner's seed, where PD2 calls the C runtime's rand(); the odds are the same. Upgrade only if
 // a check needs PD2's exact sequence.
 auto SrvHitBladeFragment(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
@@ -232,7 +233,7 @@ auto SrvHitBladeFragment(Game* game, Unit* missile, Unit* hit) noexcept -> int32
 		if (Unit* child = create(tx[d], ty[d])) {
 			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetMissileBounces)(child, generation + 1);
 			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetMissileFramesLeft)(child, frames);
-			SendSplit(game, child);
+			g_fragmentSends += SendToWatchers(game, child);
 			++created;
 		}
 	}
