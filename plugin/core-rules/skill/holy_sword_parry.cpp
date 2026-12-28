@@ -12,6 +12,7 @@
 #include "sig.h"
 #include "sig_hook.h"
 #include "skill_router.h"
+#include "unit_message.h"
 #include "../skill_functions.h"
 
 #include <D2RLPlugin/lifecycle_events.h>
@@ -114,17 +115,18 @@ auto AvoidWithParry(Unit* attacker, Unit* defender, int32_t ranged) noexcept -> 
 
 constexpr int32_t SoundParry = 11926;  // sounds.txt `parry` (PD2 4713), files/data/hd/global/sfx/pd2/holysword/parry.flac
 
-// As the chest operate plays its sound (lucion_chests.cpp): the unit sound, then packet 0x2c to the player's client.
-// PD2 sends 0x2c only to the defender's client too (0x103036fe).
+// Packet 0x2c to the defender's client, once, as PD2 sends it (0x103036fe). D2R's ClientMessage would have the player's
+// next update send it a second time (#4027).
 auto PlayParrySound(Unit* player) noexcept -> void {
 	using namespace d2r::sig;
-	if (At<int32_t>(player, d2r::rva::UnitType) != 0 || ClientMessage.state != sigscan::State::Ok ||
-	    PlayerClient.state != sigscan::State::Ok || SoundPacket.state != sigscan::State::Ok) {
+	if (At<int32_t>(player, d2r::rva::UnitType) != 0 || PlayerClient.state != sigscan::State::Ok ||
+	    SoundPacket.state != sigscan::State::Ok) {
 		return;
 	}
 	if (void* client = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::PlayerClient)(player); client != nullptr) {
-		d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::sig::ClientMessage)(player, SoundParry, player);
-		d2r::Engine<void (*)(Unit*, void*) noexcept>(d2r::sig::SoundPacket)(player, client);
+		pd2::WithMessage(player, SoundParry, [&] {
+			d2r::Engine<void (*)(Unit*, void*) noexcept>(d2r::sig::SoundPacket)(player, client);
+		});
 	}
 }
 
