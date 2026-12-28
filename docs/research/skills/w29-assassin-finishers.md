@@ -75,6 +75,10 @@ step 1 and calls D2R's 34; steps 4-6 run inside 34's queue call, so the damage b
   gives the skill's `ToHit` and `LevToHit` (or `ToHitCalc`) alone. D2R's finishing moves add stat 325 themselves (srvdo
   52 at `0x56fe4a`), srvdo 34 does not, so its call at `0x570c0c` goes through `ChargeUpToHit`, which adds it as step 3
   does. Each charge raises the stat by aurastatcalc2 (50, Royal Strike 25).
+- **The character screen's attack rating** ([#4007](https://github.com/Project-Resurrected/pd2-resurrected/issues/4007)):
+  D2R's line (`0x28d160`, skilldesc descatt 1 and 2) reads the stat for skills with the `finishing` flag only. Our patch
+  at `0x28d24a` reads it for `progressive` skills too. With 3 charges it adds nothing for them, because the next
+  charge-up attack clears the charges before its roll.
 
 REA's Ghidra load of the same `ProjectDiablo.dll` (sha256 `e7eec256…903b`) places these functions `0x70` higher than
 the addresses in this note: srvdo 170 at `0x103b2cd0`, shared charges at `0x1036eef0`, the adder at `0x1036f050`.
