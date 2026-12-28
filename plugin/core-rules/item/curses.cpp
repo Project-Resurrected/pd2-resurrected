@@ -369,7 +369,12 @@ auto CurseApply(Unit* target, d2r::CurseParams* params) noexcept -> int64_t {
 		return 0;
 	}
 	const auto stateList = d2r::Engine<uint8_t* (*)(Unit*, int32_t) noexcept>(d2r::sig::UnitStateList);
+	// NewStateList keeps the target's own list only for the same skill and level (0x434010-0x43402f) and frees it for
+	// anything else. The new list can then get the freed one's address, so comparing pointers does not tell them apart.
 	uint8_t* before = stateList(target, state);
+	const auto listInt = [](const sigscan::Entry& fn, void* list) { return d2r::Engine<int32_t (*)(void*) noexcept>(fn)(list); };
+	const bool refresh = before != nullptr && listInt(d2r::sig::ListSkill, before) == params->skill &&
+	                     listInt(d2r::sig::ListLevel, before) == params->level;
 	uint8_t* hidden[MaxCurseLists];
 	int hiddenCount = 0;
 	const int32_t slots = MakeRoom(dataFlag, params->caster, target, state, hidden, hiddenCount);
@@ -381,12 +386,11 @@ auto CurseApply(Unit* target, d2r::CurseParams* params) noexcept -> int64_t {
 	if (list == nullptr) {
 		return applied;
 	}
-	const bool fresh = list != before;
-	if (fresh && slots > StatOf(target, StatCurseSlots)) {
+	if (!refresh && slots > StatOf(target, StatCurseSlots)) {
 		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat)(dataFlag, list,
 		                                                                                      StatCurseSlots, slots, 0);
 	}
-	ResistCurse(dataFlag, target, params, list, fresh);
+	ResistCurse(dataFlag, target, params, list, !refresh);
 	return applied;
 }
 

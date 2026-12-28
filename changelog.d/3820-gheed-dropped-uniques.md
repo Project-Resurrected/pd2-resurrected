@@ -1,0 +1,1 @@
+- Gheed's map store no longer comes up short when a unique already dropped this game (#3820, thanks @x49QK2S25Jv)
