@@ -19,6 +19,7 @@
 // the filter stops while it is set. lootfilter.json is not touched, so without the filter D2R's own pick comes back.
 #include <D2RLPlugin/api.h>
 
+#include "choices.h"
 #include "crash_guard.h"
 #include "image_gate.h"
 #include "log.h"
@@ -28,6 +29,9 @@
 #include "pd2_engine.h"
 #include "rows.h"
 #include "sig.h"
+
+#define NOMINMAX
+#include <windows.h>
 
 #include <atomic>
 #include <cstdio>
@@ -167,7 +171,8 @@ struct Row {
 	std::string name;  // settings_rows::RowName
 	bool dropdown = false;
 	bool removed = false;
-	bool value = false;  // toggle
+	bool restore = false;  // new: the player's kept choice was not compared with it yet
+	bool value = false;    // toggle
 	int32_t index = 0;   // dropdown
 	int32_t shown = -1;  // the state its widget showed at the last sync or pick (OnPick tells the picked dropdown by it)
 	std::vector<std::string> options;
@@ -190,6 +195,10 @@ std::atomic<bool> g_dirty[std::size(Panels)] {true, true};
 std::atomic<int> g_filterRows {0};    // the filter's live rows: while any, the filter owns Esc > Loot Filter
 std::atomic<bool> g_lootOpened {false};  // sync the filter's rows on the next frame after opening its panel
 bool g_panelSeen[std::size(Panels)] {};  // UI thread only
+// The player's choices (choices.h), under g_lock; no path (League, or no config folder): none are kept
+std::wstring g_choicesPath;
+settings_choices::Choices g_choices;
+std::atomic<bool> g_newRows {false}, g_choicesChanged {false};
 
 auto FilterOwns() noexcept -> bool {
 	return g_yield && g_filterRows > 0;
@@ -205,6 +214,27 @@ auto IsFilterRow(const Row& row) -> bool {
 	return settings_rows::PanelOf(row.name) == settings_rows::LootFilterPanel;
 }
 
+// g_lock held. A kept row has a new value: a player's click makes it a choice, a change by the owner (its config edited while
+// the game runs) only moves a choice that is there.
+void Keep(const Row& row, bool player) noexcept {
+	if (g_choicesPath.empty() || row.restore || !settings_choices::Kept(row.name)) {
+		return;
+	}
+	if (row.dropdown && (row.index < 0 || static_cast<size_t>(row.index) >= row.options.size())) {
+		return;
+	}
+	try {
+		const std::string value = row.dropdown ? row.options[row.index] : settings_choices::ToggleText(row.value);
+		const auto choice = g_choices.find(row.name);
+		if (choice == g_choices.end() ? !player : choice->second == value) {
+			return;
+		}
+		g_choices[row.name] = value;
+		g_choicesChanged = true;
+	} catch (...) {  // out of memory: this choice is not kept
+	}
+}
+
 auto Find(abi::RowHandle handle) -> Row* {
 	return handle == 0 || handle > g_rows.size() || g_rows[handle - 1].removed ? nullptr : &g_rows[handle - 1];
 }
@@ -217,7 +247,9 @@ auto Add(Row&& row, abi::RowHandle* handle) -> abi::Result {
 		}
 	}
 	g_filterRows += IsFilterRow(row) ? 1 : 0;
+	row.restore = true;
 	g_rows.push_back(std::move(row));
+	g_newRows = true;
 	*handle = g_rows.size();
 	Dirty();
 	return abi::Result::Success;
@@ -293,6 +325,7 @@ auto __cdecl SetToggle(abi::RowHandle handle, bool value) noexcept -> abi::Resul
 		return abi::Result::InvalidArgument;
 	}
 	row->value = value;
+	Keep(*row, false);
 	Dirty();
 	return abi::Result::Success;
 }
@@ -304,6 +337,7 @@ auto __cdecl SetDropdown(abi::RowHandle handle, int32_t index) noexcept -> abi::
 		return abi::Result::InvalidArgument;
 	}
 	row->index = index;
+	Keep(*row, false);
 	Dirty();
 	return abi::Result::Success;
 }
@@ -485,6 +519,97 @@ void SyncPadFocus() noexcept {
 	}
 }
 
+auto ReadChoices(const std::wstring& path) -> settings_choices::Choices {
+	std::string text;
+	FILE* in = nullptr;
+	if (_wfopen_s(&in, path.c_str(), L"rb") == 0 && in != nullptr) {
+		char buffer[1024];
+		for (size_t n; text.size() < 0x10000 && (n = std::fread(buffer, 1, sizeof(buffer), in)) > 0;) {
+			text.append(buffer, n);
+		}
+		std::fclose(in);
+	}
+	return settings_choices::Parse(text);
+}
+
+// UI thread, after a change only: a temp file moved over the old one
+void SaveChoices() noexcept {
+	if (!g_choicesChanged.exchange(false)) {
+		return;
+	}
+	bool saved = false;
+	try {
+		std::string text;
+		{
+			const std::lock_guard guard(g_lock);
+			text = settings_choices::Text(g_choices);
+		}
+		const std::wstring temp = g_choicesPath + L".tmp";
+		FILE* out = nullptr;
+		if (_wfopen_s(&out, temp.c_str(), L"wb") == 0 && out != nullptr) {
+			const bool wrote = std::fwrite(text.data(), 1, text.size(), out) == text.size();
+			saved = std::fclose(out) == 0 && wrote && MoveFileExW(temp.c_str(), g_choicesPath.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+			if (!saved) {
+				DeleteFileW(temp.c_str());
+			}
+		}
+	} catch (...) {
+	}
+	if (!saved) {
+		plog::Info("the player's choices were not saved (error %lu)", GetLastError());
+	}
+}
+
+// UI thread, the frame after rows came in: the owner read its config before it added them, so a choice that config no longer
+// has (a Repair put the shipped file back) goes to the owner as a click would.
+void RestoreChoices() noexcept {
+	if (!g_newRows.exchange(false)) {
+		return;
+	}
+	struct Apply {
+		abi::ToggleAppliedFn onToggle;
+		abi::IntAppliedFn onIndex;
+		int32_t value;
+		void* userData;
+	};
+	std::vector<Apply> applies;
+	try {
+		const std::lock_guard guard(g_lock);
+		for (Row& row : g_rows) {
+			if (!row.restore) {
+				continue;
+			}
+			row.restore = false;
+			if (row.removed) {
+				continue;
+			}
+			if (row.dropdown) {
+				const int32_t at = settings_choices::IndexToSet(g_choices, row.name, row.options, row.index);
+				if (at >= 0 && row.onIndex != nullptr) {
+					applies.push_back({nullptr, row.onIndex, at, row.userData});
+					row.index = at;
+				}
+			} else if (const auto on = settings_choices::ToggleToSet(g_choices, row.name, row.value); on && row.onToggle != nullptr) {
+				applies.push_back({row.onToggle, nullptr, *on ? 1 : 0, row.userData});
+				row.value = *on;
+			}
+		}
+	} catch (...) {  // out of memory: what was collected still goes out
+	}
+	if (applies.empty()) {
+		return;
+	}
+	Dirty();
+	for (const Apply& apply : applies) {  // the owner saves its toml: no lock held
+		if (apply.onToggle != nullptr) {
+			apply.onToggle(apply.value != 0, apply.userData);
+		} else {
+			apply.onIndex(apply.value, apply.userData);
+		}
+	}
+	plog::Info("%zu of the player's choices in Options > Gameplay set again", applies.size());
+}
+
 // UI thread: each registered row shows the button that matches its value
 void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noexcept {
 	// Clients that loaded first (the loader sorts file names case-sensitively: "Controller QOL Updates.dll" comes before
@@ -499,6 +624,8 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 		const auto result = comms->publishEvent(g_context, &ready);
 		plog::Info("published \"ready\" for the companions that loaded first (result %u)", static_cast<unsigned>(result));
 	}
+	RestoreChoices();
+	SaveChoices();
 	// Every frame, so the native filter set on a character's join never gets to run.
 	if (FilterOwns()) {
 		auto* config = reinterpret_cast<uint8_t* (*)() noexcept>(LootConfig.address)();
@@ -589,6 +716,7 @@ auto OnPick() noexcept -> D2RL::SharedEvents::UiMessageAction {
 			Dirty();  // a pick the owner does not offer goes back to the owner's
 			if (at >= 0) {
 				row.index = at;
+				Keep(row, true);
 				applies.push_back({row.onIndex, at, row.userData});
 			}
 		}
@@ -641,6 +769,7 @@ auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessage
 		for (Row& row : g_rows) {
 			if (!row.removed && !row.dropdown && row.name == clicked) {
 				row.value = value = !row.value;
+				Keep(row, true);
 				onToggle = row.onToggle;
 				userData = row.userData;
 				Dirty();
@@ -789,6 +918,11 @@ D2RL_PLUGIN_EXPORT auto D2RLoaderLoadPlugin(const D2RL::PluginContext* context) 
 	                      D2RL::GetBuildVersion(context), image_gate::Policy);
 	plog::Info("%s loaded (mod %s, %s)", PluginVersion, context->activeMod != nullptr ? context->activeMod : "?", image);
 	off_switch::Read(context->pluginConfigPath);
+	if (context->pluginConfigPath != nullptr && !settings_choices::IsLeague(context->activeMod != nullptr ? context->activeMod : "")) {
+		const std::wstring config = context->pluginConfigPath;  // <config folder>\aa-settings-host.toml
+		g_choicesPath = config.substr(0, config.find_last_of(L'.')) + L"-choices.txt";
+		g_choices = ReadChoices(g_choicesPath);
+	}
 	image_gate::InstallAll(g_parts, std::size(g_parts), context, PluginName, image_gate::Bind(context->exeBase));
 	return context->RegisterConsoleCommand(PluginName, StatusCommand, "PD2 Resurrected Settings Host: its rows and clicks.");
 }

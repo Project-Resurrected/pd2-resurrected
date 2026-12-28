@@ -88,19 +88,21 @@ class PrepareRelease(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one"):
             prepare_release.verify_filter(repo, manifest)
 
-    def test_settings_the_options_rows_write_are_kept(self):  # #3861
-        # A row "<plugin>/<key>" is saved by its plugin in d2rloader/config/<plugin>.toml
+    def test_a_repair_keeps_what_the_options_rows_write(self):  # #3861
+        # A row "<plugin>/<key>" is saved by its plugin in d2rloader/config/<plugin>.toml: that file is the player's (preserve), or
+        # the settings host keeps the row's choice. Reticle Overlay ships off for loader 1.4 (#2726): a Repair is the way back.
         repo = Path(__file__).resolve().parents[2]
         layouts = repo / "files/data/global/ui/layouts"
-        rows = "".join((layouts / name).read_text("utf-8-sig")
-                       for name in ("gameplayoptionspanelhd.json", "aa-settings-host/lootfilterhd.json"))
-        plugins = set(re.findall(r'"([a-z-]+)/[a-z0-9_-]+:on"', rows))
-        self.assertLessEqual({"controller-qol-updates", "loot-filter"}, plugins)
+        rows = set(re.findall(r'"Row ([a-z-]+/[a-z0-9_-]+)"', "".join(
+            (layouts / name).read_text("utf-8-sig") for name in ("gameplayoptionspanelhd.json", "aa-settings-host/lootfilterhd.json"))))
+        kept = set(re.findall(r'^\t"([a-z-]+/[a-z0-9_-]+)",$', (repo / "plugin/settings-host/choices.h").read_text("utf-8"), re.M))
         preserve = tomllib.loads((repo / "release.toml").read_text("utf-8"))["package"]["preserve"]
-        for plugin in sorted(plugins):
-            if (repo / f"companions/config/{plugin}.toml").is_file():
-                with self.subTest(plugin):
-                    self.assertIn(f"d2rloader/config/{plugin}.toml", preserve)
+        files = {row: f"d2rloader/config/{row.split('/')[0]}.toml" for row in rows}
+        self.assertEqual({row for row in rows if files[row] not in preserve} - kept, {"controller-qol-updates/aim_overlay_enabled"})
+        self.assertEqual(len(kept), 6)
+        self.assertLessEqual(kept, rows)
+        # League checks every managed file before Play, and this one holds compatibility settings
+        self.assertNotIn("d2rloader/config/controller-qol-updates.toml", preserve)
 
     def test_packaging_uses_a_seed_copy_and_keeps_sources_and_notes(self):
         with tempfile.TemporaryDirectory() as tmp:
