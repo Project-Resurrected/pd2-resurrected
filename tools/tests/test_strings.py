@@ -113,6 +113,23 @@ class StringsTests(unittest.TestCase):
                 strings = {row["Key"]: row["enUS"] for row in json.loads(path.read_text("utf-8-sig"))}
                 self.assertEqual(strings[waypoint["LevelName"]], "Palace Cellar Level 1")
 
+    def test_no_name_misses_its_text_by_a_stray_space(self):
+        # D2R matches a text key exactly: a name with a space too many reads "Missing string"
+        data_tables.need(self)
+        cells = {"levels": ("LevelName", "LevelWarp", "LevelEntry"), "setitems": ("index",), "sets": ("name",),
+                 "uniqueitems": ("index",), "runes": ("Name",), "magicprefix": ("Name",), "magicsuffix": ("Name",),
+                 "rareprefix": ("name",), "raresuffix": ("name",), "monstats": ("NameStr", "DescStr"),
+                 "superuniques": ("Name",), "weapons": ("namestr",), "armor": ("namestr",), "misc": ("namestr",),
+                 "skilldesc": ("str name", "str short", "str long", "str alt")}
+        for directory in ("strings", "strings-legacy"):
+            keys = {row["Key"] for path in (data_tables.DATA / "local/lng" / directory).glob("*.json")
+                    for row in json.loads(path.read_text("utf-8-sig"))}
+            self.assertIn("Immortal King's Soul Cage", keys)
+            for table, columns in cells.items():
+                with self.subTest(directory=directory, table=table):
+                    names = [row[column] for row in data_tables.rows(table) for column in columns]
+                    self.assertEqual([n for n in names if n not in keys and n.strip() in keys], [])
+
     def test_level_entry_falls_back_to_the_mods_own_text(self):
         # a level the mod adds: neither game has the LevelName key, the merge's own text does
         cfg = {"overrides": [], "texts": {"NewLevel": "New Level"}, "entries": {"EnteringNewLevel": "NewLevel"},

@@ -26,6 +26,17 @@ def spawnable():
 
 
 class HdMonsterKeys(unittest.TestCase):
+    def test_the_cow_king_and_dark_elder_keep_their_own_models(self):  # #3740: D2R picks them by these classes (735, 736)
+        dt.need(self)
+        stats = {r["Id"]: r for r in dt.rows("monstats")}
+        classes = {r["Superunique"]: r["Class"] for r in dt.rows("superuniques")}
+        models = json.loads((dt.DATA / "hd/character/monsters.json").read_text(encoding="utf-8"))
+        look = {"Id", "*hcIdx", "BaseId", "TransLvl", "MinGrp", "MaxGrp", "MonStatsEx"}  # the rest is PD2's monster, unchanged
+        for boss, own, number, pd2 in (("The Cow King", "cowking", "735", "hellbovine"), ("Dark Elder", "darkelder", "736", "zombie5")):
+            with self.subTest(boss):
+                self.assertEqual((classes[boss], stats[own]["*hcIdx"], models[own]), (own, number, own))
+                self.assertEqual([c for c in stats[own] if c not in look and stats[own][c] != stats[pd2][c]], [])
+
     def test_every_spawnable_id_has_exact_key(self):
         dt.need(self)
         keys = set(json.loads(dt.text("hd/character/monsters.json")))

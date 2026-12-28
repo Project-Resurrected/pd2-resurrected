@@ -1,0 +1,1 @@
+- Missing and placeholder texts filled in, such as Max Chains in every language and Hex Bane's effect length (#3760, thanks @x49QK2S25Jv)
