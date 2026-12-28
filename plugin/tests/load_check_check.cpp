@@ -122,8 +122,8 @@ auto RedirectCall(const D2RL::PluginContext*, const char* pattern, uint32_t call
 int main() {
 	uint8_t game[0x110] {};
 	game[0x106] = 3;
-	const FakeItem wing {37, 0, 0}, corrupted {37, 1, 50}, otherCorruption {37, 0, 50}, armor {3, 1, 50};
-	const FakeItem plainSkills {37, 1, 0}, threeSkills {37, 3, 0}, corruptedThree {37, 3, 50};
+	const FakeItem wing {37, 0, 0}, corrupted {37, 1, 50}, otherOutcome {37, 0, 49}, armor {3, 1, 50};
+	const FakeItem plainSkills {37, 1, 0}, threeSkills {37, 3, 0}, corruptedThree {37, 3, 50}, wrongOutcome {37, 1, 49};
 
 	const BadFn stock = Build(reinterpret_cast<uint64_t>(&FakeStat));
 	Check(stock(&wing, 205, game) == 0, "D2R keeps a Valkyrie Wing");
@@ -136,8 +136,9 @@ int main() {
 	Check(items.installed == 1 && g_entry != 0, "the signature finds D2R's code once, with the stat call where the rule expects it");
 	const BadFn rule = Build(g_entry);
 	Check(rule(&corrupted, 205, game) == 0, "the Valkyrie Wing corrupted with +1 loads");
-	Check(rule(&wing, 205, game) == 0 && rule(&otherCorruption, 205, game) == 0, "and so do a plain one and one with another corruption");
+	Check(rule(&wing, 205, game) == 0 && rule(&otherOutcome, 205, game) == 0, "and so do a plain one and one with another corruption");
 	Check(rule(&plainSkills, 205, game) == 1 && rule(&threeSkills, 205, game) == 1, "all skills without a corruption is still a bad item");
+	Check(rule(&wrongOutcome, 205, game) == 1, "also with the code of another corruption");
 	Check(rule(&corruptedThree, 205, game) == 1, "and so is more than the corruption's +1");
 	Check(rule(&corrupted, 204, game) == 0 && rule(&armor, 205, game) == 0, "no other item changes");
 	return 0;
