@@ -8,5 +8,5 @@ PD2R_USES("part", "lock", &sig::ClientFindUnit, &sig::ClientUnit, &sig::FindUnit
 PD2R_USES("part", "monsters", &sig::AreaMonsterLevelFn, &sig::FindUnit, &sig::GameById, &sig::GameKey, &sig::LevelGet)
 PD2R_USES("part", "padbinds", &sig::SetUnitStat, &sig::UnitClassOf, &sig::UnitStat)
 PD2R_USES("part", "quantity", &sig::BaseScale, &sig::GridItemDraw, &sig::InventoryGridVtable, &sig::ItemCells, &sig::ItemPicture, &sig::ItemRecord, &sig::TextDraw, &sig::UnitClassOf, &sig::UnitDataFlag, &sig::UnitStat, &sig::WidgetScale)
-PD2R_USES("part", "split", &sig::ItemIsType, &sig::SetUnitStat, &sig::UnitStat, &sig::UnitStatEntries)
+PD2R_USES("part", "split", &sig::ClientFindUnit, &sig::ItemIsType, &sig::SetUnitStat, &sig::UnitStat, &sig::UnitStatEntries)
 PD2R_USES("part", "tabtips", &sig::SetUnitStat, &sig::UnitStat)

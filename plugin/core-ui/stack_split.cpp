@@ -9,8 +9,8 @@
 // the result is the same, but the one item left down here is the original and the cursor stack is the new one.
 // In core-ui (client-only, ADR 0004) though it changes items: the result is what a put-down and a pick-up would give.
 //
-// shortcut: a TCP/IP client has no game thread (runOnGameThread is Unavailable), so it gets no split; upgrade with a
-// plugin message to the host if online play needs it.
+// shortcut: a TCP/IP client has no game thread (runOnGameThread is Unavailable), so it gets no split here and no pad legend
+// (#3823); upgrade with a plugin message to the host if online play needs it.
 // A Ctrl+click on a stored stack of the same item (#362): D2R merges the whole held stack into it, so while a stack is
 // held the watch notes the stored stacks with its code, and the job splits N-1 back off the one that rose by N.
 // shortcut: a merge that stops at the stack cap leaves the rest on the cursor, and that is kept as D2R does it (PD2
@@ -104,6 +104,7 @@ Stacks g_stored {};  // both threads, under g_storedLock (no SDK call while it i
 SRWLOCK g_storedLock = SRWLOCK_INIT;
 std::atomic<bool> g_busy {false};
 bool g_watching = false;  // the UI-thread watch is queued (UI thread only)
+bool g_guest = false;     // this game is another player's: no split job runs (UI thread only)
 std::atomic<uint32_t> g_splits {0}, g_failed {0};
 uint32_t g_ticks = 0, g_putDowns = 0, g_ctrlPutDowns = 0;  // UI thread only; the status line reads them racily
 
@@ -341,6 +342,16 @@ void SplitNow(const D2RL::PluginContext*, void*) noexcept {
 	}
 }
 
+// Whether the pad's chord splits the held stack, for its legend (#3823): as SplitNow decides, off the client's own unit
+auto ChordSplits(const items::ItemInfo& held) noexcept -> bool {
+	if (g_guest || !Splittable(held.code, held.quantity)) {
+		return false;
+	}
+	auto* unit = d2r::Engine<d2r::Unit* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ClientFindUnit)(held.runtimeId, 4);
+	const auto isType = d2r::Engine<int32_t (*)(d2r::Unit*, int32_t) noexcept>(d2r::sig::ItemIsType);
+	return unit != nullptr && !RefusedByType([&](int32_t type) { return isType(unit, type) != 0; });
+}
+
 // The pad legend ("LB + A Split Stack", #387, controller/playerinventoryexpansionlayouthd.json) shows while a splittable stack is held.
 // The layout's "visible": false is not honored, and a layout switch or panel rebuild makes new widgets (maybe under the same panel
 // handle), so both widgets are looked up each update and set when the state or either handle differs from what was last applied.
@@ -402,7 +413,7 @@ void Watch(const D2RL::PluginContext*, void*) noexcept {
 				plog::Info("split: could not queue the note (%u)", static_cast<uint32_t>(queued));
 			}
 		}
-		UpdateLegend(Splittable(g_held.code, g_held.quantity));
+		UpdateLegend(ChordSplits(g_held));
 		return;
 	}
 	UpdateLegend(false);
@@ -423,6 +434,7 @@ void Watch(const D2RL::PluginContext*, void*) noexcept {
 
 // UI thread. The SDK refuses UI work queued during plugin load, so the watch starts with the first game.
 void __cdecl StartWatch(const D2RL::PluginContext* context, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
+	g_guest = g_threads->runOnGameThread(context, [](const D2RL::PluginContext*, void*) noexcept {}, nullptr) == D2RL::Threads::Result::Unavailable;
 	if (!g_watching) {
 		Watch(context, nullptr);
 	}
