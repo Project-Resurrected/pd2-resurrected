@@ -16,7 +16,7 @@ PD2R_USES("item", "InstallItemEquip", &sig::AddUnitEvent, &sig::ClientFindUnit, 
 PD2R_USES("item", "InstallItemLifeStealCap", &sig::AddLife, &sig::UnitMaxLife, &sig::UnitStat)
 PD2R_USES("item", "InstallItemListCurses", &sig::CurseStatValue, &sig::ListStatValue, &sig::NewStateList, &sig::SetListStat, &sig::SetUnitStat, &sig::StateIsCurse, &sig::UnitHasState, &sig::UnitStat, &sig::UnitStateList)
 PD2R_USES("item", "InstallItemMagicMaps", &sig::ItemIsType, &sig::ItemQuality)
-PD2R_USES("item", "InstallItemMapStacking", &sig::ItemIsType, &sig::ItemQuality, &sig::UnitItemData, &sig::UnitStatEntries)
+PD2R_USES("item", "InstallItemMapStacking", &sig::ItemIsType, &sig::ItemQuality, &sig::UnitItemData, &sig::UnitStat, &sig::UnitStatEntries)
 PD2R_USES("item", "InstallItemMissileStrike", &sig::MasteryBonus, &sig::MissileCritRoll, &sig::UnitSeed, &sig::UnitStat)
 PD2R_USES("item", "InstallItemOrmus", &sig::DataTables, &sig::GetSkillRecord, &sig::ItemRandom, &sig::PropertyFuncTable, &sig::PropertySetStat)
 PD2R_USES("item", "InstallItemPierceCap", &sig::DataTables, &sig::DualWieldClass, &sig::InventoryBodyItem, &sig::ItemIsType, &sig::MissileRecord, &sig::MissileSkill, &sig::SetUnitStat, &sig::UnitBaseStat, &sig::UnitDataFlag, &sig::UnitInventory, &sig::UnitStat, &sig::UnitStatNoParam, &sig::UnitWeapon)
