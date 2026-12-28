@@ -102,6 +102,20 @@ class WarlockBalance(unittest.TestCase):
             shown = {desc[row][f"dsc3textb{i}"]: desc[row][f"dsc3calca{i}"] for i in range(2, 8) if desc[row][f"dsc3line{i}"]}
             self.assertEqual(shown, wanted, row)
 
+    def test_tainted_resist_fire_tooltip_stops_with_the_aura(self):
+        # #3993: Summon Tainted hands the aura over at level 30 at most; dm34 at that level is the most it gives
+        by = {r["skill"]: r for r in self.skills}
+        tainted = by["Summon Tainted"]
+        given = [tainted[f"sumsk{i}calc"].strip('"') for i in range(1, 6) if tainted[f"sumskill{i}"] == "Tainted Resist Fire"]
+        self.assertEqual(given, ["min(ln56,30)"])
+        self.assertEqual((tainted["Param5"], tainted["Param6"]), ("1", "1"))  # so ln56 is the skill's own level
+        aura = by["Tainted Resist Fire"]
+        self.assertEqual(aura["aurastatcalc1"], "dm34")
+        low, high = int(aura["Param3"]), int(aura["Param4"])
+        most = low + 110 * 30 // (30 + 6) * (high - low) // 100
+        desc = next(r for r in dt.rows("skilldesc") if r["skilldesc"] == "summon tainted")
+        self.assertEqual(desc["desccalca5"], f"min(sklvl('Tainted Resist Fire'.lvl.dm34),{most})")
+
 
 if __name__ == "__main__":
     unittest.main()
