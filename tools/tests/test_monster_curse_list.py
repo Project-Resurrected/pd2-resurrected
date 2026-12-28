@@ -19,6 +19,20 @@ class MonsterCurseList(unittest.TestCase):
             self.assertTrue(rows[name]["auratargetstate"], name)
             self.assertTrue(rows[name]["aurastat1"], name)
 
+    def test_the_knights_have_the_curse_where_d2r_casts_it(self):
+        # #3879: D2R's Oblivion Knight think (0x5b7120) casts Skill6 by aip4's chance. Skill4 it casts only when the skill
+        # names a target state, and MonCurseCast names none.
+        data_tables.need(self)
+        skills = {r["skill"]: r for r in data_tables.rows("skills")}
+        self.assertFalse(skills["MonCurseCast"]["auratargetstate"])
+        knights = [r for r in data_tables.rows("monstats")
+                   if r["AI"] == "OblivionKnight" and "MonCurseCast" in [r[f"Skill{n}"] for n in range(1, 9)]]
+        self.assertEqual(len(knights), 16)
+        for knight in knights:
+            with self.subTest(monster=knight["Id"]):
+                self.assertEqual([knight[c] for c in ("Skill6", "Sk6mode", "Sk6lvl")], ["MonCurseCast", "S2", "3"])
+                self.assertGreater(int(knight["aip4(H)"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
