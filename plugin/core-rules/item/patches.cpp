@@ -1,6 +1,7 @@
 // Byte patches and small hooks: telekinesis, shrine potions, freeze, chill, stun, curse length, dual wield, pierce cap.
 // Moved verbatim from item_rules.cpp (#2198).
 #include "shared.h"
+#include "../missile_functions.h"
 #include "mod_resources.h"
 
 // --- Telekinesis skips arrows and bolts (#1833) --------------------------------------------------------------------
@@ -508,6 +509,9 @@ static void RollPierce(uint32_t dataFlag, Unit* missile, Unit* owner, bool serve
 		++count;
 	}
 	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(missile, StatPierceIdx, count, 0);
+	if (server) {
+		KeepPierceRoll(missile, row, count);
+	}
 }
 
 void PierceRoll(Game* game, Unit* missile, Unit* owner) noexcept {

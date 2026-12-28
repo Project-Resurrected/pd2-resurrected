@@ -133,6 +133,11 @@ repo. Table, row and string names below are short identifiers.
   resists for `ln34` = 500 frames (20 s), not the wiki's 25 s. Game check (Hell, level 95 Paladin, level 181, `mspawn`):
   Mephisto's aura took fire, cold and lightning resists 0 -> -50% and defense 37 -> 14, poison unchanged; Baal's curse
   took poison 0 -> -75% for about 20 s and came back.
+- **Fixed modifiers:** D2R's boss setup also gives the primes Magic Resistant, Lightning Enchanted (Mephisto) and Cold
+  Enchanted (Baal), which PD2 does not (`0x10374690`, [patch table](patch-table/records-outside-range-2.md)). They raised
+  two of the 60s above to 100 or more. Lightning Enchanted also gave Mephisto bolts when he is hit,
+  Cold Enchanted a nova on death. core-rules leaves them out, for Lilith (poison hit, with clouds), Uber Izual and Uber Duriel too
+  ([#3980](https://github.com/Project-Resurrected/pd2-resurrected/issues/3980)).
 - **Prime Evil rules:** the damage to minions and mercenaries is D2R's `difficultylevels` data
   (`PrimeEvilDamagePercentVSPet` 300, `PrimeEvilDamagePercentVSMercenary` 100: PD2's values, which `ProjectDiablo.dll 0x10300970` sets over 1.13c's 400 and 200).
   No ProjectDiablo.dll code compares the primes' ids for the immunities (slows, Dim Vision, Terror, Confuse, Attract,

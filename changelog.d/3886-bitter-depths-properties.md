@@ -1,0 +1,1 @@
+- The map's properties stay on screen in the Bitter Depths, where they still apply (#3886, thanks @x49QK2S25Jv)

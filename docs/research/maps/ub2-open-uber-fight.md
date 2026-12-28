@@ -35,6 +35,8 @@ The addresses (warp, client list and player, pet table, state removal) are in th
   warps with D2R's own warp function instead.
 - **Pets:** PD2 walks every pet type but 3, `golem`, and kills the hireling (type 7), without a death. core-maps walks
   D2R's pet table the same way and removes each pet with `RemovePet`, which kills it. The merged pettype.txt has 31 rows.
+  The hireling goes through `0x501120` (`KillPetsOfType`) instead, as on a player's death (`0x4ff000`): it dies but stays
+  on the pet list, the only place where the save and the NPCs look for a hireling and its gear (#3927).
 - **States:** PD2 turns off each state that has a stat list, then detaches and frees the list, as D2R's
   `RemoveSkillState` does per state.
 
@@ -78,7 +80,8 @@ portal maker only and sets the destination itself.
 - Away from the fountain in Harrogath: refused ("not at the Blood Fountain"), and the key stays.
 - At the fountain with a mercenary and Battle Orders: the player arrives in level 138 without the mercenary or the
   state, and the key is gone.
-- Back in town, a map in the same game: refused ("already open").
+- Back in town, a map in the same game: refused ("already open"). Qual-Kehk offers to revive the mercenary, which still
+  has its gear, also after Save & Exit (#3927).
 
 `uber-portals` ([#346](https://github.com/synpoox/pd2-resurrected/issues/346)), the same setup:
 

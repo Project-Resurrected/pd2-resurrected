@@ -51,6 +51,13 @@ inline auto Remote(D2RL::Threads::Result queued) noexcept -> bool {
 	return queued == D2RL::Threads::Result::Unavailable;
 }
 
+// What the altar page takes (altar_page.cpp): every misc.txt code of item type amul. The Viper Amulet is one too (#3825):
+// PD2's altar gives it back, as any amulet that is not corrupted.
+constexpr auto TakesCode(uint32_t code) noexcept -> bool {
+	using D2RL::Items::MakeItemCode;
+	return code == MakeItemCode("amu") || code == MakeItemCode("vip") || code == MakeItemCode("ram");
+}
+
 // Even in SP the UI sees the client item. Carry only its unit id across
 // threads and use the freshly enumerated server slot's handle (stack_split.cpp).
 inline auto SlotId(const D2RL::Items::ItemInfo& slot) noexcept -> uint32_t {

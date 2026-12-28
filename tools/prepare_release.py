@@ -197,6 +197,7 @@ def player_notes(section: str) -> str:
     for line in section.splitlines():
         line = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", line)
         line = re.sub(r"\s*\((?:#\d+[,; ]*)+\)", "", line)
+        line = re.sub(r"\((?:#\d+[,; ]+)+(?=thanks )", "(", line)   # "(#1, thanks @name)" keeps the thanks
         line = re.sub(r"\s*(?:https?://\S+|#\d+\b)", "", line)
         out.append("## " + line[5:] if line.startswith("#### ") else line.rstrip())
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip() + "\n"

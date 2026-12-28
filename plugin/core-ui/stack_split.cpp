@@ -434,6 +434,7 @@ void Watch(const D2RL::PluginContext*, void*) noexcept {
 
 // UI thread. The SDK refuses UI work queued during plugin load, so the watch starts with the first game.
 void __cdecl StartWatch(const D2RL::PluginContext* context, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
+	g_busy = false;  // a new game: a split still queued in the old one was discarded (#3824)
 	g_guest = g_threads->runOnGameThread(context, [](const D2RL::PluginContext*, void*) noexcept {}, nullptr) == D2RL::Threads::Result::Unavailable;
 	if (!g_watching) {
 		Watch(context, nullptr);

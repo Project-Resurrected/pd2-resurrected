@@ -23,6 +23,7 @@
 #include "image_gate.h"
 #include "log.h"
 #include "off_switch.h"
+#include "pad_panel.h"
 #include "parts.h"
 #include "pd2_engine.h"
 #include "rows.h"
@@ -156,6 +157,11 @@ sigscan::Entry* const YieldSigs[] = {&LootConfig, &LootClear};
 sigscan::Entry* const HostUses[] = {&d2r::sig::RecordOffsets};
 constexpr size_t ActiveNameSize = 0x28;
 bool g_yield = false;  // both found: the filter's rows replace D2R's filter screen
+// The pad's focus for the filter's panel (SyncPadFocus). Any miss leaves the panel to mouse and keyboard, as before.
+sigscan::Entry* const PadSigs[] = {&FetchPanel, &pad_panel::FocusPanel, &pad_panel::PadMode, &pad_panel::ClearFocus,
+                                   &pad_panel::FocusManager};
+bool g_pad = false;
+bool g_padFocused = false;  // UI thread: the filter's panel was given the focus, so its close gives it back
 
 struct Row {
 	std::string name;  // settings_rows::RowName
@@ -434,6 +440,51 @@ void RefreshAll() noexcept {
 	}
 }
 
+// UI thread, every frame. D2R's own filter screen takes the pad's focus when it opens and hands it back to the pause menu when
+// it closes (1.4.0: 0x14b40c0, 0x14b2920). The filter's panel is a plain Panel, whose open (0x856c70) moves no focus, so the
+// D-pad and A never reached its rows: a button takes A only while it has the focus (#3946). The SDK neither tells
+// the pad from the mouse nor names the focused panel. The layout's defaultWidget is the row the focus lands on. B needs nothing
+// here: the close button takes it (acceptsEscKeyEverywhere).
+// shortcut: the pause menu, the only way in, keeps the pad out of the world; a panel opened from the world needs the
+// ControllerOverlay for that too (core-events/altar_panel.cpp).
+void SyncPadFocus() noexcept {
+	if (!g_pad) {
+		return;
+	}
+	const auto fetch = reinterpret_cast<void* (*)(const char*) noexcept>(FetchPanel.address);
+	const auto active = [](const void* panel) { return panel != nullptr && static_cast<const uint8_t*>(panel)[0x51] != 0; };
+	void* const loot = fetch(settings_rows::LootFilterPanel);
+	const bool open = active(loot);
+	if ((!open && !g_padFocused) || !reinterpret_cast<bool (*)() noexcept>(pad_panel::PadMode.address)()) {
+		g_padFocused = g_padFocused && open;
+		return;
+	}
+	const auto* manager = reinterpret_cast<const uint8_t* (*)() noexcept>(pad_panel::FocusManager.address)();
+	const void* const held = manager != nullptr ? *reinterpret_cast<void* const*>(manager + 0x188) : nullptr;  // the focused panel
+	bool behind = held == nullptr;
+	void* pause = nullptr;
+	for (const char* name : settings_rows::PausePanels) {
+		void* const menu = fetch(name);
+		behind = behind || held == menu;
+		pause = active(menu) ? menu : pause;
+	}
+	const auto focus = reinterpret_cast<void (*)(void*) noexcept>(pad_panel::FocusPanel.address);
+	if (open) {
+		if (behind) {  // a message box over the panel keeps the focus it took
+			focus(loot);
+			g_padFocused = true;
+		}
+		return;
+	}
+	g_padFocused = false;
+	if (loot != nullptr) {
+		reinterpret_cast<void (*)(void*) noexcept>(pad_panel::ClearFocus.address)(loot);
+	}
+	if (pause != nullptr) {
+		focus(pause);
+	}
+}
+
 // UI thread: each registered row shows the button that matches its value
 void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noexcept {
 	// Clients that loaded first (the loader sorts file names case-sensitively: "Controller QOL Updates.dll" comes before
@@ -462,6 +513,7 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 			Show(pause, name, FilterOwns());
 		}
 	}
+	SyncPadFocus();
 	const bool lootOpened = g_lootOpened.exchange(false);
 	if (++g_frames % WatchFrames != 0 && !lootOpened) {
 		return;
@@ -639,6 +691,14 @@ void InstallHost(const D2RL::PluginContext* context, char* report, size_t size) 
 			g_yield = false;
 			plog::Info("signature %s %s: D2R's own loot filter screen stays, the filter's rows are off", e->name,
 			           sigscan::StateText(e->state));
+		}
+	}
+	sigscan::Resolve(PadSigs + 1, std::size(PadSigs) - 1, context->exeBase, nullptr, 0);  // the first is one of Sigs
+	g_pad = true;
+	for (const sigscan::Entry* e : PadSigs) {
+		if (e->state != sigscan::State::Ok) {
+			g_pad = false;
+			plog::Info("signature %s %s: a controller cannot use the filter's rows", e->name, sigscan::StateText(e->state));
 		}
 	}
 	const D2RL::Panels::PanelRegistration lootPanel {.structSize = D2RL::Panels::PanelRegistrationSize,

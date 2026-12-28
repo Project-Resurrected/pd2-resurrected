@@ -1,0 +1,1 @@
+- A mercenary no longer casts the Battle Orders of a Call to Arms it holds (#4008, thanks @x49QK2S25Jv)

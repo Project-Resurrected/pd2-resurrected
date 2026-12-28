@@ -10,6 +10,8 @@ auto HasPage(uint32_t) noexcept -> bool { return true; }
 
 #include "../core-ui/stash_affinity_parts/withdrawal.cpp"
 
+#include <algorithm>
+
 namespace {
 using namespace stash_affinity;
 using namespace D2RL;
@@ -159,6 +161,7 @@ int main() {
 	};
 	network.sendToClient = [](const PluginContext*, net::ChannelHandle, net::PeerHandle peer, uint16_t id,
 	                          const void* data, uint32_t size) noexcept {
+		if (id == pd2::peers::Probe) return net::Result::Success;  // the other listed guests are still here
 		wrong |= peer != PeerId || id != MessageGlow || size != sizeof(feedback);
 		std::memcpy(&feedback, data, sizeof(feedback));
 		return net::Result::Success;
@@ -390,5 +393,25 @@ int main() {
 		Check(home.container == (count > aff::WithdrawMax ? C::SharedStash : C::Inventory) &&
 		      stored == count && incoming == 50 && !wrong, "guest tidy conserves homeless items without exceeding 50");
 	}
+	// #3728: twenty guests join and leave without a Disconnected event; the first guest stays.
+	static net::PeerHandle here;
+	NetworkService directory {};
+	directory.sendToClient = [](const PluginContext*, net::ChannelHandle, net::PeerHandle peer, uint16_t, const void*, uint32_t) noexcept {
+		return peer == PeerId || peer == here ? net::Result::Success : net::Result::StaleHandle;
+	};
+	const auto* const before = std::exchange(g_network, &directory);
+	const auto listed = [](net::PeerHandle peer) {
+		return std::any_of(std::begin(g_peers), std::end(g_peers), [peer](const Peer& p) { return p.handle == peer && p.open; });
+	};
+	OnHostMessage(nullptr, g_channel, PeerId, MessageTabOpen, reopened, sizeof(reopened), nullptr);
+	bool all = true;
+	for (net::PeerHandle peer = 100; peer < 120; ++peer) {
+		here = peer;
+		OnHostMessage(nullptr, g_channel, peer, MessageTabOpen, reopened, sizeof(reopened), nullptr);
+		all = all && listed(peer);
+	}
+	Check(all, "each new guest's open tab reaches the watch");
+	Check(listed(PeerId), "the guest that stays keeps its slot");
+	g_network = before;
 	return failures ? 1 : 0;
 }

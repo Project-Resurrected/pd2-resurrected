@@ -130,7 +130,12 @@ and [hosted-unit](https://github.com/Project-Resurrected/pd2-resurrected/actions
 Both hosted checks passed on the [push to `next` at `b6c511c7`](https://github.com/Project-Resurrected/pd2-resurrected/actions/runs/48911236143).
 Verify both checks on the exact future promotion head before promoting it.
 
-The table gate checks all 93 parity tables and the covered-cell baseline in one comparison. The Python mutation cases
+The table gate requires exactly one result for every table in the pinned upstream manifest.
+Document intentional differences in the [deviation list](../deviations.md) and run `python tools/hosted_parity.py`.
+Unexplained differences fail the gate. The report displays covered-cell counts for review. Concurrent table
+edits require no shared count updates.
+
+The Python mutation cases
 run the parity CLI with only the `skills` table selected. Negative checks exercise the real offline validators with
 a changed Fire Bolt mana cell, an unresolved base monster
 string, missing stock tables or banks, and missing, corrupt or stale-checksum fixtures. The hosted workflow tests also
