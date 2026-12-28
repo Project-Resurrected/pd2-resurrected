@@ -61,7 +61,7 @@ static_assert(std::size(StrippedStates) == 37);
 // PD2 0x1037fb10 walks every pet type but 3 (`irongolem`, #3050)
 // shortcut: 31 pet types; row 31 (`hireablelight`, #1953) only lends the Light Ascendant its icon and holds no
 // pets. Read the count from the tables if a row that holds pets is ever added
-constexpr int32_t PetTypes = 31, KeptPetType = 3;
+constexpr int32_t PetTypes = 31, KeptPetType = 3, HirelingPetType = 7;
 
 
 // The uber keys' own item spell (#951): the map open owns the item spell dispatchers and the map spell 16 (Cartographer
@@ -93,7 +93,10 @@ auto FountainDistance(Unit* player) noexcept -> int32_t {
 	return (xy[0] - fountain.x) * (xy[0] - fountain.x) + (xy[1] - fountain.y) * (xy[1] - fountain.y);
 }
 
-// PD2 0x1037fb10 (flag 0): every pet but the golems goes; the hireling is killed
+// PD2 0x1037fb10 (flag 0): every pet but the golems goes; the hireling is killed. PD2 also runs it on a player's death,
+// where D2R runs 0x4ff000: that one kills the hireling through KillPetsOfType and leaves it on the owner's pet list,
+// marked dead. RemovePet takes it off the list, and the save and the NPCs find the hireling only there, so it was gone
+// for good with everything it wore (#3927).
 // shortcut: D2R's RemovePet kills every pet, where PD2 removes the summons without a death; upgrade if their corpses
 // in town matter
 auto RemovePets(Game* game, Unit* player) noexcept -> int32_t {
@@ -104,6 +107,13 @@ auto RemovePets(Game* game, Unit* player) noexcept -> int32_t {
 	for (int32_t type = 0; pets != nullptr && type < PetTypes; ++type) {
 		const uint8_t* entry = type == KeptPetType ? nullptr
 			: d2r::Engine<uint8_t* (*)(uint32_t, void*, int32_t) noexcept>(d2r::sig::PetEntry)(d2r::DataFlag(game), pets, type);
+		if (type == HirelingPetType) {
+			if (entry != nullptr) {
+				d2r::Engine<void (*)(Game*, Unit*, const uint8_t*, int32_t, int32_t) noexcept>(d2r::sig::KillPetsOfType)(
+					game, player, entry, 1, 1);
+			}
+			continue;
+		}
 		// bounded by the count before, in case a kill ever leaves the pet on the list
 		for (int32_t n = entry != nullptr ? At<int32_t>(entry, PetCount) : 0; n > 0; --n) {
 			Unit* pet = d2r::Engine<Unit* (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::FirstPet)(game, player, type, 1);
