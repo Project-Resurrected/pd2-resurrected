@@ -37,7 +37,8 @@ auto MapItemMaker(void* game, Unit** item, void* request) noexcept -> uint64_t {
 	return made;
 }
 
-// Maps (cmap) stack only when both are normal quality and every stat but the quantity matches, layer by layer (#1326).
+// Maps (cmap) stack only when both are normal quality, every stat but the quantity matches, layer by layer (#1326), and there is
+// none but the Area Level and a forced event (map_stack.h FirstExtra).
 // Hooks D2Common's stack-equal check (no SDK service covers it): the drop-onto merge, ground pickup, vendor buys and
 // the client's cursor guess all call it.
 // D2Common Items.cpp #11102: (target, other) -> 1 when two items may stack; found at load by its signature
@@ -74,6 +75,13 @@ auto MapStackEqual(Unit* a, Unit* b) noexcept -> int32_t {
 	                a, b, ItemStatCostRows, StatQuantity,
 	                d2r::Engine<int32_t (*)(Unit*, uint32_t, pd2::mapstack::Entry*, int32_t) noexcept>(d2r::sig::UnitStatEntries))) >= 0) {
 		reason = "stat differs";
+	} else {
+		pd2::mapstack::Saved saved;  // a's stats are b's too
+		pd2::mapstack::Collect(a, ItemStatCostRows, StatQuantity,
+		                       d2r::Engine<int32_t (*)(Unit*, uint32_t, pd2::mapstack::Entry*, int32_t) noexcept>(d2r::sig::UnitStatEntries), saved);
+		if ((stat = pd2::mapstack::FirstExtra(saved, StatMapLevel, StatMapForceEvent)) >= 0) {
+			reason = "bonus stat";
+		}
 	}
 	const bool merge = reason[0] == 'e';
 	if (!merge) {
