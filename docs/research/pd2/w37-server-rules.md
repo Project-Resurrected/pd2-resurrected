@@ -38,8 +38,8 @@ the hash inline. No rule change: a crash guard. D2R has its own Khalim's Will sm
 **Verdict: already native (skip). Size: none.**
 
 The same installer replaces 18 other quest-table entries (`0x103a94b0`, `0x103a9670`, `0x1034c280`-`0x1034c6b0`,
-`0x103aa9e0`-`0x103aa670`, and 4 in a second table, D2Game `0x10e050`). They were not read; most are likely the same kind of
-recompile (owner question 1).
+`0x103aa9e0`-`0x103aa670`, and 4 in a second table, D2Game `0x10e050`). Entries 15, 38, 60 and 74 were not read; the others are in
+[installer table writes](../../pd2/patch-table/installer-table-writes.md) (owner question 1).
 
 ## Skill palette (`SkilPal.cpp`)
 

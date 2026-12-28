@@ -8,7 +8,7 @@
 // The trigger is the SDK's monster-death listener, as in key_drops.cpp. No SDK service makes a portal, finds a level
 // spot, kills a monster or drops an item at a dead monster, so those are engine calls.
 // shortcut: the adds are found by class in the arena, where PD2 does it only once the Overseer AI has registered the
-// controller (game +0x2604); use that once the phase scripts are ported
+// controller (game +0x2604); lucion_ai.cpp, the port of that AI, keeps no such field
 // shortcut: PD2 links the Harrogath portal to an `empty` object (587, the port's 590) at the arena's entry spot less
 // (5, 5) and removes the waypoints by it (0x1038a510); here the portal's operate (map_open.cpp) warps to the arena's
 // entry spot itself and the arena keeps any waypoint. Port the link if PD2's arrival spot ever differs in game.
