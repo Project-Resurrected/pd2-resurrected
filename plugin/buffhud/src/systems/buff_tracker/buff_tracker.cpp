@@ -668,6 +668,7 @@ void DiscoverAttachedTimers(std::uint32_t currentFrame) noexcept {
         Core::BuffDisplayEntry entry{};
         entry.key = witness.key;
         entry.sourceSkillId = static_cast<std::int32_t>(skill);
+        entry.nameKey = LooseBuffHud::StateNameKey(state);
         entry.displayMode = Core::BuffDisplayMode::Timer;
         entry.expireGameFrame = expiry;
         entry.stacks = 1;
@@ -929,6 +930,7 @@ void OnStatListPost(
         Core::BuffDisplayEntry entry{};
         entry.key = AutomaticBuffKey(state, resolvedSkill);
         entry.sourceSkillId = static_cast<std::int32_t>(resolvedSkill);
+        entry.nameKey = LooseBuffHud::StateNameKey(state);
         entry.displayMode = Core::BuffDisplayMode::Timer;
         entry.expireGameFrame = expireFrame;
         entry.stacks = 1;
@@ -1250,6 +1252,7 @@ void ApplyRemoteBuffs(const Core::RemoteBuffList& list) noexcept {
         Core::BuffDisplayEntry entry{};
         entry.key = AutomaticBuffKey(buff.state, static_cast<std::uint32_t>(skill));
         entry.sourceSkillId = skill;
+        entry.nameKey = LooseBuffHud::StateNameKey(buff.state);
         entry.displayMode = definition->displayMode;
         entry.stacks = 1;
         entry.priority = 100;

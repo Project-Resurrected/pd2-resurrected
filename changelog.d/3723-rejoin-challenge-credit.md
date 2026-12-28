@@ -1,0 +1,1 @@
+- Season Challenges: a TCP/IP guest who rejoins the same game gets kill credit again (#3723, thanks @x49QK2S25Jv)

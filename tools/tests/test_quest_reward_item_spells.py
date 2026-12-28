@@ -21,6 +21,12 @@ class QuestRewardItemSpells(unittest.TestCase):
                 self.assertEqual(rows[code]["spelldesc"], "1", f"{what}: spelldesc reset (#1643)")
                 self.assertEqual(rows[code]["spelldescstr"], desc, f"{what}: spelldescstr reset (#1643)")
 
+    def test_the_cube_says_how_to_open_it(self):  # #3768: at spelldesc 0 the tooltip prints neither text
+        data_tables.need(self)
+        box = next(r for r in data_tables.rows("misc") if r["code"] == "box")
+        self.assertEqual((box["spelldesc"], box["spelldescstr"], box["spelldescstr2"]),
+                         ("1", "OpenHoradricCube", "OpenHoradricCubeController"))
+
 
 if __name__ == "__main__":
     unittest.main()

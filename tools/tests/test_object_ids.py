@@ -21,6 +21,7 @@ CASES = [  # (source, constant, objects.txt Class), one entry per file that name
     ("plugin/core-events/rathma_ai.cpp", "GhostlyPortal", "xactportal_ghostly"),
     ("plugin/core-events/maps/native_unique.h", "ZharTravel", "zharportal_travel"),
     ("plugin/core-events/maps/native_unique.h", "ZharClosed", "zharportal_closed"),
+    ("plugin/core-events/uber_drops.cpp", "GoldPortal", "xactportal_gold"),
     ("plugin/core-events/uber_entry.cpp", "GreyPortal", "xactportal_grey"),
     ("plugin/core-events/uber_tristram.cpp", "RedPortal", "xactportal_red"),
 ]
@@ -35,6 +36,10 @@ class ObjectIds(unittest.TestCase):
         rows = [r for r in self.rows() if r["Class"] != "Expansion"]
         for i, r in enumerate(rows):
             self.assertEqual(r["*ID"], str(i), r["Class"])
+
+    def test_the_evil_urn_keeps_its_monsters(self):  # #3739: D2R's urn spawns its pack when a roll of 0-254 is not above Parm4
+        urn = next(r for r in self.rows() if r["Class"] == "IceCaveEvilUrn")
+        self.assertEqual((urn["OperateFn"], urn["Parm4"]), ("68", "255"))
 
     def test_constants_match_rows(self):
         ids = {r["Class"]: r["*ID"] for r in self.rows()}

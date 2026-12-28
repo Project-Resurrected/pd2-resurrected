@@ -918,7 +918,7 @@ void ClearTooltip(std::size_t slotIndex) noexcept {
 
 void ApplyTooltip(
     std::size_t slotIndex,
-    std::int32_t sourceSkillId,
+    const Core::BuffDisplayEntry& entry,
     const char* text = nullptr) noexcept {
     if (slotIndex >= SlotCount || !ResolveWidgetHandles()) return;
     // Names on hover come from HoverLabel; only a layout override that still
@@ -929,8 +929,7 @@ void ApplyTooltip(
     char localizedName[TooltipReserveBytes]{};
     if (text != nullptr) {
         std::snprintf(localizedName, sizeof(localizedName), "%s", text);
-    } else if (sourceSkillId == Core::NoSourceSkillId
-        || !Internal::TryResolveSkillName(sourceSkillId, localizedName, sizeof(localizedName))) {
+    } else if (!Internal::TryResolveEntryName(entry, localizedName, sizeof(localizedName))) {
         ClearTooltip(slotIndex);
         return;
     }
@@ -1075,7 +1074,7 @@ void RenderSlot(
         state.timerVisible = false;
         state.tooltipVisible = false;
         state.toggle = entry.toggle;
-        ApplyTooltip(slotIndex, entry.sourceSkillId, ToggleTooltip(entry.toggle));
+        ApplyTooltip(slotIndex, entry, ToggleTooltip(entry.toggle));
         state.visible = true;
         (void)SetVisible(Handles[slotIndex].slot, true);
     }
@@ -1303,9 +1302,9 @@ void __cdecl ShowHover(int slot) noexcept {
         const auto& entry = SlotEntries[static_cast<std::size_t>(slot)];
         if (const char* toggleText = ToggleTooltip(entry.toggle); toggleText != nullptr) {
             std::snprintf(text, sizeof(text), "%s", toggleText);
-        } else if (entry.sourceSkillId != Core::NoSourceSkillId) {
+        } else {
             char name[TooltipReserveBytes]{};
-            if (Internal::TryResolveSkillName(entry.sourceSkillId, name, sizeof(name))) {
+            if (Internal::TryResolveEntryName(entry, name, sizeof(name))) {
                 std::size_t length = std::min(std::strlen(name), HoverReserveBytes - 1);
                 // Never cut a UTF-8 character in half.
                 while (length > 0 && length < std::strlen(name)

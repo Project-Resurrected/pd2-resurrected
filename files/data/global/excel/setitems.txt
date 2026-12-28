@@ -3,7 +3,7 @@ Civerb's Ward	0	Civerb's Vestments		1					lrg	Large Shield	7	13	9	lyel	lyel					
 Civerb's Icon	1	Civerb's Vestments		1					amu	Amulet	7	13	9	lyel	lyel						5	2500	2	regen-mana		40	40	regen		10	20																													res-cold		25	25																																						0
 Civerb's Cudgel	2	Civerb's Vestments		1					gsc	Grand Scepter	7	13	9	lyel	lyel						5	2500	2	att		75	75	dmg-max		17	23	splash	430	100	1	dmg/lvl	8																							dmg-undead	0	100	100																																						0
 Hsarus' Iron Heel	3	Hsarus' Defense		1					mbt	Chain Boots	7	4	3	dred	dred						5	2500	2	res-fire		25	25	move2		20	20																													att/lvl	20																																								0
-Hsarus' Iron Fist	4	Hsarus' Defense		1					buc	Buckler	7	4	3	dred	dred						5	2500	2	red-dmg		2	2	str		20	20																													ac/lvl	20			splash		1	1																																		0
+Hsarus' Iron Fist	4	Hsarus' Defense		1					buc	Buckler	7	4	3	dred	dred						5	2500	2	red-dmg		2	2	str		20	20																													ac/lvl	20			splash	430	100	1																																		0
 Hsarus' Iron Stay	5	Hsarus' Defense		1					mbl	Belt	7	4	3	dred	dred						5	2500	2	res-cold		20	20	hp		20	20																													ac/lvl	20																																								0
 Cleglaw's Tooth	6	Cleglaw's Brace		1					lsd	Long Sword	7	6	4	lred	lred						5	2500	2	att%		30	30	deadly		50	50	splash	430	100	1																									dmg/lvl	10																																								0
 Cleglaw's Claw	7	Cleglaw's Brace		1					sml	Small Shield	7	6	4	lred	lred						5	2500	2	ac		17	17	res-pois-len		75	75																													res-all		15	15																																						0

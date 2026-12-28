@@ -35,16 +35,31 @@ auto PressOnce(World& world, Gate& gate, Owner owner, bool localHandle, bool inJ
 	return press;
 }
 
+// The items in the presser's cube, and in the cube of the handle the leftovers would go to
+constexpr uint32_t PresserIds[] = {501, 502}, OtherIds[] = {601, 602, 603};
+
 struct Job {
-	bool game = true, player = true, handle = true, sameRow = true;
+	bool game = true, player = true, handle = true, sameRow = true, sameCube = true;
 };
+
+auto HandleHolds(bool sameCube) -> bool {
+	SameCube<4> cube;
+	for (const uint32_t id : PresserIds) cube.Expect(id);
+	if (sameCube) {
+		cube.Found(PresserIds[1]);  // the handle may list them in another order
+		cube.Found(PresserIds[0]);
+	} else {
+		for (const uint32_t id : OtherIds) cube.Found(id);
+	}
+	return cube.Holds();
+}
 
 // The queued job, one update later
 void RunJob(World& world, Gate& gate, uint32_t ticket, Owner owner, Job job) {
 	if (!gate.Live(ticket)) {
 		return;
 	}
-	if (JobRuns(job.game, job.player, job.handle) && job.sameRow) {
+	if (JobRuns(job.game, job.player, job.handle) && HandleHolds(job.sameCube) && job.sameRow) {
 		uint32_t unused = 0;
 		PressOnce(world, gate, owner, true, true, unused);
 	}
@@ -102,14 +117,15 @@ int main() {
 			std::snprintf(name, sizeof(name), "%s: a stale job runs nothing", who);
 			check(name, w.el == Stack && w.eld == 0);
 		}
-		for (const Job job : {Job {.game = false}, Job {.player = false}, Job {.handle = false}, Job {.sameRow = false}}) {
+		for (const Job job : {Job {.game = false}, Job {.player = false}, Job {.handle = false}, Job {.sameRow = false},
+		                      Job {.sameCube = false}}) {
 			World w;
 			Gate gate;
 			uint32_t ticket = 0;
 			PressOnce(w, gate, owner, true, false, ticket);
 			RunJob(w, gate, ticket, owner, job);
-			std::snprintf(name, sizeof(name), "%s: job with game %d unit %d handle %d row %d leaves the stack whole", who, job.game,
-			              job.player, job.handle, job.sameRow);
+			std::snprintf(name, sizeof(name), "%s: job with game %d unit %d handle %d row %d its cube %d leaves the stack whole", who,
+			              job.game, job.player, job.handle, job.sameRow, job.sameCube);
 			check(name, w.el == Stack && w.eld == 0 && !gate.Busy());
 		}
 		{
@@ -134,6 +150,20 @@ int main() {
 		check("a second press before the job runs is refused", PressOnce(w, gate, Owner::Named, true, false, other) == Press::Refuse);
 		RunJob(w, gate, ticket, Owner::Named, {});
 		check("and the stack counts once", w.eld == 1 && Conserved(w));
+	}
+	{
+		SameCube<2> cube;
+		check("an empty cube proves nothing", !cube.Holds());
+		cube.Expect(501);
+		cube.Expect(502);
+		cube.Found(501);
+		cube.Found(501);  // one item listed twice is still one item
+		check("a part of the presser's items is not its cube", !cube.Holds());
+		cube.Found(700);
+		cube.Found(502);
+		check("every item of the presser's cube is", cube.Holds());
+		cube.Expect(503);  // past the capacity: ignored, nothing written past the end
+		check("items past the capacity are ignored", cube.Holds());
 	}
 	{
 		Gate gate;

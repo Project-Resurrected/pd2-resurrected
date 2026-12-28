@@ -1,0 +1,2 @@
+- Verified TCP/IP guests now see the chat replies of /aura, /portal, /noexp and /set-home (#3433, thanks @x49QK2S25Jv)
+- A guest's /noexp or /set-home is no longer lost when another request follows it (#3433, thanks @x49QK2S25Jv)

@@ -1,0 +1,1 @@
+- Bog Creatures on three maps hide under water again until you come near (#3795, thanks @x49QK2S25Jv)

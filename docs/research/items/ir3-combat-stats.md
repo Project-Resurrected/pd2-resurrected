@@ -67,7 +67,8 @@ core-rules (`item_rules.cpp`):
   registers the block left are set again after `0x44c3d9`; R15D (0) is callee-saved.
 - Hooks `0x3ba820` with PD2's roll. A missile's hit doubles (D2R's), as PD2's live code does.
 - `HandStatSum` ports the per-hand sum (D2R's `UnitWeapon`, `ItemIsType` on each layer, bodylocs 4 and 5); the
-  multipliers add it. Not ported: the dual-wield 2han case of the 1han layer, which none of these stats has.
+  multipliers add it. The melee splash radius uses it too (`inc_splash_radius`), with the dual-wield 2han case of the
+  1han layer (`plugin/common/hand_layers.h`).
 
 Logs: `strike: <weapon|missile> unit type T kind K, crit C roll R, deadly D (cap X) roll R2, physical A -> B (xM%)`,
 every player roll and a sample of the others.

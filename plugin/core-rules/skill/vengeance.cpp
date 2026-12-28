@@ -363,16 +363,18 @@ auto SrvDoVengeance(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 
 // PD2 srvdofunc 162: the teleport core to the target, then D2R's Leap Attack hit (to-hit with the skill's ToHit,
 // damage% calc1, SrcDam) with passive_critical_strike raised to min(itself + calc2, 100) for the hit, then aurastate
-// (joust_buff) for auralencalc frames with aurastat1 (velocitypercent). PD2 reads the stat's total and sets its base
-// (D2Common #10973, #10887), as this does.
+// (joust_buff) for auralencalc frames with aurastat1 (velocitypercent). PD2 raises the stat's base to that and then sets it
+// to the old total (D2Common #10973, #10887), so the part from the unit's stat lists (an Amazon's Critical Strike) stays in
+// the base after every Joust. Here the base gets its own value back (#3835).
 // shortcut: the target is D2R's skill target (PD2 reads the caster's path target) and the hit is D2R's, which also
 // gives the aurastate on a hit (the list made next extends it); upgrade if a Joust in game lands elsewhere or its buff
 // differs from PD2's (docs/deviations.md).
 
 // PD2 srvdofunc 162: the teleport core to the target, then D2R's Leap Attack hit (to-hit with the skill's ToHit,
 // damage% calc1, SrcDam) with passive_critical_strike raised to min(itself + calc2, 100) for the hit, then aurastate
-// (joust_buff) for auralencalc frames with aurastat1 (velocitypercent). PD2 reads the stat's total and sets its base
-// (D2Common #10973, #10887), as this does.
+// (joust_buff) for auralencalc frames with aurastat1 (velocitypercent). PD2 raises the stat's base to that and then sets it
+// to the old total (D2Common #10973, #10887), so the part from the unit's stat lists (an Amazon's Critical Strike) stays in
+// the base after every Joust. Here the base gets its own value back (#3835).
 // shortcut: the target is D2R's skill target (PD2 reads the caster's path target) and the hit is D2R's, which also
 // gives the aurastate on a hit (the list made next extends it); upgrade if a Joust in game lands elsewhere or its buff
 // differs from PD2's (docs/deviations.md).
@@ -387,10 +389,11 @@ auto SrvDoJoust(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept
 	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
 	const auto setStat = d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat);
 	const int32_t crit = unitStat(unit, CriticalStrike, 0);
+	const int32_t base = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitBaseStat)(unit, CriticalStrike, 0);
 	const int32_t raised = std::min(crit + d2r::EvalCalc(game, unit, skill, SkCalc2, skillId, level), 100);
 	setStat(unit, CriticalStrike, raised, 0);
 	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::SkillMeleeHit)(game, unit, skillId, level);
-	setStat(unit, CriticalStrike, crit, 0);
+	setStat(unit, CriticalStrike, base, 0);
 	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(dataFlag);
 	const int32_t state = At<int16_t>(skill, SkAuraState), stat = At<int16_t>(skill, SkAuraStat1);
 	const int32_t frames = d2r::EvalCalc(game, unit, skill, SkAuraLenCalc, skillId, level);

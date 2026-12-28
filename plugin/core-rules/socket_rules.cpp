@@ -33,6 +33,7 @@
 #include "item_rules.h"
 #include "pd2_engine.h"
 #include "log.h"
+#include "peer_left.h"
 #include "socket_stack.h"
 
 #include <ctime>
@@ -416,6 +417,34 @@ void CreditFrame(const D2RL::PluginContext* context, const D2RL::Overlay::Frame*
 	PresentationFrame(context);
 }
 
+void ForgetPeer(net::PeerHandle peer) noexcept {
+	{
+		std::lock_guard<std::mutex> lock(g_creditLock);
+		g_creditHost.Forget(peer);
+	}
+	std::lock_guard<std::mutex> lock(g_peerLock);
+	for (PeerEntry& e : g_peers) {
+		if (e.peer == peer) {
+			e.peer = net::InvalidPeerHandle;
+		}
+	}
+}
+
+// A new guest: free the entries of the guests that left.
+void ForgetLeft(const D2RL::PluginContext* context, net::PeerHandle peer) noexcept {
+	net::PeerHandle listed[MaxPeers] {};
+	{
+		std::lock_guard<std::mutex> lock(g_peerLock);
+		for (int i = 0; i < MaxPeers; ++i) {
+			listed[i] = g_peers[i].peer;
+			if (listed[i] == peer) {
+				return;
+			}
+		}
+	}
+	pd2::peers::ForgetLeft(*g_network, context, g_channel, listed, ForgetPeer);
+}
+
 // Host: a client names its player unit id (a later name for the same peer replaces the old one)
 void OnHostMessage(const D2RL::PluginContext* context, net::ChannelHandle channel, net::PeerHandle peer, uint16_t id, const void* data,
                    uint32_t size, void*) noexcept {
@@ -449,6 +478,7 @@ void OnHostMessage(const D2RL::PluginContext* context, net::ChannelHandle channe
 	}
 	uint32_t unitId = 0;
 	std::memcpy(&unitId, data, sizeof(unitId));
+	ForgetLeft(context, peer);
 	{
 		std::lock_guard<std::mutex> lock(g_peerLock);
 		for (const PeerEntry& e : g_peers) {
@@ -532,16 +562,7 @@ void OnConnection(const D2RL::PluginContext* context, const net::ConnectionEvent
 			}
 		}
 	} else if (event->state == net::ConnectionState::Disconnected && event->peer != net::InvalidPeerHandle) {
-		{
-			std::lock_guard<std::mutex> lock(g_creditLock);
-			g_creditHost.Forget(event->peer);
-		}
-		std::lock_guard<std::mutex> lock(g_peerLock);
-		for (PeerEntry& e : g_peers) {
-			if (e.peer == event->peer) {
-				e.peer = net::InvalidPeerHandle;
-			}
-		}
+		ForgetPeer(event->peer);
 	}
 }
 

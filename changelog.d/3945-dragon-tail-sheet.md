@@ -1,0 +1,1 @@
+- The character screen shows the damage Dragon Tail really deals (#3945, thanks @x49QK2S25Jv)

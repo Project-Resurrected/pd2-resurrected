@@ -1,0 +1,1 @@
+- Charge refill, life steal cap, Orb of Fortification and Charge texts match what the game does (#3782, thanks @x49QK2S25Jv)
