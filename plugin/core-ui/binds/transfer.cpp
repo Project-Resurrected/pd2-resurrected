@@ -1,4 +1,5 @@
 #include "transfer.h"
+#include "peer_left.h"
 #include <D2RLPlugin/lifecycle_events.h>
 #include <D2RLPlugin/network.h>
 
@@ -67,6 +68,22 @@ void Dispatch(const D2RL::PluginContext* ctx, void* token) noexcept {
 	Execute(player, job.pending);
 }
 
+// A new guest: free the slots of the guests that left.
+void ForgetLeft(const D2RL::PluginContext* ctx, net::PeerHandle peer) noexcept {
+	std::array<net::PeerHandle, peers.size()> listed {};
+	{
+		std::lock_guard lock(guard);
+		for (size_t i = 0; i < peers.size(); ++i) {
+			if (peers[i].handle == peer) return;
+			listed[i] = peers[i].handle;
+		}
+	}
+	pd2::peers::ForgetLeft(*network, ctx, channel, listed, [](net::PeerHandle left) noexcept {
+		std::lock_guard lock(guard);
+		for (auto& p : peers) if (p.handle == left) p = {};
+	});
+}
+
 void Receive(const D2RL::PluginContext* ctx, net::ChannelHandle ch, net::PeerHandle peer, uint16_t id,
              const void* data, uint32_t size, void*) noexcept {
 	if (!active || !peer || ch != channel || !data || guest) return;
@@ -74,6 +91,7 @@ void Receive(const D2RL::PluginContext* ctx, net::ChannelHandle ch, net::PeerHan
 	// gets the same epoch and cannot reset the replay counter.
 	if (id == Welcome && size == sizeof(Version) && !std::memcmp(data, &Version, size)) {
 		uint64_t epoch = 0;
+		ForgetLeft(ctx, peer);
 		{
 			std::lock_guard lock(guard);
 			Peer* freeSlot = nullptr;

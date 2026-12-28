@@ -2,8 +2,10 @@
 // Connect is also available in-process, so only the grid's Unavailable path
 // ever sends an intent. The loader publishes item changes to the client.
 #include "stack_split_network.h"
+#include "peer_left.h"
 #include <D2RLPlugin/lifecycle.h>
 #include <D2RLPlugin/network.h>
+#include <array>
 #include <atomic>
 #include <cstring>
 #include <mutex>
@@ -61,11 +63,26 @@ void ApplyPeer(const D2RL::PluginContext* ctx, void* data) noexcept {
 	}
 }
 
+// A new guest: free the slots of the guests that left.
+void ForgetLeft(const D2RL::PluginContext* ctx, net::PeerHandle peer) noexcept {
+	std::array<net::PeerHandle, std::size(slots)> listed {};
+	{
+		std::lock_guard guard(lock);
+		if (Find(peer)) return;
+		for (size_t i = 0; i < listed.size(); ++i) listed[i] = slots[i].session.peer;
+	}
+	pd2::peers::ForgetLeft(*network, ctx, channel, listed, [](net::PeerHandle left) noexcept {
+		std::lock_guard guard(lock);
+		if (auto* slot = Find(left)) *slot = {};
+	});
+}
+
 void Host(const D2RL::PluginContext* ctx, net::ChannelHandle ch, net::PeerHandle peer, uint16_t id,
           const void* data, uint32_t size, void*) noexcept {
 	if (!active || ch != channel || !peer || !data) return;
 	if (id == Hello && size == sizeof(SplitV1) && !std::memcmp(data, &SplitV1, size)) {
 		uint64_t token;
+		ForgetLeft(ctx, peer);
 		{
 			std::lock_guard guard(lock);
 			auto* slot = Find(peer);
