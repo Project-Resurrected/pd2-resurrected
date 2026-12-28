@@ -1,0 +1,1 @@
+- Legacy graphics show Worldstone Shards, Demonic Cubes and Black Soulstones on the ground (#3844, thanks @x49QK2S25Jv)
