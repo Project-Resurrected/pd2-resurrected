@@ -1,0 +1,1 @@
+- Open wounds from monsters deal mercenaries and summons a quarter, as intended, not the full damage (#3731, thanks @x49QK2S25Jv)

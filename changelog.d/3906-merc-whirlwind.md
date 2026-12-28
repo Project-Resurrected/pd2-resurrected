@@ -1,0 +1,1 @@
+- The Act 5 mercenary now spins during Whirlwind in HD.

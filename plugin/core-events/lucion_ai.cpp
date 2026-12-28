@@ -122,7 +122,7 @@ auto SetImmune(Game* game, Unit* unit, bool on, bool setState) noexcept -> void 
 		const bool first = saved == 0;
 		if (first) {
 			for (size_t i = 0; i < std::size(ImmuneStats); ++i) {
-				Counter(game, ResistKeys[i]) = Stat(unit, ImmuneStats[i]);
+				Counter(game, ResistKeys[i]) = ai_common::BaseStat(unit, ImmuneStats[i]);
 			}
 			saved = 1;
 		}
