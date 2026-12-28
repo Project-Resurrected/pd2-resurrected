@@ -41,6 +41,8 @@ constexpr int32_t FistsOfFire = 259, CobraStrike = 265, ClawsOfThunder = 269, Bl
 
 constexpr int32_t ProgressiveSteal = 319;  // aurastat1 of Cobra Strike and RakanothStrike (the same id in PD2)
 
+constexpr int32_t ProgressiveToHit = 325;  // aurastat2 of every charge-up skill (the same id in PD2)
+
 constexpr int32_t StatLifeDrain = 60, StatManaDrain = 62;  // lifedrainmindam, manadrainmindam: D2R and PD2
 
 }  // namespace
@@ -237,12 +239,25 @@ auto ChargeHitFault(const D2RL::PluginContext* context) noexcept -> const char* 
 	return nullptr;
 }
 
+// srvdo 34's to-hit call (0x570c0c on 93847), its result moved into the roll's arguments; calls masked.
+constexpr const char* ChargeUpToHitCall =
+	"e8 ?? ?? ?? ?? 44 8b c8 c7 44 24 28 00 00 00 00 4d 8b c7 88 5c 24 20 49 8b d6 48 8b ce e8 ?? ?? ?? ?? 66 89 44 24 44";
+using ToHitFn = int32_t (*)(Unit*, int32_t, int32_t) noexcept;
+uint64_t g_skillToHit = 0;  // D2R's to-hit of a skill (0x339040), set by RedirectCall
+
+// PD2's roll (0x103b2c60) adds the unit's progressive_tohit, which every charge raises by the skill's aurastatcalc2, to
+// the skill's to-hit. D2R adds it in its finishing moves (srvdo 52 at 0x56fe4a), not in srvdo 34 or in 0x339040.
+auto ChargeUpToHit(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_t {
+	return reinterpret_cast<ToHitFn>(g_skillToHit)(unit, skillId, level) +
+	       d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, ProgressiveToHit, 0);
+}
+
 // PD2 srvdo 170 (ProjectDiablo.dll 0x103b2c60): a charge-up hit. Shared charges: a count of 3 on any progressive
 // state clears them all first. The hit is D2R's charge-up do function (srvdo 34); PD2 calls no hand-alternating 35.
 // With the hit hooks in (ChargeHit above), the queue does the rest as PD2 does. Without them, the old path: srvdo 34's
 // own AddCharge is the first charge, the count is then topped up to the shared count + 1, the prg function fires after
 // the hit is applied and the steal list goes on before the roll; a hit counts on the queued result alone.
-// shortcut: srvdo 34's to-hit is D2R's, without PD2's added progressive_tohit (stat 325).
+// ChargeUpToHit above gives srvdo 34's roll PD2's to-hit on both paths.
 auto SrvDoChargeUp(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept -> int64_t {
 	using namespace d2r::rva;
 	const uint32_t dataFlag = d2r::DataFlag(game);
@@ -625,12 +640,14 @@ auto CltPrgRing(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_t 
 auto InstallChargeHit(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> bool {
 	const char* fault = ChargeHitFault(context);
 	g_chargeHitReady = fault == nullptr;
+	const bool toHit = d2r::sig::UnitStat.state == sigscan::State::Ok &&
+	                   RedirectCall(context, ChargeUpToHitCall, 0, reinterpret_cast<uint64_t>(&ChargeUpToHit), &g_skillToHit);
 	const size_t used = std::strlen(report);
 	if (used < reportSize) {
-		std::snprintf(report + used, reportSize - used, "; charge-up hit%s%s%s", fault != nullptr ? " FAILED (" : "",
-		              fault != nullptr ? fault : "", fault != nullptr ? ")" : "");
+		std::snprintf(report + used, reportSize - used, "; charge-up hit%s%s%s%s", fault != nullptr ? " FAILED (" : "",
+		              fault != nullptr ? fault : "", fault != nullptr ? ")" : "", toHit ? "" : ", its to-hit FAILED");
 	}
-	return g_chargeHitReady;
+	return g_chargeHitReady && toHit;
 }
 
 PD2R_RULE(InstallChargeHit, 520)
