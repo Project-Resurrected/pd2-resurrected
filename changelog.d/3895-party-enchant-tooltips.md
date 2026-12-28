@@ -1,0 +1,1 @@
+- Enchant, Dark Pact and Skeleton Mastery tooltips match the skill (#3895, thanks @x49QK2S25Jv)

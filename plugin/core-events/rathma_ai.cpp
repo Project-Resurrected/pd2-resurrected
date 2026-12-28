@@ -131,7 +131,7 @@ auto SetImmune(Game* game, Unit* unit, bool on, bool setState) noexcept -> void 
 	if (on) {
 		if (immune == 0) {
 			for (size_t i = 0; i < std::size(ImmuneStats); ++i) {
-				Counter(game, UnitKey(Resist0 + static_cast<uint32_t>(i), id)) = Stat(unit, ImmuneStats[i]);
+				Counter(game, UnitKey(Resist0 + static_cast<uint32_t>(i), id)) = ai_common::BaseStat(unit, ImmuneStats[i]);
 			}
 			immune = 1;
 		}
@@ -236,7 +236,7 @@ auto BlinkToSpot(Tick& t, int dx) noexcept -> void {
 }
 
 // The retreat (state 6), for the originals: Blink to the spot and kill the adds; then the portal to the next level
-// and the summon; then (PD2) walk into it; then gone
+// and the summon; then walk into it; then gone
 auto Retreat(Tick& t) noexcept -> void {
 	t.next = 6;
 	int32_t& stage = Counter(t.game, StageKey);
@@ -271,9 +271,13 @@ auto Retreat(Tick& t) noexcept -> void {
 		Cast(t.game, t.unit, t.m.Skill(7), t.m.Mode(7), nullptr, x, y);
 		Delay(t.game, t.unit, 25);
 	} else if (t.sub == 2) {
-		// shortcut: PD2 walks him to (x - 4, y) into the portal (D2Game 0xf2540); the port has no walk-to-point move
-		// yet, so he waits there; add it when D2R's is found
+		// PD2 walks him to (x - 4, y), into the portal and past it (D2Game 0xf2540). The arguments are D2R's own
+		// walk to a spot's (0x4a8850: mode 2, path search start 1, flags 0)
 		t.sub = 3;
+		if (g_walk != nullptr) {
+			const auto [x, y] = Spot(stage);
+			g_walk(t.game, t.unit, nullptr, 2, x - 4, y, 1, 0);
+		}
 		Delay(t.game, t.unit, 50);
 	} else if (t.sub == 3) {
 		// shortcut: PD2 removes him (0x1036d1e0); D2R's RemoveUnit frees the unit at once, unsafe inside its own
@@ -370,8 +374,8 @@ auto Run(Tick& t) noexcept -> void {
 		t.sub = 0;
 		return;
 	case 3:
-		// shortcut: PD2 walks to a random spot within 5-7 of himself (D2Game 0xf1b10); the port has no walk-to-point
-		// move yet, so he idles; add it when D2R's is found
+		// shortcut: PD2 walks to a random spot within 5-7 of himself (D2Game 0xf1b10, its draw not read), so he idles;
+		// g_walk can take him there once the draw is read
 		Idle(t.game, t.unit, t.delay);
 		SetStat(t.unit, StatBias, 0);
 		t.sub = 0;

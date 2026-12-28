@@ -1,11 +1,13 @@
 #include "event_players.h"
 #include "entrance_look.h"
+#include "peer_left.h"
 #include "ubers/altar_session.h"
 
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/lifecycle_events.h>
 #include <D2RLPlugin/threads.h>
 
+#include <algorithm>
 #include <mutex>
 
 namespace event_players {
@@ -22,10 +24,16 @@ Session g_session;
 unsigned g_attempts;  // UI thread
 constexpr uint16_t Hello = 1;
 
-void OnHello(const D2RL::PluginContext*, net::ChannelHandle, net::PeerHandle peer, uint16_t message,
+void OnHello(const D2RL::PluginContext* context, net::ChannelHandle channel, net::PeerHandle peer, uint16_t message,
              const void* data, uint32_t size, void*) noexcept {
 	if (message != Hello) return altar::Host(peer, message, data, size);
 	if (!data || size != 1 || *static_cast<const uint8_t*>(data) != 1) return;
+	if (const auto listed = Current().peers; std::find(listed.begin(), listed.end(), peer) == listed.end()) {
+		pd2::peers::ForgetLeft(*g_network, context, channel, listed, [](net::PeerHandle left) noexcept {
+			const std::lock_guard lock(g_lock);
+			g_session.Leave(left);
+		});
+	}
 	{
 		const std::lock_guard lock(g_lock);
 		g_session.Join(peer);

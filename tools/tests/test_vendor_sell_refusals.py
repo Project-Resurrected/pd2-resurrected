@@ -20,6 +20,7 @@ TYPE_IDS = {20: "gem", 74: "rune", 148: "rung", 211: "t5m", 38: "tpot", 42: "tkn
             56: "misl", 87: "ajav"}
 STACK_EXEMPT = ["tbk", "ibk", "aqv", "cqv", "aqv2", "cqv2", "aqv3", "cqv3", "key", "rps", "rpl", "bps", "bpl"]
 LISTED = ["ubtm", "dcma", "rtma", "uba", "llmr", "lsvl", "rkey", "rid", "rtp"]
+ADDED = ["luca"]  # the port's own: PD2's list misses the Lucion key (#3893)
 UNIQUE = ["cm1", "cm2"]
 
 
@@ -34,7 +35,7 @@ class VendorSellRefusals(unittest.TestCase):
 
     def test_the_code_lists_are_pd2s(self):
         self.assertEqual(cpp_codes("StackExemptCodes"), STACK_EXEMPT)
-        self.assertEqual(cpp_codes("ListedCodes"), LISTED)
+        self.assertEqual(cpp_codes("ListedCodes"), LISTED + ADDED)
         self.assertEqual(cpp_codes("UniqueCodes"), UNIQUE)
 
     def test_the_hook_finds_types_by_code_not_by_id(self):
@@ -54,7 +55,23 @@ class VendorSellRefusals(unittest.TestCase):
         types = {r["Code"] for r in D.rows("itemtypes")}
         items = {r["code"] for t in ("misc", "weapons", "armor") for r in D.rows(t) if r.get("code")}
         self.assertEqual([c for c in cpp_codes("TypeCodes") if c not in types], [])
-        self.assertEqual([c for c in STACK_EXEMPT + LISTED + UNIQUE if c not in items], [])
+        self.assertEqual([c for c in STACK_EXEMPT + LISTED + ADDED + UNIQUE if c not in items], [])
+
+    def test_vendors_take_no_item_without_a_store_page(self):
+        """D2R puts a sold item on its type's StorePage; with none the vendor cannot offer it back, so it is gone (#3893)."""
+        D.need(self)
+        pages = {r["Code"]: r["StorePage"] for r in D.rows("itemtypes")}
+        types = cpp_codes("TypeCodes")
+        refused, throwing = types[:3], types[4:]
+        exempt, listed = cpp_codes("StackExemptCodes"), cpp_codes("ListedCodes")
+
+        def taken(r: dict[str, str]) -> bool:
+            if r["type"] == "ques" or r["quest"] not in ("", "0") or r["type"] in refused:  # D2R's own test, then PD2's
+                return False
+            return r["code"] in exempt or r["type"] in throwing if r["stackable"] == "1" else r["code"] not in listed
+
+        self.assertEqual([r["code"] for t in ("misc", "weapons", "armor") for r in D.rows(t)
+                          if r.get("code") and taken(r) and pages[r["type"]] == ""], [])
 
     def test_gems_and_runes_are_stackable_so_the_stack_rule_refuses_them(self):
         D.need(self)

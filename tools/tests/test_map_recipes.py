@@ -43,6 +43,13 @@ class MapRecipeTests(unittest.TestCase):
         outs = sorted(r["output"] for r in self.block if r["description"].startswith(("t1 > ", "t2 > ", "t3 > ")))
         assert sorted(set(outs)) == [f'"m{n},uni"' for n in range(33, 41)]
 
+    def test_a_corrupted_map_from_a_low_area_can_become_the_unique_map(self):  # #3883: D2R skips a unique above the item's level
+        levels = {r["code"]: int(r["lvl"]) for r in data_tables.rows("uniqueitems") if re.fullmatch(r"m\d\d", r["code"])}
+        outs = [r for r in self.block if r["output"].endswith(',uni"')]
+        assert len(outs) == 24
+        for r in outs:  # `lvl` makes the map at that level; `ilvl` alone copies the old map's, 67 and up in Hell's Act 1
+            assert int(r["lvl"] or 0) >= levels[r["output"].strip('"').split(",")[0]], r["description"]
+
     def test_stat_ids_are_pd2rs(self):
         ops = [r for r in self.block if r["op"] in ("16", "18")]
         assert len(ops) == 121 and {r["param"] for r in ops} == STATS

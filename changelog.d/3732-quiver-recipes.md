@@ -1,0 +1,2 @@
+- Magic and rare quivers and throwing weapons can be crafted, rerolled and corrupted in the Cube (#3732, thanks @x49QK2S25Jv)
+- One normal quiver no longer makes a second one in the Cube (#3732, thanks @x49QK2S25Jv)

@@ -185,12 +185,7 @@ thread_local int32_t t_smiteLevel = 0;
 // shortcut: if D2R also rolls item crushing blow inline (outside the dump), a Smite hit rolls the item's chance twice;
 // upgrade if the game check shows more blows than crushingblow + calc3 allows.
 void SmiteCrushingBlow(Game* game, Unit* unit, Unit* target, uint8_t* damage, int32_t level) noexcept {
-	const uint8_t* skill = d2r::api.getSkillRecord(d2r::DataFlag(game), SkillSmite);
-	const int32_t stat = std::max(d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(
-	                                  unit, StatCrushingBlow, 0),
-	                              0);
-	const int32_t calc3 = skill != nullptr ? d2r::EvalCalc(game, unit, skill, d2r::rva::SkCalc3, SkillSmite, level) : 0;
-	const int32_t chance = stat + HandStatSum(unit, StatCrushingBlow) + calc3;
+	const int32_t chance = SmiteBlowChance(game, unit, level);
 	const int32_t roll = chance > 0 ? static_cast<int32_t>(
 	                                      d2r::Roll(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit)) % 100)
 	                                : 100;
@@ -209,6 +204,15 @@ using QueueHitFn = void (*)(Game*, Unit*, Unit*, uint8_t*, uint8_t) noexcept;
 }  // namespace
 
 namespace pd2r::skills {
+
+auto SmiteBlowChance(Game* game, Unit* unit, int32_t level) noexcept -> int32_t {
+	const uint8_t* skill = d2r::api.getSkillRecord(d2r::DataFlag(game), SkillSmite);
+	const int32_t stat = std::max(d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(
+	                                  unit, StatCrushingBlow, 0),
+	                              0);
+	const int32_t calc3 = skill != nullptr ? d2r::EvalCalc(game, unit, skill, d2r::rva::SkCalc3, SkillSmite, level) : 0;
+	return stat + HandStatSum(unit, StatCrushingBlow) + calc3;
+}
 
 QueueHitFn g_queueHitOriginal = nullptr;
 

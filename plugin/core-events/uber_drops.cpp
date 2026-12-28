@@ -1,8 +1,8 @@
 // PD2's uber boss deaths (ProjectDiablo.dll 0x10378d80; docs/pd2/uber-bosses-dll.md, section 6). So far
-// Diablo Clone's (0x103763d0): Annihilus, and at tiers 1-2 a 1-in-200 roll for one of five uniques; and the
-// mini-ubers' organs (0x10377800, 0x10377830, 0x10377860), one each at item level 130. D2R drops the organs from its
-// `Uber Izual`, `Uber Andariel` and `Uber Duriel` TCs, which PD2's merged rows replace with items and potions (#484).
-// shortcut: PD2's gold portal to Harrogath at the body is left out; a later UB4 slice adds it.
+// Diablo Clone's (0x103763d0): Annihilus, at tiers 1-2 a 1-in-200 roll for one of five uniques, and a gold portal to
+// Harrogath at the body (#3901), as Rathma's; and the mini-ubers' organs (0x10377800, 0x10377830, 0x10377860), one each
+// at item level 130. D2R drops the organs from its `Uber Izual`, `Uber Andariel` and `Uber Duriel` TCs, which PD2's
+// merged rows replace with items and potions (#484).
 //
 // key_drops' monster-death listener calls it on the server thread, and the items drop by the body through D2R's own
 // monster drop with the unique row forced (rva::DropItemAt, as key_drops). Native, not the SDK's createItem: its ground
@@ -12,6 +12,7 @@
 #include "uber_drops.h"
 
 #include "log.h"
+#include "open_gate.h"
 
 #include <D2RLPlugin/item.h>
 
@@ -29,6 +30,8 @@ constexpr int32_t Dclone = 806;           // uberdiablonew (PD2 789)
 constexpr uint32_t TierKey = 0x55425254;  // 'UBRT', as map_open.cpp
 constexpr uint32_t UniqueOdds = 200;      // tiers 1-2
 constexpr int32_t QualityUnique = 7;
+constexpr int32_t GoldPortal = 589;       // xactportal_gold (PD2 586)
+constexpr int32_t Harrogath = 109;
 
 constexpr int32_t StatLevel = 12;
 
@@ -58,6 +61,7 @@ std::atomic<uint32_t> g_dropped {0};
 std::atomic<uint32_t> g_failed {0};
 std::atomic<uint32_t> g_rolls {0};
 std::atomic<uint32_t> g_hits {0};
+std::atomic<uint32_t> g_portals {0};
 
 auto Tier(Game* game) noexcept -> int32_t {
 	uint32_t key = TierKey;
@@ -113,9 +117,16 @@ auto UberDeathDrops(Game* game, Unit* monster, uint32_t* seed) noexcept -> void 
 			Drop(game, monster, Rolled[d2r::RandomBelow(seed, static_cast<uint32_t>(std::size(Rolled)))]);
 		}
 	}
+	int32_t xy[2] = {};
+	d2r::Engine<void (*)(Unit*, int32_t*) noexcept>(d2r::sig::UnitCoords)(monster, xy);
+	if (OpenPortalAt(game, d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(monster), GoldPortal, xy[0], xy[1],
+	                 Harrogath) != nullptr) {
+		g_portals.fetch_add(1, std::memory_order_relaxed);
+	}
 }
 
 auto UberDropsCounters(char* out, size_t size) noexcept -> void {
-	std::snprintf(out, size, "uber drops: %u Diablo Clone deaths, %u items dropped, %u failed, %u of %u unique rolls hit",
-	              g_deaths.load(), g_dropped.load(), g_failed.load(), g_hits.load(), g_rolls.load());
+	std::snprintf(out, size,
+	              "uber drops: %u Diablo Clone deaths, %u items dropped, %u failed, %u of %u unique rolls hit, %u portals",
+	              g_deaths.load(), g_dropped.load(), g_failed.load(), g_hits.load(), g_rolls.load(), g_portals.load());
 }
