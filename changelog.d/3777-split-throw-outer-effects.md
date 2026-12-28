@@ -1,0 +1,1 @@
+- Split Throw's outer axes cause Open Wounds, Crushing Blow, Blind and Slow, as in PD2 (#3777, thanks @x49QK2S25Jv)

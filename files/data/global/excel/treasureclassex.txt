@@ -1059,7 +1059,7 @@ LucionChestHigh		90	6	950	960	990	1024	0	Act 5 (H) Equip C	800	Jewelry C	100	Run
 Demonic Cube N				20000	1000																																	
 Demonic Cube NM				10000	1000																																	
 Demonic Cube H				1000	1000																																	
-InvaderLightArmor			1	850	850	1307	200		uul	1	uea	1	ula	1	utu	1	urs	1	utp	1																		
+InvaderLightArmor			1	850	850	1307	200		uui	1	uea	1	ula	1	utu	1	urs	1	utp	1																		
 InvaderMediumArmor			1	850	850	1307	200		ung	1	ucl	1	uhn	1	upl	1																						
 InvaderHeavyArmor			1	850	850	1307	200		ult	2	uul	2	uar	1	uth	2	uld	2																				
 InvaderBodyAll			1	850	850	1307	200		InvaderLightArmor	1	InvaderMediumArmor	1	InvaderHeavyArmor	1																								
@@ -1075,7 +1075,7 @@ InvaderGenericShield			1	850	850	1307	200		uuc	1	uml	1	urg	1	upk	1	uit	1	ush	1	u
 InvaderAmazonBow			1	850	850	1307	200		6sb	1	6hb	1	6lb	1	6cb	1	6s7	1	6l7	1	6sw	1	6lw	1	amb	1	amc	1										
 InvaderAmazonQuiver			1	850	850	1307	200		aqv	1	aqv2	2	aqv3	4																								
 InvaderAmazonCrossbow			1	850	850	1307	200		6lx	1	6mx	1	6hx	1	6rx	1																						
-InvaderAmazonBolt			1	850	850	1307	200		cqv	1	cqv	2	cqv3	4																								
+InvaderAmazonBolt			1	850	850	1307	200		cqv	1	cqv2	2	cqv3	4																								
 InvaderAmazon2hSpear			1	850	850	1307	200		7sr	1	7tr	1	7br	1	7st	1	7p7	1	amd	1	ame	1																
 InvaderAmazon1hJavelin			1	850	850	1307	200		ama	1	amf	3																										
 InvaderCirclets			1	850	850	1307	200		ci1	1	ci2	1	ci3	1																								
@@ -1086,7 +1086,7 @@ InvaderBarbarianHelm			1	850	850	1307	200		bab	1	bac	1	bad	1	bae	1	baf	1
 InvaderBarbarianThrow			1	850	850	1307	200		7tk	1	7ta	1	7bk	1	7b8	1	7ja	1	7pi	1	7s7	1	7gl	1	7ts	1												
 Invader1hAxe			1	850	850	1307	200		7ha	1	7ax	1	72a	1	7mp	1	7wa	1																				
 Invader1hMace			1	850	850	1307	200		7ma	1	7mt	1	7fl	1	7wh	1																						
-Invader1hSword			1	850	850	1307	200		7ss	1	7sm	1	7sb	1	7fc	1	7cr	1	7bs	1	7ls	1	7wd															
+Invader1hSword			1	850	850	1307	200		7ss	1	7sm	1	7sb	1	7fc	1	7cr	1	7bs	1	7ls	1	7wd	1														
 Invader2hSword			1	850	850	1307	200		7cm	1	7gs	1	7b7	1	7fb	1	7gd	1																				
 InvaderBarbarian1h			1	850	850	1307	200		Invader1hAxe	1	Invader1hMace	1	Invader1hSword	1	Invader2hSword	1																						
 Invader2hAxe			1	850	850	1307	200		7la	1	7ba	1	7bt	1	7ga	1	7gi	1																				
