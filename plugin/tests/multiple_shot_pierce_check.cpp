@@ -80,6 +80,9 @@ auto FlyUnhooked(int32_t pierces, int32_t units) -> std::vector<int32_t> {
 }
 }  // namespace
 
+// amazon.cpp also defines Exploding Arrow. Multiple Shot must never send its visual missiles.
+auto missiles::SendToWatchers(Game*, Unit*) noexcept -> uint32_t { std::abort(); }
+
 // The per-hand stat sum (item/books.cpp): no mastery adds to the pierce chance here
 auto HandStatSum(Unit*, uint32_t) noexcept -> int32_t { return 0; }
 // The rest of core-rules that patches.cpp names: the pierce roll reads stats through the first, the others belong to its other
