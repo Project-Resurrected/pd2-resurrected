@@ -121,6 +121,9 @@ auto FragmentParams(Unit* owner, Unit* missile, int32_t sub) noexcept -> d2r::Mi
 	params.missile = sub;
 	params.skill = MissileInt(d2r::sig::MissileSkill, missile);
 	params.skillLevel = MissileInt(d2r::sig::MissileLevel, missile);
+	// The parent's cast, as D2R's srvhit 4 and 12 pass it on. Left 0 the create takes the owner's newest cast, and Next
+	// Hit Delay (kept per cast and target) let a split blade hit the unit its parent just hit (#4020).
+	params.sourceKey = MissileInt(d2r::sig::UnitStateKey, missile);
 	return params;
 }
 
