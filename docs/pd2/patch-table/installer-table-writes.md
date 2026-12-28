@@ -20,7 +20,7 @@ PD2's start-up routine `0x10344580` runs installers that write PD2 functions int
 | `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 49 ZakarumPriest think | `0x10357800` | not needed | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage: no rule D2R's own think lacks |
 | `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 50 Mephisto think | `0x10357ba0` | ported | `plugin/core-events/prime_minions.cpp` |
 | `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 51 Diablo think | `0x10357d50` | ported | `plugin/core-events/prime_minions.cpp` |
-| `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 53 Summoner think | `0x10358510` | ported | `plugin/core-events/rathma_ai.cpp`, `plugin/core-rules/skill_functions.cpp` |
+| `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 53 Summoner think | `0x10358510` | ported | `plugin/core-events/rathma_ai.cpp`, `plugin/core-rules/skill/monster_kits.cpp` |
 | `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 61 Hireable think | `0x1035a270` | documented | [summon-ai](../summon-ai.md) |
 | `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 71 Regurgitator think | `0x1035a6b0` | ported | `plugin/core-events/guardian_ai.cpp` |
 | `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 72 DoomKnight think | `0x1035a930` | ported | `plugin/core-events/maps/warlord_ai.cpp` (the Warlord of Blood's branch, [#2295](https://github.com/synpoox/pd2-resurrected/issues/2295)) |
@@ -29,7 +29,7 @@ PD2's start-up routine `0x10344580` runs installers that write PD2 functions int
 | `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 89 Megademon think | `0x10357710` | ported | `plugin/core-events/maps/megademon_ai.cpp` ([#1871](https://github.com/synpoox/pd2-resurrected/issues/1871)) |
 | `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 93 ArcaneTower think | `0x1035cb30` | ported | `plugin/core-events/rathma_ai.cpp` ([#1872](https://github.com/synpoox/pd2-resurrected/issues/1872)): spireFire's think on poison Rathma's life; approximated: PD2's Rathma-area check (game `+0x1df4`) is left out, so a spire with no poison Rathma in its level idles |
 | `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 99 TrappedSoul think | `0x1035bc60` | ported | `plugin/core-events/dclone_ai.cpp`, `plugin/core-events/nihlathak_ai.cpp`, `plugin/core-events/nihlathak_ai.h` |
-| `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 102 BladeCreeper think | `0x1035fd10` | ported | `plugin/core-rules/skill_functions.cpp` ([#1869](https://github.com/synpoox/pd2-resurrected/issues/1869)): the area hit every 12 frames, the skill's ToHit on item_tohit_percent and a monster owner's tohit; the missile is made once, not every 6 frames as the issue read it |
+| `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 102 BladeCreeper think | `0x1035fd10` | ported | `plugin/core-rules/skill/blade_sentinel.cpp` ([#1869](https://github.com/synpoox/pd2-resurrected/issues/1869)): the area hit every 12 frames, the skill's ToHit on item_tohit_percent and a monster owner's tohit; the missile is made once, not every 6 frames as the issue read it |
 | `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 105 ShadowWarrior init | `0x10360a10` | documented | [summon-ai](../summon-ai.md) |
 | `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 105 ShadowWarrior think | `0x10360240` | documented | [summon-ai](../summon-ai.md) |
 | `0x10361150` | AI table (D2Game `+0x10e788`, 16-byte rows by monai row) | row 106 ShadowMaster init | `0x10360af0` | ported | `plugin/core-rules/summon_ai.cpp` |
@@ -74,37 +74,37 @@ PD2's start-up routine `0x10344580` runs installers that write PD2 functions int
 | `0x1036b9f0` | item spells (D2Game `+0x107238`, 8 bytes {check, use}) | 5 (+4) | `0x10383010` | not needed | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: rejuvenation refused in the PvP arenas only (`0x1037c820`); PvP is cut |
 | `0x1036b9f0` | item spells (D2Game `+0x107238`, 8 bytes {check, use}) | 12 (+4) | `0x10383060` | ported | `plugin/core-events/map_events.cpp`, `plugin/core-events/map_open.cpp`, `plugin/core-events/uber_entry.cpp` |
 | `0x1036b9f0` | item spells (D2Game `+0x107238`, 8 bytes {check, use}) | 13 (+4) | `0x10383ea0` | ported | `plugin/core-rules/almanac.cpp` |
-| `0x1036ba20` | cltdofunc | 8 | `0x103aaf10` | ported | `plugin/core-rules/skill_functions.cpp`: Mind Blast's drawn radius with the stacks, D2R's draw calc call `0x2b30b9` redirected ([#1946](https://github.com/synpoox/pd2-resurrected/issues/1946)) |
-| `0x1036ba20` | cltdofunc | 83 | `0x103ab070` | ported | `plugin/core-rules/skill_functions.cpp` |
+| `0x1036ba20` | cltdofunc | 8 | `0x103aaf10` | ported | `plugin/core-rules/skill/mind_blast.cpp`: Mind Blast's drawn radius with the stacks, D2R's draw calc call `0x2b30b9` redirected ([#1946](https://github.com/synpoox/pd2-resurrected/issues/1946)) |
+| `0x1036ba20` | cltdofunc | 83 | `0x103ab070` | ported | `plugin/core-rules/skill/royal_fire.cpp` |
 | `0x1036ba20` | cltdofunc | 94 | `0x103ab180` | ported | `plugin/core-rules/skill/void_knight_missile.cpp` ([#2231](https://github.com/synpoox/pd2-resurrected/issues/2231)): fixes variant 0-3 for the four void knights; D2R `0x222dd0` reads only the S3 component byte, which is 0 for each (one `S3v` each), so all fire the poison missile |
-| `0x1036ba20` | cltdofunc | 97 | `0x103ab280` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | cltdofunc | 98 | `0x103ab470` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | cltdofunc | 100 | `0x103ab580` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | cltdofunc | 101 | `0x103ab630` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | cltdofunc | 102 | `0x103ab760` | ported | `plugin/core-rules/skill_functions.cpp` |
+| `0x1036ba20` | cltdofunc | 97 | `0x103ab280` | ported | `plugin/core-rules/skill/leap.cpp` |
+| `0x1036ba20` | cltdofunc | 98 | `0x103ab470` | ported | `plugin/core-rules/skill/double_throw.cpp` |
+| `0x1036ba20` | cltdofunc | 100 | `0x103ab580` | ported | `plugin/core-rules/skill/novas.cpp` |
+| `0x1036ba20` | cltdofunc | 101 | `0x103ab630` | ported | `plugin/core-rules/skill/desecrate.cpp` |
+| `0x1036ba20` | cltdofunc | 102 | `0x103ab760` | ported | `plugin/core-rules/skill/poison_dagger.cpp` |
 | `0x1036ba20` | cltdofunc | 103 | `0x103ab7f0` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): aura client, cut: Left Click Auras companion |
 | `0x1036ba20` | cltdofunc | 104 | `0x103ab800` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): core-rules.md rows (Find Potion/Item, Lightning Bolt/Fury, Split Throw) |
-| `0x1036ba20` | cltdofunc | 105 | `0x103ab880` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | cltdofunc | 106 | `0x103ab920` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | cltdofunc | 107 | `0x103aba80` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | cltdofunc | 108 | `0x103abb30` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | cltdofunc | 109 | `0x103abba0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | cltdofunc | 110 | `0x103abbd0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | cltdofunc | 111 | `0x103abce0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | cltdofunc | 112 | `0x103abfb0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | cltdofunc | 113 | `0x103ac1e0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | cltdofunc | 114 | `0x103ac270` | ported | `plugin/core-rules/skill_functions.cpp` |
+| `0x1036ba20` | cltdofunc | 105 | `0x103ab880` | ported | `plugin/core-rules/skill/death_nova.cpp` |
+| `0x1036ba20` | cltdofunc | 106 | `0x103ab920` | ported | `plugin/core-rules/skill/charge_up.cpp` |
+| `0x1036ba20` | cltdofunc | 107 | `0x103aba80` | ported | `plugin/core-rules/skill/charge_up.cpp` |
+| `0x1036ba20` | cltdofunc | 108 | `0x103abb30` | not needed | no PD2 skills.txt row uses it ([core-rules-inventory](../../features/core-rules-inventory.md)); D2R's own 108 is Charged Bolt Disk's |
+| `0x1036ba20` | cltdofunc | 109 | `0x103abba0` | ported | `plugin/core-rules/skill/monster_kits.cpp` |
+| `0x1036ba20` | cltdofunc | 110 | `0x103abbd0` | ported | `plugin/core-rules/skill/fire_claws.cpp` |
+| `0x1036ba20` | cltdofunc | 111 | `0x103abce0` | ported | `plugin/core-rules/skill/inferno.cpp` |
+| `0x1036ba20` | cltdofunc | 112 | `0x103abfb0` | ported | `plugin/core-rules/skill/charge.cpp` |
+| `0x1036ba20` | cltdofunc | 113 | `0x103ac1e0` | ported | `plugin/core-rules/skill/lucion_client.cpp` |
+| `0x1036ba20` | cltdofunc | 114 | `0x103ac270` | ported | `plugin/core-rules/skill/lucion_client.cpp` |
 | `0x1036ba20` | cltdofunc | 115 | `0x103ac600` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): the Leap deviation |
 | `0x1036ba20` | cltdofunc | 116 | `0x103ac7b0` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): lightning-javelins.md |
 | `0x1036ba20` | cltdofunc | 117 | `0x103ac8b0` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): core-rules.md rows (Find Potion/Item, Lightning Bolt/Fury, Split Throw) |
 | `0x1036ba20` | cltdofunc | 118 | `0x103ac910` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): core-rules.md rows (Find Potion/Item, Lightning Bolt/Fury, Split Throw) |
-| `0x1036ba20` | cltdofunc | 119 | `0x103acb70` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 4 | `0x103ae650` | ported | `plugin/core-rules/skill_functions.cpp` (SrvDoUnsummon, [#1873](https://github.com/synpoox/pd2-resurrected/issues/1873)) |
+| `0x1036ba20` | cltdofunc | 119 | `0x103acb70` | ported | `plugin/core-rules/skill/walls.cpp` |
+| `0x1036ba20` | srvdofunc | 4 | `0x103ae650` | ported | `plugin/core-rules/skill/unsummon.cpp` (SrvDoUnsummon, [#1873](https://github.com/synpoox/pd2-resurrected/issues/1873)) |
 | `0x1036ba20` | srvdofunc | 6 | `0x103ae7c0` | ported | `plugin/core-rules/skill/slow_missiles.cpp` ([#2219](https://github.com/synpoox/pd2-resurrected/issues/2219)): Slow Missiles (state 87) skips prime evils in callback `0x1036c920` (D2Common #10278); D2R `0x556f70` / `0x559250` has no such test; its PvP skip is cut |
 | `0x1036ba20` | srvdofunc | 8 | `0x103ae930` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): core-rules router (Multiple Shot, Multiple Shot Proc, TraitorBossStunSpear) |
-| `0x1036ba20` | srvdofunc | 23 | `0x103aebf0` | ported | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: vanilla `0x42730` plus phasing `0x10380c50`: `plugin/core-rules/item_rules.cpp` (IR7), the Phasing deviation |
-| `0x1036ba20` | srvdofunc | 25 | `0x103aec40` | ported | `plugin/core-rules/skill_functions.cpp` ([#1870](https://github.com/synpoox/pd2-resurrected/issues/1870)): the caster and every unit aurafilter takes within aurarangecalc; another player, a hireling or a unit with flag `0x80000000` gets half (the issue's reading missed the halving) |
-| `0x1036ba20` | srvdofunc | 39 | `0x103aee00` | ported | `plugin/core-rules/skill_functions.cpp` |
+| `0x1036ba20` | srvdofunc | 23 | `0x103aebf0` | ported | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: vanilla `0x42730` plus phasing `0x10380c50`: `plugin/core-rules/skill/blaze_phasing.cpp` (IR7), the Phasing deviation |
+| `0x1036ba20` | srvdofunc | 25 | `0x103aec40` | ported | `plugin/core-rules/skill/ally_buff.cpp` ([#1870](https://github.com/synpoox/pd2-resurrected/issues/1870)): the caster and every unit aurafilter takes within aurarangecalc; another player, a hireling or a unit with flag `0x80000000` gets half (the issue's reading missed the halving) |
+| `0x1036ba20` | srvdofunc | 39 | `0x103aee00` | ported | `plugin/core-rules/skill/charge_up.cpp` |
 | `0x1036ba20` | srvdofunc | 44 | `0x103aee30` | deviation | D2R's srvdo 44 kept, wrapped for PD2's owner write (a monster caster becomes the sentinel's AI owner) ([#1869](https://github.com/synpoox/pd2-resurrected/issues/1869)): PD2 spawns the sentinel 1 subtile toward the target and moves the far path point 1 to 3 subtiles on |
 | `0x1036ba20` | srvdofunc | 45 | `0x103af080` | deviation | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: the refusal is PD2's own trap count (pdata `+0x44` -> `+0xcc`..`+0xd4`) and the trap's owner set to the Shadow; D2R's pet caps stand in, as the docs/deviations.md "Shadow Warrior AI" row |
 | `0x1036ba20` | srvdofunc | 46 | `0x103af1a0` | not needed | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: a recompile of vanilla |
@@ -112,7 +112,7 @@ PD2's start-up routine `0x10344580` runs installers that write PD2 functions int
 | `0x1036ba20` | srvdofunc | 48 | `0x103af2f0` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): W21 gate A (w32-blade-fury.md) |
 | `0x1036ba20` | srvdofunc | 49 | `0x103af450` | ported | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: vanilla `0x91660` plus sumskills, which only Dopplezon has: `plugin/core-rules/summon_ai.cpp` ([#1801](https://github.com/synpoox/pd2-resurrected/issues/1801)) |
 | `0x1036ba20` | srvdofunc | 50 | `0x103af640` | documented | [w29-assassin-finishers](../../research/skills/w29-assassin-finishers.md) |
-| `0x1036ba20` | srvdofunc | 51 | `0x103af800` | ported | `plugin/core-rules/skill_functions.cpp`: Mind Blast's radius stacks (PD2's published numbers), damage only and mask `0x8583`: D2R's radius call `0x570801` redirected, its convert call `0x56e5cb` and mask argument `0x57099d` patched ([#1946](https://github.com/synpoox/pd2-resurrected/issues/1946)) |
+| `0x1036ba20` | srvdofunc | 51 | `0x103af800` | ported | `plugin/core-rules/skill/mind_blast.cpp`: Mind Blast's radius stacks (PD2's published numbers), damage only and mask `0x8583`: D2R's radius call `0x570801` redirected, its convert call `0x56e5cb` and mask argument `0x57099d` patched ([#1946](https://github.com/synpoox/pd2-resurrected/issues/1946)) |
 | `0x1036ba20` | srvdofunc | 54 | `0x103afac0` | deviation | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: Blade Shield also runs from stat 191 item_skillonequip (Innocence); D2R `0x56f610` needs the skill on the list (`0x33dd40`), which core-rules adds through the `item_nonclassskill` case (D2RCore's on loader 1.4.0) ([#3069](https://github.com/synpoox/pd2-resurrected/issues/3069)) |
 | `0x1036ba20` | srvdofunc | 55 | `0x103afb40` | ported | `plugin/core-rules/skill/corpse_blast.cpp` ([#3611](https://github.com/Project-Resurrected/pd2-resurrected/issues/3611); installed DLL `0x103afbb0`): 1.13c's corpse-life damage (D2R `0x559dc0` -> `0x55da50` does the same), then PD2 adds the skill's elemental roll (D2Game `0x9f210`) and physical roll (`0x9f1a0`) to the same damage block before the area hit. Corpse Explosion and mon death sentry have both; NihlathakCorpseExplosion has neither |
 | `0x1036ba20` | srvdofunc | 56 | `0x103afea0` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): W14's golem count rule, the Golem start deviation |
@@ -122,48 +122,48 @@ PD2's start-up routine `0x10344580` runs installers that write PD2 functions int
 | `0x1036ba20` | srvdofunc | 104 | `0x103b0210` | not needed | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode |
 | `0x1036ba20` | srvdofunc | 112 | `0x103b02d0` | ported | `plugin/core-rules/skill/monster_curse.cpp` ([#2003](https://github.com/synpoox/pd2-resurrected/issues/2003)): one of the 4 Mon curses (rand & 3), stats from the row's aurastatcalcs, where D2R `0x5794b0` cast one of 5 player curses |
 | `0x1036ba20` | srvdofunc | 113 | `0x103b0580` | documented | [core-rules](../../features/core-rules/README.md), [w37-server-rules](../../research/pd2/w37-server-rules.md) |
-| `0x1036ba20` | srvdofunc | 114 | `0x103b06c0` | ported | `plugin/core-rules/skill_functions.cpp` (SrvDoRaven, [#2002](https://github.com/synpoox/pd2-resurrected/issues/2002)): calc3 ravens per cast at jittered spots, PD2's hits |
+| `0x1036ba20` | srvdofunc | 114 | `0x103b06c0` | ported | `plugin/core-rules/skill/raven.cpp` (SrvDoRaven, [#2002](https://github.com/synpoox/pd2-resurrected/issues/2002)): calc3 ravens per cast at jittered spots, PD2's hits |
 | `0x1036ba20` | srvdofunc | 115 | `0x103b0930` | not needed | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode |
 | `0x1036ba20` | srvdofunc | 118 | `0x103b0a50` | ported | `plugin/core-rules/skill/gust_cooldown.cpp` ([#2222](https://github.com/synpoox/pd2-resurrected/issues/2222)): after the missiles, moves the caster's Gust (370) cooldown event 12 earlier by Param6 frames; D2R `0x5772d0` has no such step |
 | `0x1036ba20` | srvdofunc | 119 | `0x103b0b90` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): druid-w24.md, skill_functions.cpp |
-| `0x1036ba20` | srvdofunc | 139 | `0x103b0cf0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 143 | `0x103b0df0` | ported | `plugin/core-rules/skill_functions.cpp` |
+| `0x1036ba20` | srvdofunc | 139 | `0x103b0cf0` | ported | `plugin/core-rules/skill/charge_up.cpp` |
+| `0x1036ba20` | srvdofunc | 143 | `0x103b0df0` | ported | `plugin/core-rules/skill/royal_fire.cpp` |
 | `0x1036ba20` | srvdofunc | 148 | `0x103b0f00` | ported | `plugin/core-rules/skill/void_knight_missile.cpp` ([#2231](https://github.com/synpoox/pd2-resurrected/issues/2231)): server half of cltdo 94: fixes variant 0-3 for the four void knights; D2R reads only the S3 component byte, 0 for each (one `S3v` each), so all fire the poison missile |
 | `0x1036ba20` | srvdofunc | 150 | `0x103b1030` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): W19 and the Smite deviation |
-| `0x1036ba20` | srvdofunc | 153 | `0x103b1300` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 154 | `0x103b1590` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 155 | `0x103b16d0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 156 | `0x103b1980` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 157 | `0x103b1aa0` | ported | `plugin/core-rules/skill_functions.cpp` |
+| `0x1036ba20` | srvdofunc | 153 | `0x103b1300` | ported | `plugin/core-rules/skill/leap.cpp` |
+| `0x1036ba20` | srvdofunc | 154 | `0x103b1590` | ported | `plugin/core-rules/skill/double_throw.cpp` |
+| `0x1036ba20` | srvdofunc | 155 | `0x103b16d0` | ported | `plugin/core-rules/skill/teleport.cpp` |
+| `0x1036ba20` | srvdofunc | 156 | `0x103b1980` | ported | `plugin/core-rules/skill/gust_hunger.cpp` |
+| `0x1036ba20` | srvdofunc | 157 | `0x103b1aa0` | ported | `plugin/core-rules/skill/blood_warp.cpp` |
 | `0x1036ba20` | srvdofunc | 158 | `0x103b1c10` | documented | [w10-barbarian](../../research/skills/w10-barbarian.md) |
-| `0x1036ba20` | srvdofunc | 159 | `0x103b1d00` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 160 | `0x103b1dc0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 161 | `0x103b1fa0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 162 | `0x103b21e0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 163 | `0x103b2340` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 164 | `0x103b25c0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 165 | `0x103b27c0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 166 | `0x103b29d0` | ported | `plugin/core-rules/skill_functions.cpp` |
+| `0x1036ba20` | srvdofunc | 159 | `0x103b1d00` | ported | `plugin/core-rules/skill/novas.cpp` |
+| `0x1036ba20` | srvdofunc | 160 | `0x103b1dc0` | ported | `plugin/core-rules/skill/static_field.cpp` |
+| `0x1036ba20` | srvdofunc | 161 | `0x103b1fa0` | ported | `plugin/core-rules/skill/desecrate.cpp` |
+| `0x1036ba20` | srvdofunc | 162 | `0x103b21e0` | ported | `plugin/core-rules/skill/vengeance.cpp` |
+| `0x1036ba20` | srvdofunc | 163 | `0x103b2340` | ported | `plugin/core-rules/skill/melee_splash.cpp` |
+| `0x1036ba20` | srvdofunc | 164 | `0x103b25c0` | ported | `plugin/core-rules/skill/poison_dagger.cpp` |
+| `0x1036ba20` | srvdofunc | 165 | `0x103b27c0` | ported | `plugin/core-rules/skill/gust_hunger.cpp` |
+| `0x1036ba20` | srvdofunc | 166 | `0x103b29d0` | ported | `plugin/core-rules/skill/walls.cpp` |
 | `0x1036ba20` | srvdofunc | 167 | `0x103b2b20` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): core-rules.md rows (Force Move, Find Potion/Item, Lightning Bolt/Fury, Split Throw) |
 | `0x1036ba20` | srvdofunc | 168 | `0x103b2b30` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): core-rules.md rows (Force Move, Find Potion/Item, Lightning Bolt/Fury, Split Throw) |
-| `0x1036ba20` | srvdofunc | 169 | `0x103b2bc0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 170 | `0x103b2c60` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 171 | `0x103b30a0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 172 | `0x103b3360` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 173 | `0x103b3520` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 174 | `0x103b3570` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 175 | `0x103b3ad0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 176 | `0x103b3cc0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 177 | `0x103b3e10` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 178 | `0x103b4180` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 179 | `0x103b42a0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 180 | `0x103b4870` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 181 | `0x103b4cf0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 182 | `0x103b4e40` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 183 | `0x103b5080` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 184 | `0x103b5110` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 185 | `0x103b52b0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvdofunc | 186 | `0x103b56d0` | ported | `plugin/core-rules/skill_functions.cpp` |
+| `0x1036ba20` | srvdofunc | 169 | `0x103b2bc0` | ported | `plugin/core-rules/skill/death_nova.cpp` |
+| `0x1036ba20` | srvdofunc | 170 | `0x103b2c60` | ported | `plugin/core-rules/skill/charge_up.cpp` |
+| `0x1036ba20` | srvdofunc | 171 | `0x103b30a0` | ported | `plugin/core-rules/skill/charge_up.cpp` |
+| `0x1036ba20` | srvdofunc | 172 | `0x103b3360` | ported | `plugin/core-rules/skill/charge_up.cpp` |
+| `0x1036ba20` | srvdofunc | 173 | `0x103b3520` | ported | `plugin/core-rules/skill/monster_kits.cpp` |
+| `0x1036ba20` | srvdofunc | 174 | `0x103b3570` | ported | `plugin/core-rules/skill/vengeance.cpp` |
+| `0x1036ba20` | srvdofunc | 175 | `0x103b3ad0` | ported | `plugin/core-rules/skill/fire_claws.cpp` |
+| `0x1036ba20` | srvdofunc | 176 | `0x103b3cc0` | ported | `plugin/core-rules/skill/holy_light.cpp` |
+| `0x1036ba20` | srvdofunc | 177 | `0x103b3e10` | ported | `plugin/core-rules/skill/monster_kits.cpp` |
+| `0x1036ba20` | srvdofunc | 178 | `0x103b4180` | ported | `plugin/core-rules/skill/dragon_flight.cpp` |
+| `0x1036ba20` | srvdofunc | 179 | `0x103b42a0` | ported | `plugin/core-rules/skill/monster_kits.cpp` |
+| `0x1036ba20` | srvdofunc | 180 | `0x103b4870` | ported | `plugin/core-rules/skill/charge.cpp` |
+| `0x1036ba20` | srvdofunc | 181 | `0x103b4cf0` | ported | `plugin/core-rules/skill/monster_kits.cpp` |
+| `0x1036ba20` | srvdofunc | 182 | `0x103b4e40` | ported | `plugin/core-rules/skill/inferno.cpp` |
+| `0x1036ba20` | srvdofunc | 183 | `0x103b5080` | ported | `plugin/core-rules/skill/novas.cpp` |
+| `0x1036ba20` | srvdofunc | 184 | `0x103b5110` | ported | `plugin/core-rules/skill/lucion_kit.cpp` |
+| `0x1036ba20` | srvdofunc | 185 | `0x103b52b0` | ported | `plugin/core-rules/skill/lucion_kit.cpp` |
+| `0x1036ba20` | srvdofunc | 186 | `0x103b56d0` | ported | `plugin/core-rules/skill/lucion_kit.cpp` |
 | `0x1036ba20` | srvdofunc | 187 | `0x103b58b0` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): lightning-javelins.md |
 | `0x1036ba20` | srvdofunc | 188 | `0x103b59c0` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): core-rules.md rows (Force Move, Find Potion/Item, Lightning Bolt/Fury, Split Throw) |
 | `0x1036ba20` | srvdofunc | 189 | `0x103b5a30` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): core-rules.md rows (Force Move, Find Potion/Item, Lightning Bolt/Fury, Split Throw) |
@@ -172,25 +172,25 @@ PD2's start-up routine `0x10344580` runs installers that write PD2 functions int
 | `0x1036ba20` | srvstfunc | 28 | `0x103b6020` | deviation | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849): the only change lets item_skillonequip (stat 191, Blade Shield on Innocence) pass the gate; core-rules runs it as an item aura, docs/deviations.md "Skill while equipped" |
 | `0x1036ba20` | srvstfunc | 29 | `0x103b61a0` | ported | [#2225](https://github.com/synpoox/pd2-resurrected/issues/2225): Sacrifice's roll takes reach extra 1 in melee_reach.cpp |
 | `0x1036ba20` | srvstfunc | 37 | `0x103b6310` | ported | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: SrvStMeleeSplash ([#1936](https://github.com/synpoox/pd2-resurrected/issues/1936)) |
-| `0x1036ba20` | srvstfunc | 66 | `0x103b6460` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvstfunc | 67 | `0x103b6520` | ported | `plugin/core-rules/skill_functions.cpp` |
+| `0x1036ba20` | srvstfunc | 66 | `0x103b6460` | ported | `plugin/core-rules/skill/blood_warp.cpp` |
+| `0x1036ba20` | srvstfunc | 67 | `0x103b6520` | ported | `plugin/core-rules/skill/monster_kits.cpp` |
 | `0x1036ba20` | srvstfunc | 68 | `0x103b6690` | documented | [necromancer-w11](../../research/skills/necromancer-w11.md) |
 | `0x1036ba20` | srvstfunc | 69 | `0x103b2b20` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): core-rules.md rows (Force Move, Find Potion/Item, Split Throw) |
 | `0x1036ba20` | srvstfunc | 70 | `0x103b66d0` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): core-rules.md rows (Force Move, Find Potion/Item, Split Throw) |
-| `0x1036ba20` | srvstfunc | 71 | `0x103b6760` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvstfunc | 72 | `0x103b67e0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvstfunc | 73 | `0x103b6990` | ported | `plugin/core-rules/skill_functions.cpp` |
+| `0x1036ba20` | srvstfunc | 71 | `0x103b6760` | ported | `plugin/core-rules/skill/uber_diab_run.cpp` |
+| `0x1036ba20` | srvstfunc | 72 | `0x103b67e0` | ported | `plugin/core-rules/skill/charge.cpp` |
+| `0x1036ba20` | srvstfunc | 73 | `0x103b6990` | ported | `plugin/core-rules/skill/holy_sword_smite.cpp` |
 | `0x1036ba20` | srvstfunc | 74 | `0x103b69d0` | documented | [necromancer-w14](../../research/skills/necromancer-w14.md) |
-| `0x1036ba20` | srvstfunc | 75 | `0x103b6a20` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvstfunc | 76 | `0x103b6aa0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x1036ba20` | srvstfunc | 77 | `0x103b6c80` | ported | `plugin/core-rules/skill_functions.cpp` |
+| `0x1036ba20` | srvstfunc | 75 | `0x103b6a20` | ported | `plugin/core-rules/skill/holy_sword_smite.cpp` |
+| `0x1036ba20` | srvstfunc | 76 | `0x103b6aa0` | ported | `plugin/core-rules/skill/lucion_kit.cpp` |
+| `0x1036ba20` | srvstfunc | 77 | `0x103b6c80` | ported | `plugin/core-rules/skill/wolves.cpp` |
 | `0x1036ba20` | srvstfunc | 78 | `0x103b6cf0` | documented | [necromancer-w14](../../research/skills/necromancer-w14.md), [w10-barbarian](../../research/skills/w10-barbarian.md) |
 | `0x1036ba20` | srvstfunc | 79 | `0x103b6eb0` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): core-rules.md rows (Force Move, Find Potion/Item, Split Throw); [#2045](https://github.com/synpoox/pd2-resurrected/issues/2045): `0x10381a70`'s flag-4 list, freed on the next mode change as in PD2 |
 | `0x103ad290` | cltstfunc (D2Client `+0xde928`) | 9 | `0x103accc0` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): D2R's own |
 | `0x103ad290` | cltstfunc (D2Client `+0xde928`) | 54 | `0x103acd00` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): aura client, cut: Left Click Auras companion |
-| `0x103ad290` | cltstfunc (D2Client `+0xde928`) | 55 | `0x103acd30` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x103ad290` | cltstfunc (D2Client `+0xde928`) | 56 | `0x103acda0` | ported | `plugin/core-rules/skill_functions.cpp` |
-| `0x103ad290` | cltstfunc (D2Client `+0xde928`) | 57 | `0x103ace50` | ported | `plugin/core-rules/skill_functions.cpp` |
+| `0x103ad290` | cltstfunc (D2Client `+0xde928`) | 55 | `0x103acd30` | ported | `plugin/core-rules/skill/find_bash.cpp` |
+| `0x103ad290` | cltstfunc (D2Client `+0xde928`) | 56 | `0x103acda0` | ported | `plugin/core-rules/skill/blood_warp.cpp` |
+| `0x103ad290` | cltstfunc (D2Client `+0xde928`) | 57 | `0x103ace50` | ported | `plugin/core-rules/skill/charge.cpp` |
 | `0x103ad290` | cltstfunc (D2Client `+0xde928`) | 58 | `0x103ad040` | ported | ported by number ([#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) triage): core-rules.md (Lucion kit) |
 | `0x103ae5d0` | skilldesc descdam (D2Client `+0xf5210`) | 11 | `0x103ad2e0` | ported | `plugin/core-ui/descdam_lines.cpp` (Vengeance, [#2005](https://github.com/synpoox/pd2-resurrected/issues/2005)) |
 | `0x103ae5d0` | skilldesc descdam (D2Client `+0xf5210`) | 13 | `0x103ad6b0` | ported | `plugin/core-ui/descdam_lines.cpp` (Double Throw, Split Throw, [#2005](https://github.com/synpoox/pd2-resurrected/issues/2005)) |
@@ -205,11 +205,11 @@ PD2's start-up routine `0x10344580` runs installers that write PD2 functions int
 | `0x1036c2b0` | skill and item event functions (auraeventfunc) | 3 | `0x10346020` | documented | [core-rules](../../features/core-rules/README.md), [w28-sorceress-bolts](../../research/skills/w28-sorceress-bolts.md) |
 | `0x1036c2b0` | skill and item event functions (auraeventfunc) | 6 | `0x10346140` | ported | [#2226](https://github.com/synpoox/pd2-resurrected/issues/2226): core-rules `thorns.cpp` replaces aura event 6 and hooks D2R's unit-stat event function `0x44d570` for item nodes (D2RCore's dispatch slot stays Cast Triggers', [#385](https://github.com/synpoox/pd2-resurrected/issues/385)): lightning thorns (stat 128), missile owner with DamageRate / 1024 (PD2 `+0x19c`, D2R `+0x1c0`), physical open wounds and state 36's extra roll under stat 131; skips players and player-owned pets as PD2 does. Host regression check; no game check requested |
 | `0x1036c2b0` | skill and item event functions (auraeventfunc) | 7 | `0x10346370` | not needed | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: a player vs player refusal, then vanilla `0xace60` |
-| `0x1036c2b0` | skill and item event functions (auraeventfunc) | 15 | `0x103463f0` | ported | `plugin/core-rules/item_rules.cpp` |
-| `0x1036c2b0` | skill and item event functions (auraeventfunc) | 16 | `0x103469a0` | ported | `plugin/core-rules/item_rules.cpp`, `plugin/core-rules/skill_functions.cpp` |
+| `0x1036c2b0` | skill and item event functions (auraeventfunc) | 15 | `0x103463f0` | ported | `plugin/core-rules/item/crushing_blow.cpp` |
+| `0x1036c2b0` | skill and item event functions (auraeventfunc) | 16 | `0x103469a0` | ported | `plugin/core-rules/item/crushing_blow.cpp`, `plugin/core-rules/skill/holy_sword_smite.cpp` |
 | `0x1036c2b0` | skill and item event functions (auraeventfunc) | 19 | `0x10346df0` | ported | `plugin/core-rules/skill/slow_prime_evil.cpp`, from `item_rules.cpp`'s HitEvent relay ([#2004](https://github.com/synpoox/pd2-resurrected/issues/2004)): Slow skips monsters with monstats `primeevil` (D2Common #10278); the PvP refusal is not ported (PvP is cut) |
 | `0x1036c2b0` | skill and item event functions (auraeventfunc) | 22 | `0x10346e60` | deviation | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: vanilla plus packet `0x83` with the absorb left; the PD2 buff timers deviation (Buff HUD companion) |
-| `0x1036c2b0` | skill and item event functions (auraeventfunc) | 23 | `0x10346f20` | ported | `plugin/core-rules/skill_functions.cpp` ([#2001](https://github.com/synpoox/pd2-resurrected/issues/2001)): golem and owner each heal calc2 (1/256 life) per hit, not damage x calc2% / calc3% |
+| `0x1036c2b0` | skill and item event functions (auraeventfunc) | 23 | `0x10346f20` | ported | `plugin/core-rules/skill/blood_golem.cpp` ([#2001](https://github.com/synpoox/pd2-resurrected/issues/2001)): golem and owner each heal calc2 (1/256 life) per hit, not damage x calc2% / calc3% |
 | `0x1036c2b0` | skill and item event functions (auraeventfunc) | 24 | `0x10347020` | not needed | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: the 1.13c rule (calc1 %, calc2 ratio) plus an overlay |
 | `0x1036c2b0` | skill and item event functions (auraeventfunc) | 25 | `0x10347240` | deviation | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: vanilla plus packet `0x83` with the absorb left; the PD2 buff timers deviation (Buff HUD companion) |
 | `0x1036c2b0` | skill and item event functions (auraeventfunc) | 27 | `0x10347300` | ported | `plugin/core-rules/skill/clay_golem_slow.cpp` ([#3988](https://github.com/Project-Resurrected/pd2-resurrected/issues/3988)): Clay Golem's slow on a monster that strikes it skips monsters with monstats `primeevil`, as event 19 does. Inferred from event 19 ([#2004](https://github.com/synpoox/pd2-resurrected/issues/2004)) and Slow Missiles ([#2219](https://github.com/synpoox/pd2-resurrected/issues/2219)), this function itself is not read |
@@ -246,7 +246,7 @@ PD2's start-up routine `0x10344580` runs installers that write PD2 functions int
 | `0x103a6330` | missile clthit | 70 | `0x103a61c0` | not needed | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: no PD2 missiles.txt row uses it |
 | `0x103a6330` | missile clthit | 71 | `0x103a6220` | not needed | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: no PD2 missiles.txt row uses it |
 | `0x103a6330` | missile clthit | 72 | `0x103a6300` | ported | `plugin/core-rules/missile/` |
-| `0x103a13c0` | item property functions (D2Common) | 25 | `0x103a12a0` | ported | `plugin/core-rules/item_rules.cpp` |
+| `0x103a13c0` | item property functions (D2Common) | 25 | `0x103a12a0` | ported | `plugin/core-rules/item/ormus.cpp` |
 | `0x10347970` | D2Game mode pairs (`+0xfa3f8`, 8 bytes {start, frame}) | 7 (+0) | `0x103478a0` | not needed | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: vanilla `0x78840`/`0x787c0` with null guards, the frame scheduler after the skill start ([#1840](https://github.com/synpoox/pd2-resurrected/issues/1840)) and the inferno-state clear ([#1875](https://github.com/synpoox/pd2-resurrected/issues/1875), not planned) |
 | `0x10347970` | D2Game mode pairs (`+0xfa3f8`, 8 bytes {start, frame}) | 7 (+4) | `0x10347910` | not needed | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: vanilla's assert exit becomes a silent return (crash guard); it also runs the inferno-state clear (installed `0x10347860`, [#1875](https://github.com/synpoox/pd2-resurrected/issues/1875)) |
 | `0x10347970` | D2Game mode pairs (`+0xfa3f8`, 8 bytes {start, frame}) | 8 (+0) | `0x103478a0` | not needed | [#1849](https://github.com/synpoox/pd2-resurrected/issues/1849) decode: vanilla `0x78840`/`0x787c0` with null guards, the frame scheduler after the skill start ([#1840](https://github.com/synpoox/pd2-resurrected/issues/1840)) and the inferno-state clear ([#1875](https://github.com/synpoox/pd2-resurrected/issues/1875), not planned) |
