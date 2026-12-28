@@ -72,7 +72,10 @@ class MapRecipeTests(unittest.TestCase):
         # #3730: core-rules' matcher gives every matching item to the first line, so such a row never matches
         # (docs/features/map-recipes.md). PD2's own spares are fine beside a `qty=N` row with the same output.
         rows = [r for r in self.rows if r["enabled"] == "1" and r["op"] != "30"]
-        kind = lambda i: i.split(",qty=")[0].split(",")[0]
+
+        def kind(i):
+            return i.split(",qty=")[0].split(",")[0]
+
         whole = {(r["output"], tuple(sorted({kind(i) for i in self.inputs(r)}))) for r in rows
                  if len({kind(i) for i in self.inputs(r)}) == len(self.inputs(r))}
         for r in rows:
