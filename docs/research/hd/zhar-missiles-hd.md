@@ -9,6 +9,10 @@ two keys with the original models restored the spreading fan of 14 firebolts and
 flight before the explosion. Paired Legacy captures retained the yellow bolts and fireball.
 The earlier row-bisection proposal below is superseded.
 
+The rule behind the separators (#3705): D2R's converter (3.4 `0x6669f0`) lower-cases a missile's name and puts a `_`
+before a capital that follows a letter or digit, and before a digit that follows a letter. 49 other PD2 missiles had only
+the spelling without the separators. `hd_key` in [pd2_missiles_hd.py](../../../tools/pd2_missiles_hd.py) now follows it.
+
 ## Ring and Armageddon follow-up (2026-12-12)
 
 The chained ring uses the default electric Nova layer without a source-skill filter, isolated to

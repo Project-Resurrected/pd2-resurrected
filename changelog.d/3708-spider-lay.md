@@ -1,0 +1,1 @@
+- Badly wounded spiders no longer raise game errors as they run (#3708, thanks @x49QK2S25Jv)
