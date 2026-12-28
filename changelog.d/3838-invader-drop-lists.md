@@ -1,0 +1,1 @@
+- Invaders can also drop Dusk Shrouds, Mythical Swords and tier 2 bolts (#3838, thanks @x49QK2S25Jv)
