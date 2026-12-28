@@ -104,6 +104,19 @@ class ItemsMercsParity(unittest.TestCase):
         self.assertEqual(shadows, [("Runeword17", "Runeword17")])  # PD2's two Crescent Moon rows, on javelins
         self.assertIn("Hustle", [w[0] for w in words])
 
+    def test_the_warlock_expansions_runewords_are_complete(self):  # #3733: PD2 has blank rows under two of the names
+        words = {r["*Rune Name"]: r for r in data_tables.rows("runes") if r["complete"] == "1"}
+        self.assertLessEqual({"Authority", "Void", "Coven", "Vigilance", "Ritual"}, set(words))
+        skills = {r["skill"] for r in data_tables.rows("skills")}
+        for name, base, runes in (("Authority", "tors", "r15 r13 r08"), ("Void", "knif", "r10 r33 r24")):
+            row = words[name]
+            self.assertEqual((row["itype1"], " ".join(row[f"Rune{n}"] for n in range(1, 7)).strip()), (base, runes), name)
+            for n in range(1, 8):
+                if row[f"T1Code{n}"] in ("gethit-skill", "hit-skill", "oskill", "charged"):
+                    self.assertIn(row[f"T1Param{n}"], skills, name)
+        # Void needs a dagger with three sockets
+        self.assertTrue([r for r in data_tables.rows("weapons") if r["type"] == "knif" and r["gemsockets"] == "3"])
+
     def test_gamble_bases_are_pd2s(self):
         self.assertEqual({r["code"] for r in data_tables.rows("gamble") if r["code"]}, GAMBLE)
 
