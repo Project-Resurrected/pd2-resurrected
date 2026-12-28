@@ -26,4 +26,4 @@ static void InstallItemListCurses(const D2RL::PluginContext* context, pd2r::Item
 	                RedirectCall(context, AttractCall, AttractCallAt, entry, &stock);
 	rule(on, "attract and confuse", " FAILED (signature or bytes differ)");
 }
-PD2R_ITEM_RULE(InstallItemListCurses, 290)
+PD2R_ITEM_RULE(InstallItemListCurses, 300)
