@@ -1085,10 +1085,31 @@ auto IsLocked() noexcept -> bool {
 	return g_locked.load();
 }
 
-// Game thread, same lower-row guard as the #2115 hotkey. Fail closed there until lock sync.
-auto GuestRowAllowed(D2RL::PlayerHandle player, int32_t row) noexcept -> bool {
+namespace {
+
+// Readable and no charm. An item that cannot be read may be one.
+auto KnownOther(Unit* item) noexcept -> bool {
+	return item != nullptr && d2r::sig::ItemIsType.state == sigscan::State::Ok && !IsCharm(item);
+}
+
+auto HostItem(uint32_t id) noexcept -> Unit* {
+	void* game = d2r::sig::FindUnit.state == sigscan::State::Ok ? HostGame() : nullptr;
+	return game != nullptr ? UnitOf(game, id) : nullptr;
+}
+
+}  // namespace
+
+auto Holds(void* unit, int32_t row) noexcept -> bool {
+	return row >= d2r::CharmFirstRow && IsLocked() && !KnownOther(static_cast<Unit*>(unit));
+}
+
+auto HoldsHostItem(uint32_t id, int32_t row) noexcept -> bool {
+	return row >= d2r::CharmFirstRow && IsLocked() && !KnownOther(HostItem(id));
+}
+
+auto GuestMoveAllowed(D2RL::PlayerHandle player, uint32_t id, int32_t row) noexcept -> bool {
 	RefreshGuestSession();
-	return row < d2r::CharmFirstRow || (g_guests.PeerFor(player) && !g_guests.Contains(player));
+	return row < d2r::CharmFirstRow || (g_guests.PeerFor(player) && !g_guests.Contains(player)) || KnownOther(HostItem(id));
 }
 
 void Counters(char* out, size_t size) noexcept {

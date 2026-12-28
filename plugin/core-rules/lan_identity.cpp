@@ -875,9 +875,9 @@ void SetGuestAura(const Ticket& ticket, int choice, int footsteps, int back) noe
 		}
 }
 
-void OpenPresentation(uint64_t epoch, std::string_view game, int64_t expires) noexcept {
+auto OpenPresentation(uint64_t epoch, std::string_view game, int64_t expires) noexcept -> bool {
 	std::lock_guard lock(g_lock);
-	if (g_required && g_game && epoch == g_epoch) presentation::link::Session().Opened(epoch, game, expires, std::time(nullptr));
+	return g_required && g_game && epoch == g_epoch && presentation::link::Session().Opened(epoch, game, expires, std::time(nullptr));
 }
 
 void HostName(char (&out)[16]) noexcept {

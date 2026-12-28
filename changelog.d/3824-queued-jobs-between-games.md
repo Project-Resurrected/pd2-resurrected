@@ -1,0 +1,1 @@
+- Stack tab clicks and inventory hotkeys keep working after you leave a game mid-action (#3824, thanks @x49QK2S25Jv)

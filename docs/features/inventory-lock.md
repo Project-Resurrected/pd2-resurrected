@@ -30,8 +30,8 @@ the mercenary's body slots. Click it again to unlock. Weapon swap (W) still work
   0x19 (take it), 0x5c (Ctrl+click drop), 0x1f (swap with the cursor item, so a tall item dropped above row 5 onto a charm is
   refused too), and the list forms 0x22 and 0x60, each when a stored inventory item they name has its top row in rows 5-8
   (`TouchesCharmRows`; 0x22 at +1 and +5, 0x60 at +5 and +0x0d, offsets read in Ghidra; neither was seen in game). It also drops 0x18 (put the cursor item on a free cell) aimed at rows 5-8. Only charms count (item type charm, parents walked): a potion, gem or other item in rows 5-8 stays movable, and only a charm put is refused (#2181).
-  Our own Shift+right-click (stash) and Ctrl+Shift+right-click (Cube) hotkeys refuse the same items (log `hotkeys: ... refused:
-  inventory lock`), as they never reach the command wrapper.
+  Our own Shift+right-click (stash) and Ctrl+Shift+right-click (Cube) hotkeys, and the Ctrl+click to a Maps or Bossing page, refuse the same charms and no other item
+  (`Holds`, `HoldsHostItem`; for a TCP/IP guest `GuestMoveAllowed` on the host, #3741; log `hotkeys: ... refused: inventory lock`), as they never reach the command wrapper.
 - **PD2.** `ProjectDiablo.dll` keeps `equipment_lock` in its settings and sends it to the server (packet 0x5c); its wrappers of
   the 1.13c body-slot handlers refuse while it is on, and also refuse picking up magic or better charms from the inventory.
 
