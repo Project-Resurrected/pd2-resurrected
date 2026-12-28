@@ -57,6 +57,7 @@ PD2R_USES("rule", "InstallHitWindow", &sig::HitRecoveryWindowBuffer, &sig::HitRe
 PD2R_USES("rule", "InstallHolyBoltHeal", &sig::EvalSkillCalc, &sig::GetSkillRecord, &sig::MissileLevel, &sig::MissileOwner, &sig::MissileRecord, &sig::MissileSkill, &sig::MissileSrvHitTable, &sig::SetOverlay, &sig::SetUnitStat, &sig::UnitMaxLife, &sig::UnitSeed, &sig::UnitStat)
 PD2R_USES("rule", "InstallHolySwordParry", &sig::BlockChance, &sig::ClientMessage, &sig::CompositClass, &sig::PlayerClient, &sig::SoundPacket, &sig::UnitInventory, &sig::UnitSeed, &sig::UnitStat)
 PD2R_USES("rule", "InstallHydraFireball", &sig::MissileRecord, &sig::MissileSrvHitTable)
+PD2R_USES("rule", "InstallImmuneResistCut", &sig::CurseStatValue)
 PD2R_USES("rule", "InstallInfernalDescent", &sig::AiTable, &sig::AiUseSkill, &sig::EvalSkillCalc, &sig::FindUnit, &sig::GameById, &sig::GameCounter, &sig::GameKey, &sig::GetSkillRecord, &sig::MissileLevel, &sig::MissileOwner, &sig::MissileRecord, &sig::MissileSrvHitTable, &sig::RemovePet, &sig::UnitAlignment, &sig::UnitDead, &sig::UnitDistance, &sig::UnitSeed)
 PD2R_USES("rule", "InstallInfernoStart", &sig::GetSkillRecord, &sig::SrvDoTable, &sig::UnitHasState)
 PD2R_USES("rule", "InstallKickBase", &sig::GetSkillRecord, &sig::ItemIsType, &sig::MonStatsRecord, &sig::UnitDataFlag, &sig::UnitInventory, &sig::UnitSeed, &sig::UnitStat)

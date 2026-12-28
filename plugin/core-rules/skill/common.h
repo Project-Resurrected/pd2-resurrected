@@ -641,6 +641,10 @@ inline auto HalvedOnImmune(Unit* victim, const StatValue& s) noexcept -> StatVal
 	return {s.stat, ImmuneHalved(s.value, s.stat, monster, current)};
 }
 
+// The value a curse or an aura's aurastat puts on `target`: a resist cut on an immune monster is halved, not D2R's fifth
+// (immune_resist_cut.cpp, #3919).
+auto TargetStatValue(Game* game, Unit* target, int32_t stat, int32_t value) noexcept -> int32_t;
+
 constexpr size_t AuraStats = 6;  // aurastat1-6
 
 constexpr int32_t TempSkillBuff = 270;

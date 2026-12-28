@@ -78,9 +78,9 @@ Its entry is D2R's own. core-rules hooks it (`item_rules.cpp`):
   curse flag while `0x55a7e0` runs: all of them while a slot is free, all but the oldest when full, all but this state's
   own when the target has it;
 - after: the flags come back; a new list gets `curse_slots`; each stat `0x55a7e0` set is set again, resisted. The
-  value comes from D2R's own per-stat helper `0x55bfb0` (a fifth of a resist cut on an immune monster), so the order is
-  PD2's: the immunity cut, then resistance. aurastat1 is resisted only on a new list, as PD2 does it before the
-  refresh check.
+  value comes from `TargetStatValue` (D2R's own per-stat helper `0x55bfb0`, with PD2's half in place of its fifth of a
+  resist cut on an immune monster, #3919), so the order is PD2's: the immunity cut, then resistance. aurastat1 is
+  resisted only on a new list, as PD2 does it before the refresh check.
 
 PD2's gate ([#264](https://github.com/synpoox/pd2-resurrected/issues/264)), before the slot walk: a curse whose aurastat1 resists to 0 (the cap above) is cancelled;
 stat 109 cuts the frames to `frames * (100 - r) / 100`, r at most 75 on a player, and 0 frames cancel it. D2R's

@@ -89,7 +89,6 @@ auto ResistCurse(uint32_t dataFlag, Unit* target, const d2r::CurseParams* params
 	if (resistance == 0) {
 		return;
 	}
-	const auto value = d2r::Engine<int32_t (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::CurseStatValue);
 	const auto setStat = d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat);
 	const bool player = At<int32_t>(target, UnitType) == 0;
 	for (int i = fresh ? 0 : 1; i < 6; ++i) {
@@ -97,7 +96,7 @@ auto ResistCurse(uint32_t dataFlag, Unit* target, const d2r::CurseParams* params
 		if (stat < 0) {
 			continue;
 		}
-		const int32_t base = value(params->game, target, stat, params->values[i]);
+		const int32_t base = pd2r::skills::TargetStatValue(params->game, target, stat, params->values[i]);
 		if (base == 0) {
 			continue;  // D2R set nothing for it
 		}
@@ -116,8 +115,7 @@ auto CurseGate(const d2r::CurseParams* params, Unit* target, int32_t& frames, in
 	const auto capped = [player](int32_t r) { return player && r > CurseResistanceCap ? CurseResistanceCap : r; };
 	const int32_t resistance = StatOf(target, StatCurseResistance);
 	if (resistance != 0 && params->stats[0] >= 0) {
-		const int32_t base = d2r::Engine<int32_t (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::CurseStatValue)(
-			params->game, target, params->stats[0], params->values[0]);
+		const int32_t base = pd2r::skills::TargetStatValue(params->game, target, params->stats[0], params->values[0]);
 		if (base != 0 && Resisted(base, capped(resistance)) == 0) {
 			++g_curseGate;
 			return false;
