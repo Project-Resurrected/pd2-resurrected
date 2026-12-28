@@ -14,6 +14,9 @@
 //   15 Dragon Talon  0x103ad7b0: PD2's damage% (ddam calc1, as the kick deals it: core-rules, #1862; D2R's is
 //                    Param1 + (lvl-1) x Param2) on PD2's kick base (common/kick_base.h, #2051: stat 21/22 less the
 //                    weapon's, + 111 + boots + dexterity), which our server kick deals too, + the elemental damage
+//   16 Dragon Tail   D2R's line (0x284ff0: the kick, calc1 % more for the explosion, the elemental damage) on the same
+//                    kick base (#3945); D2R's base is (strength + dexterity - 20) / 4 to / 3 + boots, and it leaves the
+//                    wielded weapon's elemental damage out, which an Assassin's kick deals
 //   25 charge-ups    0x103ade80: weapon at calc1 x (charges + 1) % + the p<charges+1>dm line, coloured by its element
 //   26 arrows        0x103ae000: (weapon + the skill's elemental) x SrcDam / 128, coloured by EType
 // Slots are written with PatchWriteU64, each expecting the pointer it holds at install (D2R's function).
@@ -210,20 +213,11 @@ void Throw(uint8_t flag, void* unit, void* skill, const uint8_t* rec, int32_t le
 	++g_lines[1];
 }
 
-// --- 15: Dragon Talon, Dragon Flight (D2R's 0x284b40 with PD2's damage%; PD2's base, the server kick's, #2051) ---
-void Kick(uint8_t flag, void* unit, void* skill, const uint8_t* rec, int32_t level, Line* line, Line*, int32_t* color,
-          int32_t*) noexcept {
-	*color = 0;
-	const uint8_t* desc = rec != nullptr ? Desc(flag, rec) : nullptr;
-	if (unit == nullptr || skill == nullptr || desc == nullptr) {
-		return;
-	}
-	const int32_t id = SkillId(rec);
+// PD2's kick damage before the elemental part (kick_base.h, the server kick's, #2051), `pct` being the line's damage%: the boots'
+// (their Strength bonus) goes on top.
+auto KickDamage(void* unit, int32_t pct) noexcept -> kick_base::KickRange {
 	kick_base::KickStats s {};
-	s.pct = Call<KickPercentFn>(KickPercent)() + DescValue(flag, unit, rec, desc, SdCalc1, level);
-	if (s.pct != 0) {
-		*color = Blue;
-	}
+	s.pct = pct;
 	Call<KickPartFn>(KickItemDamage)(unit, &s.bootsMin, &s.bootsMax, &s.pct);
 	s.pct += 100;
 	const auto stat = Call<UnitStatFn>(d2r::sig::UnitStat);
@@ -239,14 +233,51 @@ void Kick(uint8_t flag, void* unit, void* skill, const uint8_t* rec, int32_t lev
 	s.normal = stat(unit, kick_base::StatNormal, 0);
 	s.dex = stat(unit, kick_base::StatDex, 0);
 	const kick_base::KickRange base = kick_base::Pd2Base(s);
-	int32_t min = base.min >> 8;
-	int32_t max = base.max >> 8;
+	return {base.min >> 8, base.max >> 8};
+}
+
+// --- 15: Dragon Talon, Dragon Flight (D2R's 0x284b40 with PD2's damage%; PD2's base, the server kick's, #2051) ---
+void Kick(uint8_t flag, void* unit, void* skill, const uint8_t* rec, int32_t level, Line* line, Line*, int32_t* color,
+          int32_t*) noexcept {
+	*color = 0;
+	const uint8_t* desc = rec != nullptr ? Desc(flag, rec) : nullptr;
+	if (unit == nullptr || skill == nullptr || desc == nullptr) {
+		return;
+	}
+	const int32_t id = SkillId(rec);
+	const int32_t pct = Call<KickPercentFn>(KickPercent)() + DescValue(flag, unit, rec, desc, SdCalc1, level);
+	if (pct != 0) {
+		*color = Blue;
+	}
+	auto [min, max] = KickDamage(unit, pct);
 	int32_t elemMin = 0, elemMax = 0;
 	Call<KickPartFn>(KickElemDamage)(unit, &elemMin, &elemMax, color);
 	min += elemMin;
 	max += elemMax;
 	Write(line, min, max, true);
 	Logged(2, id, level, min, max, *color);
+}
+
+// --- 16: Dragon Tail (D2R's 0x284ff0 on PD2's kick base, the server kick's; #3945) -----------------------------------
+void Tail(uint8_t flag, void* unit, void* skill, const uint8_t* rec, int32_t level, Line* line, Line*, int32_t* color,
+          int32_t*) noexcept {
+	*color = 0;
+	if (unit == nullptr || skill == nullptr || rec == nullptr) {
+		return;
+	}
+	const int32_t id = SkillId(rec);
+	auto [min, max] = KickDamage(unit, Call<KickPercentFn>(KickPercent)());
+	// The explosion deals calc1 + the fire mastery in % of the kick's physical damage (D2R's srvdo 50, 0x570000)
+	const int32_t blast = Call<CalcFn>(d2r::sig::EvalSkillCalc)(flag, unit, At<int32_t>(rec, SkCalc1), id, level) +
+	                      Call<UnitStatFn>(d2r::sig::UnitStat)(unit, FireMastery, 0);
+	min += Percent(min, blast);
+	max += Percent(max, blast);
+	*color = ElemColor(rec[SkEType]) >= 0 ? ElemColor(rec[SkEType]) : 0;
+	// The gear's elemental damage, the wielded weapon's too: D2R's line switches that weapon off here, but the server's fill
+	// (0x573af0) has switched it on again for an Assassin (0x4242c0) when it reads these stats
+	Call<WeaponFillRestFn>(WeaponFillRest)(unit, &min, &max, color, 0, skill);
+	Write(line, min, max, true);
+	Logged(5, id, level, min, max, *color);
 }
 
 // --- 25: the Assassin's charge-ups (0x103ade80) -------------------------------------------------------------------
@@ -296,7 +327,7 @@ void Arrow(uint8_t flag, void* unit, void* skill, const uint8_t* rec, int32_t le
 	Logged(4, id, level, min, max, *color);
 }
 
-constexpr Handler Ours[std::size(Ids)] = {Vengeance, Throw, Kick, ChargeUp, Arrow};
+constexpr Handler Ours[std::size(Ids)] = {Vengeance, Throw, Kick, ChargeUp, Arrow, Tail};
 
 }  // namespace
 
@@ -329,20 +360,20 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 			return;
 		}
 	}
-	plog::Info("descdam: table at 0x%llx, ids 11, 13, 15, 25, 26 are PD2's", static_cast<unsigned long long>(g_tableRva));
+	plog::Info("descdam: table at 0x%llx, ids 11, 13, 15, 16, 25, 26 are ours", static_cast<unsigned long long>(g_tableRva));
 	std::snprintf(report, size, "pd2 lines on");
 }
 
 void Counters(char* out, size_t size) noexcept {
-	std::snprintf(out, size, "descdam: lines 11 %u, 13 %u, 15 %u, 25 %u, 26 %u", g_lines[0].load(), g_lines[1].load(),
-	              g_lines[2].load(), g_lines[3].load(), g_lines[4].load());
+	std::snprintf(out, size, "descdam: lines 11 %u, 13 %u, 15 %u, 16 %u, 25 %u, 26 %u", g_lines[0].load(), g_lines[1].load(),
+	              g_lines[2].load(), g_lines[5].load(), g_lines[3].load(), g_lines[4].load());
 }
 
 }  // namespace descdam_lines
 
 namespace {
 
-parts::PartReg g_part(130, "descdam", descdam_lines::Install, descdam_lines::Uses);  // descdam 11, 13, 15, 25 and 26 print PD2's line (#2005)
+parts::PartReg g_part(130, "descdam", descdam_lines::Install, descdam_lines::Uses);  // descdam 11, 13, 15, 25 and 26 print PD2's line (#2005), 16 PD2's kick base (#3945)
 parts::CountersReg g_counters(90, descdam_lines::Counters);
 
 }  // namespace

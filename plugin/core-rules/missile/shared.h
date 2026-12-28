@@ -50,6 +50,8 @@ extern std::atomic<uint32_t> g_holyBoltHeals;
 
 auto CltMissileRecord(Unit* missile) noexcept -> const uint8_t*;
 auto MissileInt(const sigscan::Entry& getter, Unit* missile) noexcept -> int32_t;
+// Sends a missile the server made at a hit to each client watching its room; returns how many (fragments.cpp).
+auto SendToWatchers(Game* game, Unit* missile) noexcept -> uint32_t;
 
 }  // namespace missiles
 

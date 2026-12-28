@@ -12,7 +12,8 @@ project, D2R side from the 93847 dump (`ImageStamp 0x6ab3782c`); other addresses
 - **Release dispatcher**: PD2 does not hook it. Its version table holds 1.13c's release (D2Game `0x91b70`) once
   (`0x104a90f4`), read by an address accessor (`0x1031b5b0`) whose one user is a call wrapper (`0x103a1b20`) that two
   PD2 do functions (`0x103af640`, `0x103b4180`) call. So the finishers release through D2R's own `SrvPrgDispatch`
-  (`0x56c3e0`), which does what 1.13c's does ([W25](https://github.com/synpoox/pd2-resurrected/issues/100)). Both its prg calls pass the level in R9, so a prg function gets
+  (`0x56c3e0`), which does what 1.13c's does ([W25](https://github.com/synpoox/pd2-resurrected/issues/100)), except that it takes only
+  `prgchargesconsumed` charges, so the finishers' rows hold 3 ([#3960](https://github.com/Project-Resurrected/pd2-resurrected/issues/3960)). Both its prg calls pass the level in R9, so a prg function gets
   `(game, unit, skill, level)` whether the release or srvdo 170 calls it.
 - **The 139 missile helper**: `[0x105e08b0]` is resolved from version table entry `0x104a91a4` to D2Game `0x91340`,
   vanilla's charge missile: a skill with charges gets srvmissilea/b/c for 1/2/3+ charges, any other skill
@@ -71,8 +72,14 @@ step 1 and calls D2R's 34; steps 4-6 run inside 34's queue call, so the damage b
   count is topped up after 34 returns, the prg function fires after the hit is applied, the steal list goes on before
   the roll) and the install report says `charge-up hit FAILED`.
 
-The deviation that stays (deviation list, server half): to-hit without progressive_tohit (whether D2R's `0x339040`
-adds stat 325 is not read).
+- **The roll's to-hit** ([#3972](https://github.com/Project-Resurrected/pd2-resurrected/issues/3972)): D2R's `0x339040`
+  gives the skill's `ToHit` and `LevToHit` (or `ToHitCalc`) alone. D2R's finishing moves add stat 325 themselves (srvdo
+  52 at `0x56fe4a`), srvdo 34 does not, so its call at `0x570c0c` goes through `ChargeUpToHit`, which adds it as step 3
+  does. Each charge raises the stat by aurastatcalc2 (50, Royal Strike 25).
+- **The character screen's attack rating** ([#4007](https://github.com/Project-Resurrected/pd2-resurrected/issues/4007)):
+  D2R's line (`0x28d160`, skilldesc descatt 1 and 2) reads the stat for skills with the `finishing` flag only. Our patch
+  at `0x28d24a` reads it for `progressive` skills too. With 3 charges it adds nothing for them, because the next
+  charge-up attack clears the charges before its roll.
 
 REA's Ghidra load of the same `ProjectDiablo.dll` (sha256 `e7eec256…903b`) places these functions `0x70` higher than
 the addresses in this note: srvdo 170 at `0x103b2cd0`, shared charges at `0x1036eef0`, the adder at `0x1036f050`.

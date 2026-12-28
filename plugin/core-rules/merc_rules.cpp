@@ -14,6 +14,11 @@
 //   edx,3` of both armor tests becomes itemtypes row merc, a parent type of tors, ring, amul, glov, boot and belt
 //   (files/data itemtypes Equiv2). The rest of each check (identified, not broken, class items) is D2R's own. The
 //   server also refuses a body slot whose inventory.txt rect is -1, so the Hireling rows carry the players' rects.
+// - Iron Wolf class gear (#3903): PD2's equip list for mercenaries (0x1036e620) gives the Iron Wolf orbs and Paladin
+//   shields, and monstats act3hire's arm types take both (#1990). They are class items, though: the two checks above and
+//   the shared requirement check (0x36bc50, before any equip is sent) also want the item's class to be the merc's
+//   hireling.txt EquivalentCharClass, which holds one class and is blank for Act 3. The three calls that read it
+//   (0x472c09, 0x159ef4, 0x36c247) go through GearClass, which answers with the item's own class for that pair.
 // - Light Ascendant portrait (#1953): D2R's pet icon picker (D2Client UI/Widgets/HireablesPanel.cpp, 0x1e6560 on 93847,
 //   by signature) matches the pet's monstats row against its pettype row's mclass1-4 and loads micon1-4, else baseicon,
 //   into a sprite cache indexed pet type * 5 + slot. Hireable (pettype row 7, D2R's literal) uses all four slots, so the
@@ -41,6 +46,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
+
+namespace itemrules {
+auto AllocateRelay(uint64_t image) noexcept -> uint8_t*;  // item/crushing_blow.cpp
+}
 
 namespace {
 
@@ -183,11 +193,43 @@ constexpr uint8_t ArmorTest[] = {0xba, 0x03, 0x00, 0x00, 0x00};  // mov edx,3
 constexpr uint8_t MercGearTest[] = {0xba, static_cast<uint8_t>(d2r::rva::ItemTypeMercGear), 0x00, 0x00, 0x00};
 static_assert(d2r::rva::ItemTypeMercGear > 0 && d2r::rva::ItemTypeMercGear < 256);
 
-// Both sites or neither (one MutationService transaction): a client that lets the drop through to a server that
-// refuses it, or the reverse, would only confuse.
+
+// Each check's class test: mov rcx,<merc> / call HirelingClass, then the compare with the item's class. The entry is the
+// call; rdi holds the item at all three (one match each on 93847).
+sigscan::Entry ServerClassTest {"MercClassServer", "mercs", sigscan::Kind::Code, 3, 0,
+                                "48 8b 0e e8 ?? ?? ?? ?? 48 8b cf 8b d8 e8 ?? ?? ?? ?? 3b d8 40 0f 94 c5 eb 03 40 b5 01"};
+sigscan::Entry ClientClassTest {"MercClassClient", "mercs", sigscan::Kind::Code, 3, 0,
+                                "48 8b ce e8 ?? ?? ?? ?? 48 8b cf 8b d8 e8 ?? ?? ?? ?? 3b c3 74 04 32 db eb 02 b3 01"};
+sigscan::Entry WearClassTest {"MercClassRequirement", "mercs", sigscan::Kind::Code, 3, 0,
+                              "48 8b cd e8 ?? ?? ?? ?? 3b d8 40 0f 94 c6 8b c6 e9"};
+constexpr uint32_t ItemClassCallAt = 10;  // ServerClassTest's call -> its call of the item's class
+constexpr uint32_t IsTypeCallAt = 8;      // ServerArmorTest's mov -> its ItemIsType call
+constexpr uint32_t CallSize = 5;
+constexpr int32_t ClassAct3Hire = 359;  // monstats act3hire
+
+int32_t (*g_hirelingClass)(d2r::Unit* merc) noexcept = nullptr;
+int32_t (*g_itemClass)(d2r::Unit* item) noexcept = nullptr;
+int32_t (*g_itemIsType)(d2r::Unit* item, int32_t type) noexcept = nullptr;
+
+// The class a merc counts as for this class item: D2R's, but an Iron Wolf fits every orb and Paladin shield.
+auto GearClass(d2r::Unit* merc, d2r::Unit* item) noexcept -> int32_t {
+	using namespace d2r::rva;
+	const bool fits = At<int32_t>(merc, UnitClassId) == ClassAct3Hire &&
+	                  (g_itemIsType(item, ItemTypeOrb) != 0 || g_itemIsType(item, ItemTypeAuricShield) != 0);
+	return fits ? g_itemClass(item) : g_hirelingClass(merc);
+}
+
+// The absolute target of the E8 call at `site`, 0 when it is no call
+auto CallTarget(uint64_t site) noexcept -> uint64_t {
+	const auto* call = reinterpret_cast<const uint8_t*>(site);
+	return *call == 0xe8 ? site + CallSize + static_cast<int64_t>(At<int32_t>(call, 1)) : 0;
+}
+
+// Every site or none (one MutationService transaction): a client that lets the drop through to a server that refuses
+// it, or the reverse, would only confuse.
 auto PatchMercGear(const D2RL::PluginContext* context) noexcept -> bool {
-	sigscan::Entry* const own[] = {&ServerArmorTest, &ClientArmorTest};
-	sigscan::Resolve(own, 2, context->exeBase, nullptr, 0);
+	sigscan::Entry* const own[] = {&ServerArmorTest, &ClientArmorTest, &ServerClassTest, &ClientClassTest, &WearClassTest};
+	sigscan::Resolve(own, std::size(own), context->exeBase, nullptr, 0);
 	for (const sigscan::Entry* entry : own) {
 		if (entry->state != sigscan::State::Ok) {
 			plog::Warn("skipped %s: %s", entry->name, sigscan::StateText(entry->state));
@@ -195,21 +237,61 @@ auto PatchMercGear(const D2RL::PluginContext* context) noexcept -> bool {
 		}
 		plog::Info("found %s at 0x%llx", entry->name, static_cast<unsigned long long>(entry->rva));
 	}
-	const D2RL::MutationService* mutations = nullptr;
-	D2RL::Mutations::TransactionHandle transaction = 0;
-	if (context->QueryService(&mutations) != D2RL::ServiceQueryResult::Success ||
-	    !D2RL::HasMutationServiceField(mutations, D2RL::MutationServiceRequiredSize) ||
-	    mutations->beginTransaction(context, &transaction) != D2RL::Mutations::Result::Success) {
+	const uint64_t hirelingClass = CallTarget(ServerClassTest.address);
+	const uint64_t itemClass = CallTarget(ServerClassTest.address + ItemClassCallAt);
+	const uint64_t isType = CallTarget(ServerArmorTest.address + IsTypeCallAt);
+	if (hirelingClass == 0 || itemClass == 0 || isType == 0 || CallTarget(ClientClassTest.address) != hirelingClass ||
+	    CallTarget(WearClassTest.address) != hirelingClass) {
+		plog::Warn("skipped merc class gear: the three checks do not call the same function");
 		return false;
 	}
+	const D2RL::MutationService* mutations = nullptr;
+	if (context->QueryService(&mutations) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasMutationServiceField(mutations, D2RL::MutationServiceRequiredSize)) {
+		return false;
+	}
+	uint8_t* const relay = itemrules::AllocateRelay(context->exeBase);
+	if (relay == nullptr) {
+		return false;
+	}
+	static constexpr uint8_t Stub[] = {0x48, 0x8b, 0xd7, 0xff, 0x25, 0, 0, 0, 0};  // mov rdx,rdi / jmp [rip+0]; &GearClass
+	const uint64_t target = reinterpret_cast<uint64_t>(&GearClass);
+	std::memcpy(relay, Stub, sizeof(Stub));
+	std::memcpy(relay + sizeof(Stub), &target, sizeof(target));
+	uint8_t stock[std::size(own)][CallSize];
+	uint8_t bytes[std::size(own)][CallSize];
+	bool ready = true;
+	for (size_t i = 0; i < std::size(own); ++i) {
+		if (own[i] == &ServerArmorTest || own[i] == &ClientArmorTest) {
+			std::memcpy(stock[i], ArmorTest, CallSize);
+			std::memcpy(bytes[i], MercGearTest, CallSize);
+			continue;
+		}
+		std::memcpy(stock[i], reinterpret_cast<const void*>(own[i]->address), CallSize);
+		const int64_t reach = reinterpret_cast<int64_t>(relay) - static_cast<int64_t>(own[i]->address + CallSize);
+		const int32_t rel = static_cast<int32_t>(reach);
+		ready = ready && reach == rel;
+		bytes[i][0] = 0xe8;
+		std::memcpy(bytes[i] + 1, &rel, sizeof(rel));
+	}
+	DWORD old = 0;
+	D2RL::Mutations::TransactionHandle transaction = 0;
+	if (!ready || VirtualProtect(relay, 0x1000, PAGE_EXECUTE_READ, &old) == 0 ||
+	    mutations->beginTransaction(context, &transaction) != D2RL::Mutations::Result::Success) {
+		VirtualFree(relay, 0, MEM_RELEASE);
+		return false;
+	}
+	g_hirelingClass = reinterpret_cast<decltype(g_hirelingClass)>(hirelingClass);  // before any call can reach GearClass
+	g_itemClass = reinterpret_cast<decltype(g_itemClass)>(itemClass);
+	g_itemIsType = reinterpret_cast<decltype(g_itemIsType)>(isType);
 	bool staged = true;
-	for (const sigscan::Entry* entry : own) {
+	for (size_t i = 0; i < std::size(own); ++i) {
 		const D2RL::Mutations::BytePatchRequest patch {.structSize = D2RL::Mutations::BytePatchRequestSize,
-		                                               .rva = entry->rva,
-		                                               .expected = ArmorTest,
-		                                               .expectedSize = sizeof(ArmorTest),
-		                                               .bytes = MercGearTest,
-		                                               .size = sizeof(MercGearTest)};
+		                                               .rva = own[i]->rva,
+		                                               .expected = stock[i],
+		                                               .expectedSize = CallSize,
+		                                               .bytes = bytes[i],
+		                                               .size = CallSize};
 		D2RL::Mutations::OperationHandle operation = 0;
 		staged = staged && mutations->stageBytePatch(context, transaction, &patch, &operation) == D2RL::Mutations::Result::Success;
 	}
@@ -217,7 +299,7 @@ auto PatchMercGear(const D2RL::PluginContext* context) noexcept -> bool {
 	                                      .result = D2RL::Mutations::Result::InvalidState};
 	if (!staged || mutations->commit(context, transaction, &result) != D2RL::Mutations::Result::Success ||
 	    result.result != D2RL::Mutations::Result::Success) {
-		mutations->cancelTransaction(context, transaction);
+		mutations->cancelTransaction(context, transaction);  // the relay stays: a failed commit may still call it
 		return false;
 	}
 	return true;

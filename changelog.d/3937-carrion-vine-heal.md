@@ -1,0 +1,1 @@
+- Carrion Vine's tooltip shows its healing in life points, not percent (#3937, thanks @x49QK2S25Jv)

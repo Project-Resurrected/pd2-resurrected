@@ -1,0 +1,1 @@
+- Your controller choices in Options > Gameplay survive a launcher Repair (#3861, thanks @x49QK2S25Jv).

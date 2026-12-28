@@ -49,8 +49,12 @@ cold `+0x34`, poison `+0x38`, leeches `+0x120/+0x124/+0x128`; the missile record
 (D2R dmg 1 `0x453490` evaluates it with `0x3b4a90(dataFlag, missile, owner, calc, -1, -1)`). D2R's dmg table has 31
 slots, 18-30 empty; ours takes 20 so PD2's own 18 and 19 keep their numbers.
 
-Deviation (approximated, on the deviation list): without PD2's pierce hook, core-rules counts hits on pierce_count
-(merged id 522) inside the function. Every hit but the last matches; the last, not piercing hit takes one step less.
+core-rules counts the same pierces without PD2's hook (#4010). D2R's collision (`0x4639a0`) spends a pierce first (it lowers
+pierce_idx at `0x463bde`), then rolls the to-hit (`0x463c5f`) and calls the damage function (`0x463f1d`). The pierce roll
+is ours (`item/patches.cpp`, one per missile made); it also puts its result on pierce_count (merged id 522), so inside the
+function n = pierce_count - pierce_idx. A missed arrow ends at that unit (the collision returns 2 and `0x466ce0` removes the
+missile), so a miss never shifts the count. Before that, core-rules counted hits, and the last unit, which the arrow does not
+pierce, took one step less than in PD2.
 
 ## shit 63 (Fire Arrow, Exploding Arrow)
 
@@ -71,9 +75,14 @@ srvmissilea explodingarrowexp3, srvmissileb fireexplosion3. Fire Arrow has no ca
 Skills record offsets (1.13c / D2R): calc1-4 `0x138-0x144` / `0x190-0x19c`, Param1 `0x148` / `0x1b8`, Param4 `0x154` /
 `0x1c4` (D2R field table `0x305e68`).
 
-Deviation (approximated, on the deviation list): core-rules creates all explosions at the hit with
-MissileParams `activation` set to the delay instead of queueing timers, rolls the points on the owner's seed, and lets
-fireexplosion3 play out.
+Deviation (approximated, on the deviation list): core-rules creates all explosions at the hit instead of queueing
+timers, rolls the points on the owner's seed, and lets fireexplosion3 play out. They all go off on the next frame:
+MissileParams `activation` is set to PD2's delay, but D2R's create (`0x5371a0`) reads it only with flag `0x800`
+(`0x53782e`).
+
+fireexplosion3 is the drawn half, and PD2 sends it to every client. D2R's unit assign (`0x538690`) skips a missile's
+owner, so core-rules sends each one with D2R's missile send, as Blade Fury's split fragments
+([w32-blade-fury](w32-blade-fury.md)), and the archer sees them too (#4021).
 
 ## Checks
 

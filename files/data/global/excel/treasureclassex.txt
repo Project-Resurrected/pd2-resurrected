@@ -723,6 +723,9 @@ Andariel			7	983	983	983	1024	1	gld,mul=1280	228	Act 2 Equip A	395	Act 2 Junk	31
 Andariel (N)			7	983	983	983	1024	1	gld,mul=1536	228	Act 2 (N) Equip A	395	Act 2 (N) Junk	311	Act 2 (N) Good	62	tes	20																				0
 Andariel (H)			7	983	983	983	1024	1	gld,mul=2048	224	Act 4 (H) Equip A	387	Act 4 (H) Junk	305	Act 4 (H) Good	61	tes	20																				0
 Andarielq			7	995	995	1024	1024	1	Act 2 Equip A	845	Act 2 Good	133																										0
+Andarielq Desecrated A	20	13	7	983	983	1024	1024	19	Act 2 Equip A	19	Act 2 Good	3																										0
+Andarielq Desecrated B	20	32	7	983	983	1024	1024	19	Act 4 Equip B	19	Act 4 Good	3																										0
+Andarielq Desecrated C	20	48	7	983	983	1024	1024	19	Act 3 (N) Equip A	19	Act 3 (N) Good	3																										0
 Andarielq (N)			7	995	995	1024	1024	1	Act 2 (N) Equip A	845	Act 2 (N) Good	133	tes	42																								0
 Andarielq (H)			7	995	995	1024	1024	1	Act 4 (H) Equip A	810	Act 4 (H) Good	127	tes	42																								0
 Duriel - Base			7	983	983	983	1024	0	gld,mul=1280	228	Act 3 Equip A	395	Act 3 Junk	311	Act 3 Good	62																						0
@@ -759,6 +762,9 @@ Map Council t1			3	650	800	800	1024	4	gld,mul=2048	248	Act 4 (H) Equip A	414	Act
 Map Council t2			3	650	800	800	1024	4	gld,mul=2048	248	Act 4 (H) Equip A	414	Act 4 (H) Junk	138	Map Good t2	82	Act 4 (H) Magic A	110																				
 Map Council t3			3	650	800	800	1024	4	gld,mul=2048	248	Act 4 (H) Equip A	414	Act 4 (H) Junk	138	Map Good t3	82	Act 4 (H) Magic A	110																				
 Griswold			-3					0	Act 1 Uitem C	1	Act 1 Melee B	2																										0
+Griswold Desecrated A	26	8	-3					0	Act 1 Uitem C	1	Act 1 Melee B	2																										0
+Griswold Desecrated B	26	29	-3					0	Act 4 Uitem B	1	Act 4 Melee A	2																										0
+Griswold Desecrated C	26	48	-3					0	Act 3 (N) Uitem A	1	Act 2 (N) Melee B	2																										0
 Griswold (N)			-3					0	Act 1 (H) Uitem C	1	Act 1 (N) Melee B	2																										0
 Griswold (H)			-3					0	Act 1 (H) Uitem C	1	Act 1 (H) Melee B	2																										0
 Cow			1					95	gld	286	Act 5 Equip A	286	Act 5 Junk	286	Act 5 Good	45																						0
@@ -783,10 +789,19 @@ Baalq			7	993	993	1024	1024	0	Act 1 (N) Equip A	945	Act 1 (N) Good	54											
 Baalq (N)			7	993	993	1024	1024	0	Act 1 (H) Equip A	945	Act 1 (H) Good	54	fed	17																								0
 Baalq (H)			7	993	993	1024	1024	0	Act 5 (H) Equip B	928	Act 5 (H) Good	53	fed	17	dcso	11																						0
 Blood Raven			5	800	800	972	1024	3	gld,mul=1280	340	Act 1 Equip B	461	Act 1 Junk	121	Act 1 Good	121																						0
+Blood Raven Desecrated A	30	10	5	800	800	972	1024	19	"gld,mul=1280"	14	Act 1 Equip C	19	Act 1 Junk	5	Act 1 Good	3																						0
+Blood Raven Desecrated B	30	29	5	800	800	972	1024	19	"gld,mul=1280"	14	Act 4 Equip B	19	Act 4 Junk	5	Act 4 Good	3																						0
+Blood Raven Desecrated C	30	48	5	800	800	972	1024	19	"gld,mul=1280"	14	Act 3 (N) Equip A	19	Act 3 (N) Junk	5	Act 3 (N) Good	3																						0
 Blood Raven (N)			5	800	800	972	1024	3	gld,mul=1536	340	Act 1 (N) Equip B	461	Act 1 (N) Junk	121	Act 1 (N) Good	121																						0
 Blood Raven (H)			5	800	800	972	1024	3	gld,mul=2048	340	Act 1 (H) Equip B	461	Act 1 (H) Junk	121	Act 1 (H) Good	121	pk1	26																				0
 Smith			-3					0	Act 1 Uitem C	1	Act 1 Melee B	2																										0
+Smith Desecrated A	31	13	-3					0	Act 2 Uitem A	1	Act 2 Melee A	2																										0
+Smith Desecrated B	31	32	-3					0	Act 4 Uitem B	1	Act 4 Melee B	2																										0
+Smith Desecrated C	31	48	-3					0	Act 3 (N) Uitem A	1	Act 3 (N) Melee A	2																										0
 Smith (N)			-3					0	Act 1 (H) Uitem C	1	Act 1 (N) Melee B	2																										0
+Smith (N) Desecrated A	31	43	-3					0	Act 2 (N) Uitem A	1	Act 2 (N) Melee A	2																										0
+Smith (N) Desecrated B	31	57	-3					0	Act 4 (N) Uitem B	1	Act 4 (N) Melee B	2																										0
+Smith (N) Desecrated C	31	73	-3					0	Act 3 (H) Uitem A	1	Act 3 (H) Melee A	2																										0
 Smith (H)			-3					0	Act 1 (H) Uitem C	1	Act 1 (H) Melee B	2																										0
 Izual			5	800	800	972	1024	3	gld,mul=1280	340	Act 4 Equip B	461	Act 4 Junk	121	Act 4 Good	121																						0
 Izual (N)			5	800	800	972	1024	3	gld,mul=1536	340	Act 4 (N) Equip B	461	Act 4 (N) Junk	121	Act 4 (N) Good	121																						0
@@ -901,9 +916,15 @@ Countess Rune			3					10	Runes 4	20																												0
 Countess Rune (N)			3					10	Runes 8	20																												0
 Countess Rune (H)			3					10	Runes 12 equiv	30																												0
 Countess Item			5					1	gld,mul=1280	228	Act 1 Equip C	395	Act 2 Junk	311	Act 2 Good	62																						0
+Countess Item Desecrated A			5					19	"gld,mul=1280"	11	Act 2 Equip A	19	Act 3 Junk	15	Act 3 Good	3																						0
+Countess Item Desecrated B			5					19	"gld,mul=1280"	11	Act 5 Equip A	19	Act 1 (N) Junk	15	Act 1 (N) Good	3																						0
+Countess Item Desecrated C			5					19	"gld,mul=1280"	11	Act 3 (N) Equip A	19	Act 4 (N) Junk	15	Act 4 (N) Good	3																						0
 Countess Item (N)			5					1	gld,mul=1536	228	Act 1 (N) Equip C	395	Act 2 (N) Junk	311	Act 2 (N) Good	62																						0
 Countess Item (H)			5					1	gld,mul=2048	228	Act 1 (H) Equip C	395	Act 2 (H) Junk	311	Act 2 (H) Good	62	pk1	20																				0
 Countess			-2	883	883	883	1024	0	Countess Rune	1	Countess Item	1																										0
+Countess Desecrated A	35	11	-2	883	883	883	1024	0	Countess Item Desecrated A	1	Countess Rune	1																										0
+Countess Desecrated B	35	34	-2	883	883	883	1024	0	Countess Item Desecrated B	1	Countess Rune	1																										0
+Countess Desecrated C	35	48	-2	883	883	883	1024	0	Countess Item Desecrated C	1	Countess Rune	1																										0
 Countess (N)			-2	883	883	983	1024	0	Countess Rune (N)	1	Countess Item (N)	1																										0
 Countess (H)			-2	883	883	983	1024	0	Countess Rune (H)	1	Countess Item (H)	1																										0
 Uber Andariel			-4	512	654	972	1024	0	Act 5 (H) Uitem C	2	Act 5 (H) Cpot C	2																										0
@@ -1038,7 +1059,7 @@ LucionChestHigh		90	6	950	960	990	1024	0	Act 5 (H) Equip C	800	Jewelry C	100	Run
 Demonic Cube N				20000	1000																																	
 Demonic Cube NM				10000	1000																																	
 Demonic Cube H				1000	1000																																	
-InvaderLightArmor			1	850	850	1307	200		uul	1	uea	1	ula	1	utu	1	urs	1	utp	1																		
+InvaderLightArmor			1	850	850	1307	200		uui	1	uea	1	ula	1	utu	1	urs	1	utp	1																		
 InvaderMediumArmor			1	850	850	1307	200		ung	1	ucl	1	uhn	1	upl	1																						
 InvaderHeavyArmor			1	850	850	1307	200		ult	2	uul	2	uar	1	uth	2	uld	2																				
 InvaderBodyAll			1	850	850	1307	200		InvaderLightArmor	1	InvaderMediumArmor	1	InvaderHeavyArmor	1																								
@@ -1054,7 +1075,7 @@ InvaderGenericShield			1	850	850	1307	200		uuc	1	uml	1	urg	1	upk	1	uit	1	ush	1	u
 InvaderAmazonBow			1	850	850	1307	200		6sb	1	6hb	1	6lb	1	6cb	1	6s7	1	6l7	1	6sw	1	6lw	1	amb	1	amc	1										
 InvaderAmazonQuiver			1	850	850	1307	200		aqv	1	aqv2	2	aqv3	4																								
 InvaderAmazonCrossbow			1	850	850	1307	200		6lx	1	6mx	1	6hx	1	6rx	1																						
-InvaderAmazonBolt			1	850	850	1307	200		cqv	1	cqv	2	cqv3	4																								
+InvaderAmazonBolt			1	850	850	1307	200		cqv	1	cqv2	2	cqv3	4																								
 InvaderAmazon2hSpear			1	850	850	1307	200		7sr	1	7tr	1	7br	1	7st	1	7p7	1	amd	1	ame	1																
 InvaderAmazon1hJavelin			1	850	850	1307	200		ama	1	amf	3																										
 InvaderCirclets			1	850	850	1307	200		ci1	1	ci2	1	ci3	1																								
@@ -1065,7 +1086,7 @@ InvaderBarbarianHelm			1	850	850	1307	200		bab	1	bac	1	bad	1	bae	1	baf	1
 InvaderBarbarianThrow			1	850	850	1307	200		7tk	1	7ta	1	7bk	1	7b8	1	7ja	1	7pi	1	7s7	1	7gl	1	7ts	1												
 Invader1hAxe			1	850	850	1307	200		7ha	1	7ax	1	72a	1	7mp	1	7wa	1																				
 Invader1hMace			1	850	850	1307	200		7ma	1	7mt	1	7fl	1	7wh	1																						
-Invader1hSword			1	850	850	1307	200		7ss	1	7sm	1	7sb	1	7fc	1	7cr	1	7bs	1	7ls	1	7wd															
+Invader1hSword			1	850	850	1307	200		7ss	1	7sm	1	7sb	1	7fc	1	7cr	1	7bs	1	7ls	1	7wd	1														
 Invader2hSword			1	850	850	1307	200		7cm	1	7gs	1	7b7	1	7fb	1	7gd	1																				
 InvaderBarbarian1h			1	850	850	1307	200		Invader1hAxe	1	Invader1hMace	1	Invader1hSword	1	Invader2hSword	1																						
 Invader2hAxe			1	850	850	1307	200		7la	1	7ba	1	7bt	1	7ga	1	7gi	1																				
@@ -1086,7 +1107,8 @@ Paladin Ear Drop A			1						xuc	1539	xml	1081	xrg	818	xit	909	xow	688	xts	1645	x
 Paladin Ear Drop B			1						urg	1975	uit	1384	uow	1020	uts	812	ush	442	upk	963	pa6	1627	pa7	432	pa8	982	pa9	364										
 Paladin Ear Drop C			1						paa	1699	ne6	1621	ne7	744	ne8	469	ne9	355	nea	497	pab	1175	pac	1351	pad	1296	pae	793										
 Paladin Ear Drop D			1						paf	1489	neb	2434	neg	1600	ned	2462	nee	1271	nef	744																		
-Paladin Ear Drop			1						Paladin Ear Drop A	3817	Paladin Ear Drop B	3610	Paladin Ear Drop C	1849	Paladin Ear Drop D	724																						
+Paladin Ear Drop E			1						wa6	300	wa7	138	wa8	87	wa9	66	waa	92	wab	176	wac	116	wad	178	wae	92	waf	54										
+Paladin Ear Drop			1						Paladin Ear Drop A	3817	Paladin Ear Drop B	3610	Paladin Ear Drop C	1849	Paladin Ear Drop D	724	Paladin Ear Drop E	1299																				
 Sorc Ear Drop A			1						9wn	898	9yw	501	9bw	435	9gw	436	8ss	2491	8ls	1576	8cs	1002	8bs	775	8ws	902	7wn	983										
 Sorc Ear Drop B			1						7yw	658	7bw	735	7gw	184	6ss	1637	6ls	1315	6cs	1469	6bs	765	6ws	368	ob6	1563	ob7	1307										
 Sorc Ear Drop C			1						ob8	770	ob9	1195	oba	1444	obb	1246	obc	1802	obd	1678	obe	1165	obf	700														
@@ -1134,7 +1156,8 @@ Druid Ear Druid			1						dr6	1601	dr7	848	dr8	1751	dr9	614	dra	1500	drb	908	drc	
 Druid Ear Necromancer			1						ne6	2315	ne7	924	ne8	728	ne9	568	nea	817	neb	1201	neg	761	ned	1279	nee	914	nef	492										
 Druid Ear Paladin			1						pa6	1475	pa7	781	pa8	1613	pa9	566	paa	1381	pab	836	pac	1022	pad	1186	pae	649	paf	490										
 Druid Ear Sorceress			1						ob6	1243	ob7	877	ob8	687	ob9	832	oba	866	obb	1507	obc	1422	obd	1374	obe	793	obf	398										
-Druid Ear Drop			1						Druid Ear Amazon	1	Druid Ear Assassin	1	Druid Ear Barbarian	1	Druid Ear Druid	1	Druid Ear Necromancer	1	Druid Ear Paladin	1	Druid Ear Sorceress	1																
+Druid Ear Warlock			1						wa6	2315	wa7	924	wa8	728	wa9	568	waa	817	wab	1201	wac	761	wad	1279	wae	914	waf	492										
+Druid Ear Drop			1						Druid Ear Amazon	1	Druid Ear Assassin	1	Druid Ear Barbarian	1	Druid Ear Druid	1	Druid Ear Necromancer	1	Druid Ear Paladin	1	Druid Ear Sorceress	1	Druid Ear Warlock	1														
 Act 1 Terrorize Act Consumable	40		1						xa1	5	xa2	3	xa3	2	xa4	2	xa5	1														"cond('Difficulty', hell)*(cond('Desecrated')==0)"			1		40	0
 Act 2 Terrorize Act Consumable	41		1						xa1	3	xa2	5	xa3	2	xa4	1	xa5	2														"cond('Difficulty', hell)*(cond('Desecrated')==0)"			1		40	0
 Act 3 Terrorize Act Consumable	42		1						xa1	1	xa2	2	xa3	5	xa4	3	xa5	2														"cond('Difficulty', hell)*(cond('Desecrated')==0)"			1		40	0
@@ -1246,9 +1269,6 @@ Act 2 Worldstone Shard Parent Uitem A			-2						Act 2 Terrorize Act Consumable	1
 Act 3 Worldstone Shard Parent Uitem A			-2						Act 3 Terrorize Act Consumable	1	All Acts Terrorize Consumable	1	Act 1 (H) Uitem A Shard	1																								0
 Act 4 Worldstone Shard Parent Uitem A			-2						Act 4 Terrorize Act Consumable	1	All Acts Terrorize Consumable	1	Act 1 (H) Uitem A Shard	1																								0
 Act 5 Worldstone Shard Parent Uitem A			-2						Act 5 Terrorize Act Consumable	1	All Acts Terrorize Consumable	1	Act 1 (H) Uitem A Shard	1																								0
-Andarielq Desecrated A	20	13	7	983	983	1024	1024	19	Act 2 Equip A	19	Act 2 Good	3																										0
-Andarielq Desecrated B	20	32	7	983	983	1024	1024	19	Act 4 Equip B	19	Act 4 Good	3																										0
-Andarielq Desecrated C	20	48	7	983	983	1024	1024	19	Act 3 (N) Equip A	19	Act 3 (N) Good	3																										0
 Andarielq (N) Desecrated A	20	43	7	983	983	1024	1024	19	Act 2 (N) Equip A	19	Act 2 (N) Good	3																										0
 Andarielq (N) Desecrated B	20	57	7	983	983	1024	1024	19	Act 4 (N) Equip B	19	Act 4 (N) Good	3																										0
 Andarielq (N) Desecrated C	20	73	7	983	983	1024	1024	19	Act 3 (H) Equip A	19	Act 3 (H) Good	3																										0
@@ -1349,9 +1369,6 @@ Council (H) Desecrated B	25	87	-1					0	Council Item (H) Desecrated B	1									
 Council (H) Desecrated C	25	90	-1					0	Council Item (H) Desecrated C	1																												0
 Council (H) Desecrated D	25	93	-1					0	Council Item (H) Desecrated D	1																												0
 Council (H) Desecrated E	25	96	-1					0	Council Item (H) Desecrated E	1																												0
-Griswold Desecrated A	26	8	-3					0	Act 1 Uitem C	1	Act 1 Melee B	2																										0
-Griswold Desecrated B	26	29	-3					0	Act 4 Uitem B	1	Act 4 Melee A	2																										0
-Griswold Desecrated C	26	48	-3					0	Act 3 (N) Uitem A	1	Act 2 (N) Melee B	2																										0
 Griswold (N) Desecrated A	26	42	-3					0	Act 1 (H) Uitem C	1	Act 1 (N) Melee B	2																										0
 Griswold (N) Desecrated B	26	57	-3					0	Act 1 (H) Uitem C	1	Act 3 (N) Melee B	2																										0
 Griswold (N) Desecrated C	26	73	-3					0	Act 3 (H) Uitem C	1	Act 3 (H) Melee B	2																										0
@@ -1379,9 +1396,6 @@ Baal Desecrated	29	60	7	983	983	983	1024	15	"gld,mul=1280"	5	Act 3 (N) Equip A	5
 Baal (N) Desecrated	29	75	7	983	983	983	1024	15	"gld,mul=1536"	5	Act 3 (H) Equip A	52	Act 3 (H) Junk	5	Act 3 (H) Good	3																						0
 Baal Item (H) Desecrated			7	983	983	983	1024	33	"gld,mul=2048"	11	Act 5 (H) Equip C	110	Act 5 (H) Junk	11	Act 5 (H) Good	6	fed	3	Ancient Statue 5	2	dcso	2																0
 Baal (H) Desecrated	29	99	-1					0	Baal Item (H) Desecrated	1																												0
-Blood Raven Desecrated A	30	10	5	800	800	972	1024	19	"gld,mul=1280"	14	Act 1 Equip C	19	Act 1 Junk	5	Act 1 Good	3																						0
-Blood Raven Desecrated B	30	29	5	800	800	972	1024	19	"gld,mul=1280"	14	Act 4 Equip B	19	Act 4 Junk	5	Act 4 Good	3																						0
-Blood Raven Desecrated C	30	48	5	800	800	972	1024	19	"gld,mul=1280"	14	Act 3 (N) Equip A	19	Act 3 (N) Junk	5	Act 3 (N) Good	3																						0
 Blood Raven (N) Desecrated A	30	43	5	800	800	972	1024	19	"gld,mul=1536"	14	Act 1 (N) Equip C	19	Act 1 (N) Junk	5	Act 1 (N) Good	3																						0
 Blood Raven (N) Desecrated B	30	57	5	800	800	972	1024	19	"gld,mul=1536"	14	Act 4 (N) Equip B	19	Act 4 (N) Junk	5	Act 4 (N) Good	3																						0
 Blood Raven (N) Desecrated C	30	73	5	800	800	972	1024	19	"gld,mul=1536"	14	Act 3 (H) Equip A	19	Act 3 (H) Junk	5	Act 3 (H) Good	3																						0
@@ -1393,12 +1407,6 @@ Blood Raven (H) Desecrated A	30	88	-1					0	Blood Raven Item (H) Desecrated A	1	
 Blood Raven (H) Desecrated B	30	90	-1					0	Blood Raven Item (H) Desecrated B	1																												0
 Blood Raven (H) Desecrated C	30	93	-1					0	Blood Raven Item (H) Desecrated C	1																												0
 Blood Raven (H) Desecrated D	30	96	-1					0	Blood Raven Item (H) Desecrated D	1																												0
-Smith Desecrated A	31	13	-3					0	Act 2 Uitem A	1	Act 2 Melee A	2																										0
-Smith Desecrated B	31	32	-3					0	Act 4 Uitem B	1	Act 4 Melee B	2																										0
-Smith Desecrated C	31	48	-3					0	Act 3 (N) Uitem A	1	Act 3 (N) Melee A	2																										0
-Smith (N) Desecrated A	31	43	-3					0	Act 2 (N) Uitem A	1	Act 2 (N) Melee A	2																										0
-Smith (N) Desecrated B	31	57	-3					0	Act 4 (N) Uitem B	1	Act 4 (N) Melee B	2																										0
-Smith (N) Desecrated C	31	73	-3					0	Act 3 (H) Uitem A	1	Act 3 (H) Melee A	2																										0
 Smith (H) Desecrated A	31	73	-3					0	Act 3 (H) Uitem A	1	Act 3 (H) Melee A	2																										0
 Smith (H) Desecrated B	31	75	-3					0	Act 3 (H) Uitem B	1	Act 3 (H) Melee B	2																										0
 Smith (H) Desecrated C	31	78	-3					0	Act 3 (H) Uitem C	1	Act 3 (H) Melee B	2																										0
@@ -1449,9 +1457,6 @@ Duriel (H) Desecrated A	34	88	-1					0	Duriel (H) Desecrated Five	1													
 Duriel (H) Desecrated B	34	90	-1					0	Duriel (H) Desecrated Town Portal	1																												0
 Duriel (H) Desecrated C	34	93	-1					0	Duriel (H) Desecrated Scrolls	1																												0
 Duriel (H) Desecrated D	34	96	-1					0	Duriel (H) Desecrated Incoming	1																												0
-Countess Item Desecrated A			5					19	"gld,mul=1280"	11	Act 2 Equip A	19	Act 3 Junk	15	Act 3 Good	3																						0
-Countess Item Desecrated B			5					19	"gld,mul=1280"	11	Act 5 Equip A	19	Act 1 (N) Junk	15	Act 1 (N) Good	3																						0
-Countess Item Desecrated C			5					19	"gld,mul=1280"	11	Act 3 (N) Equip A	19	Act 4 (N) Junk	15	Act 4 (N) Good	3																						0
 Countess Item (N) Desecrated A			5					19	"gld,mul=1536"	11	Act 2 (N) Equip B	19	Act 3 (N) Junk	15	Act 3 (N) Good	3																						0
 Countess Item (N) Desecrated B			5					19	"gld,mul=1536"	11	Act 4 (N) Equip B	19	Act 5 (N) Junk	15	Act 5 (N) Good	3																						0
 Countess Item (N) Desecrated C			5					19	"gld,mul=1536"	11	Act 3 (H) Equip A	19	Act 4 (H) Junk	15	Act 4 (H) Good	3																						0
@@ -1461,9 +1466,6 @@ Countess Item (H) Desecrated C			5					19	"gld,mul=2048"	11	Act 4 (H) Equip C	19
 Countess Item (H) Desecrated D			5					19	"gld,mul=2048"	11	Act 5 (H) Equip A	19	Act 5 (H) Junk	15	Act 5 (H) Good	3	pk1	1																				0
 Countess Item (H) Desecrated E			5					19	"gld,mul=2048"	11	Act 5 (H) Equip B	19	Act 5 (H) Junk	15	Act 5 (H) Good	3	pk1	1																				0
 Countess Item (H) Desecrated F			5					19	"gld,mul=2048"	11	Act 5 (H) Equip C	19	Act 5 (H) Junk	15	Act 5 (H) Good	3	pk1	1																				0
-Countess Desecrated A	35	11	-2	883	883	883	1024	0	Countess Item Desecrated A	1	Countess Rune	1																										0
-Countess Desecrated B	35	34	-2	883	883	883	1024	0	Countess Item Desecrated B	1	Countess Rune	1																										0
-Countess Desecrated C	35	48	-2	883	883	883	1024	0	Countess Item Desecrated C	1	Countess Rune	1																										0
 Countess (N) Desecrated A	35	45	-2	883	883	983	1024	0	Countess Item (N) Desecrated A	1	Countess Rune (N)	1																										0
 Countess (N) Desecrated B	35	59	-2	883	883	983	1024	0	Countess Item (N) Desecrated B	1	Countess Rune (N)	1																										0
 Countess (N) Desecrated C	35	73	-2	883	883	983	1024	0	Countess Item (N) Desecrated C	1	Countess Rune (N)	1																										0

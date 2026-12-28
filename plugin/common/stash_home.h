@@ -39,6 +39,15 @@ inline constexpr uint32_t RequiredExtraTabs = LastReservedPage + 1 - MinStockSha
 static_assert(MinStockSharedPages + RequiredExtraTabs > LastReservedPage && VanillaSharedPages + RequiredExtraTabs > LastReservedPage);
 inline constexpr int32_t PageWidth = 10;  // inventory.txt Big Bank Page: 10 x 10
 
+// A page the stock Shared tab never shows: Maps, Bossing or stored maps
+constexpr auto ReservedPage(uint32_t page) noexcept -> bool { return page >= FirstReservedPage && page <= LastReservedPage; }
+// Where a step of the pad's LB/RB or of D2R's Previous/Next Stash Page key lands: round both ends of the `count` pages
+constexpr auto CycledPage(uint32_t page, uint32_t count, bool right) noexcept -> uint32_t {
+	return right ? (page + 1 < count ? page + 1 : 0) : (page > 0 ? page : count) - 1;
+}
+static_assert(ReservedPage(CycledPage(0, 22, false)) && !ReservedPage(CycledPage(0, 24, false)));  // Classic/LoD's 22 pages, RotW's 24
+static_assert(CycledPage(23, 24, true) == 0 && CycledPage(5, 24, true) == 6 && CycledPage(5, 24, false) == 4);
+
 // The maps by PD2 tier (misc.txt type t1m-t5m, #2383; tools/tests/test_stash_affinity.py checks them against the table).
 // A base's row on its tier's page is its place in the list. m34, m39 and m40 sit on a PD2-only level type (#2370) and
 // cannot open yet; they stash by their tier like the rest.

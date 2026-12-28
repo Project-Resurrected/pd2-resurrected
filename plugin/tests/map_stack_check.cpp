@@ -92,5 +92,13 @@ int main() {
 	check("same stats ignore the quantity", pd2::mapstack::SameStats(sp, sp2));
 	check("a rare's extra mod differs", !pd2::mapstack::SameStats(sp, sr) && !pd2::mapstack::SameStats(sr, sp));
 	check("another Area Level differs (saved)", !pd2::mapstack::SameStats(sp, sh));
+	// Only the Area Level and the forced event may be on a map that stacks
+	Fake fortified = Map(1, 87);
+	fortified.stats[546] = {0, 546, 50, 0};
+	pd2::mapstack::Saved sf;
+	pd2::mapstack::Collect(&fortified, 600, 70, Read, sf);
+	check("a plain or forced map has no extra stat", pd2::mapstack::FirstExtra(sp2, 564, 553) == -1 &&
+	                                                     pd2::mapstack::FirstExtra(saved, 564, 553) == -1);
+	check("a fortified map has", pd2::mapstack::FirstExtra(sf, 564, 553) == 546);
 	return fail;
 }

@@ -1,0 +1,1 @@
+- A corrupted map from a low area can become a unique map with its stats (#3883, thanks @x49QK2S25Jv)

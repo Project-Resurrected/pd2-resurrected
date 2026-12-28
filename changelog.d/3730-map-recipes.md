@@ -1,0 +1,2 @@
+- Three rare maps or dungeons make a new one again, and rare T1 maps no longer become a normal map (#3730, thanks @x49QK2S25Jv)
+- Angelic and Arcane Orbs work on normal maps, as their tooltips say (#3730, thanks @x49QK2S25Jv)

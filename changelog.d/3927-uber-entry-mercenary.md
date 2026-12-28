@@ -1,0 +1,1 @@
+- Entering an uber area kills your mercenary instead of deleting it with all its gear. (#3927, thanks @x49QK2S25Jv)

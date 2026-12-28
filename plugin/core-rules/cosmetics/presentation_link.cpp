@@ -181,6 +181,37 @@ void Guest::Replied(const Request& request, std::string_view text, bool ok, int6
 	s_.size = text.copy(s_.out, sizeof(s_.out));
 }
 
+// ---- GameOpening ----
+
+void GameOpening::Begin(uint64_t epoch) noexcept {
+	std::lock_guard lock(lock_);
+	epoch_ = epoch;
+	retryAt_ = 0;
+	wanted_ = true;
+	inflight_ = false;
+}
+
+void GameOpening::End() noexcept {
+	std::lock_guard lock(lock_);
+	wanted_ = false;
+}
+
+auto GameOpening::Due(int64_t now, uint64_t& epoch) noexcept -> bool {
+	std::lock_guard lock(lock_);
+	if (!wanted_ || inflight_ || now < retryAt_) return false;
+	inflight_ = true;
+	epoch = epoch_;
+	return true;
+}
+
+void GameOpening::Replied(uint64_t epoch, bool opened, int64_t now) noexcept {
+	std::lock_guard lock(lock_);
+	if (epoch != epoch_) return;
+	inflight_ = false;
+	if (opened) wanted_ = false;
+	else retryAt_ = now + RetryAfter;
+}
+
 // ---- HostSession ----
 
 void HostSession::Reset(uint64_t epoch, bool started) noexcept {

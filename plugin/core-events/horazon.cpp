@@ -11,6 +11,7 @@
 
 #include "event_portals.h"
 
+#include "corruption_roll.h"
 #include "host_game.h"
 #include "kill_owner.h"
 #include "log.h"
@@ -25,7 +26,6 @@
 
 #include <atomic>
 #include <cstdio>
-#include <cstdlib>
 
 namespace {
 
@@ -76,7 +76,7 @@ auto DropMaps(Game* game, Unit* monster, Unit* player, int32_t tier) noexcept ->
 auto OpenNativePortal(Game* game, Unit* monster, int32_t level) noexcept -> void {
 	using namespace d2r::rva;
 	const int32_t tier = native_map::NativeMapTier(level);
-	const int32_t to = native_open::HorazonLevel(level, tier, static_cast<uint32_t>(std::rand()), native_open::LevelBuilt);
+	const int32_t to = native_open::HorazonLevel(level, tier, static_cast<uint32_t>(RollRand()), native_open::LevelBuilt);
 	if (to == 0) {
 		plog::Info("horazon: no portal from level %d (no built map of tier %d or the next)", level, tier);
 		return;
@@ -140,7 +140,7 @@ void OnMonsterDeath(const D2RL::PluginContext* context, const D2RL::Lifecycle::M
 	if (native) {
 		OpenNativePortal(game, monster, level);
 	}
-	if (std::rand() % 10 < 1) {  // PD2 0x10377fbc
+	if (RollRand() % 10 < 1) {  // PD2 0x10377fbc
 		native_area::DropUniqueMap(game, monster);
 	}
 	const int32_t dropped = DropMaps(game, monster, killer, native ? native_map::NativeMapTier(level) : MapTier(game));

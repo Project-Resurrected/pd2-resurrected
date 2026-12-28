@@ -16,6 +16,8 @@ namespace {
 
 constexpr int32_t ReturnSteerFrames = 2;  // re-aim every 2nd frame; Guided Arrow steers on its own param interval
 constexpr int32_t ReturnCatchDistance = 2;  // subtiles from the thrower that count as caught
+constexpr int MissileRangeLeft = 0x14;  // float in the missile's data, RangePerFrame a frame (SetMissileFramesLeft writes it)
+constexpr float RangePerFrame = 40.0f;
 
 // Point the missile's path at `owner` and re-aim it every ReturnSteerFrames frames. Shared by both halves.
 void SteerHome(Unit* missile, Unit* owner, int32_t framesLeft) noexcept {
@@ -65,11 +67,54 @@ auto SrvDoReturn(Game* game, Unit* missile) noexcept -> int64_t {
 	return fallback(game, missile);
 }
 
-// cdo 78 (PD2 cdo 70): the client's copy steers the same way; the server ends it.
+// chit 73 (ours, #4011): where a client's copy of the thrown weapon hits, it starts CltHitSubMissile1, the row shit 65
+// starts on the server. The create call tells no client about that one: D2R sends a missile only to clients that begin to
+// watch its room, never to the owner's. PD2's rows name no client hit function.
+auto CltHitSpawnReturn(Unit* missile, Unit* /*hit*/) noexcept -> int32_t {
+	const uint8_t* row = missile != nullptr ? CltMissileRecord(missile) : nullptr;
+	Unit* owner = row != nullptr ? d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientMissileOwner)(missile) : nullptr;
+	if (owner == nullptr) {
+		return 1;
+	}
+	d2r::MissileParams params;
+	std::memset(&params, 0, sizeof(params));
+	params.owner = owner;
+	params.origin = missile;
+	params.missile = At<int16_t>(row, d2r::rva::MsCltHitSubMissile1);
+	params.skill = MissileInt(d2r::sig::MissileSkill, missile);
+	params.skillLevel = MissileInt(d2r::sig::MissileLevel, missile);
+	if (d2r::ValidMissile(d2r::api.unitDataFlag(missile), params.missile)) {
+		d2r::api.clientCreateMissile(&params, 0);
+	}
+	return 1;
+}
+
+// cdo 82 (ours, #4011): the client's copy of the thrown weapon, D2R's own step. A weapon that hits nothing flies back from the
+// end of its range too: the server runs the hit function there (0x4631eb), the client only with AlwaysExplode (0x1b5742).
+// So the step that uses up the range starts the return first. It takes 40 a frame off the range left (0x3be6c0).
+void CltDoThrown(Unit* missile, float partFrame) noexcept {
+	const uint8_t* data = At<uint8_t*>(missile, d2r::rva::UnitData);
+	const float left = data != nullptr ? At<float>(data, MissileRangeLeft) : 0.0f;
+	if (left > 0.0f && left <= partFrame * RangePerFrame) {
+		CltHitSpawnReturn(missile, nullptr);
+	}
+	d2r::Engine<MissileCltDoFn>(d2r::sig::MissileCltDoDefault)(missile, partFrame);
+}
+
+// cdo 78 (PD2 cdo 70): the client's copy steers the same way and ends at the thrower too: the server's end reaches no client.
+// A thrower who left this client is a freed unit, and the path step (0x3812d0) reads the path's target: drop it, as Guided
+// Arrow's client step does (0xfbd10). The server's step does it for every missile (0x491b50).
 void CltDoReturn(Unit* missile, float partFrame) noexcept {
 	using namespace d2r::rva;
 	Unit* owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientMissileOwner)(missile);
-	if (owner != nullptr) {
+	if (owner == nullptr) {
+		uint8_t* path = At<uint8_t*>(missile, UnitPath);
+		if (path != nullptr && At<Unit*>(path, PathTargetUnit) != nullptr) {
+			d2r::Engine<void (*)(uint8_t*, Unit*) noexcept>(d2r::sig::PathSetTargetUnit)(path, nullptr);
+		}
+	} else if (d2r::Engine<int32_t (*)(Unit*, Unit*) noexcept>(d2r::sig::UnitDistance)(missile, owner) <= ReturnCatchDistance) {
+		d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetMissileFramesLeft)(missile, 0);  // the step below ends it
+	} else {
 		SteerHome(missile, owner, d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileCltFrames)(missile));
 	}
 	d2r::Engine<MissileCltDoFn>(d2r::sig::MissileCltDoDefault)(missile, partFrame);

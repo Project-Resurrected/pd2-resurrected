@@ -80,7 +80,6 @@ const D2RL::ItemService* g_items = nullptr;
 const D2RL::ThreadService* g_threads = nullptr;
 const D2RL::WidgetService* g_widgets = nullptr;
 D2RL::Panels::RegistrationHandle g_panel = D2RL::Panels::InvalidHandle;
-const uint32_t AmuletCode = items::MakeItemCode('a', 'm', 'u');
 
 using Use = altar::Grant;
 struct Job {
@@ -154,9 +153,9 @@ void OnSession(const D2RL::PluginContext*, const life::GameplayEvent* event, voi
 	g_return = {};
 }
 
-// The amulet on a custom page. charm-inv's page holds charms only, so the amulet code finds ours.
+// The amulet on a custom page. charm-inv's page holds charms only, so the amulet codes find ours.
 auto FindAmulet(const D2RL::PluginContext*, const items::ItemInfo* item, void* user) noexcept -> inv::IterationAction {
-	if (item->code == AmuletCode) {
+	if (altar::TakesCode(item->code)) {
 		*static_cast<items::ItemInfo*>(user) = *item;
 		return inv::IterationAction::Stop;
 	}

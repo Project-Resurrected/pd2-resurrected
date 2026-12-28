@@ -1,0 +1,1 @@
+- With the inventory locked, Ctrl + click no longer moves charms from rows 5-8 to the stash or Cube (#3877, thanks @x49QK2S25Jv)

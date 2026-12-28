@@ -161,8 +161,8 @@ void Glow(int i, bool on, float alpha = -1.0f) noexcept {
 // UI thread: the shared page on show (0-based), counted from the arrows; a new game starts on page 0.
 // A tab's page is published to stash_affinity (ViewPage) only once every arrow was sent (g_pending); until then, and after
 // MaxSendFails failed frames, it is unknown (0: no drop filter). Our tab is refused when the stash has too few pages (g_pages).
-// shortcut: a page change that sends no arrow (another plugin's jump) is not counted, and the general pages after the
-// reserved ones (add_shared_tabs above 19) are out of the Shared tab's reach; read the page if the SDK gains a read.
+// shortcut: a page change that sends no arrow and is not CyclePage's (another plugin's jump) is not counted, and the arrows do
+// not reach the general pages after the reserved ones; read the page if the SDK gains a read.
 uint32_t g_page = 0;
 bool g_wantShared = false;  // UI thread: our tab was clicked; the next frame selects the stock Shared tab
 // Pad layout (#1661): the stock BankTabs has our Maps and Bossing tabs after its five, but the stash reads its tab from
@@ -177,9 +177,15 @@ void* g_activeTabBar = nullptr;
 bool g_legacyLayout = false;
 constexpr const char* TabNames[] = {"Personal", "Shared", "Gems", "Materials", "Runes"};
 
+void OpenPage(uint32_t page) noexcept;
+
 // The player's page step on the stock Shared tab (`how` names a right step); false: it would reach a reserved page
 auto PlayerPage(bool right, const char* how) noexcept -> bool {
 	if (!right) {
+		if (g_page > 0 && aff::ReservedPage(g_page - 1)) {  // from RotW's spare pages (CyclePage): over the reserved ones
+			OpenPage(aff::FirstReservedPage - 1);
+			return false;
+		}
 		g_page -= g_page > 0 ? 1 : 0;
 		return true;
 	}
@@ -452,21 +458,61 @@ Named g_background {"pd2rMapsBackground"}, g_bossingBackground {"pd2rBossingBack
 	g_bossingOn {"pd2rBossingTabsOn"}, g_bossingOnText {"pd2rBossingTabsOnText"}, g_padTabs {"pd2rPadTabs"}, g_mapsBar {"pd2rMapsTabs"}, g_bossingBar {"pd2rBossingTabs"}, g_mapsLegend {"pd2rMapsLegend"};
 Named g_grid {"grid"}, g_sharedPageText {"CurrentSharedStashText"};
 
-auto SharedPageConfirmed() noexcept -> bool {
-	if (!(g_legacyLayout || g_layoutReplay) ||
-	    !D2RL::HasWidgetServiceField(g_widgets, D2RL::WidgetServiceGetTextFieldEnd)) {
-		return true;
-	}
+// The page on show (0-based) and the page count (0: not in the text) off the Shared tab's label
+auto ReadPageLabel(uint32_t& page, uint32_t& count) noexcept -> bool {
 	char text[128]{};
 	uint32_t required = 0;
-	const WidgetHandle label = Find(g_sharedPageText);
+	const WidgetHandle label = D2RL::HasWidgetServiceField(g_widgets, D2RL::WidgetServiceGetTextFieldEnd)
+	                               ? Find(g_sharedPageText) : D2RL::Widgets::InvalidHandle;
 	if (label == D2RL::Widgets::InvalidHandle ||
 	    g_widgets->getText(g_context, label, text, sizeof text, &required) != Result::Success) {
 		return false;
 	}
 	// SharedStashPage starts with localized text. Every translation formats the current page first.
 	const char* number = std::strpbrk(text, "0123456789");
-	return number != nullptr && std::strtoul(number, nullptr, 10) == g_page + 1;
+	char* end = nullptr;
+	page = number != nullptr ? std::strtoul(number, &end, 10) - 1 : UINT32_MAX;
+	number = end != nullptr ? std::strpbrk(end, "0123456789") : nullptr;
+	count = number != nullptr ? std::strtoul(number, nullptr, 10) : 0;
+	return page != UINT32_MAX;
+}
+
+auto SharedPageConfirmed() noexcept -> bool {
+	if (!(g_legacyLayout || g_layoutReplay) ||
+	    !D2RL::HasWidgetServiceField(g_widgets, D2RL::WidgetServiceGetTextFieldEnd)) {
+		return true;
+	}
+	uint32_t page = 0, count = 0;
+	return ReadPageLabel(page, count) && page == g_page;
+}
+
+// UI thread: the spare page LB is held on (0: none). LB can still become the Cube chord (LB + RB + A), which keeps the page, so
+// LB goes over the reserved pages on its release, and not after RB.
+uint32_t g_jumpFrom = 0;
+
+// A page step of the pad's LB/RB or of D2R's Previous/Next Stash Page key on the Shared tab. The arrows stop at both ends, but
+// these go round (1.4.0 0x23a730, its third argument): left of the first page is the last one, a reserved page for a Classic or
+// LoD character and next to them for RotW. So the page is read off the label first, not only counted. False: the step is not D2R's.
+auto CyclePage(bool right, bool pad) noexcept -> bool {
+	g_jumpFrom = 0;
+	uint32_t page = 0, count = 0;
+	if (g_head == g_tail && ReadPageLabel(page, count)) {
+		g_page = page;
+	}
+	const uint32_t next = aff::CycledPage(g_page, count > g_page ? count : aff::LastReservedPage + 1, right);
+	if (!aff::ReservedPage(next)) {
+		g_page = next;
+		++g_viewRevision;
+		return true;
+	}
+	if (!right && g_page > next) {  // from RotW's spare pages: over the reserved ones
+		if (pad) {
+			g_jumpFrom = g_page;
+		} else {
+			OpenPage(aff::FirstReservedPage - 1);
+		}
+	}
+	return false;
 }
 struct TierWidgets {
 	char names[3][24];
@@ -593,12 +639,26 @@ void** g_panelVtable = nullptr;      // the panel's own vtable, copied into g_vt
 using OnMessageFn = void (*)(void*, const uint64_t*) noexcept;
 OnMessageFn g_onMessage = nullptr;
 
+// D2R's own Previous/Next Stash Page keys (Options > Controls, not bound by default) reach OnMessage as InputMessage/BindingDown;
+// field 0x22 points to the bound command's id
+constexpr uint64_t BindingDownHash = 0x4969a1819cf7201a;  // "BindingDown"
+enum KeyCommand : int { KeyPageLeft = 0x3d, KeyPageRight = 0x3e };
+
+// UI thread: the held LB or RB (its action id) whose page step was refused. The other one, pressed on it for the Cube chord
+// (LB + RB + A), then steps no page either, so the chord's item stays on show.
+int32_t g_refusedCycle = 0;
+
 // UI thread: cycleLeft (LB) is held. D2R sends the LB+LT/RT chord as plain tabLeft/tabRight (the modifier is in the pad
 // state, not the message), so the held cycleLeft is what tells a Shared page step from a tab step.
 bool g_cycleHeld = false;
 
+// The stock Shared tab is up. The bar itself is asked: after a click on the mouse's bar, which names no tab, g_tab is -1
+auto OnShared(void* panel) noexcept -> bool {
+	return BankIndex.state == sigscan::State::Ok ? reinterpret_cast<ReadTab>(BankIndex.address)(panel) == 1 : g_tab == 1;
+}
+
 // One switch on the action id; true: done here, the press is consumed. A new pad action of the stash is a new case.
-auto OnPadAction(int32_t id) noexcept -> bool {
+auto OnPadAction(void* panel, int32_t id) noexcept -> bool {
 	switch (id) {
 	case TabLeft:
 	case TabRight:
@@ -614,7 +674,15 @@ auto OnPadAction(int32_t id) noexcept -> bool {
 		if (g_view != View::None) {
 			return true;  // our tab's page stays ours (the mouse's arrows are hidden there)
 		}
-		return g_tab == 1 && !PlayerPage(id == CycleRight, "pad page right");
+		if (!OnShared(panel)) {
+			return false;
+		}
+		if (g_refusedCycle != 0 && g_refusedCycle != id) {
+			g_jumpFrom = 0;
+			return true;
+		}
+		g_refusedCycle = CyclePage(id == CycleRight, true) ? 0 : id;
+		return g_refusedCycle != 0;
 	case Option3:  // the left stick's click: nothing in the stash uses it (the right stick's is Hold to Sort, option4)
 		if (g_view != View::Maps) {
 			return false;
@@ -633,7 +701,10 @@ bool g_syncClosed = false;  // UI thread: SyncStashOpen closed it, not a ClosePa
 void SetOpen(bool open) noexcept {
 	if (open != g_stashOpen) ++g_viewRevision;
 	g_stashOpen = open;
-	if (!open) g_basePress = {};
+	if (!open) {
+		g_basePress = {};
+		g_refusedCycle = 0;
+	}
 	g_shownSeen = false;
 	g_syncClosed = false;
 	g_cycleHeld = open && g_cycleHeld;  // a close with LB down sends no release
@@ -672,6 +743,11 @@ void StashOnMessage(void* panel, const uint64_t* message) noexcept {
 		if (action != nullptr) {
 			const int32_t id = *reinterpret_cast<const int32_t*>(action + 0x10);
 			if (id == CycleLeft) g_cycleHeld = false;
+			if (id == g_refusedCycle) {
+				g_refusedCycle = 0;
+				const uint32_t from = std::exchange(g_jumpFrom, 0);
+				if (from != 0 && from == g_page && OnShared(panel)) OpenPage(aff::FirstReservedPage - 1);
+			}
 			if (id == CycleLeft || id == CycleRight) {
 				const int step = g_basePress.End(id == CycleRight ? 1 : -1);
 				if (step && g_stashOpen && g_view == View::Maps) StepBase(step);
@@ -683,7 +759,16 @@ void StashOnMessage(void* panel, const uint64_t* message) noexcept {
 			const int32_t id = *reinterpret_cast<const int32_t*>(action + 0x10);
 			g_cycleHeld = id == CycleLeft ? true : g_cycleHeld;
 			SyncStashOpen();
-			if (g_stashOpen && OnPadAction(id)) {
+			if (g_stashOpen && OnPadAction(panel, id)) {
+				reinterpret_cast<void (*)() noexcept>(MarkHandled.address)();
+				return;
+			}
+		}
+	} else if (message != nullptr && message[0] == InputMessageHash && message[0x11] == BindingDownHash) {
+		const auto* command = reinterpret_cast<const int32_t*>(message[0x22]);
+		if (command != nullptr && (*command == KeyPageLeft || *command == KeyPageRight)) {
+			SyncStashOpen();
+			if (g_stashOpen && (g_view != View::None || (OnShared(panel) && !CyclePage(*command == KeyPageRight, false)))) {
 				reinterpret_cast<void (*)() noexcept>(MarkHandled.address)();
 				return;
 			}
@@ -891,6 +976,7 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame* frame, void
 		g_stashOpen = false;
 		g_syncClosed = false;
 		g_cycleHeld = false;
+		g_refusedCycle = 0;
 		stash_affinity::SetStashOpen(false);
 		stash_affinity::ShowBase(0);
 		stash_affinity::SetTabOpen(false);
