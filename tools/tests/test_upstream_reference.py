@@ -147,12 +147,18 @@ class UpstreamReferenceTests(unittest.TestCase):
             base = excel / "base/monstats.txt"
             shutil.copyfile(excel / "monstats.txt", base)
             change(base, "zombie1", "NameStr", "CHECKOUT_MISSING_STRING_3244")
+            # Exercise each diagnostic category without pinning totals that change with unrelated edits.
+            skills = excel / "skills.txt"
+            change(skills, "Fire Bolt", "ItemTarget", "5")  # declared in mod.json pluginValues
+            change(skills, "Fire Bolt", "calc1", "(12345")
             report = pd2_validate.validate(candidate, ROOT)
             self.assertFalse(report.ok)
-            self.assertGreaterEqual(len(report.tables), 79)
+            self.assertIn("skills", report.tables)
             self.assertIn("base/inventory", report.tables)
-            self.assertEqual(len(report.plugin), 327)  # 327: the two account prints' client do 81 (#3603)
-            self.assertEqual(len(report.warnings), 199)  # The base monstats override adds four; #3611 and #3746 removed nine unclosed calcs.
+            self.assertTrue(any(f.table == "skills" and f.column == "ItemTarget" and "Fire Bolt" in f.row
+                                for f in report.plugin))
+            self.assertTrue(any(f.table == "skills" and f.column == "calc1" and "unclosed" in f.message
+                                and "12345" in f.message for f in report.warnings))
             self.assertTrue(any(f.table == "base/monstats" and f.column == "NameStr"
                                 and "CHECKOUT_MISSING_STRING_3244" in f.message for f in report.errors))
             for missing in ("bank", "table"):
