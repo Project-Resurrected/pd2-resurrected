@@ -1,0 +1,1 @@
+- Phoenix, Wind, Loyalty and Purity have their translated names on every base (#3963, thanks @x49QK2S25Jv)
