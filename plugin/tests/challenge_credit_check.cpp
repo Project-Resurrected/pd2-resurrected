@@ -64,9 +64,22 @@ int main() {
 	host.Acked(AliceRejoin, {0xfeed, 3, 0});
 	check("a rejoined guest is credited on its new peer", host.Earn(AliceRejoin, "kill:910", 1) &&
 	                                                         sent(40 * Host::ResendMs)[0].second.seq == 4);
-	host.Bind(BobPeer, alice);
-	check("a second live claim of a token is refused", sent(50 * Host::ResendMs).size() == 1 &&
-	                                                       sent(60 * Host::ResendMs)[0].first == AliceRejoin);
+	host.Acked(AliceRejoin, {0xfeed, 4, 0});
+
+	// #3723: the loader does not name the guest that left, so no Forget comes before the next rejoin.
+	constexpr uint64_t AliceAgain = 14;
+	host.Earn(AliceRejoin, "kill:910", 1);
+	check("credit 5 goes to the peer that left", sent(50 * Host::ResendMs)[0].first == AliceRejoin);
+	host.Bind(AliceAgain, alice);
+	auto moved = sent(50 * Host::ResendMs);
+	check("an unannounced rejoin gets the missed credit at once, on the new peer only",
+	      moved.size() == 1 && moved[0].first == AliceAgain && moved[0].second.seq == 5);
+	check("and is credited there, the old peer is not", !host.Earn(AliceRejoin, "kill:910", 1) && host.Earn(AliceAgain, "kill:910", 1));
+	host.Acked(AliceRejoin, {0xfeed, 5, 0});
+	check("the old peer cannot acknowledge", host.Unacknowledged() == 2);
+	host.Earn(BobPeer, "kill:910", 1);
+	auto both = sent(60 * Host::ResendMs);
+	check("another guest keeps its own credit", both.size() == 3 && both[2].first == BobPeer && both[2].second.seq == 1);
 
 	host.Reset(0xcafe);
 	check("a new hosted game starts empty", host.Unacknowledged() == 0 && !host.Earn(AliceRejoin, "kill:910", 1));

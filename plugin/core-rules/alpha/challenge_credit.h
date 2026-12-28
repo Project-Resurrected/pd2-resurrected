@@ -84,14 +84,14 @@ public:
 	}
 
 	// A guest's hello. A rejoin binds its new peer to the same token, and every credit it missed is due at once.
-	// First claim wins: a token another live peer holds is refused.
+	// The newest peer wins: the loader does not name a guest that left (#3723), so its old peer still looks live here.
+	// Only that guest's process and the host know its token.
 	void Bind(uint64_t peer, const Token& token) {
 		if (!peer) return;
 		Guest* found = nullptr;
 		for (auto& guest : guests_) {
 			if (guest.token == token) found = &guest;
 		}
-		if (found && found->peer && found->peer != peer) return;
 		for (auto& guest : guests_) {
 			if (guest.peer == peer) guest.peer = 0;  // one token per peer
 		}
