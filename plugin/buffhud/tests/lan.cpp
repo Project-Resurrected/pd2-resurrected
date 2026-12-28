@@ -87,6 +87,8 @@ int main() {
     }
     assert(std::any_of(cat.begin(), cat.end(),
                        [](auto &e) { return e.stateId == 233 && e.sourceSkillId == 54 && !e.isResource; }));
+    assert(std::any_of(cat.begin(), cat.end(),
+                       [](auto &e) { return e.stateId == 16 && e.sourceSkillId == 52 && !e.isResource; }));  // Enchant (#3752)
     std::cout << "PD2R catalog: " << cat.size() << " entries, Teleport 233/54 OK\n";
     uint32_t skill{}, expiry{};
     assert(BuffTracker::Internal::ResolveTimer({2, 233, 125.f, 54}, 233, 54, 100, skill, expiry) && expiry == 125);
