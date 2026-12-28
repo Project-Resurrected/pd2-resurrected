@@ -90,6 +90,20 @@ class DryRun(Slots):
         self.assertIn("nothing written", r.stdout + r.stderr)
         self.assertFalse((self.slot2 / "mods").exists())
 
+    def test_only_a_game_in_this_folder_must_be_closed(self):  # #3863
+        dev = self.game(self.tmp / "D2R")
+        env = dict(os.environ, MODKIT_TESTING_CONFIG=str(self.config), MODKIT_RUN="")
+        env.pop("PSMODULEPATH", None)
+        for running, code in (("D2R 2", 0), ("D2R", 1)):
+            with self.subTest(running):
+                exe = self.tmp / running / "D2R.exe"
+                script = (f"function Get-Process {{ [pscustomobject]@{{ Path = '{exe}' }} }}; "
+                          f"& '{TOOLS / 'install.ps1'}' -Game '{dev}' -Toolkit '{KIT}' -DryRun")
+                r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], env=env,
+                                   capture_output=True, text=True)
+                self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+                self.assertEqual("closeitfirst" in "".join(r.stderr.split()), code == 1, r.stderr)   # it wraps
+
 
 if __name__ == "__main__":
     unittest.main()

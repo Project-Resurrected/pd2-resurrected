@@ -48,7 +48,7 @@ $slot = ($gate | Where-Object { $_ -like 'slot=*' }) -replace '^slot=', ''
 $backup = ($gate | Where-Object { $_ -like 'backup=*' }) -replace '^backup=', ''
 $config = ($gate | Where-Object { $_ -like 'config=*' }) -replace '^config=', ''
 Write-Output $(if ($slot) { "test slot $slot of $config, locked by $env:MODKIT_RUN" } else { "manual development install (not a test slot)" })
-if (Get-Process D2R, D2RLoader -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Game, 'OrdinalIgnoreCase') }) {
+if (Get-Process D2R, D2RLoader -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$Game\", 'OrdinalIgnoreCase') }) {
     throw "the game is running from ${Game}: close it first"
 }
 
