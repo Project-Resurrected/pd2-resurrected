@@ -245,10 +245,19 @@ Warlock reaches:
   (10%) for champion, unique and superunique** (type flags `0xe`, `0x38e870`), `calc1` (13%) otherwise; if life after
   the hit / max life <= threshold, the hit kills (flag `0x400`). The calc is evaluated with the **attacker's** skills
   (`0x51f89f`), so `blvl` was 0 for a pet, a mercenary or a party member until #3992.
+- Whose points: the caster's (#3992). D2R does the same for the two curses that act on someone else's hit: event 5 (Life Tap,
+  `0x55be4c`) and event 4 (Iron Maiden, `0x55b979`) work out `calc1` with the unit the victim's state list names, and PD2's
+  `calc1` of both reads hard points (`blvl`, `skill('CurMas'.blvl)`).
+- The row's `install` event runs function 34 too, at once (`0x438277`), with no damage block and the sigil's owner as the
+  attacker (`0x55ab52`). Each pulse (6 frames) registers the events again, so it also slays by itself, at the Warlock's
+  threshold and as the Warlock's kill (`0x51f9cf`, `0x51f9e2`). Read in the code, not seen in game.
+- Every aura event function gets the event's owner as its last argument, `{type, id}` (`0x588379`): for a sigil the Warlock,
+  not the missile. The state list names the missile, and keeps the old one when a recast has the same level (`0x434018`).
 - Who carries the state: Sigil Death's `aurafilter` is 278530 = `0x44002`, so **bosses (`boss`=1) and prime evils are
   skipped**. PD2's map bosses without the `boss` flag (`darkwandererMap`, `nihlathakMap`, `butcherMap`, ...) are
   reached; `summonerMap`, the act-boss Map rows, ubers, Lucion and Rathma are not.
-- Aura event 33 `0x42f300` (event `killed`) casts `sumskill1` (Sigil Death Explosion, 403) through `CastEventSkill`
+- Aura event 33 `0x42f300` (event `killed`) casts, for the event's owner (`0x42f3b2`, `aurastatcalc4` is set) and so
+  whoever killed, `sumskill1` (Sigil Death Explosion, 403) through `CastEventSkill`
   `0x5896e0`; its srvdo 153 `0x5241e0` calls the corpse-explosion body `0x55da50`: `calc1-2` % of the victim's base life,
   `calc3` 50% as fire (EType fire), radius `Param3` 8 half-squares.
 - Chaining: a victim killed by the explosion inside the sigil carries the state, so its own `killed` event fires another
