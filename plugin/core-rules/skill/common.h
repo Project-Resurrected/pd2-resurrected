@@ -755,6 +755,9 @@ void QueueHitHook(Game* game, Unit* unit, Unit* target, uint8_t* damage, uint8_t
 auto ChargeUpQueueHit(Game* game, Unit* unit, Unit* target, uint8_t* damage, uint8_t srcDam, uint64_t returnAddress)
 	noexcept -> bool;
 
+// Smite's crushing blow chance (PD2's event 16): the crushingblow stat, its per-hand sum and Smite's calc3.
+auto SmiteBlowChance(Game* game, Unit* unit, int32_t level) noexcept -> int32_t;
+
 // srvdo 150 (D2R's Smite do, also MonSmite's, UberTalicSmite's, MonSmiteLucion's): only the Smite row rolls, as only
 // its PD2 start adds the event.
 auto SrvDoSmite(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept -> int64_t;

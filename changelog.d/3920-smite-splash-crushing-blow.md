@@ -1,0 +1,1 @@
+- Smite can deal Crushing Blow to every monster its Melee Splash hits, as in PD2 (#3920, thanks @x49QK2S25Jv).
