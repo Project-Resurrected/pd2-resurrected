@@ -1,5 +1,5 @@
-"""#3997: plugin/core-rules/skill/aura_own_bonus.cpp sets an aura's passive stats on the list that already holds the aura's
-own stats on the caster, so no aura may have the same stat in both."""
+"""#3997: plugin/core-rules/skill/aura_own_bonus.cpp leaves an aura's passive list on the caster beside the aura's own list,
+so no aura may have the same stat in both: it would count twice."""
 import unittest
 
 import data_tables
@@ -10,7 +10,7 @@ ACTION = "item_poisonlengthresist"
 
 
 class AuraOwnBonus(unittest.TestCase):
-    def test_a_passive_stat_never_replaces_the_auras_own(self):
+    def test_no_stat_is_in_both_the_aura_and_its_passive_part(self):
         data_tables.need(self)
         seen = {}
         for row in data_tables.rows("skills"):
