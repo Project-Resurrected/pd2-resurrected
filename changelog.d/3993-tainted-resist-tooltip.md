@@ -1,0 +1,1 @@
+- Summon Tainted's tooltip shows the Resist Fire its aura gives at high levels (#3993, thanks @x49QK2S25Jv)

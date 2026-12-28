@@ -18,6 +18,9 @@ namespace {
 constexpr int32_t ExplodingArrow = 16;  // PD2's callback hard-codes this skill's missiles
 constexpr int32_t MaxExplosions = 16;   // a broken formula must not spawn hundreds of missiles
 constexpr int32_t PierceCount = 522;    // merged id of PD2's pierce_count (merge/ids-itemstatcost.tsv, ADR 0003)
+constexpr int32_t PierceIdx = 328;      // pierce_idx, the pierces a missile has left
+constexpr int MsSrvDmgFunc = 0x30;      // int16 pSrvDmgFunc, as D2R's collision reads it (0x463ef4)
+constexpr int16_t PierceFalloffSlot = 20;
 
 struct Vec {
 	double x, y;
@@ -38,8 +41,8 @@ auto PointInBand(uint32_t* seed, Vec apex, Vec b, Vec c, double u, double v) noe
 	return apex + ((b - apex) * (1.0 - s) + (c - apex) * (s * rb)) * t;
 }
 
-// The share of damage the n-th unit a piercing missile hits takes (PD2 dmg 17): 100 - (n-1)*step percent, at least
-// `floor` percent.
+// The share of damage a missile deals after its n-th pierce (PD2 dmg 17): 100 - (n-1)*step percent, at least `floor`
+// percent. The unit it pierces counts, so the first one takes all of it.
 constexpr auto PierceDamagePercent(int32_t n, int32_t step, int32_t floor) noexcept -> int32_t {
 	const int32_t percent = 100 - (n - 1) * step;
 	return percent > floor ? percent : floor;
@@ -125,18 +128,34 @@ auto SrvHitExplodeSpread(Game* game, Unit* missile, Unit* hit) noexcept -> int32
 	return result;
 }
 
-// dmg 20 (PD2 dmg 17, Multiple Shot arrows and bolts): each further unit a piercing missile hits takes DmgCalc1 percent
-// less damage, down to dParam1 percent. Scales physical, the elements and the leeches.
-// shortcut: PD2 counts pierces in its own pierce hook; this counts hits on the missile's pierce_count stat, so the last
-// (not piercing) hit takes one step less than PD2's. Upgrade if the pierce hook is ported.
+// The pierces a missile on dmg 20 is made with, plus one, from the pierce roll (item/patches.cpp), on its pierce_count stat:
+// 0 there means that no roll ran. Only those rows: the stat is past the end of the Classic and LoD banks' itemstatcost.
+void KeepPierceRoll(Unit* missile, const uint8_t* row, int32_t pierces) noexcept {
+	if (At<int16_t>(row, MsSrvDmgFunc) == PierceFalloffSlot) {
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(missile, PierceCount, pierces + 1, 0);
+	}
+}
+
+// dmg 20 (PD2 dmg 17, Multiple Shot arrows and bolts): each further unit a piercing missile goes through takes DmgCalc1
+// percent less damage, down to dParam1 percent. Scales physical, the elements and the leeches.
+// PD2 counts the pierces up in its own hook (0x103027a0). D2R's collision (0x4639a0) lowers pierce_idx on each pierce
+// before it builds the damage (0x463bde), so the count is the pierces rolled less those left (#4010). The last unit, which
+// the missile does not pierce, takes the same share as the one before it.
+// Without the pierce roll's hook (D2R's own roll then sets pierce_idx) the hits are counted instead, below 0 on the same
+// stat, and the last unit takes one step less.
 void SrvDmgPierceFalloff(Game* game, Unit* missile, Unit*, d2r::Damage* damageBlock) noexcept {
 	auto* damage = reinterpret_cast<uint8_t*>(damageBlock);  // the block is opaque in the toolkit; its fields are read by offset
 	using namespace d2r::rva;
 	if (game == nullptr || missile == nullptr || damage == nullptr) {
 		return;
 	}
-	const int32_t n = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(missile, PierceCount, 0) + 1;
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(missile, PierceCount, n, 0);
+	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
+	const int32_t rolled = unitStat(missile, PierceCount, 0);
+	int32_t n = rolled - 1 - unitStat(missile, PierceIdx, 0);
+	if (rolled <= 0) {
+		n = 1 - rolled;
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(missile, PierceCount, -n, 0);
+	}
 	if (n <= 1) {
 		return;
 	}

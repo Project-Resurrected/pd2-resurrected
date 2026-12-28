@@ -252,6 +252,41 @@ auto ChargeUpToHit(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32
 	       d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, ProgressiveToHit, 0);
 }
 
+// The character screen's attack rating (0x28d160, skilldesc descatt 1 and 2) adds the same stat for a finishing move only.
+// 0x28d243: movzx ecx,[skill+0x24] (flags) / add esi,eax / test [8],cl / je / xor r8d,r8d / mov edx,325 / mov rcx,rbx /
+// call UnitStat / test eax,eax / je / add esi,eax / mov [rdi],3 (blue).
+constexpr const char* SheetRatingPattern =
+	"41 0f b6 4f 24 03 f0 84 0d ?? ?? ?? ?? 74 1c 45 33 c0 ba 45 01 00 00 48 8b cb e8 ?? ?? ?? ?? 85 c0 74 08 03 f0 c7 07 "
+	"03 00 00 00";
+constexpr uint32_t SheetFlagsAt = 7, SheetStatCallAt = 26;
+constexpr size_t SheetFlagsSize = SheetStatCallAt - SheetFlagsAt;
+constexpr uint8_t SkillProgressive = 4;  // skills.txt progressive, bit 2 at +0x24 (finishing is bit 3)
+// test cl,0x0c / je (to where D2R's goes) / mov r8d,ecx / mov edx,325 / mov rcx,rbx / nop: both kinds of skill, the flags
+// in the stat's layer argument
+constexpr uint8_t SheetFlagsNew[SheetFlagsSize] = {0xf6, 0xc1, 0x0c, 0x74, 0x1f, 0x44, 0x8b, 0xc1, 0xba, 0x45,
+                                                   0x01, 0x00, 0x00, 0x48, 0x8b, 0xcb, 0x0f, 0x1f, 0x00};
+
+// The next hit's progressive_tohit. At 3 charges a charge-up attack starts over (SrvDoChargeUp clears them before the
+// roll), so its hit has none; a finishing move uses them.
+auto SheetProgressiveToHit(Unit* unit, int32_t stat, int32_t flags) noexcept -> int32_t {
+	const int32_t value = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, stat, 0);
+	const bool startsOver = value != 0 && (flags & SkillProgressive) != 0 &&
+	                        SharedCharges(d2r::api.unitDataFlag(unit), unit, false) == 3;
+	return startsOver ? 0 : value;
+}
+
+// The call first: with D2R's bytes in front of it, it gets layer 0 and gives D2R's value.
+auto PatchSheetRating(const D2RL::PluginContext* context) noexcept -> bool {
+	uint64_t at = 0, stock = 0;
+	if (sigscan::ScanUnique(context->exeBase, SheetRatingPattern, SheetFlagsAt, &at) != 1 ||
+	    !RedirectCall(context, SheetRatingPattern, SheetStatCallAt, reinterpret_cast<uint64_t>(&SheetProgressiveToHit), &stock)) {
+		return false;
+	}
+	uint8_t old[SheetFlagsSize];
+	std::memcpy(old, reinterpret_cast<const void*>(context->exeBase + at), sizeof(old));
+	return context->PatchBytes(at, old, sizeof(old), SheetFlagsNew, sizeof(SheetFlagsNew));
+}
+
 // PD2 srvdo 170 (ProjectDiablo.dll 0x103b2c60): a charge-up hit. Shared charges: a count of 3 on any progressive
 // state clears them all first. The hit is D2R's charge-up do function (srvdo 34); PD2 calls no hand-alternating 35.
 // With the hit hooks in (ChargeHit above), the queue does the rest as PD2 does. Without them, the old path: srvdo 34's
@@ -642,12 +677,14 @@ auto InstallChargeHit(const D2RL::PluginContext* context, char* report, size_t r
 	g_chargeHitReady = fault == nullptr;
 	const bool toHit = d2r::sig::UnitStat.state == sigscan::State::Ok &&
 	                   RedirectCall(context, ChargeUpToHitCall, 0, reinterpret_cast<uint64_t>(&ChargeUpToHit), &g_skillToHit);
+	const bool sheet = toHit && PatchSheetRating(context);  // the sheet shows what the roll uses
 	const size_t used = std::strlen(report);
 	if (used < reportSize) {
-		std::snprintf(report + used, reportSize - used, "; charge-up hit%s%s%s%s", fault != nullptr ? " FAILED (" : "",
-		              fault != nullptr ? fault : "", fault != nullptr ? ")" : "", toHit ? "" : ", its to-hit FAILED");
+		std::snprintf(report + used, reportSize - used, "; charge-up hit%s%s%s%s%s", fault != nullptr ? " FAILED (" : "",
+		              fault != nullptr ? fault : "", fault != nullptr ? ")" : "", toHit ? "" : ", its to-hit FAILED",
+		              sheet ? "" : ", its character screen rating FAILED");
 	}
-	return g_chargeHitReady && toHit;
+	return g_chargeHitReady && toHit && sheet;
 }
 
 PD2R_RULE(InstallChargeHit, 520)
