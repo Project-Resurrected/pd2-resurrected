@@ -73,7 +73,7 @@ std::atomic<const uint8_t* const*> g_regions {nullptr};  // *(game + 0x1d0): Mon
 std::atomic<int32_t> g_level {-1};
 std::atomic<uint32_t> g_spawns {0}, g_builds {0}, g_appended {0};
 std::atomic<uint64_t> g_text {0};  // published: see Pack
-std::atomic<uint64_t> g_area {0};  // published: valid | level << 32 | area level
+std::atomic<uint64_t> g_area {0};  // published: see PackArea
 std::atomic<uint64_t> g_rooms {0};  // the local level's rooms as last read: made << 32 | total (counters only)
 bool g_areaOn = false;  // its signatures resolved (set once in Install)
 bool g_nativeOn = false;  // LevelGet resolved (set once in Install)
@@ -125,6 +125,10 @@ auto AreaLevel(int32_t level, int32_t levels) noexcept -> int32_t {
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		return 0;
 	}
+}
+
+uint64_t Area(const D2RL::PluginContext* context, int32_t level) noexcept {
+	return sync::PackArea(level, mc::IsTown(level) ? 0 : AreaLevel(level, LevelCount(context)));
 }
 
 // A native map's drlg rooms (#3504), D2R 93847 (the same in 95032 / loader 1.4.0, which keeps these functions):
@@ -180,8 +184,7 @@ uint64_t Count(const D2RL::PluginContext* context, int32_t level) noexcept {
 
 void __cdecl Refresh(const D2RL::PluginContext* context, void*) noexcept {
 	const int32_t level = g_level.load();
-	const int32_t area = mc::IsTown(level) ? 0 : AreaLevel(level, LevelCount(context));
-	g_area.store(area > 0 ? 1ull << 63 | static_cast<uint64_t>(level & 0xffff) << 32 | static_cast<uint32_t>(area) : 0);
+	g_area.store(Area(context, level));
 	g_text.store(Count(context, level));
 }
 
@@ -217,7 +220,8 @@ void Answer(const D2RL::PluginContext* context, void* token) noexcept {
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 	if (!pending.peer || g_network->getPeerPlayer(context, g_channel, pending.peer, &player) != net::Result::Success ||
 	    player == D2RL::InvalidPlayerHandle || !InArea(pending.request)) return;
-	const sync::Reply reply {pending.request.serial, Count(context, pending.request.level)};
+	const int32_t level = pending.request.level;
+	const sync::Reply reply {pending.request.serial, Count(context, level), Area(context, level)};
 	g_network->sendToClient(context, g_channel, pending.peer, sync::Snapshot, &reply, sizeof(reply));
 }
 
@@ -240,7 +244,10 @@ void OnClientMessage(const D2RL::PluginContext*, net::ChannelHandle, uint16_t id
 	sync::Reply reply;
 	if (!sync::Decode(id, sync::Snapshot, data, size, reply)) return;
 	const std::lock_guard lock(g_lock);
-	if (g_remote && g_guest.Accept(reply, g_level.load(), GetTickCount64())) g_text.store(reply.word);
+	if (g_remote && g_guest.Accept(reply, g_level.load(), GetTickCount64())) {
+		g_text.store(reply.word);
+		g_area.store(reply.area);
+	}
 }
 
 void OnConnection(const D2RL::PluginContext*, const net::ConnectionEvent* event, void*) noexcept {
@@ -250,6 +257,7 @@ void OnConnection(const D2RL::PluginContext*, const net::ConnectionEvent* event,
 	if (g_remote) {
 		g_guest.Reset();
 		g_text.store(0);
+		g_area.store(0);
 	}
 }
 
@@ -261,7 +269,10 @@ void PollHost(uint64_t now) noexcept {
 		const std::lock_guard lock(g_lock);
 		if (g_player == D2RL::Lifecycle::InvalidUnitId || !sync::Eligible(g_level.load())) return;
 		g_remote = true;
-		if (now >= g_guest.expires) g_text.store(0);
+		if (now >= g_guest.expires) {
+			g_text.store(0);
+			g_area.store(0);
+		}
 		request = {g_guest.Issue(now), g_player, g_level.load()};
 	}
 	net::ChannelInfo info {.structSize = net::ChannelInfoSize};
@@ -281,7 +292,7 @@ bool RegisterChannel(const D2RL::PluginContext* context) noexcept {
 	}
 	const net::ChannelRegistration channel {.structSize = net::ChannelRegistrationSize,
 	                                        .localChannelId = 3,
-	                                        .compatibilityToken = 0x5044325232313332ULL,  // PD2R2132
+	                                        .compatibilityToken = 0x5044325232313342ULL,  // PD2R213B: with the area level
 	                                        .hostMessage = OnHostMessage,
 	                                        .clientMessage = OnClientMessage,
 	                                        .connectionState = OnConnection};

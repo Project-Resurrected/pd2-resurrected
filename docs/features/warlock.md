@@ -55,7 +55,7 @@ fixed Hell pack, kill time on one boss, and whether the build survives the pack.
 ## Warlock items
 
 The alpha adds no Warlock-only items. It keeps D2R's item lineup: the 15 grimoire bases, the uniques
-Measured Wrath, Ars Dul'Mephistos, Ars Tor'Baalos and Ars Al'Diablolos, Horazon's Secrets, the runeword Vigilance on
+Measured Wrath, Ars Dul'Mephistos, Ars Tor'Baalos and Ars Al'Diablolos, Horazon's Secrets, the runewords Authority and Void (#3733), Vigilance on
 grimoires, the Warlock tree affixes and the Warlock skillers. What the alpha does is make PD2's per-class item rules reach
 the Warlock ([WL1](https://github.com/synpoox/pd2-resurrected/issues/233)): Hellfire Torch and Spirit Ward roll a class skill from classes 0-6 only (`randclassskill`), and
 grimoires need their corruption outcomes and class-item crafting. Annihilus rolls all skills and needs nothing.
@@ -126,6 +126,8 @@ The other item and mana changes are from [#2991](https://github.com/synpoox/pd2-
 - Horazon's Splendor: full-set Enchant oskill 30 to 18, and the two-piece fire pierce on Horazon's Secrets 25 to 15 (I6, D7).
 - The four Warlock charge suffixes that list `head` (Miasma Bolt, Lethargy, Rancor, Apocalypse) also roll on `grim` (I7).
 - Chaos and Demon tree prefixes (the eight Warlock grimoire-and-knife rows without `tkni`) exclude throwing knives (`tkni`) as Eldritch's do (I8).
+- The two +Warlock skills prefixes on knives and grimoires (Devil's, Arch-Devil's) exclude throwing knives too, and the eight
+  Warlock charge suffixes take PD2's frequency 10, as every other class's do ([#3716](https://github.com/Project-Resurrected/pd2-resurrected/issues/3716)).
 
 ## Proposals omitted from the promotion
 

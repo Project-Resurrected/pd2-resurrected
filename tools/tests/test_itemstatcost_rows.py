@@ -18,6 +18,15 @@ class ItemStatCostRows(unittest.TestCase):
         self.assertEqual([row["Stat"] for row in rows if row["*ID"] == str(stat)], ["pd2r_noexp"])
         self.assertEqual((rows[stat]["Saved"], rows[stat]["CSvBits"]), ("1", "1"))
 
+    def test_unique_items_show_their_pierce_and_mastery_stats(self):  # #3747: the magic resistance one had no text
+        data_tables.need(self)
+        stats = {r["Stat"]: r for r in data_tables.rows("itemstatcost")}
+        given = {r["code"]: r["stat1"] for r in data_tables.rows("properties")}
+        used = {given.get(r[f"prop{i}"], "") for r in data_tables.rows("uniqueitems") if r["spawnable"] == "1" for i in range(1, 13)}
+        shown = sorted(s for s in used if re.fullmatch(r"passive_\w+_(pierce|mastery)", s))
+        self.assertIn("passive_mag_pierce", shown)
+        self.assertEqual([s for s in shown if not (stats[s]["descfunc"] and stats[s]["descstrpos"])], [])
+
     def test_constant_matches_table(self):
         data_tables.need(self)
         header = (ROOT / "plugin/common/pd2_engine.h").read_text(encoding="utf-8")
