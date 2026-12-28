@@ -337,7 +337,14 @@ auto NameOf(void* player) noexcept -> std::string {
 	}
 	char name[pd2::sethome::NameBytes] {};
 	std::memcpy(name, data, sizeof(name) - 1);
-	return {name, pd2::sethome::NameSize(name)};  // empty, not a character name: keep the lock in memory only
+	if (pd2::sethome::NameSize(name) != 0) return name;
+	// Older padlock markers also accepted ASCII digits. Keep that exception local to the lock.
+	const std::string legacy(name);
+	if (legacy.size() >= 2 && legacy.size() <= 16 &&
+	    legacy.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::string::npos) {
+		return legacy;
+	}
+	return {};
 }
 
 // <mod>/d2rloader/config/inventory-lock<suffix>.locked, beside our d2rloader/plugins folder: suffix -<name> is a
