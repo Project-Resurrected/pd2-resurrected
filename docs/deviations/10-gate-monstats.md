@@ -4,7 +4,6 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 
 | Deviation | Gate |
 |---|---|
-| Oblivion Knights and void knights: the curse cast also sits in Skill6 | `monstats.doomknight3*.Skill6` `monstats.doomknight3*.Sk6mode` `monstats.doomknight3*.Sk6lvl` `monstats.dkmag?.Skill6` `monstats.dkmag?.Sk6mode` `monstats.dkmag?.Sk6lvl` `monstats.oblivionknightmap*.Skill6` `monstats.oblivionknightmap*.Sk6mode` `monstats.oblivionknightmap*.Sk6lvl` `monstats.doomknightArcane.Skill6` `monstats.doomknightArcane.Sk6mode` `monstats.doomknightArcane.Sk6lvl` `monstats.voidKnight*.Skill6` `monstats.voidKnight*.Sk6mode` `monstats.voidKnight*.Sk6lvl` |
 | Hireling titles: the hireling monsters keep D2R's monstats NameStr (Rogue, DesertMerc, Barbarian), and `act4hire` names the string `Ascendant` | `monstats.roguehire.namestr` `monstats.act2hire.namestr` `monstats.act4hire.namestr` `monstats.act5hire1.namestr` `monstats.act5hire2.namestr` |
 | Hireling AI: the merc rows keep D2R's monstats `aip1`-`aip4`; the PD2-only `act4hire` uses `act3hire`'s | `monstats.act4hire.aip*` `monstats.roguehire.aip*` `monstats.act2hire.aip*` `monstats.act3hire.aip*` `monstats.act5hire1.aip*` `monstats.act5hire2.aip*` |
 | Dung Soldier packs in The Djinn's Domain are map monsters throughout | `monstats.scarab1DjinnLight.minion1` |
