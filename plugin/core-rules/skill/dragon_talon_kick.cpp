@@ -48,6 +48,14 @@ constexpr uint32_t KickFlagsAt = 0x14, KickFillCallAt = 0x5e;  // the `or ax,0xc
 
 constexpr int KickBlockPercent = 0x1c;
 
+// The chance that the last kick staggers (#3894). D2R's srvdo 42 rolls it by target: calc2 on a unique monster
+// (0x570554), calc3 on a boss, calc4 on a player or mercenary; any other monster always staggers. PD2's calc2 is the
+// kick's damage% (above), so the unique monster's read moves to calc5. Our row has PD2's Param3 to Param6 there.
+constexpr const char* KickChance =
+    "ba 08 00 00 00 48 8b ce e8 ?? ?? ?? ?? 84 c0 74 ?? 45 8b 87 94 01 00 00 eb ?? 45 8b 87 9c 01 00 00";
+
+constexpr uint32_t KickChanceAt = 0x14;  // the offset in `mov r8d,[r15+0x194]`
+
 using KickFillFn = void (*)(Game*, uint8_t*, Unit*, Unit*, int32_t, int32_t) noexcept;
 
 KickFillFn g_kickFill = nullptr;
@@ -78,11 +86,16 @@ auto InstallDragonTalonKick(const D2RL::PluginContext* context, char* report, si
 	                  RedirectCall(context, KickBuilder, KickFillCallAt, reinterpret_cast<uint64_t>(&KickFill),
 	                               reinterpret_cast<uint64_t*>(&g_kickFill));
 	plog::Info("dragon talon: PD2 kick damage calc2, no knockback %s", kick ? "on" : "FAILED (srvdo 42 builder signature or bytes)");
+	static constexpr uint8_t Calc2[] = {0x94, 0x01}, Calc5[] = {0xa0, 0x01};
+	uint64_t chanceAt = 0;
+	const bool chance = sigscan::ScanUnique(context->exeBase, KickChance, KickChanceAt, &chanceAt) == 1 &&
+	                    context->PatchBytes(chanceAt, Calc2, sizeof(Calc2), Calc5, sizeof(Calc5));
+	plog::Info("dragon talon: stagger chance on unique monsters calc5 %s", chance ? "on" : "FAILED (srvdo 42 signature or bytes)");
 	used = std::strlen(report);
 	if (used < reportSize) {
-		std::snprintf(report + used, reportSize - used, "; dragon talon kick%s", kick ? "" : " FAILED");
+		std::snprintf(report + used, reportSize - used, "; dragon talon kick%s", kick && chance ? "" : " FAILED");
 	}
-	return kick;
+	return kick && chance;
 }
 
 PD2R_RULE(InstallDragonTalonKick, -30)

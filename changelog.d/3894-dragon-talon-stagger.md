@@ -1,0 +1,1 @@
+- Dragon Talon's last kick can stagger bosses and players (#3894, thanks @x49QK2S25Jv)
