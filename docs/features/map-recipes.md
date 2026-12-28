@@ -48,7 +48,7 @@ Every row adds the class ear drop (10), +50% drop bonus (`map-drop-bonus`) and `
 - Sorceress: monster physical as lightning +50 (`mon-phys-as-ltng`), player all resist -25 (`res-all`).
 - Paladin: player damage reduction -5% (`red-dmg%`), monster attack rating +50% (`mon-tohit-pct`).
 
-Changes: one row per ear takes `cmap,rar` (any tier), where PD2's `map` is any map; PD2's refusal row for unique maps is not ported (no unique maps). PD2's stat names map to the Cartographer catalogue as in [map-affixes](map-affixes.md); `map_mon_att` (to-hit) is `mon-tohit-pct`.
+Changes: the ear, Heroic and corrupt roll rows take PD2's `map`, so dungeon maps too (#3738); the refusal rows stop a normal map, and for an ear a unique one. PD2's stat names map to the Cartographer catalogue as in [map-affixes](map-affixes.md); `map_mon_att` (to-hit) is `mon-tohit-pct`.
 
 ## Not ported
 Dungeon and unique map rows, the `isc` and gem drop-test rows, and PD2's disabled rows (no `enabled` value). Listed in `docs/deviations.md`.

@@ -1,0 +1,1 @@
+- Source installs no longer refuse because a game in a folder with a longer name is running (#3863, thanks @x49QK2S25Jv).

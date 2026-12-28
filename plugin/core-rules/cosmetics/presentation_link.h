@@ -94,6 +94,24 @@ private:
 	State s_ {};
 };
 
+// The host's request for its game's token, asked again every RetryAfter seconds until one is open or the game ends: without a
+// token no player of that game sees another's account looks, so one slow or failed answer must not be the last (#3753).
+class GameOpening {
+public:
+	void Begin(uint64_t epoch) noexcept;  // a game started: due at once
+	void End() noexcept;
+	auto Due(int64_t now, uint64_t& epoch) noexcept -> bool;  // the game to ask for; false while one is in flight or not yet due
+	void Replied(uint64_t epoch, bool opened, int64_t now) noexcept;  // an earlier game's reply changes nothing
+
+	static constexpr int64_t RetryAfter = Guest::RetryAfter;
+
+private:
+	std::mutex lock_;
+	uint64_t epoch_ = 0;
+	int64_t retryAt_ = 0;
+	bool wanted_ = false, inflight_ = false;
+};
+
 // The host's side of one game: the token, offers waiting for their peer to bind, accepted slots and their relays.
 inline constexpr Slot HostSlot {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 

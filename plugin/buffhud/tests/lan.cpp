@@ -87,9 +87,19 @@ int main() {
     }
     assert(std::any_of(cat.begin(), cat.end(),
                        [](auto &e) { return e.stateId == 233 && e.sourceSkillId == 54 && !e.isResource; }));
+    assert(std::any_of(cat.begin(), cat.end(),
+                       [](auto &e) { return e.stateId == 16 && e.sourceSkillId == 52 && !e.isResource; }));  // Enchant (#3752)
     std::cout << "PD2R catalog: " << cat.size() << " entries, Teleport 233/54 OK\n";
     uint32_t skill{}, expiry{};
     assert(BuffTracker::Internal::ResolveTimer({2, 233, 125.f, 54}, 233, 54, 100, skill, expiry) && expiry == 125);
+    // The shrines and potions no skill makes (#3780): each has a skill for its icon and a name of its own, and its timer counts
+    for (const std::uint32_t state : {128u, 129u, 130u, 131u, 132u, 133u, 134u, 135u, 136u, 137u, 178u, 179u, 180u}) {
+        const auto entry = std::find_if(cat.begin(), cat.end(), [&](auto &e) { return e.stateId == state; });
+        assert(entry != cat.end() && !entry->isResource && entry->sourceSkillId > 0 && B::StateNameKey(state) != nullptr);
+        uint32_t icon{}, end{};
+        assert(BuffTracker::Internal::ResolveTimer({2, state, 125.f, 0}, state, static_cast<uint32_t>(entry->sourceSkillId), 100, icon, end) && end == 125);
+    }
+    assert(B::StateNameKey(233) == nullptr);
     using namespace d2r;
     auto bind = [](auto &entry, auto fn) {
         entry.state = sigscan::State::Ok;

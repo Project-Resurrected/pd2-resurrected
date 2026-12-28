@@ -57,6 +57,26 @@ class MapRecipeTests(unittest.TestCase):
             want = sum(int(m.group(1)) if (m := re.search(r"qty=(\d+)", i)) else 1 for i in ins)
             assert int(r["numinputs"]) == want, r["description"]
 
+    def test_any_map_recipes_reach_every_map(self):  # #3738: `cmap` holds the T1-T3 types only, so they skipped T4 and T5
+        types = {r["Code"]: r for r in data_tables.rows("itemtypes") if r["Code"]}
+
+        def parents(code):
+            row = types.get(code)
+            return {code} | parents(row["Equiv1"]) | parents(row["Equiv2"]) if row else set()
+
+        maps = [r for r in data_tables.rows("misc") if re.fullmatch(r"m\d\d", r["code"])]
+        assert len(maps) == 40
+        for r in maps:
+            assert "map" in parents(r["type"]) | parents(r["type2"]), r["code"]
+        first = [r["input 1"].strip('"').split(",")[0] for r in self.block]
+        assert "cmap" not in first and first.count("map") == 31  # PD2's word; the 32nd, the 3-gem refusal, stands above the block
+
+    def test_a_dungeon_map_rolls_before_its_corruption_outcomes(self):  # #3738: else the first outcome row takes every map
+        shard = [r for r in self.rows if r["input 2"] == '"wss,qty=1"' and r["op"] in ("16", "18")]
+        roll = next(i for i, r in enumerate(shard) if r["op"] == "18")
+        outcomes = [i for i, r in enumerate(shard) if r["op"] == "16" and r["input 1"].strip('"') == "t4me"]
+        assert shard[roll]["input 1"] == "map" and len(outcomes) == 10 and roll < min(outcomes)
+
     def inputs(self, row):
         return [row[f"input {k}"].strip('"') for k in range(1, 8) if row[f"input {k}"]]
 
