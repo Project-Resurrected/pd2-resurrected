@@ -91,8 +91,16 @@ auto ReadCube(void* inventory) noexcept -> CubeItems {
 	return cube;
 }
 
+// How many items a stack is for a recipe. A quiver or a throwing weapon is one item with ammunition: counted as 200
+// arrows, a crafting or reroll recipe left 199 over and was refused, and a normal quiver came back as well (#3732).
 // shortcut: an empty tome (quantity 0) counts as one, PD2 as none; upgrade if a recipe ever takes tomes
 auto Quantity(Unit* item) noexcept -> int32_t {
+	const auto isType = d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType);
+	for (const int32_t type : d2r::rva::ItemTypesWithAmmo) {
+		if (isType(item, type) != 0) {
+			return 1;
+		}
+	}
 	const int32_t quantity =
 		d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, d2r::rva::StatQuantity, 0);
 	return quantity > 0 ? quantity : 1;

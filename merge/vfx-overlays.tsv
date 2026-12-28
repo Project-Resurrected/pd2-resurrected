@@ -4,7 +4,7 @@ teleport_debuff	teleport
 blood_warp	teleport
 grimward_bottom	shout
 bash_buff	battlecry
-staticfield_debuff	holyshockhit
+staticfield_debuff	lightning
 dark_pact_hit	curse_hit
 vengeance_hit	lightning	hd/vfx/particles/overlays/common/vengeance_hit/vengeance_hit.particles
 # [CurseEffectGreen]

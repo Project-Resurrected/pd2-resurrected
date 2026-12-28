@@ -813,9 +813,9 @@
  },
  {
   "bul_kathos_tribal_guardian": {
-   "normal": "sword/war_sword",
-   "uber": "sword/war_sword",
-   "ultra": "sword/war_sword"
+   "normal": "sword/flamberge",
+   "uber": "sword/flamberge",
+   "ultra": "sword/flamberge"
   }
  },
  {
@@ -984,13 +984,6 @@
    "normal": "knife/dagger",
    "uber": "knife/dagger",
    "ultra": "knife/dagger"
-  }
- },
- {
-  "immortal_kings_soul_cage_": {
-   "normal": "armor/victors_silk",
-   "uber": "armor/victors_silk",
-   "ultra": "armor/victors_silk"
   }
  },
  {

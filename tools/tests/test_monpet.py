@@ -68,6 +68,9 @@ EXCLUDED = SUPERUNIQUES + (
     "overseer2BitterDepths",
 )
 
+D2R_MONSTERS = 752  # D2R's own monstats rows; PD2's follow them
+LUCION_SPAWNS = ("LucionSpawn", "LucionSpawnRanged", "LucionSpawnTank")  # his fight's own monsters (mechanics.md G11)
+
 
 class Monpet(unittest.TestCase):
     def setUp(self):
@@ -87,6 +90,14 @@ class Monpet(unittest.TestCase):
 
     def test_ships_pd2_demons(self):
         self.assertIn("goatmanmap", {r["monster"] for r in dt.rows("monpet")})
+
+    def test_every_pd2_demon_is_listed_or_excluded(self):
+        # #3710: a family whose base D2R does not list (fetishblow1, fetishshaman1, minion1) was skipped as a whole
+        monsters = [r for r in dt.rows("monstats") if r["Id"] != "Expansion"]
+        keys = {r["monster"] for r in dt.rows("monpet")}
+        demons = {r["Id"] for r in monsters[D2R_MONSTERS:] if r["demon"] == "1" and r["boss"] != "1" and not r["Align"]}
+        self.assertIn("fetishblow2ruins", demons)
+        self.assertEqual(sorted(demons - keys - set(EXCLUDED) - set(LUCION_SPAWNS)), [])
 
 
 if __name__ == "__main__":
