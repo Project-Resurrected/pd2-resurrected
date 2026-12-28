@@ -21,6 +21,7 @@
 //    stackable item unless it is `tbk`, `ibk`, a quiver (`aqv`, `cqv`, `aqv2`, `cqv2`, `aqv3`, `cqv3`), `key`, `rps`, `rpl`,
 //    `bps`, `bpl` or of a throwing type (`tpot`, `tkni`, `taxe`, `jave`, `thro`, `misl`, `ajav`); a non-stackable item with
 //    the code `ubtm`, `dcma`, `rtma`, `uba`, `llmr`, `lsvl`, `rkey`, `rid` or `rtp`; a unique `cm1`, `cm2` or of type `t5m`.
+//    The port adds `luca`, the Lucion key, which PD2's list forgot (#3893, docs/pd2/origin-bugs.md).
 //    Codes are compared as item codes and types are found by code in the itemtypes table (the SDK's DataTableService), so no
 //    id is hard-coded. Every caller but one is a sell path (the one, the server buy handler checking the bought item, keeps D2R's answer, #2173): the vendor panel, its tooltip and controller prompts (client), and the
 //    SUnitNpc.cpp sell handlers (server). So the client refuses as it does for a quest item and the item stays where it was,
@@ -169,7 +170,8 @@ constexpr uint32_t StackExemptCodes[] = {MakeFourCC('t', 'b', 'k', ' '), MakeFou
                                          MakeFourCC('b', 'p', 'l', ' ')};
 constexpr uint32_t ListedCodes[] = {MakeFourCC('u', 'b', 't', 'm'), MakeFourCC('d', 'c', 'm', 'a'), MakeFourCC('r', 't', 'm', 'a'),
                                     MakeFourCC('u', 'b', 'a', ' '), MakeFourCC('l', 'l', 'm', 'r'), MakeFourCC('l', 's', 'v', 'l'),
-                                    MakeFourCC('r', 'k', 'e', 'y'), MakeFourCC('r', 'i', 'd', ' '), MakeFourCC('r', 't', 'p', ' ')};
+                                    MakeFourCC('r', 'k', 'e', 'y'), MakeFourCC('r', 'i', 'd', ' '), MakeFourCC('r', 't', 'p', ' '),
+                                    MakeFourCC('l', 'u', 'c', 'a')};  // not PD2's: its list misses the Lucion key (#3893)
 constexpr uint32_t UniqueCodes[] = {MakeFourCC('c', 'm', '1', ' '), MakeFourCC('c', 'm', '2', ' ')};
 constexpr int Banks = 4;              // DataTables::Bank 1-3, indexed by the item's data flag
 constexpr int ItStackable = 0x142;    // uint8 stackable column of D2R's items record (read by the stackable test 0x374660)
