@@ -191,7 +191,8 @@ Allocation rules:
   a core-ui automap row.
 - **Never reuse 138-169.** Saves, `.ma0` automaps and saved items (the Diablo Clone key's `len` 145) key by level id.
 - **Stay under the engine limits:** level ids <= 255 (portal links are bytes) and `Layer` < 100 (toolkit
-  `knowledge/tables.md`).
+  `knowledge/tables.md`). Maps on one `Layer` must not overlap, except two halves of one map that `Vis` links:
+  they would share their automap lines (#3933).
 - Edit `files/data/` and `merge/ids-levels.tsv` in the same PR (ADR 0007); `tools/tests/test_port_rows.py` checks
   `+` lines against the table; add an id collision check there.
 
