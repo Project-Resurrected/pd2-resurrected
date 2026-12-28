@@ -55,7 +55,7 @@ fixed Hell pack, kill time on one boss, and whether the build survives the pack.
 ## Warlock items
 
 The alpha adds no Warlock-only items. It keeps D2R's item lineup: the 15 grimoire bases, the uniques
-Measured Wrath, Ars Dul'Mephistos, Ars Tor'Baalos and Ars Al'Diablolos, Horazon's Secrets, the runeword Vigilance on
+Measured Wrath, Ars Dul'Mephistos, Ars Tor'Baalos and Ars Al'Diablolos, Horazon's Secrets, the runewords Authority and Void (#3733), Vigilance on
 grimoires, the Warlock tree affixes and the Warlock skillers. What the alpha does is make PD2's per-class item rules reach
 the Warlock ([WL1](https://github.com/synpoox/pd2-resurrected/issues/233)): Hellfire Torch and Spirit Ward roll a class skill from classes 0-6 only (`randclassskill`), and
 grimoires need their corruption outcomes and class-item crafting. Annihilus rolls all skills and needs nothing.
