@@ -1247,6 +1247,33 @@
     },
     {
       "show": {
+        "ruleName": "Quest items: Show",
+        "conditions": {
+          "code": [
+            "leg",
+            "hdm",
+            "msf",
+            "hst",
+            "d33",
+            "g33",
+            "qf1",
+            "qf2",
+            "hfh"
+          ]
+        },
+        "tooltip": {
+          "borderColor": "RGBA(109, 98, 65, 1)"
+        },
+        "minimapIcon": {
+          "shape": "circle",
+          "borderColor": "RGBA(0, 0, 0, 1)",
+          "fillColor": "RGBA(230, 210, 120, 1)",
+          "size": 8
+        }
+      }
+    },
+    {
+      "show": {
         "ruleName": "Uniques & sets: Chase",
         "conditions": {
           "code": [
