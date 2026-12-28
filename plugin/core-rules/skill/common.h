@@ -534,14 +534,13 @@ struct Spread {
 	int32_t x, y, dx, dy;  // first aim point and the step to the next
 };
 
-// shortcut: PD2 seeds each maker from a counter it keeps on the caster (+0xcc, bumped per maker); D2R's callback 1
-// seeds from its argument plus a path value, so each maker gets the next value of one game-wide counter. Upgrade if
-// the walls' paths look less spread than PD2's in play.
+// The next value of the caster's maker sequence on one side: the maker's seed (walls.cpp)
+auto MakerSeed(Unit* caster, bool client) noexcept -> uint32_t;
+
 // shortcut: makers are capped at 64 (PD2 has no cap; no PD2 row gets near it), upgrade if a row ever needs more.
-extern std::atomic<int32_t> g_makerSeeds;
 
 template <typename Create>
-auto Walls(Unit* unit, int32_t missile, int32_t count, int32_t skillId, int32_t level,
+auto Walls(Unit* unit, bool client, int32_t missile, int32_t count, int32_t skillId, int32_t level,
            int32_t tx, int32_t ty, Create create) noexcept -> int32_t {
 	int32_t ux = 0, uy = 0;
 	if (!d2r::UnitXY(unit, &ux, &uy)) {
@@ -561,7 +560,10 @@ auto Walls(Unit* unit, int32_t missile, int32_t count, int32_t skillId, int32_t 
 	params.callback = d2r::rva::MissileCallbackFirestorm;
 	int32_t created = 0;
 	for (int32_t i = 0; i < std::min(count, 64); ++i) {
-		params.callbackArg = g_makerSeeds.fetch_add(1);
+		// Callback 1 (93847: 0x3b75c0) seeds the maker with its argument plus the path's target X, which is targetX (one more
+		// for a cast at the caster's own feet: 0x5378a8, client 0x1b80c5). Taken off here, the seed is PD2's counter, also
+		// when the two sides see the target a step apart.
+		params.callbackArg = static_cast<int32_t>(MakerSeed(unit, client) - static_cast<uint32_t>(tx));
 		created += create(&params) ? 1 : 0;
 	}
 	return created;
