@@ -60,6 +60,13 @@ class ItemsMercsParity(unittest.TestCase):
             if r["Act"] == "2":
                 self.assertEqual(r["HireDesc"], "skillname" + ids[skills(r)[0]], (r["Version"], r["Id"]))
 
+    def test_act5_hire_labels_tell_the_two_barbarians_apart(self):  # #3767: PD2's labels are Might and Whirlwind
+        ids = {r["skill"]: r["*Id"] for r in data_tables.rows("skills")}
+        label = {"Might": ids["Might"], "Battle Orders": ids["Whirlwind"]}
+        for r in data_tables.rows("hireling"):
+            if (r["Version"], r["Act"]) == ("100", "5"):
+                self.assertEqual(r["HireDesc"], "skillname" + label[skills(r)[0]], r["Id"])
+
     def test_no_ungated_twin_of_a_corruption_gated_recipe(self):
         """A recipe refused by op 18 (corrupted) falls through to the next matching row."""
         rows = [r for r in data_tables.rows("cubemain") if r["enabled"] == "1"]

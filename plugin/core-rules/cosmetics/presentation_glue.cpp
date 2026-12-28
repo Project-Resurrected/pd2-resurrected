@@ -18,6 +18,7 @@ namespace {
 Companion g_companion;
 Guest g_guest;
 HostSession g_session;
+GameOpening g_opening;
 Relays g_relays;
 AccountRefresh g_account;
 std::atomic<bool> g_hosting {false};  // this process hosts the game: its own client takes the token from its session
@@ -29,7 +30,7 @@ void Replied(const Request& request, std::string_view text, bool ok) noexcept {
 	case Op::GameOpen: {
 		std::string_view game;
 		int64_t expires = 0;
-		if (ok && GameReply(text, game, expires)) lan::OpenPresentation(request.tag, game, expires);
+		g_opening.Replied(request.tag, ok && GameReply(text, game, expires) && lan::OpenPresentation(request.tag, game, expires), now);
 		break;
 	}
 	case Op::Present: g_guest.Replied(request, text, ok, now, Pinned); break;
@@ -38,8 +39,14 @@ void Replied(const Request& request, std::string_view text, bool ok) noexcept {
 	}
 }
 
+void AskGame(int64_t now) noexcept {
+	uint64_t epoch = 0;
+	if (g_opening.Due(now, epoch) && !g_companion.Ask({Op::GameOpen, epoch, {}, {}, {}})) g_opening.Replied(epoch, false, now);
+}
+
 void Tick(Companion& companion) noexcept {
 	const int64_t now = std::time(nullptr);
+	AskGame(now);
 	if (g_account.Due(now) && !companion.Ask({Op::Grant, 0, {}, {}, {}})) g_account.Replied({}, false, now, Pinned, resurrected::ProveDevice);
 }
 
@@ -63,11 +70,13 @@ void OpenGame(uint64_t epoch) noexcept {
 	g_hosting = true;
 	g_guest.Left();
 	g_relays.Clear();
-	g_companion.Ask({Op::GameOpen, epoch, {}, {}, {}});  // dropped (no companion, full queue): no token, looks stay off
+	g_opening.Begin(epoch);
+	AskGame(std::time(nullptr));  // no answer: Tick asks again; no companion: no token, looks stay off
 }
 
 void CloseGame(const char* token) noexcept {
 	g_hosting = false;
+	g_opening.End();
 	g_guest.Left();
 	g_relays.Clear();
 	Request request {Op::GameClose, 0, {}, {}, {}};

@@ -1,0 +1,1 @@
+- The Outer Void's first boss is random again right after starting the game (#3821, thanks @x49QK2S25Jv)
