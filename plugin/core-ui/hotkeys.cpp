@@ -36,6 +36,7 @@
 #include <D2RLPlugin/game_rules.h>
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/item_interactions.h>
+#include <D2RLPlugin/lifecycle_events.h>
 #include <D2RLPlugin/threads.h>
 
 #include <atomic>
@@ -285,7 +286,7 @@ void Run(const Job& job, const binds::Request* guest = nullptr) noexcept {
 		    g_inventory->getCursorItem(g_context, job.player, &held) != D2RL::Inventory::Result::NotFound ||
 		    !Look(job.player, items::ContainerBit(items::ItemContainer::Inventory), &box) ||
 		    box.info.container != items::ItemContainer::Inventory ||
-		    (job.container == items::ItemContainer::Inventory && !inventory_lock::GuestRowAllowed(job.player, bottom))) return;
+		    (job.container == items::ItemContainer::Inventory && !inventory_lock::GuestMoveAllowed(job.player, find.info.runtimeId, bottom))) return;
 	}
 	items::ExistingItemOperation ops[2] {};
 	uint32_t count = 1;
@@ -330,8 +331,8 @@ void Run(const Job& job, const binds::Request* guest = nullptr) noexcept {
 	} else {
 		if (job.act == Act::Cube && find.info.code == items::MakeItemCode('b', 'o', 'x', ' ')) return;  // the Horadric Cube never goes into itself
 		const items::ItemContainer from = job.container;
-		// the padlock (#1727) also keeps charm-row items put: this move never reaches the hooked message dispatch
-		if (!guest && from == items::ItemContainer::Inventory && find.info.y >= d2r::CharmFirstRow && inventory_lock::IsLocked()) {
+		// the padlock (#1727) also keeps charms in the charm rows put: this move never reaches the hooked message dispatch
+		if (!guest && from == items::ItemContainer::Inventory && inventory_lock::HoldsHostItem(find.info.runtimeId, find.info.y)) {
 			plog::Info("hotkeys: %s refused: inventory lock, charm row %d", ActName[static_cast<int>(job.act)], find.info.y + 1);
 			return;
 		}
@@ -392,6 +393,11 @@ void GameThreadJob(const D2RL::PluginContext*, void*) noexcept {
 	const Job job = g_job;
 	g_busy = false;
 	Run(job);
+}
+
+// The SDK discards a job still queued when the game ends (#3824): g_busy left set would swallow every later bind
+void GameLeft(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
+	g_busy = false;
 }
 
 constexpr uint32_t Ours = items::ContainerBit(items::ItemContainer::Inventory) | items::ContainerBit(items::ItemContainer::Cube) |
@@ -605,7 +611,7 @@ void Click(void* widget, uint64_t cell, bool cubeOnly) noexcept {
 			if (what == Act::Cube && receipt.view && receipt.source.runtimeId == find.runtimeId) return;
 			if (what == Act::Stash && find.info.container == items::ItemContainer::Inventory && g_deposit != nullptr &&
 			    g_toTabs != nullptr && g_toTabs(unit) != 0) {
-				if (find.info.y >= d2r::CharmFirstRow && inventory_lock::IsLocked()) {
+				if (inventory_lock::Holds(unit, find.info.y)) {
 					plog::Info("hotkeys: stash refused: inventory lock, charm row %d", find.info.y + 1);
 					return;
 				}
@@ -623,7 +629,7 @@ void Click(void* widget, uint64_t cell, bool cubeOnly) noexcept {
 			    guest_stash::Ordinary(source, find.info.code, stash_affinity::ViewPage()) &&
 			    g_threads->runOnGameThread(g_context, [](const D2RL::PluginContext*, void*) noexcept {}, nullptr) == D2RL::Threads::Result::Unavailable) {
 				if (PanelOpen(PanelStash) && PanelOpen(PanelInventory) && !PanelOpen(0xb) && !PanelOpen(0x16) &&
-				    !(source == items::ItemContainer::Inventory && find.info.y >= d2r::CharmFirstRow && inventory_lock::IsLocked())) {
+				    !(source == items::ItemContainer::Inventory && inventory_lock::Holds(unit, find.info.y))) {
 					guest_stash::TryMove(widget, cell, unit, source);
 				}
 				return;
@@ -747,6 +753,17 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 	if (context->QueryService(&g_rules) != D2RL::ServiceQueryResult::Success ||
 	    !D2RL::HasGameRuleServiceField(g_rules, D2RL::GameRuleServiceRequiredSize)) {
 		g_rules = nullptr;
+	}
+	namespace life = D2RL::Lifecycle;
+	const D2RL::LifecycleService* lifecycle = nullptr;
+	const life::GameplayEventListener left {.structSize = life::GameplayEventListenerSize,
+	    .kind = life::GameplayEventKind::GameLeft, .callback = GameLeft};
+	life::ListenerHandle leftHandle {};
+	if (context->QueryService(&lifecycle) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize) ||
+	    lifecycle->registerGameplayEventListener(context, &left, &leftHandle) != life::Result::Success) {
+		std::snprintf(report, size, "FAILED (no game leave listener)");
+		return;
 	}
 	LoadConfig(context->pluginConfigPath);
 	if (!guest_identify::Install(context)) plog::Warn("hotkeys: guest identify unavailable (signature mismatch)");

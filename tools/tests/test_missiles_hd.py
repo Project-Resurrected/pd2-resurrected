@@ -25,10 +25,9 @@ LIKES = {"zharbolts": "bighead1", "iskatubliz1": "shock field on ground"}
 class EntriesTests(unittest.TestCase):
     def test_celfile_match_and_lines(self):
         self.assertEqual(H.entries(table(MOD), table(D2R), MODELS, LIKES), {
-            "splitthrowaxe": "missile_hand_axe", "urehchargedground": "expansion_shock_field",
-            "urehChargedGround": "expansion_shock_field",  # capitals: both spellings (JSON keys are case-sensitive)
-            "a_3_merc_fireball": "bighead_lightning_missile", "A_3_Merc_fireball": "bighead_lightning_missile",
-            "zharbolts": "bighead_lightning_missile", "iskatubliz_1": "expansion_shock_field"})
+            "splitthrowaxe": "missile_hand_axe", "ureh_charged_ground": "expansion_shock_field",
+            "a_3_merc_fireball": "bighead_lightning_missile", "zharbolts": "bighead_lightning_missile",
+            "iskatubliz_1": "expansion_shock_field"})
 
     def test_refusals(self):
         cases = [
@@ -42,8 +41,16 @@ class EntriesTests(unittest.TestCase):
                 H.entries(table(MOD), table(D2R), MODELS, likes)
         with self.assertRaisesRegex(H.MissileHdError, "already has 'bighead_1'"):
             H.entries(table(D2R + "bighead_1|BigHead\r\n"), table(D2R), MODELS, {})
-        with self.assertRaisesRegex(H.MissileHdError, "already has 'Zap_1'"):  # the own-spelling key is checked too
-            H.entries(table(D2R + "Zap1|BigHead\r\n"), table(D2R), MODELS | {"Zap_1": "x"}, {})
+        with self.assertRaisesRegex(H.MissileHdError, "already has 'zap_one'"):
+            H.entries(table(D2R + "zapOne|BigHead\r\n"), table(D2R), MODELS | {"zap_one": "x"}, {})
+
+    def test_hd_key_is_the_name_d2r_looks_up(self):
+        for name, key in {"bighead1": "bighead_1", "bomb in air": "bomb_in_air", "teethRathma": "teeth_rathma",
+                          "skbowarrow1Dclone": "skbowarrow_1_dclone", "A3 Merc fireball": "a_3_merc_fireball",
+                          "brutemoltenboulder-flyingrocks": "brutemoltenboulder_flyingrocks", "ABc12": "a_bc_12",
+                          "diablo's fire (a) ": "diablos_fire__a"}.items():
+            with self.subTest(name=name):
+                self.assertEqual(H.hd_key(name), key)
 
 
 class RuleTests(unittest.TestCase):
@@ -67,7 +74,7 @@ class RuleTests(unittest.TestCase):
             self.assertEqual((out / "global" / "missiles" / "iskatubliz.dcc").read_bytes(), b"dcc")
         self.assertEqual(list(written)[:len(MODELS)], list(MODELS))  # D2R's entries first, dependencies leading
         self.assertEqual(written["splitthrowaxe"], "missile_hand_axe")
-        self.assertEqual(len(written), len(MODELS) + 7)
+        self.assertEqual(len(written), len(MODELS) + 5)
 
 
 CLASSIC_CELS = set("""bigheadredlightningmissile bonefingers electricnova_red firenova greenbonespeartrail holylight001 infernotrail
@@ -85,15 +92,21 @@ class CommittedMissileModels(unittest.TestCase):
         cls.names = {row[0] for row in cls.missiles.rows if row[0]}
 
     def test_every_listed_missile_has_hd_model(self):
-        # #1588: validate both case spellings for every row using these classic DCCs.
+        # #1588: every row using these classic DCCs
         column = self.missiles.header.index("CelFile")
         seen = set()
         for row in self.missiles.rows:
             if row[0] and (cel := H.cel(row, column)) in CLASSIC_CELS:
                 seen.add(cel)
-                for key in {H.hd_key(row[0]), H.hd_key(row[0], lower=False)}:
-                    self.assertIn(key, self.models, row[0])
+                self.assertIn(H.hd_key(row[0]), self.models, row[0])
         self.assertEqual(seen, CLASSIC_CELS)
+
+    def test_every_missile_has_the_key_d2r_looks_up(self):
+        # #3705: a missile without one draws nothing in HD. D2R's own map lacks these 13 of its own missiles.
+        gaps = {"engorgecorpseeffect", "colossal thunderstorm"} | {f"nihlathak{part}" for part in (
+            "control", "swoosh", "debris1", "debris2", "debris3", "debris4", "glow", "glow2", "hole", "holelight",
+            "bonechips")}
+        self.assertEqual({name for name in self.names if H.hd_key(name) not in self.models}, gaps)
 
     def test_lucion_nova_draws_only_on_moving_carriers(self):
         model = "lucion_nova_arc"
@@ -141,6 +154,32 @@ class CommittedMissileModels(unittest.TestCase):
                 else:
                     self.assertEqual(path, f"data/hd/vfx/particles/missiles/zhar/{model}.particles")
                     self.assertIn(b"rathmaBone_flame_gradient.texture", (ROOT / "files" / path).read_bytes())
+
+    def test_no_pd2_missile_takes_an_empty_d2r_model(self):
+        # #3797: D2R ships these three definitions without any effect. Only its own missiles may keep them.
+        users = {"expansion_firenova": {"dragonbreath_missile"}, "fsexplode": {"suicidefireexplode"}, "teleport": {"teleport"}}
+        for model, missiles in users.items():
+            self.assertEqual({k for k, v in self.models.items() if v == model}, missiles, model)
+
+    def test_new_lightning_bolts_draw_as_d2rs(self):
+        # #3797: the bolt itself draws the lightning; its hits draw nothing, as for D2R's "sentry lightning"
+        for missile, model in (("sentrylightningbolt_pd2", "sentrylightningbolt"),
+                               ("wispminionlightningbolt", "willowisplightningbolt")):
+            self.assertIn(missile, self.names)
+            self.assertEqual(self.models[H.hd_key(missile)], model)
+        self.assertEqual(self.models["lightninghit"], "lightning_strike")
+        unit = json.loads((ROOT / "files/data/hd/missiles/lightning_strike.json").read_bytes())
+        layers = {}
+        for entity in unit["entities"][1:]:
+            parts = {c["type"]: c for c in entity["components"]}
+            layers[parts["UnitSourceSkillFilterComponent"]["sourceSkill"]] = parts["VfxDefinitionComponent"]["filename"]
+        for skill in ("sentry lightning", "Sentry Lightning_pd2", "WispMinionLightning"):
+            self.assertEqual(layers[skill], "", skill)
+        self.assertTrue(layers[""].endswith("/lightning_strike/LightningStrike.particles"))
+        skills = Table(excel(ROOT / "files/data") / "skills.txt")
+        cast = {row[0]: row[skills.header.index("cltmissile")] for row in skills.rows}
+        self.assertEqual(cast["Sentry Lightning_pd2"], "sentrylightningbolt_pd2")
+        self.assertEqual(cast["WispMinionLightning"], "wispminionlightningbolt")
 
     def test_parents_of_empty_hd_trails_have_a_model(self):
         # #2261: bone_spear_trail has no VFX. Its parents need their own models to draw in HD.

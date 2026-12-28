@@ -1,0 +1,1 @@
+- A Council Member's Hydra shows its end effect and no longer raises a game error (#3702, thanks @x49QK2S25Jv)

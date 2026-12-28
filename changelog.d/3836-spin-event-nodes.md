@@ -1,0 +1,1 @@
+- An on-hit effect that ends during a Whirlwind hit no longer disturbs the others (#3836, thanks @x49QK2S25Jv)
