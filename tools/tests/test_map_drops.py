@@ -61,7 +61,7 @@ class MapDrops(unittest.TestCase):
     def test_horazon_rolls_a_unique_map_and_clears_the_second_maps_resists(self):
         # PD2 0x10377fbc: 1 in 10; 0x10377d10: the area entry goes in before the portal opens
         code = (Path(__file__).resolve().parents[2] / "plugin/core-events/horazon.cpp").read_text(encoding="utf-8")
-        self.assertRegex(code, r"std::rand\(\) % 10 < 1\) \{[^\n]*\n\s+native_area::DropUniqueMap\(game, monster\);")
+        self.assertRegex(code, r"RollRand\(\) % 10 < 1\) \{[^\n]*\n\s+native_area::DropUniqueMap\(game, monster\);")
         self.assertLess(code.index("native_stats::ClearResists(game, to)"), code.index("OpenEventPortal(game, room"))
 
     def test_odds_only_classes_are_back(self):

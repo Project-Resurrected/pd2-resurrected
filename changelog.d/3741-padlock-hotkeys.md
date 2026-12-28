@@ -1,0 +1,1 @@
+- With the inventory locked, the stash and Cube hotkeys hold back only charms, not every item in rows 5-8 (#3741, thanks @x49QK2S25Jv)

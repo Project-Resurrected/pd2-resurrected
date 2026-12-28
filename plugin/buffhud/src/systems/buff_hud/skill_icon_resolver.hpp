@@ -44,6 +44,11 @@ void ResetSkillIconCache() noexcept;
     std::int32_t skillId,
     char* output,
     std::size_t outputSize) noexcept;
+// The entry's own string (a shrine), else its skill's name. UI thread.
+[[nodiscard]] bool TryResolveEntryName(
+    const Core::BuffDisplayEntry& entry,
+    char* output,
+    std::size_t outputSize) noexcept;
 [[nodiscard]] SkillIconResolverStatus SkillIconStatus() noexcept;
 
 } // namespace BuffPanel::Systems::BuffHud::Internal
