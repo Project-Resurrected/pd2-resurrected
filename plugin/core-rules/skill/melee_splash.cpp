@@ -40,8 +40,7 @@ constexpr int32_t GolemSplash = 461, SkeletonSplash = 465;  // merged skill ids
 // unit, the struck unit aside, takes a hit with no to-hit roll: a player's current skill's damage (W35) and the
 // attacker's weapon damage at that skill's SrcDam, with half the life leech, through D2R's area search with PD2's unit
 // mask. The radius is calc3 + the inc_splash_radius held by the weapon's item types / 20, 1 less on a normal-tier base.
-// shortcut: Smite's splash takes Smite's skill damage, not its shield damage and state 224 list (0x103060c0), and the
-// radius counts only the weapon's own item types, not PD2's off-hand rules for 1han / 2han (0x10381720); upgrade with
+// shortcut: Smite's splash takes Smite's skill damage, not its shield damage and state 224 list (0x103060c0); upgrade with
 // the deviation row. PD2's room check (0x1037c820) refuses only PD2's PvP maps, cut.
 std::atomic<uint32_t> g_splashes {0};
 // PD2 skips Revive's event 32 and item event functions 14 (item_freeze) and 20 (skill on hit) while a splash hit fires
@@ -231,34 +230,9 @@ auto SplashOne(d2r::AreaContext* area, Unit* victim) noexcept -> int32_t {
 	return 1;
 }
 
-// inc_splash_radius on the layers of the weapon's item types (PD2's 0x10381720 with stat 478): the masteries' passive
-// stats sit on their passiveitype's layer (One Hand Mastery 1han, Two Hand Mastery 2han)
-
 }  // namespace pd2r::skills
 
 namespace {
-
-// inc_splash_radius on the layers of the weapon's item types (PD2's 0x10381720 with stat 478): the masteries' passive
-// stats sit on their passiveitype's layer (One Hand Mastery 1han, Two Hand Mastery 2han)
-auto WeaponTypeSplash(Unit* unit, Unit* weapon) noexcept -> int32_t {
-	using namespace d2r::rva;
-	const auto* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(d2r::api.unitDataFlag(unit));
-	if (weapon == nullptr || tables == nullptr) {
-		return 0;
-	}
-	const auto isType = d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType);
-	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
-	const int64_t types = At<int64_t>(tables, TablesItemTypesCount);
-	int32_t sum = 0;
-	for (int32_t type = 1; type < types; ++type) {  // layer 0 is the stat's own, which calc3 already counts
-		if (isType(weapon, type) != 0) {
-			sum += stat(unit, IncSplashRadius, type);
-		}
-	}
-	return sum;
-}
-
-// A normal-tier base (its code is its normcode): PD2 takes 1 off the radius
 
 // A normal-tier base (its code is its normcode): PD2 takes 1 off the radius
 auto NormalBase(Game* game, Unit* weapon) noexcept -> bool {
@@ -316,7 +290,8 @@ auto Splash(Game* game, Unit* unit, Unit* struck, int32_t skillId, int32_t level
 	}
 	Unit* weapon = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::UnitWeapon)(unit);
 	const int32_t calc3 = d2r::EvalCalc(game, unit, skill, SkCalc3, skillId, level);
-	const int32_t typeSplash = WeaponTypeSplash(unit, weapon);
+	// PD2's per-hand sum: the masteries' share sits on their item type's layer. Layer 0 is the stat's own, which calc3 counts.
+	const int32_t typeSplash = HandStatSum(unit, IncSplashRadius);
 	const bool normal = NormalBase(game, weapon);
 	const int32_t radius = calc3 + typeSplash / 20 - (normal ? 1 : 0);
 	SplashHit hit = SplashSkill(game, unit, struck, skillId);
