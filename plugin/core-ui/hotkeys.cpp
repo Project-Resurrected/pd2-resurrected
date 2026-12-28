@@ -285,7 +285,7 @@ void Run(const Job& job, const binds::Request* guest = nullptr) noexcept {
 		    g_inventory->getCursorItem(g_context, job.player, &held) != D2RL::Inventory::Result::NotFound ||
 		    !Look(job.player, items::ContainerBit(items::ItemContainer::Inventory), &box) ||
 		    box.info.container != items::ItemContainer::Inventory ||
-		    (job.container == items::ItemContainer::Inventory && !inventory_lock::GuestRowAllowed(job.player, bottom))) return;
+		    (job.container == items::ItemContainer::Inventory && !inventory_lock::GuestMoveAllowed(job.player, find.info.runtimeId, bottom))) return;
 	}
 	items::ExistingItemOperation ops[2] {};
 	uint32_t count = 1;
@@ -330,8 +330,8 @@ void Run(const Job& job, const binds::Request* guest = nullptr) noexcept {
 	} else {
 		if (job.act == Act::Cube && find.info.code == items::MakeItemCode('b', 'o', 'x', ' ')) return;  // the Horadric Cube never goes into itself
 		const items::ItemContainer from = job.container;
-		// the padlock (#1727) also keeps charm-row items put: this move never reaches the hooked message dispatch
-		if (!guest && from == items::ItemContainer::Inventory && find.info.y >= d2r::CharmFirstRow && inventory_lock::IsLocked()) {
+		// the padlock (#1727) also keeps charms in the charm rows put: this move never reaches the hooked message dispatch
+		if (!guest && from == items::ItemContainer::Inventory && inventory_lock::HoldsHostItem(find.info.runtimeId, find.info.y)) {
 			plog::Info("hotkeys: %s refused: inventory lock, charm row %d", ActName[static_cast<int>(job.act)], find.info.y + 1);
 			return;
 		}
@@ -605,7 +605,7 @@ void Click(void* widget, uint64_t cell, bool cubeOnly) noexcept {
 			if (what == Act::Cube && receipt.view && receipt.source.runtimeId == find.runtimeId) return;
 			if (what == Act::Stash && find.info.container == items::ItemContainer::Inventory && g_deposit != nullptr &&
 			    g_toTabs != nullptr && g_toTabs(unit) != 0) {
-				if (find.info.y >= d2r::CharmFirstRow && inventory_lock::IsLocked()) {
+				if (inventory_lock::Holds(unit, find.info.y)) {
 					plog::Info("hotkeys: stash refused: inventory lock, charm row %d", find.info.y + 1);
 					return;
 				}
@@ -623,7 +623,7 @@ void Click(void* widget, uint64_t cell, bool cubeOnly) noexcept {
 			    guest_stash::Ordinary(source, find.info.code, stash_affinity::ViewPage()) &&
 			    g_threads->runOnGameThread(g_context, [](const D2RL::PluginContext*, void*) noexcept {}, nullptr) == D2RL::Threads::Result::Unavailable) {
 				if (PanelOpen(PanelStash) && PanelOpen(PanelInventory) && !PanelOpen(0xb) && !PanelOpen(0x16) &&
-				    !(source == items::ItemContainer::Inventory && find.info.y >= d2r::CharmFirstRow && inventory_lock::IsLocked())) {
+				    !(source == items::ItemContainer::Inventory && inventory_lock::Holds(unit, find.info.y))) {
 					guest_stash::TryMove(widget, cell, unit, source);
 				}
 				return;

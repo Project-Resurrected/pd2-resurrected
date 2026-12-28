@@ -72,7 +72,7 @@ entry: the SDK input service binds keys, not mouse chords.
 
 Guests can Shift + right click an ordinary backpack item to send it to the selected personal or shared stash tab.
 The same click on a stored item sends it back to the backpack. Open both panels and leave the cursor empty.
-The inventory padlock still protects the lower rows. Reserved items and pages keep their own routing.
+The inventory padlock still protects charms in the lower rows. Reserved items and pages keep their own routing.
 
 The guest has no authoritative SDK game thread. The right-click handler uses the native grid quick move with the
 clicked cell. D2R sends the request and the host validates it as for Ctrl + left click. This adds no server permission.
@@ -82,7 +82,7 @@ It checks withdrawal (`0x15a2f0`) before special and ordinary deposit (`0x15a0b0
 Grid slot `+0xd8` (`0x2c73d0`, widget, pointer to packed cell, destination byte 0 or 4) repeats only the deposit check.
 
 For a LAN check, move one ordinary item both ways on each tab and rejoin to verify one copy.
-Repeat with a full destination and a locked lower-row source. Both should leave the item in place.
+Repeat with a full destination and a locked charm in the lower rows. Both should leave the item in place.
 
 ## How
 
@@ -112,7 +112,7 @@ Reserved pages and stock stack tabs are outside this shortcut.
 The plugin build reads item dimensions and stack flags from armor, weapons and misc tables.
 The guest compares every occupied cell in the selected 10×10 stash, 10×8 backpack and 4×4 Cube,
 including the carried Cube's identity. Only the withdrawn item may change location. The host checks
-the last occupied backpack row against the padlock, including items that cross into the charm rows.
+a charm's last occupied backpack row against the padlock, so one that crosses into the charm rows stays too.
 
 The stock Ctrl + Shift branch at `0x2c7540` gates destination 3 on a carried Cube and BankTabs indices 2–4
 (`0x23bac0`). Personal and Shared use indices 0 and 1. The shortcut checks the selected index (`0x23af50`),
