@@ -475,7 +475,7 @@ map_play_maxlightresist	472		1	9											584	256		14	60	14	60																2
 map_play_maxcoldresist	473		1	9											584	256		14	60	14	60																202	7	2	MapPlayHave	MapPlayHave	ModStr5vMap	8	7	2	MapPlayHave	MapPlayHave	MapPlayMaxAllRes			0
 map_play_maxpoisonresist	474		1	9											526	256		14	60	14	60																201	7	2	MapPlayHave	MapPlayHave	ModStr5yMap	8	7	2	MapPlayHave	MapPlayHave	MapPlayMaxAllRes			0
 item_replenish_charges	475		1	5											106	256		5	0	6	0																1	19	0	ModStrRepCharge1	ModStrRepCharge1	ModStrRepCharge2									0
-item_leap_speed	476		1	5														5		5																	120	4	1	ModLeapSpeed	ModLeapSpeed										0
+item_leap_speed	476		1	9														5		5																	120	4	1	ModLeapSpeed	ModLeapSpeed										0
 item_healafterhit	477		1	7							1				30	101		3	0	7	0												domeleedamage	28	domissiledamage	28	16	1	1	ModItemHPaH	ModItemHPaH										0
 passive_phys_pierce	478		1	9														8	0	8	0											1					158	20	1	ModPhysPierce	ModPhysPierce										0
 map_mon_ed%	479		1	16											15	10		10		10												1					115	8	2	MapMonHave	MapMonHave	MapEnhancedDmg									0

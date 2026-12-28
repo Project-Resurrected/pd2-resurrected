@@ -21,5 +21,6 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | Durability and hitpoints stats call back on change | `itemstatcost.durability.fCallback` `itemstatcost.hitpoints.fCallback` |
 | Catalyst marker stat map_force_event: 6 param bits | `itemstatcost.map_force_event.Send Param Bits` `itemstatcost.map_force_event.Save Param Bits` |
 | Aurastate skill id stat modifierlist_skill: 10 send bits | `itemstatcost.modifierlist_skill.Send Bits` |
+| Leap speed stat item_leap_speed: 9 send bits | `itemstatcost.item_leap_speed.Send Bits` |
 | Tooltip order: Corrupted, Area Level, density, magic find and experience list first | `itemstatcost.corrupted.descpriority` `itemstatcost.item_magicbonus.descpriority` `itemstatcost.item_addexperience.descpriority` `itemstatcost.dclone_clout.descpriority` `itemstatcost.maxlevel_clout.descpriority` `itemstatcost.dev_clout.descpriority` `itemstatcost.rathma_clout.descpriority` |
 | Tooltip: the alternate-skin stat prints no line of its own | `itemstatcost.item_shiny_appearance.descfunc` |

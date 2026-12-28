@@ -1,0 +1,1 @@
+- Leap and Leap Attack look as slow as they are while you are chilled or under Decrepify. (#3932, thanks @x49QK2S25Jv)
