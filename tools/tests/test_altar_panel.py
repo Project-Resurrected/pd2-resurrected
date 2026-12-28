@@ -72,6 +72,10 @@ class AltarPanel(unittest.TestCase):
         self.assertIn("vip", taken)
         self.assertEqual(taken, set(known))
 
+    def test_a_filled_socket_does_not_stop_the_brick(self):  # #3825: The Third Eye can hold a rune; a lost roll must replace it too
+        brick = (ROOT / "plugin/core-events/lucion.cpp").read_text("utf-8").split("auto BrickAmulet(", 1)[1].split("executeTransaction", 1)[0]
+        self.assertIn("SocketedItemPolicy::DestroyContents", brick)
+
     def test_no_cube_desecration(self):
         self.assertNotIn("Desecrate", (ROOT / "plugin/core-events/cube_ops.cpp").read_text("utf-8"))
 

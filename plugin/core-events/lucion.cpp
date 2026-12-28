@@ -260,8 +260,9 @@ auto BrickAmulet(Game* game, Unit* playerUnit, D2RL::PlayerHandle player, D2RL::
 		plog::Info("desecration: no brick, the SDK item services are off");
 		return false;
 	}
+	// The Third Eye has a socket. What is in it goes with the amulet: refusing it here would spend the attempt for nothing (#3825).
 	const items::TransactionInput input {
-		.item = old, .quantity = 1, .socketedItemPolicy = items::SocketedItemPolicy::RejectIfNotEmpty};
+		.item = old, .quantity = 1, .socketedItemPolicy = items::SocketedItemPolicy::DestroyContents};
 	const items::ItemCreateSpec spec {.structSize = items::ItemCreateSpecSize,
 	                                  .code = AmuletCode,
 	                                  .quality = items::Quality::Rare,
