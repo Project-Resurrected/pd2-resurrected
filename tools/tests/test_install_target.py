@@ -2,6 +2,7 @@
 
 The gate itself (refusals, junctions, backup folder) is tested in the toolkit's tests/test_install_target.py."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -48,11 +49,16 @@ class Slots(unittest.TestCase):
 class DryRun(Slots):
     """install.ps1 -DryRun lists what it would copy and move and leaves every file where it was."""
 
-    def run_install(self, game, run=None):
+    def run_install(self, game, run=None, own_console=False):
         env = dict(os.environ, MODKIT_TESTING_CONFIG=str(self.config), MODKIT_RUN=run or "")
+        if own_console:
+            env.pop("PYTHONIOENCODING", None)
+            env.pop("PYTHONUTF8", None)
         env.pop("PSMODULEPATH", None)   # a pwsh 7 parent's module path hides Get-FileHash from Windows PowerShell (#3491)
         return subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(TOOLS / "install.ps1"),
-                               "-Game", str(game), "-Toolkit", KIT, "-DryRun"], env=env, capture_output=True, text=True)
+                               "-Game", str(game), "-Toolkit", KIT, "-DryRun"], env=env, capture_output=True, text=True,
+                              encoding="oem" if own_console else None,
+                              creationflags=subprocess.CREATE_NO_WINDOW if own_console else 0)
 
     def strays(self, game):
         g = game / "d2rloader" / "plugins"
@@ -83,6 +89,17 @@ class DryRun(Slots):
         self.assertNotIn("test-harness.dll ->", r.stdout)
         self.assertEqual(sorted(p.name for p in (self.slot2 / "d2rloader" / "plugins").iterdir()), before)
         self.assertFalse((self.config.parent / "backups").exists())
+
+    def test_backup_keeps_the_letters_of_the_folder(self):  # #3862
+        # A console of its own has Windows' code page, as a player's window does; Python is left at its default encoding
+        for name in ("Jeux \u00e9", "\u0418\u0433\u0440\u044b"):
+            with self.subTest(ascii(name)):
+                dev = self.game(self.tmp / name)
+                self.strays(dev)
+                r = self.run_install(dev, own_console=True)
+                self.assertEqual(r.returncode, 0, ascii(r.stdout + r.stderr))
+                shown = name.encode("oem", "replace").decode("oem")
+                self.assertRegex(r.stdout, rf"core-rules\.dll -> .*\\{re.escape(shown)}\r?\n")
 
     def test_unlocked_slot_refused(self):
         r = self.run_install(self.slot2, run="lane")
