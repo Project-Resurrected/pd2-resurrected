@@ -42,6 +42,10 @@ int main() {
 		ring.radius++;
 		if (ring.valid()) return 6;
 	}
+	Cast fire {uint64_t {1} | uint64_t {1} << 21 | uint64_t {1} << 42 | uint64_t {1} << 63, 12, 25110, 6100, 21, Wave::RoyalFire, 64, 0};
+	if (!fire.valid() || !fire.includes(21) || fire.includes(1)) return 8;
+	fire.count = 16;
+	if (fire.valid()) return 9;
 	fast.wave = static_cast<Wave>(99);
 	if (fast.valid() || Cast {}.valid()) return 7;
 	std::puts("Lucion cast masks, ring placements and malformed messages passed");

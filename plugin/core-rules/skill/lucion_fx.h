@@ -7,7 +7,7 @@
 
 namespace pd2::lucion {
 inline constexpr uint16_t Message = 5;  // core-rules channel
-enum class Wave : uint32_t { Slow, Fast, Punish };
+enum class Wave : uint32_t { Slow, Fast, Punish, RoyalFire };  // the last is LucionControl's, the others Lucion's
 
 struct Cast {
 	uint64_t created;  // Bit i is set only if the server actually made missile i.
@@ -23,7 +23,7 @@ struct Cast {
 
 	constexpr auto valid() const noexcept -> bool {
 		if (!created || x <= 0 || x > 65535 || y <= 0 || y > 65535 || level <= 0 || level > 255) return false;
-		if (wave == Wave::Slow || wave == Wave::Fast) return count == 64 && radius == 0;
+		if (wave == Wave::Slow || wave == Wave::Fast || wave == Wave::RoyalFire) return count == 64 && radius == 0;
 		return wave == Wave::Punish && (count == 16 || count == 32 || count == 48) &&
 		       radius == 3 + 3 * (count / 16) && (created >> count) == 0;
 	}

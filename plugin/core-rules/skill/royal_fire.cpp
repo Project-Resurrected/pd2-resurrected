@@ -1,5 +1,6 @@
 // royal_fire
 #include "common.h"
+#include "lucion_fx.h"
 #include "royal_fire_seeds.h"
 #include "part_registry.h"
 #include "registry.h"
@@ -38,20 +39,25 @@ namespace {
 // Read from ProjectDiablo.dll: srvdo 143 at 0x103b0df0, cltdo 83 at 0x103ab070; for other skills both fall back to
 // vanilla 143 / 83, which D2R keeps in those slots. A ring of srvmissilea (cltmissilea) at every calc1-th of D2's 64
 // directions (1.13c D2Game 0x93d60, D2Client 0x40f00, flags 3), from the caster, or for LucionControl from a spot in
-// Lucion's arena drawn from its cast sequence (0x103805f0 at unit +0xcc), which both sides step once per cast.
+// Lucion's arena drawn from its cast sequence (0x103805f0 at unit +0xcc). PD2 steps one on each side per cast; a client
+// that missed a cast (a death or a late join) drew almost every later ring in the wrong place, so here only the server
+// steps it and sends each client the ring it made (#4005), as Lucion's Nova and Punish do (#3283).
 constexpr int32_t RadamentBossRoyalFire = 637, LucionRoyalFire = 643;  // merged ids
 
 constexpr int32_t LucionControl = 1130;                                // PD2 1113 (0x459), merged id
 
 RoyalFireSeeds g_royalSeeds;
 
+auto IsController(Unit* unit) noexcept -> bool {
+	return At<int32_t>(unit, d2r::rva::UnitType) == d2r::rva::UnitMonster && At<int32_t>(unit, d2r::rva::UnitClassId) == LucionControl;
+}
+
 // The controller's ring centre (x, y) in the arena; other casters cast from where they stand. The ring lies in the
 // 40 x 40 square around the arena's `centre` spot (#962, arenaspots.txt), so it follows the arena wherever Cartographer
 // builds it. No arena means no ring: nothing is invented.
-auto RoyalFireCentre(RoyalFireSeeds::Side side, Unit* unit, int32_t* x, int32_t* y)
-	noexcept -> bool {
+auto RoyalFireCentre(Unit* unit, int32_t* x, int32_t* y) noexcept -> bool {
 	using namespace d2r::rva;
-	if (At<int32_t>(unit, UnitType) != UnitMonster || At<int32_t>(unit, UnitClassId) != LucionControl) {
+	if (!IsController(unit)) {
 		return d2r::UnitXY(unit, x, y);
 	}
 	placements::Spot c{};
@@ -59,7 +65,7 @@ auto RoyalFireCentre(RoyalFireSeeds::Side side, Unit* unit, int32_t* x, int32_t*
 		return false;
 	}
 	const uint32_t id = At<uint32_t>(unit, UnitIdField);
-	const uint32_t seed = g_royalSeeds.Next(side, id);
+	const uint32_t seed = g_royalSeeds.Next(RoyalFireSeeds::Side::Server, id);
 	*x = static_cast<int32_t>(c.x - 0x14 + (seed + 0xd) % 0x28);
 	*y = static_cast<int32_t>(c.y - 0x14 + (seed + 0x13) % 0x28);
 	return true;
@@ -74,7 +80,7 @@ auto SrvDoRoyalFire(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 	}
 	const int32_t missile = At<int16_t>(skill, SkSrvMissileA);
 	int32_t x = 0, y = 0;
-	if (!d2r::ValidMissile(dataFlag, missile) || !RoyalFireCentre(RoyalFireSeeds::Side::Server, unit, &x, &y)) {
+	if (!d2r::ValidMissile(dataFlag, missile) || !RoyalFireCentre(unit, &x, &y)) {
 		return 0;
 	}
 	const int32_t step = d2r::EvalCalc(game, unit, skill, SkCalc1, skillId, level);
@@ -82,11 +88,19 @@ auto SrvDoRoyalFire(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 		return 0;  // PD2 would loop forever
 	}
 	d2r::MissileParams params = SkillMissileParams(unit, MissileAtXY | MissileAimOffset, missile, x, y, skillId, level);
-	const int32_t created = RingStep(step, [&](int32_t dx, int32_t dy) {
+	pd2::lucion::Cast cast {0, At<uint32_t>(unit, UnitIdField), x, y, level, pd2::lucion::Wave::RoyalFire, 64, 0};
+	int32_t dir = 0;
+	RingStep(step, [&](int32_t dx, int32_t dy) {
 		params.targetX = dx;
 		params.targetY = dy;
-		return d2r::api.createMissile(game, &params) != nullptr;
+		const bool made = d2r::api.createMissile(game, &params) != nullptr;
+		cast.created |= made ? uint64_t {1} << dir : 0;
+		dir += step;
+		return made;
 	});
+	if (IsController(unit)) {
+		pd2::lucion::deliver(cast);
+	}
 	return 1;
 }
 
@@ -96,6 +110,9 @@ auto CltDoRoyalFire(Unit* unit, int32_t skillId, int32_t level) noexcept -> int3
 	if (unit == nullptr) {
 		return 0;
 	}
+	if (IsController(unit)) {
+		return 1;  // drawn from the server's cast (pd2::lucion::draw)
+	}
 	const uint32_t dataFlag = d2r::api.unitDataFlag(unit);
 	const uint8_t* skill = d2r::api.getSkillRecord(dataFlag, skillId);
 	if (skill == nullptr) {
@@ -103,8 +120,7 @@ auto CltDoRoyalFire(Unit* unit, int32_t skillId, int32_t level) noexcept -> int3
 	}
 	const int32_t missile = At<int16_t>(skill, SkCltMissileA);
 	int32_t x = 0, y = 0;
-	if (!d2r::ValidMissile(dataFlag, missile) ||
-	    !RoyalFireCentre(RoyalFireSeeds::Side::Client, unit, &x, &y)) {
+	if (!d2r::ValidMissile(dataFlag, missile) || !d2r::UnitXY(unit, &x, &y)) {
 		return 0;
 	}
 	const int32_t step = d2r::api.evalSkillCalc(dataFlag, unit, At<int32_t>(skill, SkCalc1), skillId, level);
