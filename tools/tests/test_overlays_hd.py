@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import data_tables  # noqa: E402
 import pd2_overlays_hd as H  # noqa: E402
 
 D2R = "overlay|Filename|Character\r\nbattleorders|BattleOrders|common\r\nteleport|Teleport|sorceress\r\n"
@@ -86,6 +87,17 @@ class RuleTests(unittest.TestCase):
                 d2r, out, path = setup(Path(tmp), rule)
                 with self.assertRaisesRegex(H.OverlayHdError, msg):
                     H.apply(path, Path(tmp) / "pd2", d2r, out)
+
+
+class CommittedOverlays(unittest.TestCase):
+    def test_static_fields_debuff_has_an_effect(self):
+        # #3805: D2R's holyshockhit.json, the old stand-in, holds no effect. `lightning` has the same classic art.
+        state = {r["state"]: r for r in data_tables.rows("states")}["staticfield_debuff"]
+        art = {r["overlay"]: r["Filename"] for r in data_tables.rows("overlay")}
+        self.assertEqual(art[state["overlay1"]], art["lightning"])
+        unit = json.loads(data_tables.text("hd/overlays/common/staticfield_debuff.json"))
+        effects = [c["filename"] for e in unit["entities"] for c in e["components"]]
+        self.assertEqual(effects, ["data/hd/vfx/particles/overlays/common/lightning/ShockhitSm_overlay.particles"])
 
 
 if __name__ == "__main__":
