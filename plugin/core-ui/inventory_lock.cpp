@@ -223,6 +223,13 @@ static_assert([] {
 constexpr auto Homeless7 = [](uint32_t id) { return id == 7; };
 constexpr auto Homed = [](uint32_t) { return false; };
 static_assert(QuickMoveOnTab(QuickIn, sizeof QuickIn, aff::MapsPage, Homeless7));
+// #3877: the padlock and a quick-move out of the charm rows: 0x55 to a shared page, 0x54 (item +1, from grid +5 cell +9, to grid
+// +0x0d cell +0x11) to the player's own stash or Cube
+constexpr uint8_t QuickOwn[] = {0x54, 7, 0, 0, 0, 0, 0, 0, 0, 1, 0, 4, 0, 4, 0, 0, 0, 2, 0, 3, 0};
+static_assert(sizeof QuickOwn == 0x15);
+static_assert(TouchesCharmRows(QuickOwn, sizeof QuickOwn, OnlyId7Row4, AllCharms) && TouchesCharmRows(QuickIn, sizeof QuickIn, OnlyId7Row4, AllCharms));
+static_assert(!TouchesCharmRows(QuickOwn, sizeof QuickOwn, RowIs3, AllCharms) && !TouchesCharmRows(QuickOwn, sizeof QuickOwn, RowIs4, NoCharms));
+static_assert(!TouchesCharmRows(QuickOut, sizeof QuickOut, NoRow, AllCharms));  // out of the stash: not a stored inventory item
 static_assert(!QuickMoveOnTab(QuickIn, sizeof QuickIn, aff::MapsPage, Homed));  // a homed item: the watch routes it
 static_assert(!QuickMoveOnTab(QuickOut, sizeof QuickOut, aff::MapsPage, Homeless7));  // out of the page
 static_assert(!QuickMoveOnTab(QuickIn, sizeof QuickIn, 0, Homeless7) && !QuickMoveOnTab(QuickIn, 0x1c, aff::MapsPage, Homeless7));
@@ -404,7 +411,7 @@ sigscan::Entry* const Sigs[] = {&d2r::sig::FindUnit, &d2r::sig::ItemPage, &d2r::
 
 // Every opcode Refuses reads: body slots, charm rows and the stash tabs' moves
 constexpr uint8_t Opcodes[] = {0x14, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x21, 0x22, 0x45,
-                               0x46, 0x51, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x60};
+                               0x46, 0x51, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x60};
 
 // charm family (itemtypes parents are walked); a non-charm in the charm rows stays movable (#2181)
 auto IsCharm(Unit* item) noexcept -> bool {
@@ -563,12 +570,17 @@ auto OnSwapTarget(void* inventory, Unit* item, int32_t x, int32_t y, uint32_t pa
 	return found;
 }
 
+auto QuickMove(const uint8_t* message) noexcept -> bool { return message[0] == 0x54 || message[0] == 0x55; }
+
 // true: the message is dropped (the old dispatch hook returned 0 for it, as a handled message)
 auto Refuses(void* game, void* player, bool local, bool locked, const uint8_t* message, size_t size) noexcept -> bool {
 	if (locked && (ChangesEquipment(message, size) ||
 	               TouchesCharmRows(message, size, [game](uint32_t id) noexcept { return RowOf(game, id); },
 	                                [game](uint32_t id) noexcept { return IsCharm(UnitOf(game, id)); }))) {
 		++g_refused;
+		if (local && QuickMove(message)) {  // the client keeps its item pending until it is sent again (#1766)
+			stash_affinity::Resend(ReadU32(message + 1));
+		}
 		return true;
 	}
 	const uint32_t view = stash_affinity::ViewPage();
@@ -882,6 +894,15 @@ auto RefuseDeposit(void* sender, const net::ClientCommandRequest& request) noexc
 	});
 }
 
+// The item of a guest's quick-move the lock refused, sent again: 0x54's source grid and cell are +5 and +9, 0x55's +9 and +0x0d
+void ResendGuestMove(const net::ClientCommandRequest& request) noexcept {
+	const auto* bytes = request.bytes;
+	const size_t grid = bytes[0] == 0x54 ? 5 : 9;
+	if (request.size >= grid + 8) {
+		stash_affinity::RefuseGuestDeposit(request.player, ReadU32(bytes + 1), ReadU32(bytes + grid + 4), ReadU32(bytes + grid));
+	}
+}
+
 auto OnCommand(const D2RL::PluginContext*, const net::ClientCommandRequest* request, void*) noexcept
 	-> net::ClientCommandOutcome {
 	void* game = HostGame();
@@ -891,7 +912,11 @@ auto OnCommand(const D2RL::PluginContext*, const net::ClientCommandRequest* requ
 		RefreshGuestSession();
 		const bool locked = local ? g_locked.load(std::memory_order_relaxed)
 		                          : request->clientId != net::InvalidClientCommandClientId && g_guests.Contains(request->player);
-		if (Refuses(game, player, local, locked, request->bytes, request->size) ||
+		const bool refused = Refuses(game, player, local, locked, request->bytes, request->size);
+		if (refused && !local && QuickMove(request->bytes)) {
+			ResendGuestMove(*request);
+		}
+		if (refused ||
 		    (!local && (RefuseDeposit(player, *request) || QueueTake(game, player, *request) || GuestDrop(player, *request)))) {
 			return net::ClientCommandOutcome::Done;
 		}

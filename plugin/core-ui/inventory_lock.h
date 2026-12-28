@@ -114,7 +114,8 @@ constexpr auto ChangesEquipment(const uint8_t* packet, size_t size) noexcept -> 
 // 0x19 take an item off a grid (id +1); 0x5c Ctrl+click drop (id +1); 0x1f swap the cursor item with a grid item (the two ids
 // at +1 and +5, in either order: the cursor item is never a stored one, so asking both is safe); 0x18 put the cursor item on
 // a grid cell (id +1, x +5, y +9, page +13, 0 the inventory). 0x22 and 0x60, D2R's list forms: 0x22 at +1 and +5,
-// 0x60 at +5 and +0x0d (+1 is a player id; Ghidra, handler 0x4aafa0; neither seen in game). A swap names the item it takes out, so a tall cursor item dropped above row 5 onto a charm is a 0x1f.
+// 0x60 at +5 and +0x0d (+1 is a player id; Ghidra, handler 0x4aafa0; neither seen in game). A Ctrl+click's or the pad's quick-move
+// (id +1; #3877) is 0x54 to the player's own stash or Cube and 0x55 to a shared page (both sent by client 0x15f8b0). A swap names the item it takes out, so a tall cursor item dropped above row 5 onto a charm is a 0x1f.
 constexpr auto ReadU32(const uint8_t* p) noexcept -> uint32_t {
 	return p[0] | p[1] << 8 | p[2] << 16 | uint32_t(p[3]) << 24;
 }
@@ -128,7 +129,7 @@ constexpr auto TouchesCharmRows(const uint8_t* packet, size_t size, RowOf rowOf,
 	const auto rawRows = [&](size_t at) { return size >= at + 4 && rowOf(ReadU32(packet + at)) >= d2r::CharmFirstRow; };
 	const auto inRows = [&](size_t at) { return rawRows(at) && isCharm(ReadU32(packet + at)); };
 	switch (packet[0]) {
-	case 0x19: case 0x5c:
+	case 0x19: case 0x54: case 0x55: case 0x5c:
 		return inRows(1);
 	case 0x22:
 		return inRows(1) || inRows(5);
