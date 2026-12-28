@@ -1,0 +1,1 @@
+- Denmother stops Spirit Wolves even with items that add wolves (#3847, thanks @x49QK2S25Jv)
