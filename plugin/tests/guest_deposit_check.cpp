@@ -106,7 +106,7 @@ void Direct(uint32_t code, uint32_t page, int32_t x, int32_t was) {
 }
 
 namespace inventory_lock {
-auto GuestRowAllowed(D2RL::PlayerHandle player, int32_t row) noexcept -> bool {
+auto GuestMoveAllowed(D2RL::PlayerHandle player, uint32_t, int32_t row) noexcept -> bool {
 	return player == Guest && row < d2r::CharmFirstRow;
 }
 }

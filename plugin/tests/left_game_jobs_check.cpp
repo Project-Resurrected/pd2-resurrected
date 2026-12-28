@@ -17,7 +17,9 @@ auto CutToCube(D2RL::PlayerHandle, const D2RL::Items::ItemInfo&, int32_t, int32_
 auto SendGuestDeposit(uint32_t, uint32_t, int32_t, int32_t) noexcept -> bool { return false; }
 }
 auto inventory_lock::IsLocked() noexcept -> bool { return false; }
-auto inventory_lock::GuestRowAllowed(D2RL::PlayerHandle, int32_t) noexcept -> bool { return true; }
+auto inventory_lock::Holds(void*, int32_t) noexcept -> bool { return false; }
+auto inventory_lock::HoldsHostItem(uint32_t, int32_t) noexcept -> bool { return false; }
+auto inventory_lock::GuestMoveAllowed(D2RL::PlayerHandle, uint32_t, int32_t) noexcept -> bool { return true; }
 uint64_t stash_tabs::OrdinaryView(bool, uint32_t) noexcept { return 0; }
 bool guest_stash::Resolve(uint64_t) noexcept { return false; }
 void guest_stash::TryMove(void*, uint64_t, void*, Container) noexcept {}
