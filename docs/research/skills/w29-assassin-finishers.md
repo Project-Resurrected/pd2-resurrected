@@ -12,7 +12,8 @@ project, D2R side from the 93847 dump (`ImageStamp 0x6ab3782c`); other addresses
 - **Release dispatcher**: PD2 does not hook it. Its version table holds 1.13c's release (D2Game `0x91b70`) once
   (`0x104a90f4`), read by an address accessor (`0x1031b5b0`) whose one user is a call wrapper (`0x103a1b20`) that two
   PD2 do functions (`0x103af640`, `0x103b4180`) call. So the finishers release through D2R's own `SrvPrgDispatch`
-  (`0x56c3e0`), which does what 1.13c's does ([W25](https://github.com/synpoox/pd2-resurrected/issues/100)). Both its prg calls pass the level in R9, so a prg function gets
+  (`0x56c3e0`), which does what 1.13c's does ([W25](https://github.com/synpoox/pd2-resurrected/issues/100)), except that it takes only
+  `prgchargesconsumed` charges, so the finishers' rows hold 3 ([#3960](https://github.com/Project-Resurrected/pd2-resurrected/issues/3960)). Both its prg calls pass the level in R9, so a prg function gets
   `(game, unit, skill, level)` whether the release or srvdo 170 calls it.
 - **The 139 missile helper**: `[0x105e08b0]` is resolved from version table entry `0x104a91a4` to D2Game `0x91340`,
   vanilla's charge missile: a skill with charges gets srvmissilea/b/c for 1/2/3+ charges, any other skill
