@@ -1,0 +1,1 @@
+- Five loot filters show rare and magic quivers by the same rules as other gear (#3781, thanks @x49QK2S25Jv)

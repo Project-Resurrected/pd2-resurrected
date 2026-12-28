@@ -38,6 +38,20 @@ class PyreProfileTests(unittest.TestCase):
                 else:
                     self.assertIsNone(beam, f"{path.name}: {block['ruleName']}")
 
+    def test_quivers_follow_the_rare_and_magic_gear_rules(self):
+        # #3781: Pyre reads a tier from normcode, ubercode and ultracode, which misc.txt lacks, so no tier rule matches a quiver
+        # and the misc group's "Hide" took them all. The second and third quiver are the exceptional and elite ones.
+        tiers = {"aqv": "normal", "aqv2": "exceptional", "aqv3": "elite", "cqv": "normal", "cqv2": "exceptional", "cqv3": "elite"}
+        for path in PROFILES.glob("pd2r-*.json"):
+            rules = json.loads(path.read_text(encoding="utf-8"))["rules"]
+            for rarity in ("rare", "magic"):
+                gear = {b["conditions"]["tier"]: a for r in rules for a, b in r.items()
+                        if b["conditions"].keys() == {"rarity", "tier"} and b["conditions"]["rarity"] == rarity}
+                for code, tier in tiers.items():
+                    first = next(a for r in rules for a, b in r.items() if b["conditions"].keys() <= {"code", "rarity"}
+                                 and code in b["conditions"].get("code", [code]) and b["conditions"].get("rarity", rarity) == rarity)
+                    self.assertEqual(first, gear[tier], (path.name, rarity, code))
+
     def test_visible_skill_roll_priority(self):
         for profile in ("ultra-strict", "endgame"):
             path = PROFILES / f"pd2r-{profile}.json"

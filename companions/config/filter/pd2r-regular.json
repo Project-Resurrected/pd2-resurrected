@@ -3018,6 +3018,36 @@
       }
     },
     {
+      "show": {
+        "ruleName": "Rare, crafted & magic gear: Rare quivers",
+        "conditions": {
+          "code": [
+            "aqv3",
+            "cqv3",
+            "aqv2",
+            "cqv2",
+            "aqv",
+            "cqv"
+          ],
+          "rarity": "rare"
+        }
+      }
+    },
+    {
+      "show": {
+        "ruleName": "Rare, crafted & magic gear: Magic quivers",
+        "conditions": {
+          "code": [
+            "aqv3",
+            "cqv3",
+            "aqv2",
+            "cqv2"
+          ],
+          "rarity": "magic"
+        }
+      }
+    },
+    {
       "hide": {
         "ruleName": "Potions & misc: Gold under 1000",
         "conditions": {
