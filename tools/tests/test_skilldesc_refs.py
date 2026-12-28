@@ -15,6 +15,16 @@ class SkillDescRefs(unittest.TestCase):
         bad = [(r["skill"], r["skilldesc"]) for r in dt.rows("skills") if r["skilldesc"] and r["skilldesc"] not in rows]
         self.assertEqual(bad, [])
 
+    def test_tooltip_lines_have_a_text_in_every_language(self):  # #3760: Max Chains was empty in 12, Hex Bane showed "[PH]"
+        dt.need(self)
+        texts = {e["Key"]: e for f in sorted((dt.DATA / "local/lng/strings").glob("*.json"))
+                 for e in json.loads(f.read_text(encoding="utf-8-sig"))}
+        used = {r[f"{p}{c}{i}"] for r in dt.rows("skilldesc") for p in ("desc", "dsc2", "dsc3") for c in ("texta", "textb")
+                for i in range(1, 8) if r.get(f"{p}{c}{i}")}
+        bad = [(key, lang) for key in sorted(used & texts.keys()) if texts[key]["enUS"].strip()
+               for lang, text in texts[key].items() if lang not in ("id", "Key") and (not text.strip() or "[PH]" in text)]
+        self.assertEqual(bad, [])
+
     def test_katar_item_modifiers_have_off_tree_descriptions(self):
         dt.need(self)
         skills = {row["*Id"]: row for row in dt.rows("skills")}
