@@ -27,6 +27,8 @@ backs up the previous database before upgrading it. If the upgrade fails or the 
 original and backup intact and use the matching release. Never edit the version stamp to force a profile open.
 
 **/portal** and **/aura** only report status and point to the tab (#3426); they equip nothing.
+The loader's local chat reply does not show on a TCP/IP guest, so a verified guest sends its host a fixed reply number and
+the host writes the lines to that guest alone (#3433).
 
 The Angelic Portal is retired (#3537): one million monster kills no longer unlock it, and a character
 that had it equipped shows **Default** instead. Lifetime kill counts are unchanged. Its stored choice 2 and
@@ -81,7 +83,7 @@ Authenticated admission is opt-in and currently qualified for D2R 3.4.95032 with
 
    Restart the game and check the core-rules log for authenticated admission. Create a LAN-only game on native TCP port 4000 with automatic port mapping disabled. Start **tools/lan_admission.py SAVE_DIR host --pipe pd2r-lan-private --bind HOST_ADDRESS --certificate HOST_CERT --private-key HOST_KEY**. The TLS relay defaults to port 42802.
 4. On the guest run **tools/lan_admission.py SAVE_DIR guest CHARACTER --remote HOST_ADDRESS --tls-name HOST_CERT_NAME --certificate HOST_CERT** and enter the profile key at the hidden prompt. Set the guest Loader's game_port to the proxy's loopback port, 42801 by default, and direct-join 127.0.0.1 with the selected character. Restart the guest proxy when selecting a different character. Both directions use relay protocol v2, with the native stream forwarded unchanged. Updated host and guest tools negotiate playtime snapshots through TLS. Older guests continue to receive kill snapshots.
-5. In town enter **/set-home 0â€“5** and move the character within eight seconds. The native movement command lets the host correlate the SDK peer with the exact live client. The reply is sent after the host commits the UUID-scoped preference.
+5. In town enter **/set-home 0â€“5** and move the character within eight seconds. The native movement command lets the host correlate the SDK peer with the exact live client. A verified guest sees the host's reminder to move, and the reply is sent after the host commits the UUID-scoped preference.
 
 The relay authenticates a fresh TLS challenge against the host's grant for the profile, character and save digest. It reserves a local backend socket, gives its exact port to the process over a user-restricted named pipe and forwards the native stream. The game independently verifies the connecting process owns that socket and requires the matching single-use grant before SaveRead. The host attests the D2S stream. The guest checks its local D2RL pair during reconciliation and selection. Loader remains responsible for native admission, including its simultaneous duplicate-name rule, and for writing both save files.
 

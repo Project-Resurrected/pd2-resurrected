@@ -1,0 +1,1 @@
+- Strafe's arrows, Mephisto's bolts and nova, and Blood Raven's fire are drawn as they hit (#3921, thanks @x49QK2S25Jv)

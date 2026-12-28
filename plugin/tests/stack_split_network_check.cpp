@@ -110,4 +110,22 @@ int main() {
 	CHECK(transfers == 1);
 	queued(&ctx, ticket);
 	CHECK(transfers == 2);
+
+	// #3728: twenty guests join and leave without a Disconnected event; the first guest stays.
+	static uint64_t here, token;
+	network.sendToClient = [](Context, uint64_t, uint64_t to, uint16_t id, const void* data, uint32_t) noexcept {
+		if (to != peer && to != here) return net::Result::StaleHandle;
+		if (id == 1) std::memcpy(&token, data, sizeof(token));
+		return net::Result::Success;
+	};
+	const auto hello = [&](uint64_t from) {
+		here = from;
+		token = 0;
+		reg.hostMessage(&ctx, channel, from, 1, &SplitV1, sizeof(SplitV1), nullptr);
+		return token;
+	};
+	const auto stays = hello(peer);
+	CHECK(stays);
+	for (uint64_t from = 100; from < 120; ++from) CHECK(hello(from));
+	CHECK(hello(peer) == stays);
 }

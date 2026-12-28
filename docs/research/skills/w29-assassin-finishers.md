@@ -71,8 +71,10 @@ step 1 and calls D2R's 34; steps 4-6 run inside 34's queue call, so the damage b
   count is topped up after 34 returns, the prg function fires after the hit is applied, the steal list goes on before
   the roll) and the install report says `charge-up hit FAILED`.
 
-The deviation that stays (deviation list, server half): to-hit without progressive_tohit (whether D2R's `0x339040`
-adds stat 325 is not read).
+- **The roll's to-hit** ([#3972](https://github.com/Project-Resurrected/pd2-resurrected/issues/3972)): D2R's `0x339040`
+  gives the skill's `ToHit` and `LevToHit` (or `ToHitCalc`) alone. D2R's finishing moves add stat 325 themselves (srvdo
+  52 at `0x56fe4a`), srvdo 34 does not, so its call at `0x570c0c` goes through `ChargeUpToHit`, which adds it as step 3
+  does. Each charge raises the stat by aurastatcalc2 (50, Royal Strike 25).
 
 REA's Ghidra load of the same `ProjectDiablo.dll` (sha256 `e7eec256…903b`) places these functions `0x70` higher than
 the addresses in this note: srvdo 170 at `0x103b2cd0`, shared charges at `0x1036eef0`, the adder at `0x1036f050`.

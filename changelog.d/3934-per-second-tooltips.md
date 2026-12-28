@@ -1,0 +1,1 @@
+- Shock Web and Fists of Fire tooltips show the damage they really do (#3934, thanks @x49QK2S25Jv)

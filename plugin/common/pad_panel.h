@@ -1,7 +1,8 @@
-// core-events, core-rules, core-ui: D2R's own pieces of the stash's pad open, found by signature (93847 RVAs for reference
-// only). core-ui's notice toast (whisper/whisper.cpp) uses its two lookups.
-// The Sacrifice Altar (core-events/altar_panel.cpp) and Season Challenges (core-rules/alpha/season_challenges.cpp) give
-// their plugin panels pad focus with them. Each panel resolves them at install; any miss leaves it without pad focus.
+// core-events, core-rules, core-ui, settings-host: D2R's own pieces of the stash's pad open, found by signature (93847 RVAs for
+// reference only). core-ui's notice toast (whisper/whisper.cpp) uses its two lookups.
+// The Sacrifice Altar (core-events/altar_panel.cpp), Season Challenges (core-rules/alpha/season_challenges.cpp) and the Loot
+// Filter (settings-host/plugin.cpp) give their plugin panels pad focus with them. Each panel resolves them at install; any miss
+// leaves it without pad focus.
 #pragma once
 
 #include "sig.h"

@@ -185,7 +185,8 @@ auto CrushingBlow(Game* game, Unit* unit, Unit* target, d2r::CrushingBlowArgs* a
 // (a quarter of a monster's life, less its damage resist), never D2R's event 16 or CrushingBlowApply's slot (seen in
 // game, #446). core-rules hides those nodes from D2RCore's event dispatch for the call (no SDK service reaches it) and
 // rolls PD2's blow itself after it.
-// Smite rolls its own (skill_functions.cpp, srvdo 150) with calc3 added, so a Smite hit gets no second roll.
+// Smite rolls its own (skill_functions.cpp, srvdo 150) with calc3 added, so a Smite hit gets no second roll. The hits of
+// its splash do not come from srvdo 150: they roll here, with Smite's chance, as PD2's event 16 does on every splash hit.
 constexpr uint32_t StatCrushingBlow = 136;
 constexpr int32_t EventMeleeDamage = 5, EventMissileDamage = 6;
 constexpr int MaxHiddenNodes = 16;  // a unit wears 12 items; more only guards a corrupt chain
@@ -309,14 +310,22 @@ auto HitEvent(Game* game, int32_t event, Unit* unit, Unit* target, void* damage)
 			OpenWounds(game, unit, target, woundStats[i]);
 		}
 	}
-	const int32_t chance = Stat(unit, StatCrushingBlow) + HandStatSum(unit, StatCrushingBlow);
-	if (chance <= 0 || d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(target) != 0) {
+	int32_t chance = Stat(unit, StatCrushingBlow) + HandStatSum(unit, StatCrushingBlow);
+	const bool splash = pd2r::skills::t_splashing;
+	if ((chance <= 0 && !splash) || d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(target) != 0) {
 		return result;
 	}
 	void* current = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::CurrentSkill)(unit);
 	if (current != nullptr &&
 	    d2r::Engine<int32_t (*)(const void*, const char*, int32_t) noexcept>(d2r::sig::UnitSkillId)(current, __FILE__, __LINE__) ==
 	        SkillSmite) {
+		if (!splash) {
+			return result;  // srvdo 150 has rolled this hit
+		}
+		const int32_t level = d2r::Engine<int32_t (*)(Unit*, void*, int32_t) noexcept>(d2r::sig::UnitSkillLevel)(unit, current, 1);
+		chance = pd2r::skills::SmiteBlowChance(game, unit, level);
+	}
+	if (chance <= 0) {
 		return result;
 	}
 	const int32_t roll = static_cast<int32_t>(d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit), 100));

@@ -1,0 +1,1 @@
+- Vine and Shadow labels under the pet icons read right in every language (#3961, thanks @x49QK2S25Jv)

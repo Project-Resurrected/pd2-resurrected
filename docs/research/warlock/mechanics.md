@@ -288,7 +288,8 @@ Warlock reaches:
   (`0x520a00`): damage (ElementalDamage) and, per unit in `aurarangecalc` (callback `0x51e4b0`), the `apocalypse` state
   whose fire-resist value goes through **`CurseStatValue` `0x55bfb0`**, the same per-target adjuster the curse function
   (`0x55a7e0`, Lower Resist's path) and the aura stat code call (`0x51e5b6`, `0x51e66f`, `0x55a86b`, `0x55aae5`,
-  `0x55ae15`, `0x561b5b`). So Apocalypse gets whatever rule curses get on an immune.
+  `0x55ae15`, `0x561b5b`). So Apocalypse got whatever rule curses got on an immune. Since #3919 curses and auras
+  give half there (`plugin/core-rules/skill/immune_resist_cut.cpp`), and Apocalypse keeps D2R's rule (D4).
 - What that rule returns cannot be read in this dump: `0x55bfb0` starts with `E9 5E 4E A9 FF`, a patched jump to VA
   `0x13fff0e13`, below the image base. The toolkit's 93847 read (a fifth of a resist cut on an immune) is for the
   unpatched function and is not proof for this build. The immune value is **needs-runtime** (on #2985).

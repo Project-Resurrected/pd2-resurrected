@@ -8,6 +8,10 @@
 namespace itemrules {
 auto DataTables(uint32_t) noexcept -> const uint8_t* { return nullptr; }  // only Dark Pact asks
 }
+namespace pd2r::skills {
+// immune_resist_cut.cpp (#3919): the target here is not immune, so its value is the curse's own
+auto TargetStatValue(d2r::Game*, d2r::Unit*, int32_t, int32_t value) noexcept -> int32_t { return value; }
+}
 
 namespace {
 using namespace d2r::rva;

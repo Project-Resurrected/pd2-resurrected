@@ -74,6 +74,14 @@ class PauseLootFilter(unittest.TestCase):
         self.assertEqual(nav["RecreateGame"]["down"]["name"], "LootFilter")
         self.assertEqual(nav["LootFilter"]["up"], {"name": "RecreateGame"})  # down: Season Challenges (#3495)
 
+    def test_controller_focus_lands_on_the_first_row_of_the_panel(self):
+        # D2R's focus manager focuses nothing in a panel without a defaultWidget, and A presses only a focused button (#3946)
+        panel = load(LAYOUTS / "aa-settings-host/lootfilterhd.json")
+        table, = (w for w in widgets(panel) if w["name"] == "FilterTable")
+        first = table["children"][0]["children"][1]
+        self.assertEqual(first["type"], "DropdownListWidget")
+        self.assertEqual(panel["fields"].get("defaultWidget"), first["name"])
+
     def test_rotw_and_legacy_keep_their_native_layouts(self):
         # D2R has no legacy loot filter screen
         for name in ("pauselayout.json", "pauselayoutgarden.json"):
