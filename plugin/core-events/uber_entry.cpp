@@ -187,7 +187,9 @@ auto HealBosses(Game* game, int32_t level) noexcept -> int32_t {
 			}
 			const int32_t max = stat(unit, StatMaxLife, 0);
 			const int32_t before = stat(unit, StatLife, 0);
-			const int32_t life = std::min(max, before + max / 5);
+			// Summed in 64 bits, as Dclone's own heal (#3958): with three players Lucion's max is int32's own (0x7fffffff) at
+			// tier 0 too, and from 80% life on the sum went below zero (#3986)
+			const auto life = static_cast<int32_t>(std::min<int64_t>(max, static_cast<int64_t>(before) + max / 5));
 			d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(unit, StatLife, life, 0);
 			++healed;
 		}
