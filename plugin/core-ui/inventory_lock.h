@@ -251,9 +251,15 @@ constexpr auto BigTake(const uint8_t* packet, size_t size, PageOf pageOf, Big bi
 // The host's game (offline or a TCP/IP host), null on a client or out of game. Signatures GameKey and GameById.
 auto HostGame() noexcept -> void*;
 
-// True while the padlock is on (hotkeys.cpp refuses its own moves from the charm rows then).
+// True while the padlock is on.
 auto IsLocked() noexcept -> bool;
-auto GuestRowAllowed(D2RL::PlayerHandle player, int32_t row) noexcept -> bool;
+// For our own moves, which never reach the hooked messages: true while the padlock is on and this inventory item is a charm in
+// the charm rows (any other item there stays movable, #2181). An item that cannot be read stays put. Holds takes the item's
+// unit, the client's or the server's; HoldsHostItem finds the server's by its id on the game thread.
+auto Holds(void* unit, int32_t row) noexcept -> bool;
+auto HoldsHostItem(uint32_t id, int32_t row) noexcept -> bool;
+// The same rule on the host for a TCP/IP guest's item; charms stay put until that guest's lock has arrived. Game thread.
+auto GuestMoveAllowed(D2RL::PlayerHandle player, uint32_t id, int32_t row) noexcept -> bool;
 
 // Hooks the server's message dispatch and listens for the padlock. Returns the report for the log.
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept;

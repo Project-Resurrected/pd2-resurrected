@@ -2,6 +2,7 @@
 
 The gate itself (refusals, junctions, backup folder) is tested in the toolkit's tests/test_install_target.py."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -48,11 +49,16 @@ class Slots(unittest.TestCase):
 class DryRun(Slots):
     """install.ps1 -DryRun lists what it would copy and move and leaves every file where it was."""
 
-    def run_install(self, game, run=None):
+    def run_install(self, game, run=None, own_console=False):
         env = dict(os.environ, MODKIT_TESTING_CONFIG=str(self.config), MODKIT_RUN=run or "")
+        if own_console:
+            env.pop("PYTHONIOENCODING", None)
+            env.pop("PYTHONUTF8", None)
         env.pop("PSMODULEPATH", None)   # a pwsh 7 parent's module path hides Get-FileHash from Windows PowerShell (#3491)
         return subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(TOOLS / "install.ps1"),
-                               "-Game", str(game), "-Toolkit", KIT, "-DryRun"], env=env, capture_output=True, text=True)
+                               "-Game", str(game), "-Toolkit", KIT, "-DryRun"], env=env, capture_output=True, text=True,
+                              encoding="oem" if own_console else None,
+                              creationflags=subprocess.CREATE_NO_WINDOW if own_console else 0)
 
     def strays(self, game):
         g = game / "d2rloader" / "plugins"
@@ -84,11 +90,36 @@ class DryRun(Slots):
         self.assertEqual(sorted(p.name for p in (self.slot2 / "d2rloader" / "plugins").iterdir()), before)
         self.assertFalse((self.config.parent / "backups").exists())
 
+    def test_backup_keeps_the_letters_of_the_folder(self):  # #3862
+        # A console of its own has Windows' code page, as a player's window does; Python is left at its default encoding
+        for name in ("Jeux \u00e9", "\u0418\u0433\u0440\u044b"):
+            with self.subTest(ascii(name)):
+                dev = self.game(self.tmp / name)
+                self.strays(dev)
+                r = self.run_install(dev, own_console=True)
+                self.assertEqual(r.returncode, 0, ascii(r.stdout + r.stderr))
+                shown = name.encode("oem", "replace").decode("oem")
+                self.assertRegex(r.stdout, rf"core-rules\.dll -> .*\\{re.escape(shown)}\r?\n")
+
     def test_unlocked_slot_refused(self):
         r = self.run_install(self.slot2, run="lane")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("nothing written", r.stdout + r.stderr)
         self.assertFalse((self.slot2 / "mods").exists())
+
+    def test_only_a_game_in_this_folder_must_be_closed(self):  # #3863
+        dev = self.game(self.tmp / "D2R")
+        env = dict(os.environ, MODKIT_TESTING_CONFIG=str(self.config), MODKIT_RUN="")
+        env.pop("PSMODULEPATH", None)
+        for running, code in (("D2R 2", 0), ("D2R", 1)):
+            with self.subTest(running):
+                exe = self.tmp / running / "D2R.exe"
+                script = (f"function Get-Process {{ [pscustomobject]@{{ Path = '{exe}' }} }}; "
+                          f"& '{TOOLS / 'install.ps1'}' -Game '{dev}' -Toolkit '{KIT}' -DryRun")
+                r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], env=env,
+                                   capture_output=True, text=True)
+                self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+                self.assertEqual("closeitfirst" in "".join(r.stderr.split()), code == 1, r.stderr)   # it wraps
 
 
 if __name__ == "__main__":

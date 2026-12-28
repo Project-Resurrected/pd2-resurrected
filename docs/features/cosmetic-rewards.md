@@ -173,7 +173,8 @@ on one worker thread with a queue of four requests, so the game, UI and frame th
 | `{"op":"grant","version":1}` | every 10 minutes and at the next timed `until`, never sooner than 30 s | the `RESURRECTED_ACCOUNT_GRANT` text |
 
 Tokens are opaque, 16 to 64 of `[A-Za-z0-9_-]`, and carry no account or character id. A game token holds at most
-24 hours. Any other reply, such as `{"error":"..."}`, counts as none: the guest retries after 30 seconds.
+24 hours. Any other reply, such as `{"error":"..."}`, counts as none: the guest retries after 30 seconds, and
+the host asks for its game token again every 30 seconds until it has one or the game ends (#3753).
 
 The guest numbers each join: entering a game, leaving it, or a new character starts a new one, and a reply for an
 earlier join is dropped, so a late reply can never bring back a join token already spent. A refresh must have a later

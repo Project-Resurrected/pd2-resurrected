@@ -34,7 +34,20 @@ namespace {
 
 using namespace std::chrono;
 using namespace std::chrono_literals;
-using Clock = steady_clock;
+// The time the PC is awake: steady_clock also counts sleep and hibernation, so a game left open overnight on a sleeping PC
+// added the whole night to the played time (#3826)
+struct Clock {
+	using duration = std::chrono::duration<int64_t, std::ratio<1, 10'000'000>>;
+	using rep = duration::rep;
+	using period = duration::period;
+	using time_point = std::chrono::time_point<Clock>;
+	static constexpr bool is_steady = true;
+	static auto now() noexcept -> time_point {
+		ULONGLONG ticks = 0;
+		QueryUnbiasedInterruptTime(&ticks);
+		return time_point(duration(static_cast<int64_t>(ticks)));
+	}
+};
 namespace store = persistence;
 constexpr auto Counter = store::LanCounter::PlaytimeSeconds;
 

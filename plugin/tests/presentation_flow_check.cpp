@@ -59,7 +59,8 @@ struct Service {
 	std::string looks = R"("angelic_footprints")";
 	int64_t lifetime = 600, backdate = 0, sameIssued = -1;  // sameIssued >= 0: every presentation is issued then
 	int delayMs = 0;
-	bool oversize = false;
+	bool oversize = false, busy = false;  // busy: no game token
+	int opens = 0;
 	std::string grant = "null";
 	std::string lastPresent, lastOp;
 	int presents = 0, closes = 0;
@@ -112,7 +113,8 @@ struct Service {
 			delay = delayMs;
 			lastOp = Field(request, "op");
 			if (lastOp == "game_open") {
-				reply = "{\"game\":\"" + Mint("game") + "\",\"expires_at\":" + std::to_string(g_now + 3600) + ",\"extra\":[1]}";
+				++opens;
+				reply = busy ? std::string(R"({"error":"busy"})") : "{\"game\":\"" + Mint("game") + "\",\"expires_at\":" + std::to_string(g_now + 3600) + ",\"extra\":[1]}";
 			} else if (lastOp == "game_close") {
 				++closes;
 				reply = "{}";
@@ -222,17 +224,34 @@ struct Player {
 struct HostSide {
 	HostSession session;
 	Companion companion;
+	GameOpening opening;
 	uint64_t epoch = 0;
+	std::atomic<int> replies {0};
 	auto Start(const std::string& pipe) -> bool {
 		return companion.Start(pipe, [this](const Request& request, std::string_view text, bool ok) {
 			std::string_view game;
 			int64_t expires = 0;
-			if (request.op == Op::GameOpen && ok && GameReply(text, game, expires)) session.Opened(request.tag, game, expires, g_now);
+			if (request.op != Op::GameOpen) return;
+			opening.Replied(request.tag, ok && GameReply(text, game, expires) && session.Opened(request.tag, game, expires, g_now), g_now);
+			++replies;
 		});
+	}
+	auto Ask() -> bool {  // as the glue: when the game starts, then on every tick
+		uint64_t due = 0;
+		if (!opening.Due(g_now, due)) return false;
+		if (!companion.Ask({Op::GameOpen, due, {}, {}, {}})) opening.Replied(due, false, g_now);
+		return true;
+	}
+	auto Token() -> std::string {
+		char game[MaxToken + 1] {};
+		uint64_t generation = 0;
+		session.Game(game, generation, g_now);
+		return game;
 	}
 	auto Open() -> std::string {
 		session.Begin(++epoch);
-		companion.Ask({Op::GameOpen, epoch, {}, {}, {}});
+		opening.Begin(epoch);
+		Ask();
 		char game[MaxToken + 1] {};
 		uint64_t generation = 0;
 		Await([&] { return session.Game(game, generation, g_now); });
@@ -503,6 +522,45 @@ void Flow() {
 	check("a new game token", ValidToken(next) && next != game);
 	check("an old presentation does not cross games", host.Deliver(beta, rejoin, "Alpha", {}, 20000) != Result::Accepted);
 	check("a stale epoch cannot open", !host.session.Opened(host.epoch - 1, "game-token-zzzzzzzz", g_now + 100, g_now));
+}
+
+// #3753: a failed answer to the host's one request left the whole game without a token.
+void GameToken() {
+	FakeCompanion pipe(PipeName("retry"));
+	HostSide host;
+	check("the retry host starts", host.Start(pipe.Name()));
+	const auto busy = [](bool on) {
+		std::lock_guard l(g_service.lock);
+		g_service.busy = on;
+		return g_service.opens;
+	};
+	const int64_t now = g_now;
+	const int before = busy(true);
+	host.session.Begin(++host.epoch);
+	host.opening.Begin(host.epoch);
+	check("a new game asks at once, and once", host.Ask() && !host.Ask());
+	check("a busy service gives no token", Await([&] { return host.replies == 1; }) && host.Token().empty());
+	g_now += GameOpening::RetryAfter - 1;
+	check("no retry before 30 s", !host.Ask());
+	++g_now;
+	check("one at 30 s, refused again", host.Ask() && Await([&] { return host.replies == 2; }) && host.Token().empty());
+	busy(false);
+	g_now += GameOpening::RetryAfter;
+	check("the next one opens the game", host.Ask() && Await([&] { return host.replies == 3; }) && ValidToken(host.Token()));
+	g_now += GameOpening::RetryAfter;
+	check("an open game asks no more", !host.Ask() && busy(true) == before + 3);
+
+	host.session.Begin(++host.epoch);
+	host.opening.Begin(host.epoch);
+	check("the next game asks", host.Ask() && Await([&] { return host.replies == 4; }));
+	host.opening.Replied(host.epoch - 1, true, g_now);  // a late reply of the game before
+	g_now += GameOpening::RetryAfter;
+	check("a reply of the game before does not end the asking", host.Ask() && Await([&] { return host.replies == 5; }));
+	host.opening.End();
+	g_now += GameOpening::RetryAfter;
+	check("an ended game asks no more", !host.Ask());
+	busy(false);
+	g_now = now;
 }
 
 void Grants() {
@@ -904,6 +962,7 @@ void HostRecord() {
 int main() {
 	WakePortals();
 	Flow();
+	GameToken();
 	Grants();
 	Snapshots();
 	Chat();
