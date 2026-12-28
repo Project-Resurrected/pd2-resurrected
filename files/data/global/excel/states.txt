@@ -189,8 +189,8 @@ sharedstash	186																																																																	
 hidedead	187																											1	1			1																																										0
 impale	188																																																																									0
 desecrated	189																												1	1																																												0
-markbear	190	4																																					1				bloodlust_state																															0
-markwolf	191	5										1																											1				impregnated																															0
+markbear	190	10																																					1				bloodlust_state																															0
+markwolf	191	11										1																											1				impregnated																															0
 sigillethargy	192																																															curse_hit									90	103				Warlock_Skill_Seal_Lethargy_Hit												0
 sigilrancor	193	8																																														curse_hit									90	106				Warlock_Skill_Seal_Rancor_Hit												0
 sigildeath	194																																															curse_hit									90	107				Warlock_Skill_Seal_Death_Hit												0

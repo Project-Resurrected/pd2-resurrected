@@ -1,0 +1,1 @@
+- Bul-Kathos' Tribal Guardian looks like a Colossal Sword in the hand and on the ground (#3859, thanks @x49QK2S25Jv)
