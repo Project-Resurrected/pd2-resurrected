@@ -1,0 +1,1 @@
+- An Amazon avoiding a ranged attack no longer raises a game error (#3701, thanks @x49QK2S25Jv)
