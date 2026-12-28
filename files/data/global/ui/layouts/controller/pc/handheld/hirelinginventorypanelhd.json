@@ -1,0 +1,139 @@
+{
+    // PD2R #3849: D2R loads this file on handheld PCs. Its own builds on the mouse panel, whose six new slots (#1627) would lie over the text here.
+    // Our controller panel, with the smaller text D2R's handheld panel has
+    "basedOn": "Controller/HirelingInventoryPanelHD.json",
+    "type": "HirelingInventoryPanel", "name": "HirelingInventoryPanel",
+    "children": [
+        {
+            "type": "TextBoxWidget", "name": "HPStat",
+            "fields": {
+                "useAltStyleIfDoesntFit": true,
+                "altStyle": {
+                    "fontColor": "$FontColorWhite",
+                    "fontFace": "Formal",
+                    "pointSize": "$SmallPanelFontSize",
+                    "alignment": { "h": "center", "v": "center" },
+                    "spacing": "$MinimumSpacing"
+                },
+            }
+        },
+        {
+            "type": "TextBoxWidget", "name": "StrengthTitle",
+            "fields": {
+                "style": {
+                    "fontColor": "$FontColorWhite",
+                    "fontFace": "Formal",
+                    "pointSize": "$SmallPanelFontSize",
+                    "alignment": { "h": "center", "v": "center" }
+                },
+            }
+        },
+        {
+            "type": "TextBoxWidget", "name": "DexTitle",
+            "fields": {
+                "style": {
+                    "fontColor": "$FontColorWhite",
+                    "fontFace": "Formal",
+                    "pointSize": "$SmallPanelFontSize",
+                    "alignment": { "h": "center", "v": "center" }
+                },
+            }
+        },
+        {
+            "type": "Widget", "name": "Damage",
+            "children": [
+                {
+                    "type": "TextBoxWidget", "name": "DamageStat",
+                    "fields": {
+                        "useAltStyleIfDoesntFit": true,
+                        "altStyle": {
+                            "fontColor": "$FontColorWhite",
+                            "fontFace": "Formal",
+                            "pointSize": "$SmallPanelFontSize",
+                            "alignment": { "h": "center", "v": "center" },
+                            "spacing": "$MinimumSpacing"
+                        },
+                    }
+                },
+                {
+                    "type": "TextBoxWidget", "name": "DamageStatTop",
+                    "fields": {
+                        "useAltStyleIfDoesntFit": true,
+                        "altStyle": {
+                            "fontColor": "$FontColorWhite",
+                            "fontFace": "Formal",
+                            "pointSize": "$SmallPanelFontSize",
+                            "alignment": { "h": "center", "v": "center" },
+                            "spacing": "$MinimumSpacing"
+                        },
+                    }
+                },
+                {
+                    "type": "TextBoxWidget", "name": "DamageStatBottom",
+                    "fields": {
+                        "useAltStyleIfDoesntFit": true,
+                        "altStyle": {
+                            "fontColor": "$FontColorWhite",
+                            "fontFace": "Formal",
+                            "pointSize": "$SmallPanelFontSize",
+                            "alignment": { "h": "center", "v": "center" },
+                            "spacing": "$MinimumSpacing"
+                        },
+                    }
+                },
+            ]
+        },
+        {
+            "type": "TextBoxWidget", "name": "FireResistanceTitle",
+            "fields": {
+                "useAltStyleIfDoesntFit": true,
+                "altStyle": {
+                    "fontColor": "$FontColorWhite",
+                    "fontFace": "Formal",
+                    "pointSize": "$SmallPanelFontSize",
+                    "alignment": { "h": "center", "v": "center" },
+                    "spacing": "$MinimumSpacing"
+                },
+            }
+        },
+        {
+            "type": "TextBoxWidget", "name": "ColdResistanceTitle",
+            "fields": {
+                "useAltStyleIfDoesntFit": true,
+                "altStyle": {
+                    "fontColor": "$FontColorWhite",
+                    "fontFace": "Formal",
+                    "pointSize": "$SmallPanelFontSize",
+                    "alignment": { "h": "center", "v": "center" },
+                    "spacing": "$MinimumSpacing"
+                },
+            }
+        },
+        {
+            "type": "TextBoxWidget", "name": "LightningResistanceTitle",
+            "fields": {
+                "useAltStyleIfDoesntFit": true,
+                "altStyle": {
+                    "fontColor": "$FontColorWhite",
+                    "fontFace": "Formal",
+                    "pointSize": "$SmallPanelFontSize",
+                    "alignment": { "h": "center", "v": "center" },
+                    "spacing": "$MinimumSpacing"
+                },
+            }
+        },
+        {
+            "type": "TextBoxWidget", "name": "PoisonResistanceTitle",
+            "fields": {
+                "useAltStyleIfDoesntFit": true,
+                "altStyle": {
+                    "fontColor": "$FontColorWhite",
+                    "fontFace": "Formal",
+                    "pointSize": "$SmallPanelFontSize",
+                    "alignment": { "h": "center", "v": "center" },
+                    "spacing": "$MinimumSpacing"
+                },
+            }
+        },
+    ]
+}

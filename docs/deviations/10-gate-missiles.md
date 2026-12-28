@@ -12,3 +12,4 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | PD2 cells that name a row no table defines, or hold a note in a number column, are blank; two property codes are lowercased | `missiles.leapattacknova.ExplosionMissile` `missiles.sharptoothchainpoison.ProgOverlay` |
 | Fists of Fire meteor: center row hits as SrvHit 14 with fofmeteor's damage | `missiles.fofmeteorcenter.*` |
 | Rabies' plague missile: collision Size 3 | `missiles.rabiesplague.Size` |
+| Corpse Explosion's gore goes away after 30 seconds | `missiles.corpseexplosion.pCltDoFunc` `missiles.corpseexplosion.CltParam1` |
