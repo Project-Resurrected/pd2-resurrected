@@ -1,0 +1,1 @@
+- A Valkyrie Wing corrupted with +1 to All Skills no longer vanishes when you load (#3889, thanks @x49QK2S25Jv)
