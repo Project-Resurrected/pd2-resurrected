@@ -28,6 +28,7 @@ struct Item {
 
 // every base item an Invader* TC rolls that shows (gloves, boots, belts, rings, amulets and quivers do not)
 constexpr Item Items[] = {
+	{"uui", Slot::Body, "qlt", {0, 0, 0, 0, 1, 1}},
 	{"uul", Slot::Body, "ful", {2, 2, 2, 2, 2, 2}},
 	{"uea", Slot::Body, "lea", {1, 0, 0, 0, 1, 1}},
 	{"ula", Slot::Body, "hla", {1, 0, 1, 1, 1, 1}},
