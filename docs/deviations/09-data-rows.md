@@ -13,6 +13,9 @@ Hook-list rows that need no plugin. Checked in [W3](https://github.com/synpoox/p
   rule, so these are not deviations; only their function numbers differ, and a row in 07 lists those cells for the gate.
 - **Equal numbers**: WispBossNova (srvdo 41, cltdo 15) keeps D2R's functions at the same numbers (Royal Fire's 143
   and 83 hold a PD2 branch, so they move: core-rules). The vanilla functions reassigned to other skills keep their numbers; the merge guard passes them.
+- **State groups**: two states of one `states.txt` `group` push each other off. PD2 gives Holy Shield and Holy Sword group 4 and
+  Bone Armor group 5, the numbers D2R uses for Mark of the Bear and Mark of the Wolf (Metamorphosis). The Marks have 10 and 11
+  here, so all of them can be on together, as in D2R ([#3837](https://github.com/Project-Resurrected/pd2-resurrected/issues/3837)).
 - **Tables [P3](https://github.com/synpoox/pd2-resurrected/issues/47) merged**, checked against D2R's rows by key (the merge now ships PD2's values in these cells):
   - misc `pSpell` 1-9: 21 rows equal D2R's, 1 PD2-only row uses a value D2R uses. Herb (`hrb`) differs: PD2 9, D2R 10;
     the mod keeps PD2's 9. The owner confirmed the herb is unused in both games ([#3182](https://github.com/synpoox/pd2-resurrected/issues/3182)).

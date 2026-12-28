@@ -19,7 +19,8 @@ using d2r::Unit;
 inline sigscan::Entry* const AiCommonEntries[] = {&d2r::sig::GameCounter, &d2r::sig::UnitRoom,    &d2r::sig::RoomLevelId,
                                                   &d2r::sig::UnitDead,    &d2r::sig::AiIdle,      &d2r::sig::AiUseSkill,
                                                   &d2r::sig::AiSetDelay,  &d2r::sig::SetUnitFlags, &d2r::sig::ModeCmdInit,
-                                                  &d2r::sig::MissileOwner, &d2r::sig::ModeCmdRun,  &d2r::sig::ClientUnit};
+                                                  &d2r::sig::MissileOwner, &d2r::sig::ModeCmdRun,  &d2r::sig::ClientUnit,
+                                                  &d2r::sig::UnitBaseStat};
 
 // For a function other parts call: `uses` gates only the AI's own part. False, logged once, when an entry is missing.
 inline auto Ready(const char* caller) noexcept -> bool {
@@ -40,6 +41,12 @@ inline std::atomic<uint32_t> g_casts {0};
 inline auto Counter(Game* game, uint32_t key) noexcept -> int32_t& {
 	return *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
 		reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
+}
+
+// The unit's own value of a stat, without its stat lists (a curse, the uber tier's list): the value SetUnitStat replaces.
+// The immunities save this one: the total would put a list's part into the unit's own value, once more each time (#3751).
+inline auto BaseStat(Unit* unit, int32_t stat) noexcept -> int32_t {
+	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitBaseStat)(unit, stat, 0);
 }
 
 inline auto LevelOf(Unit* unit) noexcept -> int32_t {

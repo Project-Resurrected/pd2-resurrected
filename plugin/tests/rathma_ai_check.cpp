@@ -1,6 +1,7 @@
 // Rathma's death path calls rathma_ai.cpp from the key-drop listener, which no signature list gates (#3588): with any
 // shared AI entry missing, the two outside calls must do nothing instead of calling address 0.
 #include "../core-events/rathma_ai.cpp"
+#include "boss_resists.h"
 
 namespace {
 
@@ -56,6 +57,8 @@ int main() {
 		BuffRathmaSurvivor(game, reinterpret_cast<Unit*>(dead));  // the live clone reached a null call before the guard
 		e->state = sigscan::State::Ok;
 	}
+	Put(g_monster, d2r::rva::UnitIdField, uint32_t {7});
+	failures += boss_resists::Failures("Rathma", [&](bool on) { SetImmune(game, monster, on, true); });
 	if (!failures) std::puts("rathma ai: OK");
 	return failures;
 }

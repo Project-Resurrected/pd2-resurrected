@@ -1,0 +1,1 @@
+- Evil Urns release their monsters again (#3739, thanks @x49QK2S25Jv)

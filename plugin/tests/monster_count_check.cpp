@@ -140,7 +140,10 @@ int main() {
 	const auto next = guest.Issue(600);
 	check("invalid count, wrong area, bad flags refused", !guest.Accept({next, wire::Pack(8, MaxCount + 1, true)}, 8, 630) &&
 	      !guest.Accept({next, wire::Pack(2, 9, false)}, 8, 630) && !guest.Accept({next, 1}, 8, 630));
-	check("empty ledger clears row", guest.Accept({next, 0}, 8, 630));
+	check("wrong area level refused", !guest.Accept({next, 0, wire::PackArea(2, 85)}, 8, 630) &&
+	      !guest.Accept({next, 0, 85}, 8, 630) && !guest.Accept({next, 0, wire::PackArea(8, 1) - 1}, 8, 630));
+	check("empty ledger clears row and keeps the area level", guest.Accept({next, 0, wire::PackArea(8, 85)}, 8, 630));
+	check("no area level packs to 0", wire::PackArea(8, 0) == 0 && wire::PackArea(8, -1) == 0);
 	const auto previous = guest.Issue(850);
 	guest.Reset();
 	check("same-area rejoin rejects delayed snapshot", !guest.expires && !guest.Accept({previous, wire::Pack(8, 9, true)}, 8, 870));

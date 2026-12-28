@@ -140,7 +140,7 @@ void DepositNow(Peer& peer, net::PeerHandle handle, D2RL::PlayerHandle player, c
 	    g_inventory->forEachInventoryItem(g_context, player, &InventoryOnly, FindStored, &source) != D2RL::Inventory::Result::Success) return;
 	const auto& item = source.info;
 	if (item.runtimeId != request.id || item.container != C::Inventory || item.code != request.code ||
-	    item.x != request.x || item.y != request.y || !inventory_lock::GuestRowAllowed(player, item.y) ||
+	    item.x != request.x || item.y != request.y || !inventory_lock::GuestMoveAllowed(player, item.runtimeId, item.y) ||
 	    aff::HomeOf(item.code).category == aff::Category::None) return;
 	g_pass.gone.count = 0;
 	ResetPass();
