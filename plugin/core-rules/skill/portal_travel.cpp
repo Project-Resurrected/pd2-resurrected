@@ -12,9 +12,10 @@
 // `mov rax,[rbp+0x38]; cmp dword [rax+0x20],0x3b; jne` at 0x58f856, the destination getter called at 0x58f8d8 and
 // the quest test (0x325c50) at 0x58f928. The 14 test bytes become a call to a relay stub and a jne to the stock target:
 // the stub's `test al,al` on SkipCheck, then rax = op again, as the stock code had it. Only 59 and 60 use OperateFn 15
-// in our objects.txt, so the change reaches object 60: Cartographer's map portals and our other red portals. No
-// levels.txt row from 137 on has a QuestFlag, so the check passes into every map today. D2RCore holds no copy of the
-// function; no SDK service reaches the test.
+// in our objects.txt, so the change reaches object 60: the map portals and our other red portals. PD2's map ids are ours
+// 170-231 (merge/ids-levels.tsv, #3726). Most of those rows ask for Rite of Passage (QuestFlagEx 39), as opening a map
+// does, so the check stops only a guest who has not done it. D2RCore holds no copy of the function; no SDK service
+// reaches the test.
 #include "common.h"
 
 #include "log.h"
@@ -38,12 +39,10 @@ constexpr const char* LevelCall =
 using PortalLevelFn = uint16_t (*)(void* object) noexcept;
 PortalLevelFn g_level = nullptr;
 
-// PD2's map test 0x1037c580
+// PD2's map test 0x1037c580 (its 137-210 but the guild halls 202-206) in our level ids
 constexpr auto IsMapLevel(int32_t level) noexcept -> bool {
-	return level >= 137 && level <= 210 && (level < 202 || level > 206);
+	return level >= 170 && level <= 231;
 }
-static_assert(IsMapLevel(137) && IsMapLevel(201) && !IsMapLevel(202) && !IsMapLevel(206) && IsMapLevel(207));
-static_assert(IsMapLevel(210) && !IsMapLevel(136) && !IsMapLevel(211));
 
 // True: no act-quest check (the stock jne to the check's end)
 auto SkipCheck(const uint8_t* op) noexcept -> bool {
