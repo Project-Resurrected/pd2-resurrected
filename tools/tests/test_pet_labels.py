@@ -28,12 +28,16 @@ class PetLabels(unittest.TestCase):
         tagged = {(k, lang) for k in self.labels for lang, text in texts[k].items() if TAG.search(str(text))}
         self.assertEqual(tagged, set())
 
-    def test_the_vines_keep_pd2s_english_words(self):
+    def test_the_vines_have_pd2s_words_in_english_and_d2rs_names_elsewhere(self):
         names = {r["pet type"]: r["name"] for r in data_tables.rows("pettype")}
         for folder in ("strings", "strings-legacy"):
             ui = strings(folder, "ui")
-            self.assertEqual((ui[names["vine"]]["enUS"], ui[names["vine2"]]["enUS"]), ("Carrion", "Solar"))
-            self.assertEqual(ui[names["vine2"]]["deDE"], ui["strUI13"]["deDE"])
+            for pet, english, full in (("vine", "Carrion", "strUI9"), ("vine2", "Solar", "strUI10")):
+                self.assertEqual(ui[names[pet]], {**ui[full], "id": ui[names[pet]]["id"], "Key": names[pet], "enUS": english})
+
+    def test_every_label_is_in_the_legacy_texts_too(self):
+        texts = {k for p in (data_tables.DATA / "local/lng/strings-legacy").glob("*.json") for k in strings("strings-legacy", p.stem)}
+        self.assertEqual({r["name"] for r in data_tables.rows("pettype") if r["pet type"] in ("vine", "vine2", "shadowwarrior")} - texts, set())
 
 
 if __name__ == "__main__":
