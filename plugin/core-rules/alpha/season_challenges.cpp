@@ -436,7 +436,8 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame* frame, void
 			Show(pause, PauseButton, on, true);
 	}
 	if (!on) return;
-	const bool bound = playtime::LocalMode(nullptr, nullptr) != persistence::ProgressMode::Unknown;
+	// A TCP/IP guest has no local mode, but its own facts and notices (#3779)
+	const bool bound = playtime::LocalMode(nullptr, nullptr) != persistence::ProgressMode::Unknown || playtime::IsReplicaSession();
 	if (bound && !g_bound) {
 		Load();
 		Poll();
