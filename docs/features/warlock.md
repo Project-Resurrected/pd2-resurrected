@@ -98,7 +98,7 @@ What [WL1](https://github.com/synpoox/pd2-resurrected/issues/233) found and did 
 | Abyss | Cooldown 30 to 50 frames (1.2 to 2 seconds), matching the existing tooltip | Owner-approved delay (#2986) |
 | Sigil Lethargy | Slow is `-min(15 + level, 45)` (was a flat -50); defense cut stops at -60. Still not a curse. | PD2's Decrepify caps at -60 and slows bosses; a flat -50 on one point was too much ([#2988](https://github.com/synpoox/pd2-resurrected/issues/2988)) |
 | Sigil Rancor | Enrage chance 75% to 100% | PD2's Confuse value; removes the un-enraged quarter that hit harder |
-| Sigil Death | Normal-monster execute is `5 + hard points * 2/5` percent (5% at 1, 13% at 20; was a flat 13%); tooltip reads it. The champion, unique and superunique threshold is still 10% | Execute now scales with investment |
+| Sigil Death | Normal-monster execute is `5 + hard points * 2/5` percent (5% at 1, 13% at 20; was a flat 13%); tooltip reads it. The champion, unique and superunique threshold is still 10%. The points are those of the Warlock who placed the sigil, whoever hits (`plugin/core-rules/skill/sigil_death.cpp`, #3992) | Execute now scales with investment |
 | Sigil Death Explosion | 70-120% of the victim's life to 5-10% | PD2's Corpse Explosion values |
 | Blood Oath | Redirect `calc1` = `min(blvl,20)`: 1% per hard point, cap 20 | Hard points buy the redirect (#2987) |
 | Engorge | Life steal `Param11` 15 to 10, `min(ln21,50)` | Capped like PD2's Life Tap (#2987) |

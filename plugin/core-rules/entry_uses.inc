@@ -78,6 +78,7 @@ PD2R_USES("rule", "InstallRouter", &sig::AddCharge, &sig::AddElementDamage, &sig
 PD2R_USES("rule", "InstallSacrifice", &sig::AddUnitEventCallback, &sig::AreaApply, &sig::AreaUnits, &sig::CreateMissile, &sig::CurrentSkill, &sig::EngineAllocator, &sig::EvalSkillCalc, &sig::FindUnit, &sig::GameMonsterInfo, &sig::GetSkillRecord, &sig::GetUnitSkill, &sig::MissileCount, &sig::MissileSkill, &sig::MonLevelStats, &sig::SetStateBit, &sig::SetStateGfxFlag, &sig::UnitRoom, &sig::UnitSkillId, &sig::UnitSkillLevel, &sig::UnitStat)
 PD2R_USES("rule", "InstallSentryPierce", &sig::MissileOwner)
 PD2R_USES("rule", "InstallSheetToHit", &sig::UnitStat)
+PD2R_USES("rule", "InstallSigilDeath", &sig::AuraEventTable, &sig::FindUnit, &sig::MissileOwner, &sig::UnitStateList)
 PD2R_USES("rule", "InstallSkeletonKey", &sig::InventoryFirstItem, &sig::InventoryNextItem, &sig::ItemCode, &sig::ItemPage, &sig::UnitInventory)
 PD2R_USES("rule", "InstallSkillSequences", &sig::CurrentSkill, &sig::GetSkillRecord, &sig::UnitDataFlag, &sig::UnitSkillId)
 PD2R_USES("rule", "InstallSlowMissiles", &sig::MonStatsRecord)

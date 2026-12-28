@@ -243,7 +243,8 @@ Warlock reaches:
 
 - Aura event 34 `0x51f7b0` (events `damagedinmelee`, `damagedbymissile`): on a monster target, threshold = **`calc2`
   (10%) for champion, unique and superunique** (type flags `0xe`, `0x38e870`), `calc1` (13%) otherwise; if life after
-  the hit / max life <= threshold, the hit kills (flag `0x400`).
+  the hit / max life <= threshold, the hit kills (flag `0x400`). The calc is evaluated with the **attacker's** skills
+  (`0x51f89f`), so `blvl` was 0 for a pet, a mercenary or a party member until #3992.
 - Who carries the state: Sigil Death's `aurafilter` is 278530 = `0x44002`, so **bosses (`boss`=1) and prime evils are
   skipped**. PD2's map bosses without the `boss` flag (`darkwandererMap`, `nihlathakMap`, `butcherMap`, ...) are
   reached; `summonerMap`, the act-boss Map rows, ubers, Lucion and Rathma are not.

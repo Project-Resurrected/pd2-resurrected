@@ -1,0 +1,1 @@
+- Sigil: Death slays at its full threshold when your demons, mercenary or party land the hit (#3992, thanks @x49QK2S25Jv)
