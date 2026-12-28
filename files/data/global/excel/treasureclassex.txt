@@ -1086,7 +1086,8 @@ Paladin Ear Drop A			1						xuc	1539	xml	1081	xrg	818	xit	909	xow	688	xts	1645	x
 Paladin Ear Drop B			1						urg	1975	uit	1384	uow	1020	uts	812	ush	442	upk	963	pa6	1627	pa7	432	pa8	982	pa9	364										
 Paladin Ear Drop C			1						paa	1699	ne6	1621	ne7	744	ne8	469	ne9	355	nea	497	pab	1175	pac	1351	pad	1296	pae	793										
 Paladin Ear Drop D			1						paf	1489	neb	2434	neg	1600	ned	2462	nee	1271	nef	744																		
-Paladin Ear Drop			1						Paladin Ear Drop A	3817	Paladin Ear Drop B	3610	Paladin Ear Drop C	1849	Paladin Ear Drop D	724																						
+Paladin Ear Drop E			1						wa6	300	wa7	138	wa8	87	wa9	66	waa	92	wab	176	wac	116	wad	178	wae	92	waf	54										
+Paladin Ear Drop			1						Paladin Ear Drop A	3817	Paladin Ear Drop B	3610	Paladin Ear Drop C	1849	Paladin Ear Drop D	724	Paladin Ear Drop E	1299																				
 Sorc Ear Drop A			1						9wn	898	9yw	501	9bw	435	9gw	436	8ss	2491	8ls	1576	8cs	1002	8bs	775	8ws	902	7wn	983										
 Sorc Ear Drop B			1						7yw	658	7bw	735	7gw	184	6ss	1637	6ls	1315	6cs	1469	6bs	765	6ws	368	ob6	1563	ob7	1307										
 Sorc Ear Drop C			1						ob8	770	ob9	1195	oba	1444	obb	1246	obc	1802	obd	1678	obe	1165	obf	700														
@@ -1134,7 +1135,8 @@ Druid Ear Druid			1						dr6	1601	dr7	848	dr8	1751	dr9	614	dra	1500	drb	908	drc	
 Druid Ear Necromancer			1						ne6	2315	ne7	924	ne8	728	ne9	568	nea	817	neb	1201	neg	761	ned	1279	nee	914	nef	492										
 Druid Ear Paladin			1						pa6	1475	pa7	781	pa8	1613	pa9	566	paa	1381	pab	836	pac	1022	pad	1186	pae	649	paf	490										
 Druid Ear Sorceress			1						ob6	1243	ob7	877	ob8	687	ob9	832	oba	866	obb	1507	obc	1422	obd	1374	obe	793	obf	398										
-Druid Ear Drop			1						Druid Ear Amazon	1	Druid Ear Assassin	1	Druid Ear Barbarian	1	Druid Ear Druid	1	Druid Ear Necromancer	1	Druid Ear Paladin	1	Druid Ear Sorceress	1																
+Druid Ear Warlock			1						wa6	2315	wa7	924	wa8	728	wa9	568	waa	817	wab	1201	wac	761	wad	1279	wae	914	waf	492										
+Druid Ear Drop			1						Druid Ear Amazon	1	Druid Ear Assassin	1	Druid Ear Barbarian	1	Druid Ear Druid	1	Druid Ear Necromancer	1	Druid Ear Paladin	1	Druid Ear Sorceress	1	Druid Ear Warlock	1														
 Act 1 Terrorize Act Consumable	40		1						xa1	5	xa2	3	xa3	2	xa4	2	xa5	1														"cond('Difficulty', hell)*(cond('Desecrated')==0)"			1		40	0
 Act 2 Terrorize Act Consumable	41		1						xa1	3	xa2	5	xa3	2	xa4	1	xa5	2														"cond('Difficulty', hell)*(cond('Desecrated')==0)"			1		40	0
 Act 3 Terrorize Act Consumable	42		1						xa1	1	xa2	2	xa3	5	xa4	3	xa5	2														"cond('Difficulty', hell)*(cond('Desecrated')==0)"			1		40	0
