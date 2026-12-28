@@ -486,10 +486,15 @@ auto SharedPageConfirmed() noexcept -> bool {
 	return ReadPageLabel(page, count) && page == g_page;
 }
 
+// UI thread: the spare page LB is held on (0: none). LB can still become the Cube chord (LB + RB + A), which keeps the page, so
+// LB goes over the reserved pages on its release, and not after RB.
+uint32_t g_jumpFrom = 0;
+
 // A page step of the pad's LB/RB or of D2R's Previous/Next Stash Page key on the Shared tab. The arrows stop at both ends, but
 // these go round (1.4.0 0x23a730, its third argument): left of the first page is the last one, a reserved page for a Classic or
 // LoD character and next to them for RotW. So the page is read off the label first, not only counted. False: the step is not D2R's.
-auto CyclePage(bool right) noexcept -> bool {
+auto CyclePage(bool right, bool pad) noexcept -> bool {
+	g_jumpFrom = 0;
 	uint32_t page = 0, count = 0;
 	if (g_head == g_tail && ReadPageLabel(page, count)) {
 		g_page = page;
@@ -501,7 +506,11 @@ auto CyclePage(bool right) noexcept -> bool {
 		return true;
 	}
 	if (!right && g_page > next) {  // from RotW's spare pages: over the reserved ones
-		OpenPage(aff::FirstReservedPage - 1);
+		if (pad) {
+			g_jumpFrom = g_page;
+		} else {
+			OpenPage(aff::FirstReservedPage - 1);
+		}
 	}
 	return false;
 }
@@ -669,9 +678,10 @@ auto OnPadAction(void* panel, int32_t id) noexcept -> bool {
 			return false;
 		}
 		if (g_refusedCycle != 0 && g_refusedCycle != id) {
+			g_jumpFrom = 0;
 			return true;
 		}
-		g_refusedCycle = CyclePage(id == CycleRight) ? 0 : id;
+		g_refusedCycle = CyclePage(id == CycleRight, true) ? 0 : id;
 		return g_refusedCycle != 0;
 	case Option3:  // the left stick's click: nothing in the stash uses it (the right stick's is Hold to Sort, option4)
 		if (g_view != View::Maps) {
@@ -733,7 +743,11 @@ void StashOnMessage(void* panel, const uint64_t* message) noexcept {
 		if (action != nullptr) {
 			const int32_t id = *reinterpret_cast<const int32_t*>(action + 0x10);
 			if (id == CycleLeft) g_cycleHeld = false;
-			if (id == g_refusedCycle) g_refusedCycle = 0;
+			if (id == g_refusedCycle) {
+				g_refusedCycle = 0;
+				const uint32_t from = std::exchange(g_jumpFrom, 0);
+				if (from != 0 && from == g_page && OnShared(panel)) OpenPage(aff::FirstReservedPage - 1);
+			}
 			if (id == CycleLeft || id == CycleRight) {
 				const int step = g_basePress.End(id == CycleRight ? 1 : -1);
 				if (step && g_stashOpen && g_view == View::Maps) StepBase(step);
@@ -754,7 +768,7 @@ void StashOnMessage(void* panel, const uint64_t* message) noexcept {
 		const auto* command = reinterpret_cast<const int32_t*>(message[0x22]);
 		if (command != nullptr && (*command == KeyPageLeft || *command == KeyPageRight)) {
 			SyncStashOpen();
-			if (g_stashOpen && (g_view != View::None || (OnShared(panel) && !CyclePage(*command == KeyPageRight)))) {
+			if (g_stashOpen && (g_view != View::None || (OnShared(panel) && !CyclePage(*command == KeyPageRight, false)))) {
 				reinterpret_cast<void (*)() noexcept>(MarkHandled.address)();
 				return;
 			}

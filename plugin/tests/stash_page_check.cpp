@@ -129,15 +129,22 @@ int main() {
 			Open(pages, 0);
 			g_tab = -1;
 			Check(Walk(40, [] { Key(0x3e); }), "nor does the Next Stash Page key");
-			for (const uint32_t page : {0u, 7u, 14u}) {
+			for (const uint32_t page : {0u, 7u, 14u, 22u, 23u}) {
+				if (page > aff::LastReservedPage && (page >= pages || !label)) {
+					continue;  // RotW's spare pages, which LB reaches only with the page count off the label
+				}
 				for (const bool leftFirst : {true, false}) {
-					Open(pages, page);
 					const int32_t first = leftFirst ? CycleLeft : CycleRight, second = leftFirst ? CycleRight : CycleLeft;
-					Pad(first, true);
-					Pad(second, true);
-					Check(g_shown == page && g_page == page, "LB + RB for the Cube chord ends on the page it began on");
-					Pad(second, false);
-					Pad(first, false);
+					for (const bool firstUp : {true, false}) {
+						Open(pages, page);
+						std::printf("page %u, %s first, %s up first\n", page + 1, leftFirst ? "LB" : "RB", firstUp == leftFirst ? "LB" : "RB");
+						Pad(first, true);
+						Pad(second, true);
+						Check(g_shown == page && g_page == page, "LB + RB for the Cube chord ends on the page it began on");
+						Pad(firstUp ? first : second, false);
+						Pad(firstUp ? second : first, false);
+						Check(g_shown == page && g_page == page, "and stays there when both are let go");
+					}
 				}
 			}
 			Open(pages, 0);
@@ -158,6 +165,18 @@ int main() {
 	Arrow(false);
 	Arrow(false);
 	Check(g_shown == aff::FirstReservedPage - 1 && g_page == g_shown, "the mouse's left arrow goes from there over the reserved pages");
+	Open(24, 22);
+	Tap(CycleLeft);
+	Check(g_shown == aff::FirstReservedPage - 1 && g_page == g_shown, "so does LB alone");
+	Open(24, 22);
+	Key(0x3d);
+	Check(g_shown == aff::FirstReservedPage - 1 && g_page == g_shown, "and the Previous Stash Page key");
+	Open(24, 22);
+	Pad(CycleLeft, true);
+	Arrow(false);
+	Arrow(false);
+	Pad(CycleLeft, false);
+	Check(g_shown == aff::FirstReservedPage - 2 && g_page == g_shown, "LB let go after the mouse stepped on does not turn the page again");
 	Open(24, aff::MapsPage);
 	g_view = View::Maps;
 	Key(0x3e);
