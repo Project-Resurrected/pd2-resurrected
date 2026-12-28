@@ -32,6 +32,18 @@ class PerSecondTooltips(unittest.TestCase):
             low, high = damage(skill, level, "EMinLev", "EMaxLev")
             self.assertEqual((low * 25 // 256, high * 25 // 256), expected, level)
 
+    def test_inferno_and_arctic_blast_count_25_frames(self):
+        """#3982: PD2's line is function 26, 25 frames of damage. x12 is D2R's own number, for its own Inferno."""
+        expected = {"Inferno": ((1, (6, 9)), (20, (287, 387))), "Arctic Blast": ((1, (12, 18)), (20, (606, 731)))}
+        for name, levels in expected.items():
+            row, skill = self.desc[name.lower()], self.skills[name]
+            self.assertEqual(skill["srvdofunc"], "182", name)  # core-rules: a line of flames at the start and at the action
+            self.assertIn("per second", self.texts[row["desctexta5"]])
+            self.assertEqual((row["desccalca5"], row["desccalcb5"]), ("enms*25/256", "exms*25/256"), name)
+            for level, numbers in levels:
+                low, high = damage(skill, level, "EMinLev", "EMaxLev")
+                self.assertEqual((low * 25 // 256, high * 25 // 256), numbers, (name, level))
+
     def test_fists_of_fire_shows_the_hit_and_the_burning_ground(self):
         row, skill = self.desc["fists of fire"], self.skills["Fists of Fire"]
         self.assertEqual(skill["srvprgfunc1"], "186")  # core-rules: D2R's 38 (one hit around the target), then 39 (the flames)
