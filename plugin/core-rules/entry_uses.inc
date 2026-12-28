@@ -127,7 +127,7 @@ PD2R_USES("slot", "leap", &sig::AddUnitEvent, &sig::AreaKnockback, &sig::AreaUni
 PD2R_USES("slot", "lucion blink", &sig::ClientCreateMissile, &sig::CltDoTable, &sig::DirectionX, &sig::DirectionY, &sig::EvalSkillCalc, &sig::GetSkillRecord, &sig::MissileCount, &sig::UnitDataFlag)
 PD2R_USES("slot", "lucion dash", &sig::ClientCreateMissile, &sig::CltDoTable, &sig::DirectionX, &sig::DirectionY, &sig::EvalSkillCalc, &sig::GetSkillRecord, &sig::GetUnitSkill, &sig::MissileCount, &sig::MonStatsRecord, &sig::PathSetVelocity, &sig::UnitDataFlag)
 PD2R_USES("slot", "nova", &sig::ClientCreateMissile, &sig::CltDoTable, &sig::DirectionX, &sig::DirectionY, &sig::EvalSkillCalc, &sig::GetSkillRecord, &sig::MissileCount, &sig::SetUnitSkillFlag, &sig::UnitDataFlag)
-PD2R_USES("slot", "pierce falloff", &sig::EvalMissileCalc, &sig::MissileOwner, &sig::MissileRecord, &sig::MissileSrvDmgTable, &sig::UnitStat)
+PD2R_USES("slot", "pierce falloff", &sig::EvalMissileCalc, &sig::MissileOwner, &sig::MissileRecord, &sig::MissileSrvDmgTable, &sig::SetUnitStat, &sig::UnitStat)
 PD2R_USES("slot", "poison dagger", &sig::ClientCreateMissile, &sig::ClientSkillTargetUnit, &sig::CltDoTable, &sig::DirectionX, &sig::DirectionY, &sig::GetSkillRecord, &sig::MissileCount, &sig::UnitDataFlag)
 PD2R_USES("slot", "poison egg spawn", &sig::CltDoTable, &sig::SrvDoTable)
 PD2R_USES("slot", "rathma bone spear", &sig::DealDamage, &sig::EngineAllocator, &sig::EvalMissileCalc, &sig::HitEvents, &sig::MissileOwner, &sig::MissileRecord, &sig::MissileSrvDmgTable, &sig::UnitStat)

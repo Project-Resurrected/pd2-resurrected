@@ -37,8 +37,24 @@ template <typename Fn> void Bind(sigscan::Entry& entry, Fn fn) {
 }
 template <typename T> void Put(uint8_t* at, int offset, T value) { std::memcpy(at + offset, &value, sizeof(value)); }
 
-// An arrow made with `pierces` pierces, flown through `units` units in a row until it stops: the share of its damage each hit
-// deals.
+// The arrow flown through `units` units in a row until it stops: the share of its damage each hit deals
+auto Hits(int32_t units) -> std::vector<int32_t> {
+	std::vector<int32_t> shares;
+	for (int32_t unit = 0; unit < units; ++unit) {
+		const bool pierced = arrowStats[PiercesLeft] > 0;
+		arrowStats[PiercesLeft] -= pierced ? 1 : 0;
+		std::array<uint8_t, 0x200> damage {};
+		Put(damage.data(), d2r::rva::DmgPhys, int32_t {100});
+		SrvDmgPierceFalloff(game, arrow, nullptr, reinterpret_cast<d2r::Damage*>(damage.data()));
+		shares.push_back(At<int32_t>(damage.data(), d2r::rva::DmgPhys));
+		if (!pierced) {
+			break;
+		}
+	}
+	return shares;
+}
+
+// An arrow made with `pierces` pierces by the pierce roll
 auto Fly(int32_t pierces, int32_t units) -> std::vector<int32_t> {
 	arrowStats.clear();
 	// The roll is certain or impossible at chance 100 or 0; a fixed count comes from the seed at 50%
@@ -54,19 +70,13 @@ auto Fly(int32_t pierces, int32_t units) -> std::vector<int32_t> {
 		PierceRoll(game, arrow, archer);
 	}
 	Check(arrowStats[PiercesLeft] == pierces, "an arrow with " + std::to_string(pierces) + " pierces");
-	std::vector<int32_t> shares;
-	for (int32_t unit = 0; unit < units; ++unit) {
-		const bool pierced = arrowStats[PiercesLeft] > 0;
-		arrowStats[PiercesLeft] -= pierced ? 1 : 0;
-		std::array<uint8_t, 0x200> damage {};
-		Put(damage.data(), d2r::rva::DmgPhys, int32_t {100});
-		SrvDmgPierceFalloff(game, arrow, nullptr, reinterpret_cast<d2r::Damage*>(damage.data()));
-		shares.push_back(At<int32_t>(damage.data(), d2r::rva::DmgPhys));
-		if (!pierced) {
-			break;
-		}
-	}
-	return shares;
+	return Hits(units);
+}
+
+// An arrow whose pierces D2R rolled itself, as without the pierce roll's hook
+auto FlyUnhooked(int32_t pierces, int32_t units) -> std::vector<int32_t> {
+	arrowStats = {{PiercesLeft, pierces}};
+	return Hits(units);
 }
 }  // namespace
 
@@ -102,6 +112,9 @@ int main() {
 	Check(Fly(2, 4) == Shares {100, 80, 80}, "2 pierces: 100, 80, 80");
 	Check(Fly(3, 5) == Shares {100, 80, 60, 60}, "3 pierces: 100, 80, 60, 60");
 	Check(Fly(10, 8) == Shares {100, 80, 60, 40, 20, 20, 20, 20}, "10 pierces: down to 20 and no lower");
+	Check(FlyUnhooked(0, 3) == Shares {100}, "without the roll's hook, no pierce: full damage");
+	Check(FlyUnhooked(3, 5) == Shares {100, 80, 60, 40}, "without the roll's hook the damage still falls, by hits");
+	Check(FlyUnhooked(10, 8) == Shares {100, 80, 60, 40, 20, 20, 20, 20}, "and not below 20");
 	Put(row.data(), 0x30, int16_t {0});
 	Fly(3, 0);
 	Check(arrowStats.count(522) == 0, "another missile gets no pierce_count: a Classic or LoD game has no such stat");

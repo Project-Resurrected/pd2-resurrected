@@ -128,11 +128,11 @@ auto SrvHitExplodeSpread(Game* game, Unit* missile, Unit* hit) noexcept -> int32
 	return result;
 }
 
-// The pierces a missile on dmg 20 is made with, from the pierce roll (item/patches.cpp), on its pierce_count stat. Only
-// those rows: the stat is past the end of the Classic and LoD banks' itemstatcost.
+// The pierces a missile on dmg 20 is made with, plus one, from the pierce roll (item/patches.cpp), on its pierce_count stat:
+// 0 there means that no roll ran. Only those rows: the stat is past the end of the Classic and LoD banks' itemstatcost.
 void KeepPierceRoll(Unit* missile, const uint8_t* row, int32_t pierces) noexcept {
 	if (At<int16_t>(row, MsSrvDmgFunc) == PierceFalloffSlot) {
-		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(missile, PierceCount, pierces, 0);
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(missile, PierceCount, pierces + 1, 0);
 	}
 }
 
@@ -141,6 +141,8 @@ void KeepPierceRoll(Unit* missile, const uint8_t* row, int32_t pierces) noexcept
 // PD2 counts the pierces up in its own hook (0x103027a0). D2R's collision (0x4639a0) lowers pierce_idx on each pierce
 // before it builds the damage (0x463bde), so the count is the pierces rolled less those left (#4010). The last unit, which
 // the missile does not pierce, takes the same share as the one before it.
+// Without the pierce roll's hook (D2R's own roll then sets pierce_idx) the hits are counted instead, below 0 on the same
+// stat, and the last unit takes one step less.
 void SrvDmgPierceFalloff(Game* game, Unit* missile, Unit*, d2r::Damage* damageBlock) noexcept {
 	auto* damage = reinterpret_cast<uint8_t*>(damageBlock);  // the block is opaque in the toolkit; its fields are read by offset
 	using namespace d2r::rva;
@@ -148,7 +150,12 @@ void SrvDmgPierceFalloff(Game* game, Unit* missile, Unit*, d2r::Damage* damageBl
 		return;
 	}
 	const auto unitStat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);
-	const int32_t n = unitStat(missile, PierceCount, 0) - unitStat(missile, PierceIdx, 0);
+	const int32_t rolled = unitStat(missile, PierceCount, 0);
+	int32_t n = rolled - 1 - unitStat(missile, PierceIdx, 0);
+	if (rolled <= 0) {
+		n = 1 - rolled;
+		d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetUnitStat)(missile, PierceCount, -n, 0);
+	}
 	if (n <= 1) {
 		return;
 	}
