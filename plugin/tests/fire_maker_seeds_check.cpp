@@ -112,6 +112,9 @@ int main() {
 	SrvDoWall(game, demon, DiabWall, Level);
 	SrvDoWall(game, other, Firestorm, Level);
 	const std::vector<int32_t> ours(server.begin(), server.begin() + Makers), theirs(server.end() - Makers, server.end());
+	for (int32_t i = 0; i < Makers; ++i) {  // the review of #4012: the monster walls' seeds are the ones they had
+		Check(server[Makers + i] == 510 + i, "the demon's wall keeps its own counter, from 0");
+	}
 	CltDoWall(other, Firestorm, Level);
 	Check(client == theirs, "another Druid's flames are his own");
 	client.clear();

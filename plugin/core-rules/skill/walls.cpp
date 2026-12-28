@@ -48,16 +48,30 @@ constexpr int32_t DiabWall = 197, Firestorm = 225, FingermageBossDiabWall = 473,
 // have run the same casts. D2R's own Firestorm makes flame 1 without the callback (93847: server call to 0x4333f0 at
 // 0x576a6f, client 0x213f50) and gives flames 2, 3 and 4 the arguments 0, 1 and 2 on both sides (0x576b65, 0x2b1de2).
 RoyalFireSeeds g_makerSeeds;
+// shortcut: the four monster walls keep one game-wide counter. Their client half is D2R's cltdo 58, which seeds by the
+// flame's number, so no counter here can match it. Upgrade together with a client half of our own.
+std::atomic<int32_t> g_monsterSeeds {0};
+
+auto MonsterWall(int32_t skillId) noexcept -> bool {
+	return skillId == DiabWall || skillId == UberDiabWall || skillId == FingermageBossDiabWall || skillId == KanemithFirestorm;
+}
 
 }  // namespace
 
 namespace pd2r::skills {
 
-auto MakerSeed(Unit* caster, bool client) noexcept -> uint32_t {
+// Callback 1 (93847: 0x3b75c0) seeds the maker with its argument plus the path's target X, which is targetX (one more for a
+// cast at the caster's own feet: 0x5378a8, client 0x1b80c5). Taken off here, the seed is PD2's counter, also when the two
+// sides see the target a step apart.
+auto MakerArg(Unit* caster, bool client, int32_t skillId, int32_t tx) noexcept -> int32_t {
+	if (MonsterWall(skillId)) {
+		return g_monsterSeeds.fetch_add(1);
+	}
 	// a player and a monster can share an id, and only the player's makers are ours on the client: the type tells them apart,
 	// above the 20 bits the first seed takes
 	const uint32_t key = At<uint32_t>(caster, d2r::rva::UnitIdField) ^ (At<uint32_t>(caster, d2r::rva::UnitType) << 28);
-	return g_makerSeeds.Next(client ? RoyalFireSeeds::Side::Client : RoyalFireSeeds::Side::Server, key);
+	const uint32_t seed = g_makerSeeds.Next(client ? RoyalFireSeeds::Side::Client : RoyalFireSeeds::Side::Server, key);
+	return static_cast<int32_t>(seed - static_cast<uint32_t>(tx));
 }
 
 }  // namespace pd2r::skills

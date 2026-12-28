@@ -42,7 +42,8 @@ maker gets a different seed on each cast and both sides draw the same path while
 used to be one counter for both sides, which never gave them the same value. The argument is the counter minus the target
 X, so the seed is the counter, as in PD2, also when the two sides see the target a step apart. The create (server
 `0x5378a8`, client `0x1b80c5`) puts the params' target into the path, and moves it one subtile on when it is the start
-spot: a cast at the caster's own feet gets the counter plus one on both sides (`docs/deviations.md`).
+spot: a cast at the caster's own feet gets the counter plus one on both sides (`docs/deviations.md`). The monster walls
+(DiabWall, UberDiabWall, FingermageBossDiabWall, KanemithFirestorm) keep the one counter: their client half is D2R's cltdo 58.
 
 ## Game check
 
