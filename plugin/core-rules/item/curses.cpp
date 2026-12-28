@@ -139,8 +139,9 @@ ApplyCurseFn g_applyCurseOriginal = nullptr;
 // the duration by it uncapped, and refuses a curse on a unit with attract. PD2 does neither, so the call runs with
 // the target's stat 109 zeroed on its base layer (the gate already cut `frames`) and its attract bit off. Both come
 // back before this returns; nothing else runs in between (one game thread).
-auto ApplyUngated(Unit* target, d2r::CurseParams* params, uint32_t dataFlag, int32_t frames, int32_t duration) noexcept
-	-> int64_t {
+// `apply` puts the curse on: D2R's ApplyCurse unless the caller has its own.
+auto ApplyUngated(Unit* target, d2r::CurseParams* params, uint32_t dataFlag, int32_t frames, int32_t duration,
+                  ApplyCurseFn apply = nullptr) noexcept -> int64_t {
 	using namespace d2r::rva;
 	const auto setStat = d2r::Engine<void (*)(Unit*, uint32_t, int32_t, uint32_t) noexcept>(d2r::sig::SetUnitStat);
 	void* owner = At<void*>(target, UnitListOwner);
@@ -171,7 +172,7 @@ auto ApplyUngated(Unit* target, d2r::CurseParams* params, uint32_t dataFlag, int
 	}
 	const int32_t asked = params->frames;
 	params->frames = zeroed ? frames : asked;  // the srvdo's area walk reuses params for its next target
-	const int64_t applied = g_applyCurseOriginal(target, params);
+	const int64_t applied = (apply != nullptr ? apply : g_applyCurseOriginal)(target, params);
 	params->frames = asked;
 	if (zeroed) {
 		setStat(target, StatCurseDuration, base, 0);
@@ -392,6 +393,64 @@ auto CurseApply(Unit* target, d2r::CurseParams* params) noexcept -> int64_t {
 	}
 	ResistCurse(dataFlag, target, params, list, !refresh);
 	return applied;
+}
+
+// --- Attract and Confuse (#3974) ---------------------------------------------------------------------------------------
+// ApplyCurse serves the curse srvdo (30) alone. Attract's srvdo (59, 93847 0x55ccb0) and Confuse's area callback
+// (0x55ac40, srvdo 61) hand their curse to NewStateList themselves, so the slots and the gate above missed them: with a
+// free slot they still took the target's other curse off, and Confuse was refused on a unit with attract. PD2 points two
+// more calls of its state creator in the Necromancer's code at 0x1036d7d0 (D2Game +0x50c47 and +0x51e44): inferred to be
+// these two, not read in 1.13c. Their request
+// names no stat, so curse_effectiveness has nothing to scale; Confuse sets its stats afterwards with a setter PD2 leaves.
+struct ListCurse {
+	d2r::CurseParams curse;          // the request as MakeRoom, CurseGate and ApplyUngated read it
+	d2r::StateListRequest* request;  // D2R's own
+	void* list;                      // what NewStateList answered
+};
+
+auto PutListCurse(Unit*, d2r::CurseParams* params) noexcept -> int64_t {
+	auto* put = reinterpret_cast<ListCurse*>(params);  // the first member of one, below
+	put->request->frames = params->frames;
+	put->list = d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(d2r::sig::NewStateList)(put->request);
+	return put->list != nullptr ? 1 : 0;
+}
+
+// In place of their two calls of NewStateList (list_curses.cpp): the curse's list, or null when it was refused
+auto CurseList(d2r::StateListRequest* request) noexcept -> void* {
+	using namespace d2r::rva;
+	Unit* caster = request->owner;
+	Unit* target = request->unit;
+	ListCurse put {};
+	put.request = request;
+	d2r::CurseParams& curse = put.curse;
+	curse.game = At<Game*>(target, UnitGame);
+	curse.caster = caster;
+	curse.skill = request->skill;
+	curse.level = request->level;
+	curse.frames = request->frames;
+	std::fill(std::begin(curse.stats), std::end(curse.stats), -1);
+	curse.state = request->state;
+	const uint32_t dataFlag = d2r::DataFlag(curse.game);
+	if (d2r::Engine<uint32_t (*)(uint32_t, int32_t) noexcept>(d2r::sig::StateIsCurse)(dataFlag, curse.state) == 0) {
+		PutListCurse(target, &curse);
+		return put.list;
+	}
+	int32_t frames = 0, duration = 0;
+	if (!CurseGate(&curse, target, frames, duration)) {
+		return nullptr;
+	}
+	uint8_t* hidden[MaxCurseLists];
+	int hiddenCount = 0;
+	const int32_t slots = MakeRoom(dataFlag, caster, target, curse.state, hidden, hiddenCount);
+	ApplyUngated(target, &curse, dataFlag, frames, duration, PutListCurse);
+	for (int i = 0; i < hiddenCount; ++i) {
+		*reinterpret_cast<uint32_t*>(hidden[i] + ListFlags) |= ListFlagCurse;
+	}
+	if (put.list != nullptr && slots > StatOf(target, StatCurseSlots)) {
+		d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat)(
+			dataFlag, put.list, StatCurseSlots, slots, 0);
+	}
+	return put.list;
 }
 
 // --- Boss curse (#1902): the curse umod's area callback, 93847 0x4a06b0 (1.13c D2Game 0x24030) ----------------------
