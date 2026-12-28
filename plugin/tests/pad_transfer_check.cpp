@@ -99,6 +99,29 @@ int Guest() {
 	return natives == 1 && withdrawals == 2 ? 0 : 25;
 }
 
+// #3824: a top-up still waiting when its game ends is discarded with it, and the next game's takes queue their own.
+int TopUpNextGame() {
+	using namespace pad_binds;
+	d2r::sig::UnitClassOf.address = reinterpret_cast<uint64_t>(+[](void* item, const char*, int32_t) noexcept { return *static_cast<int32_t*>(item); });
+	d2r::sig::UnitClassOf.state = sigscan::State::Ok;
+	int32_t gem = 640, rune = 641;
+	auto waiting = [] { return callback == TopUpNow && g_topUp.on; };
+	backpackCount = 1;
+	const auto before = scheduled;
+	NoteTake(21, &gem);
+	if (scheduled != before + 1 || !waiting()) return 30;
+	callback(nullptr, queued);
+	if (scheduled != before + 2 || !waiting()) return 31;  // still waits for the server's take
+	g_refill.active = true;
+	GameLeft(nullptr, nullptr, nullptr);
+	if (g_topUp.on || g_refill.active) return 32;
+	NoteTake(21, &gem);
+	if (scheduled != before + 3 || !waiting()) return 33;
+	GameLeft(nullptr, nullptr, nullptr);
+	NoteTake(21, &rune);
+	return scheduled == before + 4 && waiting() && g_topUp.classId == 641 ? 0 : 34;
+}
+
 int main() {
 	using namespace pad_binds;
 	source.handle = 17;
@@ -168,5 +191,6 @@ int main() {
 		for (unsigned i = 0; i < backpackCount; ++i) visit(ctx, &backpack[i], user);
 		return Inventory::Result::Success;
 	};
-	return Guest();
+	const int guestCheck = Guest();
+	return guestCheck ? guestCheck : TopUpNextGame();
 }

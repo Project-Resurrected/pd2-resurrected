@@ -1,0 +1,1 @@
+- Raise Skeletal Mage's mages can shoot at levels 1 to 3 without a point in Skeleton Mastery (#3764, thanks @x49QK2S25Jv)
