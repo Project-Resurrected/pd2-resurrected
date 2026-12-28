@@ -1,0 +1,1 @@
+- The Invader Necromancer's skeletons keep their body and legs in HD (#3884, thanks @x49QK2S25Jv)

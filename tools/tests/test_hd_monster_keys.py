@@ -37,6 +37,15 @@ class HdMonsterKeys(unittest.TestCase):
                 self.assertEqual((classes[boss], stats[own]["*hcIdx"], models[own]), (own, number, own))
                 self.assertEqual([c for c in stats[own] if c not in look and stats[own][c] != stats[pd2][c]], [])
 
+    def test_invader_skeletons_have_a_model_part_for_every_look(self):  # #3884
+        # HD draws a body part only in the exact variant monstats2 rolls (93847 0x964d92). These skeletons roll skeleton4's
+        # lit, med or hvy parts, and D2R's necroskeleton model has no med torso or legs: they walked without them.
+        dt.need(self)
+        models = json.loads(dt.text("hd/character/monsters.json"))
+        row = next(r for r in dt.rows("monstats") if r["Id"] == "InvaderNecromancerSkeleton")
+        self.assertEqual(row["MonStatsEx"], "skeleton4")
+        self.assertEqual(models[row["Id"]], models[row["MonStatsEx"]])
+
     def test_every_spawnable_id_has_exact_key(self):
         dt.need(self)
         keys = set(json.loads(dt.text("hd/character/monsters.json")))
