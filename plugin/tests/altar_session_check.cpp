@@ -27,6 +27,10 @@ int main() {
 	    grant.Take(7, now.connections[0], 2, 42)) return 6;
 	if (!grant.Take(7, 1, 2, 42) || grant.Take(7, 1, 2, 42)) return 7;
 
+	// The page's amulets, the quest one too (#3825); a charm on another custom page is not ours.
+	using D2RL::Items::MakeItemCode;
+	if (!TakesCode(MakeItemCode("amu")) || !TakesCode(MakeItemCode("vip")) || TakesCode(MakeItemCode("cm1"))) return 21;
+
 	// The same unit has distinct client and server handles, even on a listen host.
 	using D2RL::Items::ItemInfo;
 	const ItemInfo client {.handle = 101, .runtimeId = 9};
