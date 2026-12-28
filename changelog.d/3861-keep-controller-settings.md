@@ -1,0 +1,1 @@
+- The launcher's Repair keeps your controller settings from Options > Gameplay (#3861, thanks @x49QK2S25Jv).

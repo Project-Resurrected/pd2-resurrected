@@ -3,6 +3,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+import re
 import sys
 import tempfile
 import tomllib
@@ -86,6 +87,20 @@ class PrepareRelease(unittest.TestCase):
         manifest["companions"][0]["files"]["old.dll"] = prepare_release.FILTER_TARGET.upper()
         with self.assertRaisesRegex(ValueError, "exactly one"):
             prepare_release.verify_filter(repo, manifest)
+
+    def test_settings_the_options_rows_write_are_kept(self):  # #3861
+        # A row "<plugin>/<key>" is saved by its plugin in d2rloader/config/<plugin>.toml
+        repo = Path(__file__).resolve().parents[2]
+        layouts = repo / "files/data/global/ui/layouts"
+        rows = "".join((layouts / name).read_text("utf-8-sig")
+                       for name in ("gameplayoptionspanelhd.json", "aa-settings-host/lootfilterhd.json"))
+        plugins = set(re.findall(r'"([a-z-]+)/[a-z0-9_-]+:on"', rows))
+        self.assertLessEqual({"controller-qol-updates", "loot-filter"}, plugins)
+        preserve = tomllib.loads((repo / "release.toml").read_text("utf-8"))["package"]["preserve"]
+        for plugin in sorted(plugins):
+            if (repo / f"companions/config/{plugin}.toml").is_file():
+                with self.subTest(plugin):
+                    self.assertIn(f"d2rloader/config/{plugin}.toml", preserve)
 
     def test_packaging_uses_a_seed_copy_and_keeps_sources_and_notes(self):
         with tempfile.TemporaryDirectory() as tmp:

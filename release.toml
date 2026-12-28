@@ -37,6 +37,7 @@ notes = "release/notes/{version}.md"   # the only player notes, without issue nu
 preserve = [
   "d2rloader/config/d2rloader.toml",
   "d2rloader/config/loot-filter.toml",
+  "d2rloader/config/controller-qol-updates.toml",  # its rows in Options > Gameplay write here (#3861)
   "d2rloader/config/filter/pd2r-endgame.json",
   "d2rloader/config/filter/pd2r-regular.json",
   "d2rloader/config/filter/pd2r-semi-strict.json",
