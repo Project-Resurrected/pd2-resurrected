@@ -103,7 +103,8 @@ uses it.
 
 `core-rules` records the facts of the host or single-player character (#3507), and its guests' (#3508; Uber clears: #3509):
 
-- `level`: the character's level at each monster death in its game and at each level up.
+- `level`: the character's level at each monster death in its game and at each level up. A guest's level ups count on
+  its own device, in the mode of its own save, whether or not the host has the Alpha opt-in (#3885).
 - `kill:` keys: the table `plugin/core-rules/alpha/challenge_keys.inc`, which `keys` generates from this registry, so the
   game emits every registry kill key and a catalog-only edit needs no plugin change. A key counts when its monster dies
   in one of its levels (and difficulty) while the character is in that level, alive or dead, whoever killed it. Every copy

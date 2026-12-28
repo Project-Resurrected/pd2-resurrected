@@ -1,0 +1,1 @@
+- Levels gained as a guest in a TCP/IP game count for the season challenges (#3885, thanks @x49QK2S25Jv)
