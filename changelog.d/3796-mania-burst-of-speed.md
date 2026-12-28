@@ -1,0 +1,1 @@
+- The weapon runeword Mania casts its Burst of Speed (#3796, thanks @x49QK2S25Jv)
