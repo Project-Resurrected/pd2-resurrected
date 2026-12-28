@@ -5078,14 +5078,14 @@
   {
     "id": 4427,
     "Key": "skillld13",
-    "enUS": "passive - you have a chance to dodge\na melee attack when attacking\nor standing still",
-    "zhTW": "被動-你有機會以站立不動的方式\n在肉搏戰之中閃避攻擊",
-    "deDE": "Passiv - Es besteht die Chance, dass Sie einem\nNahkampfangriff ausweichen, wenn Sie\nangreifen oder stillstehen.",
-    "esES": "pasivo - tienes la posibilidad de esquivar\nun combate cuerpo a cuerpo cuando atacas\no estando parado",
-    "frFR": "passif - vous avez la possibilité d'esquiver\nun corps à corps lorsque vous attaquez\nou que vous restez immobile",
-    "itIT": "passivo: puoi riuscire a evitare\nun attacco in mischia mentre avanzi\no rimani fermo",
-    "koKR": "패시브 - 서 있는 상태에서 근접 공격시\n 피할 수 있는 확률을 증가시킴",
-    "plPL": "um. bierna - stojąc lub walcząc\nmasz szansę uniknięcia ataku"
+    "enUS": "passive - you have a chance to dodge\na melee or missile attack\nwhen attacking or standing still",
+    "zhTW": "被動-你有機會以站立不動的方式\n閃避近戰攻擊或飛箭",
+    "deDE": "Passiv - Es besteht die Chance, dass Sie einem\nNahkampf- oder Geschossangriff ausweichen,\nwenn Sie angreifen oder stillstehen.",
+    "esES": "pasivo - tienes la posibilidad de esquivar\nun ataque de misiles o cuerpo a cuerpo\ncuando estás atacando o parado",
+    "frFR": "passif - vous avez la possibilité d'esquiver\nun corps à corps ou une attaque de missile\nlorsque vous attaquez ou restez immobile",
+    "itIT": "passivo: hai la possibilità di evitare\nun attacco in mischia o con un missile\nquando attacchi o rimani fermo",
+    "koKR": "패시브 - 서 있는 상태에서 적의 근거리나\n원거리 공격을 회피할 확률을 높임",
+    "plPL": "um. bierna - stojąc lub walcząc masz szansę\nuniknięcia ataku wręcz lub z dystansu"
   },
   {
     "id": 4428,
