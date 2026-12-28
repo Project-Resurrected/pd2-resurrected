@@ -79,6 +79,13 @@ class UniqueIcons(unittest.TestCase):
         """Crackleshot has a spawnable 6hb row and an unspawnable 6sb one: the icon follows the one that drops."""
         self.assertEqual(mui.unique_codes()["crackleshot"], {"6hb"})
 
+    def test_no_icon_is_tinted(self):
+        """#3845: invtransform is meant for the base item's picture and would shift the colors of the unique's own icon."""
+        planned = {i["key"].replace("_", "") for i in self.plan}
+        tinted = [r["index"] for r in mui.rows("uniqueitems.txt") if r["spawnable"] == "1" and r["invtransform"]
+                  and re.sub(r"[^a-z0-9]", "", r["index"].lower()) in planned]
+        self.assertEqual(tinted, [])
+
     def test_fit_scales_and_centres_an_odd_size(self):
         out = mui.fit(Image.new("RGBA", (94, 255), (255, 0, 0, 255)), 98, 294)
         self.assertEqual(out.size, (98, 294))

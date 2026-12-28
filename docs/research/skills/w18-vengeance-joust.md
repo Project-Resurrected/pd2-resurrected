@@ -56,7 +56,7 @@ PD2's Vengeance row: calc1-3 `ln12 + (Holy Fire + Holy Freeze + Holy Shock blvl)
    skips the Hell list, which is never filled: [sorceress-w26](sorceress-w26.md)); a refusal returns 0.
 2. A melee hit: to-hit (`0x1030b960`), roll (`0x103048a0`) into the block's result, damage% = calc1 (1.13c block
    `+0xc`), passive_critical_strike (337) set to min(its total + calc2, 100) for the queue (`0x103a1630`, SrcDam from
-   the row) and apply (`0x10310eb0`), then set back to the old total.
+   the row) and apply (`0x10310eb0`), then set back to the old total (the port puts the unit's own value back, #3835).
 3. `0x1036cb90(game, unit, skill, level, 1, 0)`: aurastate (`joust_buff`) for auralencalc frames with aurastat1-6
    (velocitypercent `min(3 + 2 * lvl, 65)`), PD2's timed-state helper. Return 1.
 

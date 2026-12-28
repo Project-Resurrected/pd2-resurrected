@@ -1,0 +1,1 @@
+- Shift + Left Click on a quiver swaps your quiver again instead of taking off your bow (#3799, thanks @x49QK2S25Jv)

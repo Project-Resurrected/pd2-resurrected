@@ -1,0 +1,1 @@
+- Diablo Clone, Rathma and Lucion keep their resistances after each immune phase (#3751, thanks @x49QK2S25Jv)

@@ -1,4 +1,4 @@
-"""Focused checks for the hosted parity coverage gate."""
+"""The hosted gate checks table identity and unexplained differences independently of counts."""
 import contextlib
 import io
 import sys
@@ -10,36 +10,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import hosted_parity as gate  # noqa: E402
 
 Result = gate.pd2_diff.D.Result
-BASELINE = '{\n  "armor": 2,\n  "skills": 0\n}\n'
 
 
 class HostedParity(unittest.TestCase):
-    def test_table_order_does_not_matter(self):
-        self.assertTrue(gate.coverage_matches([Result("skills"), Result("armor", covered=2)], BASELINE))
+    def run_gate(self, rows):
+        with (patch.object(gate, "reference_gate", return_value=gate.pd2_diff.D.Report(rows)) as compare,
+              patch.object(gate.reference_data, "manifest", return_value={"pd2_tables": ["armor", "skills"]}),
+              contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO())):
+            status = gate.main()
+            compare.assert_called_once_with(gate.pd2_diff.ROOT, "alpha")
+            return status
 
-    def test_equal_total_cannot_hide_changes(self):
-        with contextlib.redirect_stderr(io.StringIO()) as errors:
-            self.assertFalse(gate.coverage_matches([Result("armor", covered=1), Result("skills", covered=1)], BASELINE))
-        self.assertIn("armor: expected 2 covered cells, got 1", errors.getvalue())
-        self.assertIn("skills: expected 0 covered cells, got 1", errors.getvalue())
+    def test_independent_changes_to_same_table_can_combine(self):
+        for count in (0, 2, 3, 5):
+            with self.subTest(covered=count):
+                self.assertEqual(self.run_gate([Result("skills", covered=count), Result("armor")]), 0)
 
-    def test_exact_inventory_including_zero_and_duplicates(self):
-        armor = Result("armor", covered=2)
-        skills = Result("skills")
-        with contextlib.redirect_stderr(io.StringIO()):
-            for rows in ([armor], [armor, Result("other")], [armor, skills, Result("extra")], [armor, skills, skills]):
-                self.assertFalse(gate.coverage_matches(rows, BASELINE))
-
-    def test_invalid_baselines_fail(self):
-        with contextlib.redirect_stderr(io.StringIO()):
-            for bad in ('false', '0.0', '0,\n  "skills": 0'):
-                self.assertFalse(gate.coverage_matches([Result("armor", covered=2), Result("skills")],
-                                                       BASELINE.replace("0", bad)))
+    def test_missing_extra_substituted_and_duplicate_tables_fail(self):
+        armor, skills, extra = Result("armor"), Result("skills"), Result("extra")
+        for rows in ([], [armor], [armor, skills, extra], [armor, extra], [armor, skills, skills], [armor, armor]):
+            with self.subTest(tables=[row.table for row in rows]):
+                self.assertEqual(self.run_gate(rows), 1)
 
     def test_uncovered_deviation_still_fails(self):
-        report = gate.pd2_diff.D.Report([Result("armor", [("armor.row.col", "old", "new")], covered=2),
-                                        Result("skills")])
-        with patch.object(gate, "reference_gate", return_value=report), patch.object(gate, "BASELINE") as baseline, \
-                contextlib.redirect_stdout(io.StringIO()):
-            baseline.read_text.return_value = BASELINE
-            self.assertEqual(gate.main(), 1)
+        skills = Result("skills", [("skills.Fire Bolt.mana", "2", "3")], covered=5)
+        self.assertEqual(self.run_gate([Result("armor"), skills]), 1)
