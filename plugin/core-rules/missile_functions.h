@@ -19,6 +19,7 @@ void SrvDmgFirstHit(d2r::Game* game, d2r::Unit* missile, d2r::Unit* hit, d2r::Da
 void SrvDmgChainFalloff(d2r::Game* game, d2r::Unit* missile, d2r::Unit* target, d2r::Damage* damage) noexcept;  // dmg 22 (PD2 15)
 auto SrvHitExplodeSpread(d2r::Game* game, d2r::Unit* missile, d2r::Unit* hit) noexcept -> int32_t;  // shit 63
 void SrvDmgPierceFalloff(d2r::Game* game, d2r::Unit* missile, d2r::Unit* target, d2r::Damage* damage) noexcept;  // dmg 20
+void KeepPierceRoll(d2r::Unit* missile, const uint8_t* row, int32_t pierces) noexcept;  // what dmg 20 counts from
 auto SrvHitState(d2r::Game* game, d2r::Unit* missile, d2r::Unit* hit) noexcept -> int32_t;  // shit 61
 auto SrvHitBoltSplash(d2r::Game* game, d2r::Unit* missile, d2r::Unit* hit) noexcept -> int32_t;  // shit 62
 auto SrvHitUberImmolation(d2r::Game* game, d2r::Unit* missile, d2r::Unit* hit) noexcept -> int32_t;  // shit 64
