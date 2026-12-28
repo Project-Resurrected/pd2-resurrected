@@ -1,0 +1,1 @@
+- Source installs work when the game or user folder has accented or non-Latin letters (#3862, thanks @x49QK2S25Jv).

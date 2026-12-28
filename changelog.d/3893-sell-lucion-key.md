@@ -1,0 +1,1 @@
+- Vendors no longer take the Shadow of Hatred, as with the other uber keys (#3893, thanks @x49QK2S25Jv)

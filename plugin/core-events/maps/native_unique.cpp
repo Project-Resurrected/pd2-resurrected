@@ -31,6 +31,7 @@
 
 #include "ai_common.h"
 #include "corruption_roll.h"
+#include "dropped_unique.h"
 #include "log.h"
 #include "open_gate.h"
 
@@ -41,7 +42,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
-#include <cstdlib>
 #include <iterator>
 
 namespace {
@@ -354,7 +354,7 @@ auto OuterVoidPreset(Game* game, void* room, uint8_t* preset, PresetSpawnFn spaw
 	// The boss spawns as the preset would (with its minions), then the units that spawn added get the boss's stats
 	Unit* before[MaxNearUnits];
 	const int had = NearUnits(room, before, MaxNearUnits);
-	const int32_t boss = list->ids[static_cast<size_t>(std::rand()) % list->count];  // PD2's rand()
+	const int32_t boss = list->ids[static_cast<size_t>(RollRand()) % list->count];  // PD2's rand()
 	auto* presetId = reinterpret_cast<int32_t*>(preset + PresetId);
 	*presetId = boss;
 	spawn(game, room, preset);
@@ -497,7 +497,9 @@ void UniqueMapDeath(Game* game, Unit* monster) noexcept {
 		++g_deaths;
 		Portal(game, monster, GoldPortal, Harrogath);
 		if (monsterClass == Iskatu) {
-			Drop(game, monster, Jewel, QualityUnique, FirstFacet + static_cast<int32_t>(d2r::RandomBelow(seed, 8)));
+			const int32_t facet = FirstFacet + static_cast<int32_t>(d2r::RandomBelow(seed, 8));
+			const DroppedUniqueHold hold {game, facet};  // PD2 makes it with 0x103841d0 too
+			Drop(game, monster, Jewel, QualityUnique, facet);
 		} else if (monsterClass == ImperialBoss) {
 			Drop(game, monster, PuzzleBox, QualityUnique, -1);
 		} else if (monsterClass == Warlord) {
