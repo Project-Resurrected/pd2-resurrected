@@ -1,7 +1,7 @@
 // PD2's character screen skill damage lines (skilldesc descdam, #2005): PD2 rewrites D2Client's descdam table (ProjectDiablo.dll
 // 0x103ae5d0, PD2.gpr) for ids 11, 13, 15, 16 and adds 25-28. D2R's own 25, 26 and 28 print other skills' lines, and
 // its 11, 13 and 15 read other columns. Data moves 28 onto D2R's 24 (the same line); this part puts PD2's lines into
-// D2R's descdam table for 11, 13, 15, 25 and 26. Client-only display.
+// D2R's descdam table for 11, 13, 15, 25 and 26, and D2R's own line for 16 on PD2's kick base (#3945). Client-only display.
 #pragma once
 
 #include "sig.h"
@@ -14,7 +14,7 @@
 namespace descdam_lines {
 
 // The descdam ids whose table slot this part fills, in install order
-inline constexpr int32_t Ids[] = {11, 13, 15, 25, 26};
+inline constexpr int32_t Ids[] = {11, 13, 15, 25, 26, 16};
 
 // PD2's charge index for descdam 25: the charges held (aurastat1 on the aurastate list), at most 2; 0 without the state
 constexpr auto ChargeIndex(int32_t charges) noexcept -> int32_t {

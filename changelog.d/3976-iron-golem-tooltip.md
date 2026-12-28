@@ -1,0 +1,1 @@
+- Iron Golem's tooltip shows the flat damage its attackers take (#3976, thanks @x49QK2S25Jv)

@@ -185,7 +185,8 @@ auto CrushingBlow(Game* game, Unit* unit, Unit* target, d2r::CrushingBlowArgs* a
 // (a quarter of a monster's life, less its damage resist), never D2R's event 16 or CrushingBlowApply's slot (seen in
 // game, #446). core-rules hides those nodes from D2RCore's event dispatch for the call (no SDK service reaches it) and
 // rolls PD2's blow itself after it.
-// Smite rolls its own (skill_functions.cpp, srvdo 150) with calc3 added, so a Smite hit gets no second roll.
+// Smite rolls its own (skill_functions.cpp, srvdo 150) with calc3 added, so a Smite hit gets no second roll. The hits of
+// its splash do not come from srvdo 150: they roll here, with Smite's chance, as PD2's event 16 does on every splash hit.
 constexpr uint32_t StatCrushingBlow = 136;
 constexpr int32_t EventMeleeDamage = 5, EventMissileDamage = 6;
 constexpr int MaxHiddenNodes = 16;  // a unit wears 12 items; more only guards a corrupt chain
@@ -204,19 +205,21 @@ constexpr uint32_t StatOpenWounds = 135;     // item_openwounds
 constexpr uint32_t StatMapOpenWounds = 460;  // map_mon_openwounds (PD2 407), the same event
 auto OpenWounds(Game* game, Unit* unit, Unit* target, uint32_t stat) noexcept -> void;
 constexpr uint32_t NoMissileProcs = 0x80;
-constexpr int32_t MultipleShotSkill = 12;
+// The player skills whose outer missiles carry the flag (skill/split_throw.cpp); PD2's rule asks for the flag alone (#3777)
+constexpr int32_t OuterEffectSkills[] = {12, 447, 675};  // Multiple Shot, Split Throw, Multiple Shot Proc
 thread_local void* t_filteredMissileDamage = nullptr;
 
 using MissileHitEventsFn = void (*)(Game*, Unit*, Unit*, int32_t, void*) noexcept;
 uint64_t g_missileHitEventsAddress = 0;
 
-auto MultipleShotHitEvents(Game* game, Unit* attacker, Unit* target, int32_t isMissile, void* damage) noexcept -> void {
+auto OuterMissileHitEvents(Game* game, Unit* attacker, Unit* target, int32_t isMissile, void* damage) noexcept -> void {
 	using namespace d2r::rva;
 	auto original = reinterpret_cast<MissileHitEventsFn>(g_missileHitEventsAddress);
 	Unit* missile = SacrificeKillMissile();  // this direct collision path already tracks its current missile
 	if (isMissile == 0 || damage == nullptr || missile == nullptr ||
 	    (At<uint32_t>(damage, 0) & NoMissileProcs) == 0 ||
-	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileSkill)(missile) != MultipleShotSkill) {
+	    std::ranges::find(OuterEffectSkills, d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileSkill)(missile)) ==
+	        std::end(OuterEffectSkills)) {
 		original(game, attacker, target, isMissile, damage);
 		return;
 	}
@@ -307,14 +310,22 @@ auto HitEvent(Game* game, int32_t event, Unit* unit, Unit* target, void* damage)
 			OpenWounds(game, unit, target, woundStats[i]);
 		}
 	}
-	const int32_t chance = Stat(unit, StatCrushingBlow) + HandStatSum(unit, StatCrushingBlow);
-	if (chance <= 0 || d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(target) != 0) {
+	int32_t chance = Stat(unit, StatCrushingBlow) + HandStatSum(unit, StatCrushingBlow);
+	const bool splash = pd2r::skills::t_splashing;
+	if ((chance <= 0 && !splash) || d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitDead)(target) != 0) {
 		return result;
 	}
 	void* current = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::CurrentSkill)(unit);
 	if (current != nullptr &&
 	    d2r::Engine<int32_t (*)(const void*, const char*, int32_t) noexcept>(d2r::sig::UnitSkillId)(current, __FILE__, __LINE__) ==
 	        SkillSmite) {
+		if (!splash) {
+			return result;  // srvdo 150 has rolled this hit
+		}
+		const int32_t level = d2r::Engine<int32_t (*)(Unit*, void*, int32_t) noexcept>(d2r::sig::UnitSkillLevel)(unit, current, 1);
+		chance = pd2r::skills::SmiteBlowChance(game, unit, level);
+	}
+	if (chance <= 0) {
 		return result;
 	}
 	const int32_t roll = static_cast<int32_t>(d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit), 100));
@@ -704,8 +715,8 @@ static void InstallItemCrushingBlowRoll(const D2RL::PluginContext* context, pd2r
 	// Only the direct missile damage path passes this call. Leave the global HitEvents gate intact.
 	const bool multiShot = blowRoll && RedirectCall(context,
 		"f6 43 04 01 74 ?? 41 b9 01 00 00 00 48 89 5c 24 20 4d 8b c7 48 8b d6 49 8b ce e8 ?? ?? ?? ?? 4c 8b cb",
-		26, reinterpret_cast<uint64_t>(&MultipleShotHitEvents), &g_missileHitEventsAddress);
-	rule(multiShot, "multiple shot outer effects", " FAILED (hit event signature or relay)");
+		26, reinterpret_cast<uint64_t>(&OuterMissileHitEvents), &g_missileHitEventsAddress);
+	rule(multiShot, "outer missile effects", " FAILED (hit event signature or relay)");
 	// Without it the lists end with NewStateList's own callback: the state bit may end before another attacker's list
 	sigscan::Entry* const woundsEnd[] = {&itemrules::WoundsEndDefault};
 	sigscan::Resolve(woundsEnd, std::size(woundsEnd), context->exeBase, nullptr, 0);

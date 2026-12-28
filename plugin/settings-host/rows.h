@@ -30,6 +30,8 @@ inline auto PanelOf(const std::string& row) -> const char* {
 // keyboard/mouse layout). RotW's PauseLayoutGarden keeps D2R's own button.
 inline constexpr char PausePanel[] = "PauseLayout";
 inline constexpr const char* PauseLootFilterWidgets[] = {"LootFilter", "LootChron Separator"};
+// Either pause layout opens the filter's panel and gets the pad's focus back when it closes
+inline constexpr const char* PausePanels[] = {"PauseLayoutGarden", PausePanel};
 
 // A toggle row's button is "<row>:off" (the unticked box, always shown); "<row>:on", the ticked art over it, shows the value.
 inline auto ToggleWidget(const std::string& row, bool on) -> std::string {

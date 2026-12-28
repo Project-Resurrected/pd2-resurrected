@@ -37,13 +37,22 @@ auto MapItemMaker(void* game, Unit** item, void* request) noexcept -> uint64_t {
 	return made;
 }
 
-// Maps (cmap) stack only when both are normal quality and every stat but the quantity matches, layer by layer (#1326).
+// Maps (cmap) stack only when both are normal quality, every stat but the quantity matches, layer by layer (#1326), and there is
+// none but the Area Level and a forced event (map_stack.h FirstExtra).
 // Hooks D2Common's stack-equal check (no SDK service covers it): the drop-onto merge, ground pickup, vendor buys and
 // the client's cursor guess all call it.
 // D2Common Items.cpp #11102: (target, other) -> 1 when two items may stack; found at load by its signature
 // (docs/research/maps/map-stacking.md).
+//
+// A corrupted item never stacks (#3996): the native check reads none of the bonuses, so a corrupted white quiver or throwing
+// weapon went into a plain one of its base and its corruption was gone.
 StackEqualFn g_stackEqualOriginal = nullptr;
 std::atomic<uint32_t> g_mapStackRefused {0};
+constexpr int32_t StatCorrupted = 413;  // itemstatcost corrupted, set by every corruption outcome
+
+auto IsCorrupted(Unit* item) noexcept -> bool {
+	return d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, StatCorrupted, 0) != 0;
+}
 
 auto MapStackEqual(Unit* a, Unit* b) noexcept -> int32_t {
 	using namespace d2r::rva;
@@ -61,8 +70,13 @@ auto MapStackEqual(Unit* a, Unit* b) noexcept -> int32_t {
 		*rb = -1;
 	}
 	const int32_t same = g_stackEqualOriginal(a, b);
-	if (same == 0 || a == nullptr || b == nullptr ||
-	    d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType)(a, ItemTypeMap) == 0) {
+	if (same == 0 || a == nullptr || b == nullptr) {
+		return same;
+	}
+	if (IsCorrupted(a) || IsCorrupted(b)) {
+		return 0;
+	}
+	if (d2r::Engine<int32_t (*)(Unit*, int32_t) noexcept>(d2r::sig::ItemIsType)(a, ItemTypeMap) == 0) {
 		return same;
 	}
 	const auto quality = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::ItemQuality);
@@ -74,6 +88,13 @@ auto MapStackEqual(Unit* a, Unit* b) noexcept -> int32_t {
 	                a, b, ItemStatCostRows, StatQuantity,
 	                d2r::Engine<int32_t (*)(Unit*, uint32_t, pd2::mapstack::Entry*, int32_t) noexcept>(d2r::sig::UnitStatEntries))) >= 0) {
 		reason = "stat differs";
+	} else {
+		pd2::mapstack::Saved saved;  // a's stats are b's too
+		pd2::mapstack::Collect(a, ItemStatCostRows, StatQuantity,
+		                       d2r::Engine<int32_t (*)(Unit*, uint32_t, pd2::mapstack::Entry*, int32_t) noexcept>(d2r::sig::UnitStatEntries), saved);
+		if ((stat = pd2::mapstack::FirstExtra(saved, StatMapLevel, StatMapForceEvent)) >= 0) {
+			reason = "bonus stat";
+		}
 	}
 	const bool merge = reason[0] == 'e';
 	if (!merge) {

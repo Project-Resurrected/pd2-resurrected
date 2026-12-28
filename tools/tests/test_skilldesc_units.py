@@ -16,9 +16,9 @@ MORE_FLAT = [("clay golem", "dsc2texta2"), ("bloodgolem", "dsc2texta1"), ("irong
              ("raise skeleton", "desctexta4"), ("raise skeleton archer", "desctexta2"), ("oak sage", "desctexta3"), ("revive", "dsc2texta1"),
              ("clay golem", "dsc3texta5"), ("bloodgolem", "dsc3texta4"), ("bloodgolem", "dsc3texta6"), ("irongolem", "dsc3texta3"),
              ("firegolem", "dsc3texta3"), ("firegolem", "dsc3texta4"), ("valkyrie", "dsc3texta5"), ("holy nova", "dsc3texta2"),
-             ("holy nova", "dsc3texta3")]
+             ("holy nova", "dsc3texta3"), ("cycle of life", "desctexta2")]
 PERCENT = [("golem mastery", "desctexta3"), ("wearbear", "dsc2texta3"), ("wearwolf", "dsc2texta3"), ("corpse explosion", "dsc2texta1"),
-           ("firegolem", "desctexta4"), ("energy shield", "desctexta2"), ("energy shield selfaura", "desctexta2"), ("cycle of life", "desctexta2")]
+           ("firegolem", "desctexta4"), ("energy shield", "desctexta2"), ("energy shield selfaura", "desctexta2")]
 CODES = {"74": 1, "75": 2, "76": 2}  # values D2R's line function prints into text a
 
 
@@ -39,6 +39,18 @@ class SkilldescUnits(unittest.TestCase):
     def test_percents_have_their_sign(self):
         for row, column in PERCENT:
             self.assertIn("%%", self.label(row, column), (row, column))
+
+    def test_vines_show_the_points_their_corpse_skill_heals(self):  # core-rules' srvst 83 adds calc1 to calc2 whole points
+        skills = {r["skill"]: r for r in dt.rows("skills")}
+
+        def values(calc, params):  # the formula with its Params filled in
+            return re.sub(r"par(\d)", lambda m: skills[params][f"Param{m[1]}"], calc.lower())
+
+        for row, vine, eater in (("cycle of life", "Cycle of Life", "CorpseCycler"), ("vines", "Vines", "VineCycler")):
+            self.assertEqual(skills[eater]["srvstfunc"], "83", eater)
+            self.assertIn(eater, [skills[vine][f"sumskill{i}"] for i in range(1, 6)])
+            for shown, healed in (("desccalca2", "calc1"), ("desccalcb2", "calc2")):
+                self.assertEqual(values(self.desc[row][shown], vine), values(skills[eater][healed], eater), (row, shown))
 
     def test_the_flat_lines_name_a_flat_stat(self):
         skills = {}
@@ -83,7 +95,7 @@ class SkilldescUnits(unittest.TestCase):
     def test_new_texts_take_the_values_their_line_prints(self):
         rows = [(r["skilldesc"], r[f"{p}line{i}"], r[f"{p}texta{i}"]) for r in self.desc.values() for p in ("desc", "dsc2", "dsc3")
                 for i in range(1, 8) if r.get(f"{p}line{i}") in CODES]
-        for key in ("StrSkillMagicDamageToYourAttack", "StrSkillHealPercentRange", "StrSkillLifeHealedPerLevelFlat"):
+        for key in ("StrSkillMagicDamageToYourAttack", "StrSkillLifeHealedPerLevelFlat"):
             used = {f for _, f, a in rows if a == key}
             self.assertEqual(len(used), 1, key)
             for folder, texts in self.texts.items():

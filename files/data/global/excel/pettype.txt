@@ -13,9 +13,9 @@ raven			0	1					strUI5		2	raven
 spiritwolf			0	1		1	1	1	strUI6	1	2	wolf												
 fenris			0	1		1	1	1	UIFenirsui	1	2	wolf												
 totem			0	1		1	1	1	strUI14		2	oaksage	423	heartofwolverine		422	spiritofbarbs							
-vine			0	1		1	1	1	Carrion	1	1	cycleoflife	427											
+vine			0	1		1	1	1	StrUICarrionVine	1	1	cycleoflife	427											
 grizzly			0	1		1	1	1	strUI7	1	2	bear												
-shadowwarrior			0	1		1	1	1	UiShadowUI	1	2	shadowassassin												
+shadowwarrior			0	1		1	1	1	UIShadowMinion	1	2	shadowassassin												
 assassintrap			0		1				AssassinTrapUI	0	2	traplightningicon	410	trapfireicon		415	trapfireicon							
 pettrap			0		1																			
 hydra			50		1																			
@@ -29,6 +29,6 @@ dclonesummon			0
 PoisonCreeper			0	1		1	1	1	Creeper	1	2	plaguepoppy	426											
 rathmasummon			0																					
 dopplezonnew			0		1		1	1	DopplezonNew	1	2	rogueicon												
-vine2			0	1		1	1	1	Solar	1	1	vines	427											
+vine2			0	1		1	1	1	StrUISolarCreeper	1	1	vines	427											
 hireablelight			1	1		1		1		1		ruff_a4_light	1322	ruff_a4_light										
 demonimp			0	1					StrUIDemonImp		2	demonimp												

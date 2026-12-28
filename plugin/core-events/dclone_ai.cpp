@@ -136,6 +136,14 @@ auto LifePercent(Unit* unit) noexcept -> int32_t {
 	return max > 0 ? static_cast<int32_t>(static_cast<int64_t>(Stat(unit, d2r::rva::StatLife)) * 100 / max) : 100;
 }
 
+// The heal when a player leaves or dies: 20% of max life, capped at max. Summed in 64 bits (#3958): on tiers 1 and 2 with
+// two players his max is int32's own (0x7fffffff), and from 80% life on the sum went below zero.
+constexpr auto HealedLife(int32_t life, int32_t max) noexcept -> int32_t {
+	return static_cast<int32_t>(std::min<int64_t>(static_cast<int64_t>(life) + max / 100 * 20, max));
+}
+static_assert(HealedLife(500 << 8, 1000 << 8) == 700 << 8 && HealedLife(900 << 8, 1000 << 8) == 1000 << 8);
+static_assert(HealedLife(0x7fffffff, 0x7fffffff) == 0x7fffffff);
+
 // The nova phases start at stat 447 = 2, 4, 6 below these life percents (PD2: 100 - phase / 2 * 25)
 constexpr auto NovaPhase(int32_t phase, int32_t life) noexcept -> bool {
 	return (phase == 2 || phase == 4 || phase == 6) && life < 100 - phase / 2 * 25;
@@ -179,8 +187,7 @@ auto ThinkDclone(Game* game, Unit* unit, uint8_t* tick, const Mon& m) noexcept -
 	if (players > 0) {
 		if (lastPlayers > players) {
 			const int32_t max = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitMaxLife)(unit);
-			const int32_t life = Stat(unit, d2r::rva::StatLife) + max / 100 * 20;
-			SetStat(unit, d2r::rva::StatLife, life < max ? life : max);
+			SetStat(unit, d2r::rva::StatLife, HealedLife(Stat(unit, d2r::rva::StatLife), max));
 			++g_heals;
 		}
 		lastPlayers = players;

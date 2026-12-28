@@ -14,3 +14,4 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | Fists of Fire meteor: center row hits as SrvHit 14 with fofmeteor's damage | `missiles.fofmeteorcenter.*` |
 | Rabies' plague missile: collision Size 3 | `missiles.rabiesplague.Size` |
 | Corpse Explosion's gore goes away after 30 seconds | `missiles.corpseexplosion.pCltDoFunc` `missiles.corpseexplosion.CltParam1` |
+| What a dying vine and Sacrifice's explosion leave on the ground goes away | `missiles.vine beast death.pCltDoFunc` `missiles.sacrificecorpseexplosion.pCltDoFunc` |
