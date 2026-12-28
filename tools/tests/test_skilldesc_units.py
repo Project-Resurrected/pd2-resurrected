@@ -62,6 +62,16 @@ class SkilldescUnits(unittest.TestCase):
         got = {i: (value(row[f"desccalca{i}"]), value(row[f"desccalcb{i}"])) for i in range(3, 7)}
         self.assertEqual(got, {3: (4, 10), 4: (4, 7), 5: (1, 12), 6: (6, 6)})
 
+    def test_golem_and_decrepify_lines_use_the_skills_own_formula(self):  # #3789
+        skills = {r["skill"]: r for r in dt.rows("skills")}
+        for skill, row, column in (("Clay Golem", "clay golem", "dsc2calca2"), ("BloodGolem", "bloodgolem", "dsc2calca1"),
+                                   ("FireGolem", "firegolem", "dsc2calca1")):
+            self.assertEqual(self.desc[row]["desccalca6"], skills[skill]["calc1"].strip(), row)  # life
+            given = next(skills[skill][f"passivecalc{i}"] for i in range(1, 9) if skills[skill][f"passivestat{i}"] == "armorclass")
+            self.assertRegex(self.desc[row][column], r"^\d+\+" + re.escape(given) + "$", row)
+        self.assertEqual(self.desc["irongolem"]["desccalca6"], skills["Iron Golem" if "Iron Golem" in skills else "IronGolem"]["calc1"].strip())
+        self.assertEqual(self.desc["decrepify"]["desccalca4"], skills["Decrepify"]["aurastatcalc1"])
+
     def test_aura_lines_say_which_damage_is_yours(self):
         for row, column in (("holy fire", "desctexta3"), ("holy freeze", "desctexta4"), ("holy shock", "desctexta3"), ("sanctuary", "desctexta3")):
             self.assertIn("to your attack", self.label(row, column))

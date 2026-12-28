@@ -204,19 +204,21 @@ constexpr uint32_t StatOpenWounds = 135;     // item_openwounds
 constexpr uint32_t StatMapOpenWounds = 460;  // map_mon_openwounds (PD2 407), the same event
 auto OpenWounds(Game* game, Unit* unit, Unit* target, uint32_t stat) noexcept -> void;
 constexpr uint32_t NoMissileProcs = 0x80;
-constexpr int32_t MultipleShotSkill = 12;
+// The player skills whose outer missiles carry the flag (skill/split_throw.cpp); PD2's rule asks for the flag alone (#3777)
+constexpr int32_t OuterEffectSkills[] = {12, 447, 675};  // Multiple Shot, Split Throw, Multiple Shot Proc
 thread_local void* t_filteredMissileDamage = nullptr;
 
 using MissileHitEventsFn = void (*)(Game*, Unit*, Unit*, int32_t, void*) noexcept;
 uint64_t g_missileHitEventsAddress = 0;
 
-auto MultipleShotHitEvents(Game* game, Unit* attacker, Unit* target, int32_t isMissile, void* damage) noexcept -> void {
+auto OuterMissileHitEvents(Game* game, Unit* attacker, Unit* target, int32_t isMissile, void* damage) noexcept -> void {
 	using namespace d2r::rva;
 	auto original = reinterpret_cast<MissileHitEventsFn>(g_missileHitEventsAddress);
 	Unit* missile = SacrificeKillMissile();  // this direct collision path already tracks its current missile
 	if (isMissile == 0 || damage == nullptr || missile == nullptr ||
 	    (At<uint32_t>(damage, 0) & NoMissileProcs) == 0 ||
-	    d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileSkill)(missile) != MultipleShotSkill) {
+	    std::ranges::find(OuterEffectSkills, d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileSkill)(missile)) ==
+	        std::end(OuterEffectSkills)) {
 		original(game, attacker, target, isMissile, damage);
 		return;
 	}
@@ -473,24 +475,6 @@ auto WoundsByLevel(int32_t level) noexcept -> int32_t {
 	return v + 40;
 }
 
-// PD2's 0x103749f0 (unit, 1) is a player: the monster's owner, or its owner's owner, is a player (a summon, a
-// hireling, a summon's own minion)
-auto OwnedByPlayer(Game* game, Unit* unit) noexcept -> bool {
-	using namespace d2r::rva;
-	for (int depth = 0; depth < 2 && unit != nullptr && At<int32_t>(unit, UnitType) == 1; ++depth) {
-		const int32_t type = At<int32_t>(unit, UnitOwnerType);
-		const uint32_t id = At<uint32_t>(unit, UnitOwnerId);
-		if (id == 0 || id == UINT32_MAX) {
-			return false;
-		}
-		if (type == 0) {
-			return true;
-		}
-		unit = type == 1 ? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 1, id) : nullptr;
-	}
-	return false;
-}
-
 // --- Open wounds per attacker (#3366) ---
 // PD2 finds the target's open wounds list from this attacker (0x102fc880 (target, 62, attacker)), so each attacker has
 // its own list, stacks and timer, and the lists' hpregen adds up. D2R's NewStateList keeps one list per state: it
@@ -685,7 +669,7 @@ auto OpenWounds(Game* game, Unit* unit, Unit* target, uint32_t stat) noexcept ->
 		r /= 2;
 	}
 	damage = player && r > 50 ? Percent(damage, 50.0) : Percent(damage, 100.0 - r);
-	if (!player && OwnedByPlayer(game, target)) {
+	if (!player && pd2::lan::OwnedByPlayer(game, target)) {
 		damage /= 4;
 	}
 	Unit* other = pd2::rathma::Other(game, target);
@@ -722,8 +706,8 @@ static void InstallItemCrushingBlowRoll(const D2RL::PluginContext* context, pd2r
 	// Only the direct missile damage path passes this call. Leave the global HitEvents gate intact.
 	const bool multiShot = blowRoll && RedirectCall(context,
 		"f6 43 04 01 74 ?? 41 b9 01 00 00 00 48 89 5c 24 20 4d 8b c7 48 8b d6 49 8b ce e8 ?? ?? ?? ?? 4c 8b cb",
-		26, reinterpret_cast<uint64_t>(&MultipleShotHitEvents), &g_missileHitEventsAddress);
-	rule(multiShot, "multiple shot outer effects", " FAILED (hit event signature or relay)");
+		26, reinterpret_cast<uint64_t>(&OuterMissileHitEvents), &g_missileHitEventsAddress);
+	rule(multiShot, "outer missile effects", " FAILED (hit event signature or relay)");
 	// Without it the lists end with NewStateList's own callback: the state bit may end before another attacker's list
 	sigscan::Entry* const woundsEnd[] = {&itemrules::WoundsEndDefault};
 	sigscan::Resolve(woundsEnd, std::size(woundsEnd), context->exeBase, nullptr, 0);
