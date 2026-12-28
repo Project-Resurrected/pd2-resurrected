@@ -62,6 +62,12 @@ class ItemsMercsParity(unittest.TestCase):
                 first.setdefault((r["Version"], r["Class"]), r["Act"])
         self.assertEqual({k for k, act in first.items() if act in ("", "0")}, set())
 
+    def test_barbarian_names_lead_to_act_5(self):
+        # #3865: D2R's name lookup (0x396790) returns the Act of the first row with the version and the name range.
+        # The Frenzy Barbarian (Act 6) shares MercX101 to MercX167 with the Act 5 Barbarian, whose rows must come first.
+        acts = [r["Act"] for r in data_tables.rows("hireling") if (r["Version"], r["NameFirst"]) == ("100", "MercX101")]
+        self.assertEqual(acts[0], "5")
+
     def test_act2_hire_labels_name_the_aura(self):
         ids = {r["skill"]: r["*Id"] for r in data_tables.rows("skills")}
         for r in data_tables.rows("hireling"):
