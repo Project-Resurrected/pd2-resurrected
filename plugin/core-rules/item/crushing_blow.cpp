@@ -473,24 +473,6 @@ auto WoundsByLevel(int32_t level) noexcept -> int32_t {
 	return v + 40;
 }
 
-// PD2's 0x103749f0 (unit, 1) is a player: the monster's owner, or its owner's owner, is a player (a summon, a
-// hireling, a summon's own minion)
-auto OwnedByPlayer(Game* game, Unit* unit) noexcept -> bool {
-	using namespace d2r::rva;
-	for (int depth = 0; depth < 2 && unit != nullptr && At<int32_t>(unit, UnitType) == 1; ++depth) {
-		const int32_t type = At<int32_t>(unit, UnitOwnerType);
-		const uint32_t id = At<uint32_t>(unit, UnitOwnerId);
-		if (id == 0 || id == UINT32_MAX) {
-			return false;
-		}
-		if (type == 0) {
-			return true;
-		}
-		unit = type == 1 ? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 1, id) : nullptr;
-	}
-	return false;
-}
-
 // --- Open wounds per attacker (#3366) ---
 // PD2 finds the target's open wounds list from this attacker (0x102fc880 (target, 62, attacker)), so each attacker has
 // its own list, stacks and timer, and the lists' hpregen adds up. D2R's NewStateList keeps one list per state: it
@@ -685,7 +667,7 @@ auto OpenWounds(Game* game, Unit* unit, Unit* target, uint32_t stat) noexcept ->
 		r /= 2;
 	}
 	damage = player && r > 50 ? Percent(damage, 50.0) : Percent(damage, 100.0 - r);
-	if (!player && OwnedByPlayer(game, target)) {
+	if (!player && pd2::lan::OwnedByPlayer(game, target)) {
 		damage /= 4;
 	}
 	Unit* other = pd2::rathma::Other(game, target);
