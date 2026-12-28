@@ -56,8 +56,11 @@ Job g_job {};
 std::mutex g_guard;
 uintptr_t g_nextTicket {}, g_pending {};
 
+void DropTopUp() noexcept;
+
 // The SDK discards queued game work on a session change. Never reuse a callback's ticket.
 void GameLeft(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
+	DropTopUp();
 	std::lock_guard lock(g_guard);
 	g_pending = 0;
 }
@@ -246,6 +249,14 @@ struct Refill {
 	uint32_t wanted = 0, got = 0, rounds = 0, classId = 0;
 };
 Refill g_refill;  // under g_topUpLock
+
+// The left game's queued TopUpNow never runs (#3824): with `on` still set, no take of a later game would queue one again
+void DropTopUp() noexcept {
+	AcquireSRWLockExclusive(&g_topUpLock);
+	g_topUp.on = false;
+	g_refill.active = false;
+	ReleaseSRWLockExclusive(&g_topUpLock);
+}
 void NoteTake(D2RL::PlayerHandle player, void* slotItem) noexcept;
 constexpr size_t WidgetItem = 0x608;
 

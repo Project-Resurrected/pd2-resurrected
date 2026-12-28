@@ -537,6 +537,7 @@ bool LoadCatalogFromExcelDirectory(
         const auto rlRedCol = statesTable.Column("rlred");
         const auto rcRedCol = statesTable.Column("rcred");
         const auto rpRedCol = statesTable.Column("rpred");
+        const auto attBlueCol = statesTable.Column("attblue");
 
         struct StateInfo final {
             std::uint32_t id{};
@@ -553,13 +554,16 @@ bool LoadCatalogFromExcelDirectory(
             if (statesTable.Number(row, curseCol) != 0) {
                 continue;
             }
-            const bool redDebuff = statesTable.Number(row, attRedCol) != 0
+            // A state with a red number on the character screen is a debuff. Enchant's damage is red too, but its attack
+            // rating blue: a state that raises the attack rating is a buff (#3752).
+            const bool redDebuff = statesTable.Number(row, attBlueCol) == 0
+                && (statesTable.Number(row, attRedCol) != 0
                 || statesTable.Number(row, damRedCol) != 0
                 || statesTable.Number(row, armRedCol) != 0
                 || statesTable.Number(row, rfRedCol) != 0
                 || statesTable.Number(row, rlRedCol) != 0
                 || statesTable.Number(row, rcRedCol) != 0
-                || statesTable.Number(row, rpRedCol) != 0;
+                || statesTable.Number(row, rpRedCol) != 0);
             statesByName.emplace(
                 LowerString(rawName),
                 StateInfo{.id = static_cast<std::uint32_t>(id), .redDebuff = redDebuff});
