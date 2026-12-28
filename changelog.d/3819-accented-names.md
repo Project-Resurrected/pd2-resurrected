@@ -1,0 +1,1 @@
+- /set-home, /played, /kills and the padlock work for names with accents, Cyrillic, Korean and more (#3819, thanks @x49QK2S25Jv)

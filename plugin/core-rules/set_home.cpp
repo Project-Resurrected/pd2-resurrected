@@ -56,7 +56,7 @@ auto SaveRead(Game* game, void* client, void* a3, Unit** player) noexcept -> uin
 	bool verified = pd2::lan::AfterSave(game, client, unit, ticket, identity);
 	if (!unit) return result;
 	if (At<uint32_t>(client, 0) == 0) {
-		char name[16] {};
+		char name[home::NameBytes] {};
 		std::memcpy(name, static_cast<const char*>(client) + d2r::rva::ClientName, sizeof(name) - 1);
 		int64_t fileCreated = 0;
 		verified = store::ResolveHomeIdentity(name, snapshot, identity, &fileCreated);

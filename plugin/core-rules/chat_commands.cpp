@@ -73,7 +73,7 @@ struct Completion {
 struct StatRequest {
 	store::HomeWrite target;
 	char command[MaxText];
-	char name[16];
+	char name[home::NameBytes];
 	store::ProgressMode mode;
 };
 struct StatReply {
@@ -342,7 +342,7 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 				std::memcpy(&report, command.text + sizeof(DisplayPrefix)-1, sizeof(report));
 				if (ValidDisplay(report)) {
 					if (!CombatSourceReady(report.view)) report.view = View::Unavailable;
-					char name[16] {};
+					char name[home::NameBytes] {};
 					std::memcpy(name, static_cast<const char*>(client) + d2r::rva::ClientName, sizeof(name)-1);
 					RenderCombat(report, name, [&](const char* line) { Say(client, line); });
 				}
@@ -393,7 +393,7 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 				std::lock_guard lock(g_mail);
 				if (g_localGame == game && g_localPlayer == player) command.identity = g_localIdentity;
 			} else {
-				char name[16] {};
+				char name[home::NameBytes] {};
 				std::memcpy(name, static_cast<const char*>(client) + d2r::rva::ClientName, sizeof(name) - 1);
 				store::ResolveHomeIdentity(name, nullptr, command.identity);
 			}

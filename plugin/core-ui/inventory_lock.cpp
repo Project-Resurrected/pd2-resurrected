@@ -24,6 +24,7 @@
 #include "image_gate.h"
 #include "log.h"
 #include "host_game.h"
+#include "set_home.h"
 #include "stash_affinity.h"
 #include "stash_home.h"
 #include "sig_hook.h"
@@ -328,65 +329,59 @@ static_assert([] {
 	return queue.Push(b, ok) && !queue.Pop(previous).ticket && queue.Pop(queue.ticket).client == b.client;
 }());
 
-// D2R's PlayerData starts with the character name (16 bytes).
+// D2R's PlayerData starts with the character name (UTF-8, in 0x40 bytes).
 auto NameOf(void* player) noexcept -> std::string {
 	const auto* data = player != nullptr ? d2r::At<const char*>(player, d2r::rva::UnitData) : nullptr;
 	if (data == nullptr) {
 		return {};
 	}
-	std::string name;
-	for (size_t i = 0; i < 16 && data[i] != 0; ++i) {
-		const char c = data[i];
-		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) {
-			return {};  // not a character name: keep the lock in memory only
-		}
-		name += c;
-	}
-	return name.size() >= 2 ? name : std::string {};
+	char name[pd2::sethome::NameBytes] {};
+	std::memcpy(name, data, sizeof(name) - 1);
+	return {name, pd2::sethome::NameSize(name)};  // empty, not a character name: keep the lock in memory only
 }
 
 // <mod>/d2rloader/config/inventory-lock<suffix>.locked, beside our d2rloader/plugins folder: suffix -<name> is a
 // character's lock, an empty one the last lock in use (what the padlock shows on entry, before the name is read)
-auto SavePath(const std::string& suffix) noexcept -> std::string {
+auto SavePath(const std::string& suffix) noexcept -> std::wstring {
 	HMODULE self = nullptr;
-	char path[MAX_PATH];
-	if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-	                        reinterpret_cast<LPCSTR>(&SavePath), &self)) {
+	wchar_t path[MAX_PATH];
+	if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+	                        reinterpret_cast<LPCWSTR>(&SavePath), &self)) {
 		return {};
 	}
-	const DWORD n = GetModuleFileNameA(self, path, MAX_PATH);
+	const DWORD n = GetModuleFileNameW(self, path, MAX_PATH);
 	if (n == 0 || n >= MAX_PATH) {
 		return {};
 	}
-	std::string file(path, n);
+	std::wstring file(path, n);
 	for (int i = 0; i < 2; ++i) {  // drop core-ui.dll, then plugins
-		const size_t slash = file.find_last_of("\\/");
-		if (slash == std::string::npos) {
+		const size_t slash = file.find_last_of(L"\\/");
+		if (slash == std::wstring::npos) {
 			return {};
 		}
 		file.resize(slash);
 	}
-	file += "\\config";
-	CreateDirectoryA(file.c_str(), nullptr);
-	return file + "\\inventory-lock" + suffix + ".locked";
+	file += L"\\config";
+	CreateDirectoryW(file.c_str(), nullptr);
+	return file + L"\\inventory-lock" + pd2::sethome::NamePath(suffix).native() + L".locked";
 }
 
-void Mark(const std::string& file, bool locked) noexcept {
+void Mark(const std::wstring& file, bool locked) noexcept {
 	if (file.empty()) {
 		return;
 	}
 	if (!locked) {
-		DeleteFileA(file.c_str());
+		DeleteFileW(file.c_str());
 		return;
 	}
-	const HANDLE h = CreateFileA(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+	const HANDLE h = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
 	if (h != INVALID_HANDLE_VALUE) {
 		CloseHandle(h);
 	}
 }
 
-auto Marked(const std::string& file) noexcept -> bool {
-	return !file.empty() && GetFileAttributesA(file.c_str()) != INVALID_FILE_ATTRIBUTES;
+auto Marked(const std::wstring& file) noexcept -> bool {
+	return !file.empty() && GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
 // An unreadable name keeps only the last lock.

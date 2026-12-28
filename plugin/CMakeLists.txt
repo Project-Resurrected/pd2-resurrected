@@ -218,6 +218,7 @@ target_include_directories(guest_receipt_check PRIVATE "${CMAKE_CURRENT_BINARY_D
 # The one check that needs SQLite links the store library instead of a source.
 target_include_directories(player_store_check PRIVATE "${sqlite_SOURCE_DIR}")
 target_link_libraries(player_store_check PRIVATE player_store)
+target_link_libraries(save_file_check PRIVATE player_store)
 target_link_libraries(presentation_check PRIVATE monocypher)
 target_link_libraries(account_grant_check PRIVATE monocypher bcrypt ncrypt)
 target_link_libraries(presentation_flow_check PRIVATE monocypher)

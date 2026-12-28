@@ -51,7 +51,7 @@ Schema 6 adds only the character's selection. Launch the updated mod once before
 
 ## Managed characters
 
-Launch the mod once to initialize the database. Close the game before changing the catalog or publishing a save pair. Use Python 3.11 or later on Windows with **tools/player_identity.py**, passing the active save directory as the first argument.
+Launch the mod once to initialize the database. Close the game before changing the catalog or publishing a save pair. Use Python 3.11 or later on Windows with **tools/player_identity.py**, passing the active save directory as the first argument. The tool takes names of plain letters, `-` and `_` only. Unenrolled characters keep their home town, play time, counters and cosmetics under every name D2R allows.
 
 | Command | Effect |
 | --- | --- |
