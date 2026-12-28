@@ -42,13 +42,22 @@ if (-not $Toolkit) {
 $Game = (Resolve-Path $Game).Path.TrimEnd('\')
 if (-not (Test-Path (Join-Path $Game "D2R.exe"))) { throw "$Game is not a D2R folder" }
 # A test slot belongs to one run: refuse before writing anything unless MODKIT_RUN holds its lock (#1241, #2523)
-$gate = @(py -3 (Join-Path $Toolkit "testing\install_target.py") --game $Game "--backup-dir=$BackupDir")
+# Its answer holds paths: without one encoding on both sides an accented folder comes back as another name (#3862)
+$consoleEncoding, $pythonEncoding = [Console]::OutputEncoding, $env:PYTHONIOENCODING
+try {
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    $env:PYTHONIOENCODING = 'utf-8'
+    $gate = @(py -3 (Join-Path $Toolkit "testing\install_target.py") --game $Game "--backup-dir=$BackupDir")
+} finally {
+    [Console]::OutputEncoding = $consoleEncoding
+    $env:PYTHONIOENCODING = $pythonEncoding
+}
 if ($LASTEXITCODE -ne 0) { throw (($gate -join "`n") + "`nnothing written") }
 $slot = ($gate | Where-Object { $_ -like 'slot=*' }) -replace '^slot=', ''
 $backup = ($gate | Where-Object { $_ -like 'backup=*' }) -replace '^backup=', ''
 $config = ($gate | Where-Object { $_ -like 'config=*' }) -replace '^config=', ''
 Write-Output $(if ($slot) { "test slot $slot of $config, locked by $env:MODKIT_RUN" } else { "manual development install (not a test slot)" })
-if (Get-Process D2R, D2RLoader -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Game, 'OrdinalIgnoreCase') }) {
+if (Get-Process D2R, D2RLoader -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$Game\", 'OrdinalIgnoreCase') }) {
     throw "the game is running from ${Game}: close it first"
 }
 

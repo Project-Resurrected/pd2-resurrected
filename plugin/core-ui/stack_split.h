@@ -17,10 +17,8 @@ inline constexpr uint32_t StoredGrids =
 	D2RL::Items::ContainerBit(D2RL::Items::ItemContainer::PersonalStash) |
 	D2RL::Items::ContainerBit(D2RL::Items::ItemContainer::SharedStash) | D2RL::Items::ContainerBit(D2RL::Items::ItemContainer::CustomPage);
 
-// A held stack the pad legend and a split apply to: more than one item, and not a tome (PD2 never splits tomes, whose
-// quantity is their scrolls)
-// shortcut: the pad legend still shows for a throwable or ammo (the type test needs the game thread); upgrade if pad
-// players ask.
+// A held stack a split applies to by its code: more than one item, and not a tome (PD2 never splits tomes, whose quantity is
+// their scrolls). RefusedByType has the rest.
 constexpr auto Splittable(uint32_t code, int32_t held) noexcept -> bool {
 	return held > 1 && code != D2RL::Items::MakeItemCode("tbk") && code != D2RL::Items::MakeItemCode("ibk");
 }

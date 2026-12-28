@@ -1,0 +1,1 @@
+- Skeletons have their idle sounds back, and the uber organs their own drop sounds (#3769, thanks @x49QK2S25Jv)
