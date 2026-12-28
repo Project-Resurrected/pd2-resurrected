@@ -38,13 +38,28 @@ class HdMonsterKeys(unittest.TestCase):
                 self.assertEqual([c for c in stats[own] if c not in look and stats[own][c] != stats[pd2][c]], [])
 
     def test_invader_skeletons_have_a_model_part_for_every_look(self):  # #3884
-        # HD draws a body part only in the exact variant monstats2 rolls (93847 0x964d92). These skeletons roll skeleton4's
-        # lit, med or hvy parts, and D2R's necroskeleton model has no med torso or legs: they walked without them.
         dt.need(self)
+        key = "InvaderNecromancerSkeleton"
         models = json.loads(dt.text("hd/character/monsters.json"))
-        row = next(r for r in dt.rows("monstats") if r["Id"] == "InvaderNecromancerSkeleton")
-        self.assertEqual(row["MonStatsEx"], "skeleton4")
-        self.assertEqual(models[row["Id"]], models[row["MonStatsEx"]])
+        self.assertEqual(models[key], "necroskeleton")
+        self.assertIn(f"{key}\tnecroskeleton", (dt.ROOT / "merge/monsters-hd.tsv").read_text().splitlines())
+        self.assertEqual([r["Id"] for r in dt.rows("monstats") if r["MonStatsEx"] == key], [key])
+        looks = dt.rows("monstats2")
+        invader, = [r for r in looks if r["Id"].lower() == key.lower()]
+        self.assertEqual((invader["Id"], invader["*hcIdx"]), (key, ""))
+        by_id = {r["Id"]: r for r in looks}
+        # HD UnitPartComponent tags, not mesh filenames. nil intentionally omits a part.
+        variants = {
+            "HDv": "lit med hvy", "TRv": "lit hvy", "LGv": "lit hvy",
+            "Rav": "lit des med hvy", "Lav": "lit des med hvy", "RHv": "hax axe mac fla scm nil buc lrg kit lit",
+            "SHv": "nil buc lrg kit sml", "S1v": "nil lit", "S2v": "nil lit",
+        }
+        for col, tags in variants.items():
+            self.assertEqual(set(invader[col].split(",")), set(tags.split()), col)
+            self.assertEqual(invader[col], by_id["necroskeleton"][col], col)
+        # The player summon would change corpse selection, Revive and SkeletonRaise.
+        for col in invader.keys() - variants.keys() - {"Id", "*hcIdx"}:
+            self.assertEqual(invader[col], by_id["skeleton4"][col], col)
 
     def test_every_spawnable_id_has_exact_key(self):
         dt.need(self)

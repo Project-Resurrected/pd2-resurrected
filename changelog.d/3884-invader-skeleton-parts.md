@@ -1,1 +1,1 @@
-- The Invader Necromancer's skeletons keep their body and legs in HD (#3884, thanks @x49QK2S25Jv)
+- Invader skeletons use complete summon parts in HD and Legacy (#3884, thanks @x49QK2S25Jv)
