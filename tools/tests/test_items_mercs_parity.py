@@ -47,12 +47,20 @@ class ItemsMercsParity(unittest.TestCase):
 
     def test_hire_pool_is_pd2s(self):
         rows = data_tables.rows("hireling")
-        got = {(r["Version"], r["Act"], r["Difficulty"], r["Id"], skills(r)) for r in rows if r["Act"] != "0"}
+        got = {(r["Version"], r["Act"], r["Difficulty"], r["Id"], skills(r)) for r in rows if r["Act"] in tuple("12345")}
         want = [(v, act, d, s) for v, acts in OFFERS.items() for act, offers in acts.items()
                 for d in "123" for s in offers]
         self.assertEqual(sorted((v, a, d, s) for v, a, d, _, s in got), sorted(want))
         # the unhireable rows stay, so a saved mercenary still loads by id
         self.assertLessEqual({str(i) for i in range(30, 39)}, {r["Id"] for r in rows})
+
+    def test_every_hireling_is_a_mercenary_to_the_game(self):
+        # #3865: D2R's test (0x3af240) reads the Act of the first row with the unit's class and version, and 0 means no
+        first = {}
+        for r in data_tables.rows("hireling"):
+            if r["Class"]:
+                first.setdefault((r["Version"], r["Class"]), r["Act"])
+        self.assertEqual({k for k, act in first.items() if act in ("", "0")}, set())
 
     def test_act2_hire_labels_name_the_aura(self):
         ids = {r["skill"]: r["*Id"] for r in data_tables.rows("skills")}
