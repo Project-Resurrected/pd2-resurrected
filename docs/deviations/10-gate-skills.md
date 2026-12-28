@@ -26,6 +26,7 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | Cyclone Armor (monster) aura stat formulas: one stray closing bracket removed | `skills.Cyclone ArmorMon.aurastatcalc1` `skills.Cyclone ArmorMon.aurastatcalc2` |
 | Dark Pact's damage synergy sum sits in calc2 | `skills.Dark Pact.calc2` `skills.Dark Pact.EDmgSymPerCalc` |
 | Howl, War Cry, Howl Monster and FingermageBossShockWave: the nova radius sits in calc1 (the shock wave's 16 sits in calc3) | `skills.Howl.calc1` `skills.Howl.calc3` `skills.War Cry.calc1` `skills.War Cry.calc3` `skills.Howl Monster.calc1` `skills.Howl Monster.calc3` `skills.FingermageBossShockWave.calc1` `skills.FingermageBossShockWave.calc3` |
+| Howl's fear and Shock Wave's stun have their length in the calc cells D2R reads | `skills.Howl.calc2` `skills.Howl.calc3` `skills.Howl Monster.calc2` `skills.Howl Monster.calc3` `skills.Shock Wave.calc4` `skills.Shock Wave Boss.calc4` `skills.FingermageBossShockWave.calc4` |
 | Megademon Armageddon boss synergy names Eruption, not Fissure | `skills.MegademonArmaBoss.DmgSymPerCalc` `skills.MegademonArmaBoss.EDmgSymPerCalc` |
 | IskatuMagicOrb and SharptoothUnholyOrb deal magic damage | `skills.IskatuMagicOrb.EType` `skills.SharptoothUnholyOrb.EType` |
 | Boolean flag cells PD2 writes as 10, 2 and 6 hold 1 | `skills.FingermageBossNova.ItemTgtDo` `skills.RathmaTeethNova.ItemTgtDo` `skills.LeoricSummonNova.ItemTgtDo` |
