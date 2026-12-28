@@ -10,3 +10,4 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | Monster shield block: monstats NoShldBlock | `monstats.*.noshldblock` |
 | The Paladin Invader's Bash uses mode A2 | `monstats.invaderpaladin.Sk3mode` |
 | Treasure class names PD2 never defines are blank | `monstats.ubermephisto.TreasureClass1(H)` `monstats.ubermephisto.TreasureClass2(H)` `monstats.ubermephisto.TreasureClass3(H)` `monstats.uberdiablo.TreasureClass1(H)` `monstats.uberdiablo.TreasureClass2(H)` `monstats.uberdiablo.TreasureClass3(H)` `monstats.uberbaal.TreasureClass1(H)` `monstats.uberbaal.TreasureClass2(H)` `monstats.uberbaal.TreasureClass3(H)` `monstats.tcextradrop.TreasureClass1` `monstats.tcextradrop.TreasureClass2` `monstats.tcextradrop.TreasureClass3` |
+| Hell Spawns in Abaddon and Worldstone Keep Level 2 are demons | `monstats.minion10.demon` `monstats.minion11.demon` |

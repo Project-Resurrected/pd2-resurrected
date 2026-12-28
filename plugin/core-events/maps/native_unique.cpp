@@ -41,7 +41,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
-#include <cstdlib>
 #include <iterator>
 
 namespace {
@@ -354,7 +353,7 @@ auto OuterVoidPreset(Game* game, void* room, uint8_t* preset, PresetSpawnFn spaw
 	// The boss spawns as the preset would (with its minions), then the units that spawn added get the boss's stats
 	Unit* before[MaxNearUnits];
 	const int had = NearUnits(room, before, MaxNearUnits);
-	const int32_t boss = list->ids[static_cast<size_t>(std::rand()) % list->count];  // PD2's rand()
+	const int32_t boss = list->ids[static_cast<size_t>(RollRand()) % list->count];  // PD2's rand()
 	auto* presetId = reinterpret_cast<int32_t*>(preset + PresetId);
 	*presetId = boss;
 	spawn(game, room, preset);

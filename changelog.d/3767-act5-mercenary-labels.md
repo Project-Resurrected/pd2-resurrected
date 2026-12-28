@@ -1,0 +1,1 @@
+- Qual-Kehk's hire list says which Barbarian has Might and which has Whirlwind (#3767, thanks @x49QK2S25Jv)

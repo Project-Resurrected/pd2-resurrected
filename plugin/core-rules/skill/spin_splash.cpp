@@ -27,6 +27,7 @@
 #include <map>
 #include <mutex>
 #include <span>
+#include <vector>
 
 using namespace pd2r::skills;
 
@@ -130,13 +131,22 @@ auto SpinSplashes(Game* game, int32_t event, Unit* unit, Unit* target, const uin
 	}
 	t_spinSplashing = true;
 	const uint8_t* tables = d2r::Engine<const uint8_t* (*)(uint32_t) noexcept>(d2r::sig::DataTables)(d2r::DataFlag(game));
-	for (auto* node = At<uint8_t*>(unit, UnitEventNodes); node != nullptr; node = At<uint8_t*>(node, EventNodeNext)) {
+	// The casts below can unlink and free a node of this list (pd2_engine.h, #2849), so the walk ends before the first
+	struct Proc {
+		int32_t stat;
+		uint32_t layer;
+	};
+	std::vector<Proc> procs;
+	d2r::ForEachEventNode(unit, [&](const uint8_t* node) noexcept {
 		const int32_t stat = At<int32_t>(node, EventNodeStat);
-		const bool splash = stat == StatSplashOnHit || stat == StatMapMonSplash;
-		if (At<uint16_t>(node, EventNodeEvent) != event || (!splash && stat != StatSkillOnHit)) {
-			continue;
+		if (At<uint16_t>(node, EventNodeEvent) == event &&
+		    (stat == StatSplashOnHit || stat == StatMapMonSplash || stat == StatSkillOnHit)) {
+			procs.push_back({stat, At<uint16_t>(node, EventNodeLayer)});
 		}
-		const uint32_t layer = At<uint16_t>(node, EventNodeLayer);
+		return true;
+	});
+	for (const auto& [stat, layer] : procs) {
+		const bool splash = stat != StatSkillOnHit;
 		const auto skillId = static_cast<int32_t>(layer >> (At<uint32_t>(tables, TablesSkillLayerShift) & 0x1f));
 		const auto level = static_cast<int32_t>(layer & At<uint32_t>(tables, TablesSkillLayerMask));
 		const uint8_t* skill = splash ? nullptr : d2r::api.getSkillRecord(d2r::DataFlag(game), skillId);

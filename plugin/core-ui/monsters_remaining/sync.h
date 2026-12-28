@@ -19,8 +19,9 @@ struct Request {
 struct Reply {
 	uint64_t serial;
 	uint64_t word;  // zero explicitly clears an empty ledger
+	uint64_t area;  // PackArea, 0 when the host has none (#3718)
 };
-static_assert(sizeof(Request) == 16 && sizeof(Reply) == 16);
+static_assert(sizeof(Request) == 16 && sizeof(Reply) == 24);
 
 constexpr bool Eligible(int32_t level) noexcept {
 	return level > 0 && level < mc::MaxLevel && !mc::IsTown(level);
@@ -35,6 +36,10 @@ bool Decode(uint16_t id, uint16_t expected, const void* data, uint32_t size, T& 
 
 constexpr uint64_t Pack(int32_t level, int32_t remaining, bool explored) noexcept {
 	return 1ull << 63 | (explored ? 1ull << 62 : 0) | static_cast<uint64_t>(level & 0xffff) << 32 | static_cast<uint32_t>(remaining);
+}
+
+constexpr uint64_t PackArea(int32_t level, int32_t area) noexcept {
+	return area > 0 ? 1ull << 63 | static_cast<uint64_t>(level & 0xffff) << 32 | static_cast<uint32_t>(area) : 0;
 }
 
 // Allow several polls in flight on a slow link. Never reuse a serial, even on a same-level rejoin.
@@ -56,7 +61,8 @@ struct Guest {
 		const auto start = sent[reply.serial % sent.size()];
 		const auto count = static_cast<uint32_t>(reply.word);
 		if (now - start >= LifetimeMs || count > mc::MaxCount ||
-		    (reply.word && reply.word != Pack(level, static_cast<int32_t>(count), (reply.word >> 62 & 1) != 0))) return false;
+		    (reply.word && reply.word != Pack(level, static_cast<int32_t>(count), (reply.word >> 62 & 1) != 0)) ||
+		    (reply.area && reply.area != PackArea(level, static_cast<int32_t>(static_cast<uint32_t>(reply.area))))) return false;
 		consumed = reply.serial;
 		expires = start + LifetimeMs;
 		return true;
