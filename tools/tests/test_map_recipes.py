@@ -57,6 +57,38 @@ class MapRecipeTests(unittest.TestCase):
             want = sum(int(m.group(1)) if (m := re.search(r"qty=(\d+)", i)) else 1 for i in ins)
             assert int(r["numinputs"]) == want, r["description"]
 
+    def inputs(self, row):
+        return [row[f"input {k}"].strip('"') for k in range(1, 8) if row[f"input {k}"]]
+
+    def test_the_orbs_take_normal_maps_as_their_tooltips_say(self):  # #3730: a magic map never exists (#1304, #1415)
+        for t in (1, 2, 3):
+            normal, rows = f"t{t}me,nor,qty=1", [r for r in self.rows if r["enabled"] == "1" and f"t{t}me,nor,qty=1" in self.inputs(r)]
+            got = {frozenset(self.inputs(r)) - {normal}: r["output"].strip('"') for r in rows}
+            want = {frozenset({"upma,qty=1", "rune,qty=1", "ggm4,qty=1"}): "usetype,rar", frozenset({"urma,qty=1"}): "usetype,rar",
+                    frozenset({"imma,qty=1"}): f"t{t}me,nor", frozenset({"irma,qty=1"}): f"t{t}me,nor"}
+            self.assertEqual({k: got.get(k) for k in want}, want, f"tier {t}")
+
+    def test_no_recipe_needs_the_same_input_on_two_lines(self):
+        # #3730: core-rules' matcher gives every matching item to the first line, so such a row never matches
+        # (docs/features/map-recipes.md). PD2's own spares are fine beside a `qty=N` row with the same output.
+        rows = [r for r in self.rows if r["enabled"] == "1" and r["op"] != "30"]
+
+        def kind(i):
+            return i.split(",qty=")[0].split(",")[0]
+
+        whole = {(r["output"], tuple(sorted({kind(i) for i in self.inputs(r)}))) for r in rows
+                 if len({kind(i) for i in self.inputs(r)}) == len(self.inputs(r))}
+        for r in rows:
+            kinds = [kind(i) for i in self.inputs(r)]
+            if len(set(kinds)) < len(kinds) and ",mag" not in r["input 1"]:
+                self.assertIn((r["output"], tuple(sorted(set(kinds)))), whole, r["description"])
+
+    def test_three_to_one_keeps_the_quality(self):  # #3730: three rare T1 maps made one normal map
+        for t in (1, 2, 3):
+            three = {self.inputs(r)[0]: r["output"].strip('"') for r in self.rows
+                     if r["enabled"] == "1" and len(self.inputs(r)) == 1 and self.inputs(r)[0].startswith(f"t{t}me")}
+            self.assertEqual(three, {f"t{t}me,nor,qty=3": f"t{t}me,nor", f"t{t}me,rar,qty=3": f"t{t}me,rar"})
+
     def test_the_ear_refusals_stand_directly_before_their_recipe(self):
         for i, r in enumerate(self.block):
             if r["description"].startswith("map norm + ear"):

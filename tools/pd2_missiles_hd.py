@@ -22,9 +22,12 @@ class MissileHdError(ValueError):
     pass
 
 
-def hd_key(name: str, lower: bool = True) -> str:
-    """D2R's spelling of a missile name in missiles.json: bighead1 -> bighead_1, bomb in air -> bomb_in_air."""
-    return re.sub(r"([A-Za-z])(\d)", r"\1_\2", (name.lower() if lower else name).replace(" ", "_"))
+def hd_key(name: str) -> str:
+    """The key D2R looks a missile name up by in missiles.json (its converter: 3.4 0x6669f0, called at 0x6640e4): lower
+    case, with a _ before a capital that follows a letter or digit and before a digit that follows a letter. An
+    apostrophe is dropped, any other sign is a _: bighead1 -> bighead_1, teethRathma -> teeth_rathma."""
+    words = re.sub(r"(?<=[A-Za-z0-9])(?=[A-Z])|(?<=[A-Za-z])(?=[0-9])", "_", name.rstrip(" )"))
+    return re.sub(r"[^a-z0-9]", "_", words.lower().replace("'", ""))
 
 
 def cel(row: list[str], col: int) -> str:
@@ -45,13 +48,9 @@ def entries(mod: Table, d2r: Table, models: dict, likes: dict[str, str]) -> dict
         if not name or name.lower() in vanilla:
             continue
         key, like = hd_key(name), likes.get(name.lower())
-        # IMPORTANT: JSON keys are case-sensitive, and no vanilla missile name has a capital, so it is unproven whether
-        # D2R lower-cases one before the lookup: a name with capitals (ZharBolts) gets its model under both spellings
-        own = hd_key(name, lower=False)
         stale.discard(name.lower())
-        for k in {key, own}:
-            if k in models or k in out:
-                raise MissileHdError(f"'{name}': missiles.json already has '{k}'")
+        if key in models or key in out:
+            raise MissileHdError(f"'{name}': missiles.json already has '{key}'")
         if like is not None:
             if cel(r, c) in by_cel:
                 raise MissileHdError(f"'{name}' has a CelFile match ({by_cel[cel(r, c)].most_common(1)[0][0]}): "
@@ -63,8 +62,6 @@ def entries(mod: Table, d2r: Table, models: dict, likes: dict[str, str]) -> dict
             out[key] = by_cel[cel(r, c)].most_common(1)[0][0]
         else:
             missing.append(f"{name} ({r[c] or 'no CelFile'})")
-            continue
-        out[own] = out[key]
     if missing:
         raise MissileHdError(f"no HD model for {len(missing)} new missiles, add lines: {', '.join(missing)}")
     if stale:

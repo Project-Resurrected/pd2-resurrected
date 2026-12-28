@@ -1,0 +1,1 @@
+- Bind Demon works on 11 more PD2 demons, such as the Flayers, Soul Killers and Hell Spawn in maps (#3710, thanks @x49QK2S25Jv)

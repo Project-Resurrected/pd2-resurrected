@@ -777,14 +777,14 @@ of Force	100	0	1	92		75				1	307	pierce-dmg	1	1	2										ring	mcha
 of Force	100	0	1	92		75				1	307	pierce-dmg	1	1	3										amul	glov	boot	belt	helm	lcha								
 of Force	100	0	1	92		75				1	307	pierce-dmg	1	1	4										shld	weap												
 of Force	100	0	1	92		75				1	307	pierce-dmg	1	2	8										tors													
-of Miasma Bolt	100	1	1	7		7		war	1	1	44	charged	395	-60	-10										pole	knif	head	grim									0	0
-of Miasma Bolt	100	1	1	14		14		war	1	1	44	charged	395	-20	-6										swor												0	0
-of Lethargy	100	1	1	12		12		war	6	1	44	charged	393	-60	-8										pole	knif	head	grim									0	0
-of Lethargy	100	1	1	24		24		war	6	1	44	charged	393	-20	-5										ring	circ											0	0
-of Rancor	100	1	1	18		18		war	12	1	44	charged	396	-60	-7										pole	knif	head	grim									0	0
-of Rancor	100	1	1	36		36		war	12	1	44	charged	396	-20	-4										shld												0	0
-of Apocalypse	100	1	1	36		36		war	30	1	44	charged	401	-60	-3										staf	knif	head	grim									0	0
-of Apocalypse	100	1	1	72		72		war	30	1	44	charged	401	-20	-1										glov												0	0
+of Miasma Bolt	100	1	1	7		7		war	1	10	44	charged	395	-60	-10										pole	knif	head	grim									0	0
+of Miasma Bolt	100	1	1	14		14		war	1	10	44	charged	395	-20	-6										swor												0	0
+of Lethargy	100	1	1	12		12		war	6	10	44	charged	393	-60	-8										pole	knif	head	grim									0	0
+of Lethargy	100	1	1	24		24		war	6	10	44	charged	393	-20	-5										ring	circ											0	0
+of Rancor	100	1	1	18		18		war	12	10	44	charged	396	-60	-7										pole	knif	head	grim									0	0
+of Rancor	100	1	1	36		36		war	12	10	44	charged	396	-20	-4										shld												0	0
+of Apocalypse	100	1	1	36		36		war	30	10	44	charged	401	-60	-3										staf	knif	head	grim									0	0
+of Apocalypse	100	1	1	72		72		war	30	10	44	charged	401	-20	-1										glov												0	0
 										0																												0
 of Sturdiness	1	1	1	1		1				40	157	map-mon-ac%		50	100	map-play-addxp		3	4	map-play-mag-gold%		10	15		t1m	t2m												0
 of Stability	1	1	1	1		1				40	157	map-mon-ac%		100	150	map-play-addxp		4	5	map-play-mag-gold%		25	30		t2m	t3m												0

@@ -1,0 +1,1 @@
+- The Chronicle no longer counts 15 uniques that cannot be found, so Uniques can reach 100% (#3758, thanks @x49QK2S25Jv)
