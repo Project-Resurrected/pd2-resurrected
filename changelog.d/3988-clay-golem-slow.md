@@ -1,0 +1,1 @@
+- Act bosses and map bosses that hit a Clay Golem are no longer slowed (#3988, thanks @x49QK2S25Jv).
