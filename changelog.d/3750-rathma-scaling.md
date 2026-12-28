@@ -1,0 +1,1 @@
+- Rathma's second and third stages scale with the uber tier, as his first does (#3750, thanks @x49QK2S25Jv)

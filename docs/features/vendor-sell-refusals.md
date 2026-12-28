@@ -1,6 +1,7 @@
 # Vendors refuse what PD2's vendors refuse
 
-A vendor takes only what PD2's vendors take ([#2012](https://github.com/synpoox/pd2-resurrected/issues/2012), runes
+A vendor takes only what PD2's vendors take, and refuses one key more, `luca` (below)
+([#2012](https://github.com/synpoox/pd2-resurrected/issues/2012), runes
 first in [#1777](https://github.com/synpoox/pd2-resurrected/issues/1777)). D2R refuses only an item with flag `0x1000` and
 quest items. No vendor stocks runes either (no NPC column in misc.txt has a value for r01-r33, and gamble.txt lists none).
 
@@ -23,6 +24,12 @@ rows, its quality. It refuses:
 The test is `tools/tests/test_vendor_sell_refusals.py`: the code lists in the plugin are PD2's, PD2's type ids (20, 74, 148,
 211, 38, 42, 43, 44, 48, 56, 87 in its raw itemtypes) are those type codes, and every code is a row of our tables. PD2's ids
 differ from ours, so the plugin finds every type by its itemtypes code at run time and every item by its code.
+
+The port refuses one code more: `luca` (Shadow of Hatred, the Lucion key). PD2's list above names the other four uber keys and
+misses this one ([#3893](https://github.com/Project-Resurrected/pd2-resurrected/issues/3893),
+[origin bugs](../pd2/origin-bugs.md)); that is read from the list, not seen on live PD2. Its type `ubr` has no
+`StorePage`, so a vendor cannot offer a sold one back. The test also checks that no item a vendor takes is without a store
+page.
 
 ## How
 

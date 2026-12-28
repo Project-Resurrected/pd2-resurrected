@@ -18,6 +18,7 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | PD2 misc columns normcode, ubercode, ultracode | `misc.*.normcode` `misc.*.ubercode` `misc.*.ultracode` |
 | PD2's art, beta and spreadsheet columns (Source Art, Game Art, OpenBetaGfx, szFlavorText, books Namco and Completed, treasure-class totals) | `misc.*.source art` `misc.*.game art` `misc.*.szflavortext` |
 | The Monastery Map item `t41` ([#1249](https://github.com/synpoox/pd2-resurrected/issues/1249)) | `misc.t41.*` |
+| In Legacy, PD2's shards, Demonic Cubes and Black Soulstone lie on the ground as D2R's Worldstone Shards do | `misc.wss.flippyfile` `misc.imrn.flippyfile` `misc.dcho.flippyfile` `misc.cwss.flippyfile` `misc.iwss.flippyfile` `misc.irrn.flippyfile` |
 | The Uber Ancients map (`uba`): no item spell | `misc.uba.pSpell` |
 | Retired PD2 Uber Tristram and Uber Ancients items, and Bone Fragment | `misc.ubtm.spawnable` `misc.ubtm.useable` `misc.ubtm.invfile` `misc.rtmf.useable` `misc.rtmf.invfile` `misc.uba.useable` `misc.uba.invfile` `misc.ubaa.spawnable` `misc.ubaa.invfile` `misc.ubab.spawnable` `misc.ubab.invfile` `misc.ubac.spawnable` `misc.ubac.invfile` |
 | Uber keys: item spell 19 and the arena level they open | `misc.ubtm.pSpell` `misc.dcma.pSpell` `misc.dcma.len` `misc.rtma.pSpell` `misc.luca.pSpell` |
