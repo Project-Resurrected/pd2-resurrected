@@ -10248,6 +10248,30 @@
     "plPL": "Winorośl"
   },
   {
+    "id": 51729,
+    "Key": "StrUICarrionVine",
+    "enUS": "Carrion",
+    "zhTW": "蔓藤",
+    "deDE": "Ranke",
+    "esES": "Liana",
+    "frFR": "Sarments",
+    "itIT": "Rampicante",
+    "koKR": "바인",
+    "plPL": "Winorośl"
+  },
+  {
+    "id": 51730,
+    "Key": "StrUISolarCreeper",
+    "enUS": "Solar",
+    "zhTW": "蔓藤",
+    "deDE": "Ranke",
+    "esES": "Liana",
+    "frFR": "Sarments",
+    "itIT": "Rampicante",
+    "koKR": "바인",
+    "plPL": "Winorośl"
+  },
+  {
     "id": 22329,
     "Key": "strUI14",
     "enUS": "Spirit",
