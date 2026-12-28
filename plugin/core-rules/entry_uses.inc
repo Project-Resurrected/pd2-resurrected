@@ -46,6 +46,7 @@ PD2R_USES("rule", "InstallBlazePhasing", &sig::ClientPlayer, &sig::FindUnit, &si
 PD2R_USES("rule", "InstallBloodGolem", &sig::MissileOwner, &sig::SetOverlay, &sig::SetUnitStat, &sig::UnitAlignment, &sig::UnitDead, &sig::UnitMaxLife, &sig::UnitStat)
 PD2R_USES("rule", "InstallBusyModeGate", &sig::BusyModeGate, &sig::CurrentSkill, &sig::GetSkillRecord, &sig::UnitHasState, &sig::UnitSkillId)
 PD2R_USES("rule", "InstallChargeHit", &sig::AddCharge, &sig::QueueHit, &sig::QueuedHit, &sig::UnitStat, &sig::WeaponDamage)
+PD2R_USES("rule", "InstallClayGolemSlow", &sig::MonStatsRecord, &sig::UnitDataFlag)
 PD2R_USES("rule", "InstallCombatStatistics", &sig::ClientUnit, &sig::FindUnit, &sig::GameById, &sig::GameCounter, &sig::GameKey, &sig::MissileOwner, &sig::RoomLevelId, &sig::UnitHasState, &sig::UnitRoom, &sig::UnitStat)
 PD2R_USES("rule", "InstallCorpseBlast", &sig::ElementalDamage, &sig::SkillPhysMax, &sig::SkillPhysMin, &sig::SrvDoTable, &sig::UnitSeed)
 PD2R_USES("rule", "InstallDecoy", &sig::AddUnitEvent, &sig::AiTable, &sig::NearestTarget, &sig::PathSetTargetXY, &sig::SkillTargetUnit, &sig::SkillTargetXY, &sig::SrvDoTable)
