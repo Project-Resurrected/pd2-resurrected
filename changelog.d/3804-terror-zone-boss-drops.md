@@ -1,0 +1,1 @@
+- Normal Terror Zone bosses at level 48 drop their own loot, not Nightmare's (#3804, thanks @x49QK2S25Jv)

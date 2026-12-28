@@ -1,0 +1,1 @@
+- The Kehjistan Marketplace map item has its right name again, not Kehjistan Wasteland (#3848, thanks @x49QK2S25Jv)
