@@ -1,0 +1,1 @@
+- Many PD2 boss missiles that were invisible in HD now show, such as Rathma's, Iskatu's and Urzael's (#3705, thanks @x49QK2S25Jv)

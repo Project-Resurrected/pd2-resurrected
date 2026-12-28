@@ -43,6 +43,7 @@ enum class BuffToggle : std::uint8_t {
 struct BuffDisplayEntry final {
     std::uint64_t key{};
     std::int32_t sourceSkillId{NoSourceSkillId};
+    const char* nameKey{}; // a string key that names the entry instead of the skill; static
     BuffIconAtlas iconAtlas{BuffIconAtlas::Auto};
     std::uint16_t iconFrame{AutoIconFrame};
     BuffDisplayMode displayMode{BuffDisplayMode::Timer};
