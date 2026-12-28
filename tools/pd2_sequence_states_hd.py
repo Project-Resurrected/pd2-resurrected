@@ -12,6 +12,8 @@ the skill runs while the body plays no clip. Each new state copies a D2R state w
     Navi's body and both bows release at those steps, including when a slow changes the gap between arrows (#2156).
   The A1 merc's Strafe (26) runs in plain Attack1 (mode 4). D2R keys a monster state by skill only in Cast (7) and SQ (14)
     (other modes key by mode alone, first state wins), so the merc gets only the follow-up, as a Cast-mode state (#2156).
+  The Act 5 mercenary's MonWhirlwind (495) repeats Attack1 (mode 4), the frames its sequence is made of (#3906): the
+    unit has no whirlwind clip of its own.
   Duriel's MonCharge (486), MonJab (484), MonSmite (485) <- Charge (107), Jab (10), Smite (97): D2R's Duriel (#2083).
   #2092, every other monster whose PD2 skill sits on a sequence D2R keys on a vanilla skill (vanilla source state):
     Blunderbore MonSmite <- Smite; Scarab, Crusher lancer MonJab <- Jab; Siege Beast, Reanimated Horde, Claw Viper
@@ -96,6 +98,7 @@ STATES = {
     # starts in plain Attack1, so it needs only the follow-up (#2156)
     ("enemy", "roguehire"): [(MONSTER_SEQUENCE_MODE, DECOY_STRAFE_SKILL, -1, "Seq_DoppleZonStrafe", "_dopplestrafe", 4, True),
                              (MONSTER_CAST_MODE, 26, -1, "Strafe_FollowUp", "_strafe", 4, False, True)],
+    ("enemy", "act5hire1"): (MONSTER_SEQUENCE_MODE, 495, -1, "Seq_MonWhirlwind", "_monwhirlwind", 4),
     ("enemy", "duriel"): [
         (MONSTER_SEQUENCE_MODE, 486, 107, "Ability_MONCHARGE_Sequence", "_moncharge"),
         (MONSTER_SEQUENCE_MODE, 484, 10, "Ability_MONJAB_Sequence", "_monjab"),

@@ -1,0 +1,1 @@
+- The Act 5 mercenary swings his weapon while he uses Whirlwind in HD (#3906, thanks @x49QK2S25Jv)

@@ -63,7 +63,7 @@ class SequenceStates(unittest.TestCase):
         # #1858, #1964, #2083, #2092: the HD clip is picked by skill id, so the copied states must carry the merged row of PD2's skill
         rows = list(csv.reader((FILES / "global/excel/skills.txt").open(encoding="utf-8-sig"), delimiter="\t"))
         ids = {row[0]: int(row[1]) for row in rows[1:]}
-        for unit, skill, steps in (("ancientbarb1", "MonWhirlwind", 1), ("ancientbarb3", "Leap Attack Korlic", 4),
+        for unit, skill, steps in (("ancientbarb1", "MonWhirlwind", 1), ("act5hire1", "MonWhirlwind", 1), ("ancientbarb3", "Leap Attack Korlic", 4),
                                   ("roguehire", "DoppleZonStrafe", 3), ("duriel", "MonCharge", 1),
                                   ("duriel", "MonJab", 1), ("duriel", "MonSmite", 1),
                                   # #2092
@@ -90,6 +90,22 @@ class SequenceStates(unittest.TestCase):
             froms = [g["from"] for g in sm["transitions"]]
             for s in states:
                 self.assertIn(s["stateId"], froms)
+
+    def test_every_mercenary_sq_skill_has_a_state(self):
+        # #3906: without one the mercenary slides along with a still body, as the Act 5 one did in Whirlwind
+        tables = FILES / "global/excel"
+        rows = {t: list(csv.DictReader((tables / f"{t}.txt").open(encoding="cp1252", newline=""), delimiter="\t"))
+                for t in ("hireling", "monstats", "skills")}
+        ids = {r["skill"]: int(r["*Id"]) for r in rows["skills"] if r["*Id"]}
+        units = {r["*hcIdx"]: r["Id"] for r in rows["monstats"]}
+        models = json.loads((FILES / "hd/character/monsters.json").read_text("utf-8"))
+        used = {(models[units[r["Class"]]], r[f"Skill{i}"]) for r in rows["hireling"] for i in range(1, 7)
+                if r[f"Mode{i}"] == "14"}
+        self.assertEqual(used, {("act2hire", "Jab"), ("act5hire1", "MonWhirlwind")})
+        for unit, skill in used:
+            sm = json.loads((FILES / f"hd/character/enemy/{unit}/{unit}_state_machine.json").read_text("utf-8"))
+            clips = [s["animationBindings"] for s in sm["states"] if (s["modeId"], s["skillIndex"]) == (14, ids[skill])]
+            self.assertTrue(clips and any(clips[0].values()), f"{unit}: {skill}")
 
     def test_output_matches_the_generator(self):
         # every committed state machine is exactly what tools/pd2_sequence_states_hd.py writes from D2R's file
