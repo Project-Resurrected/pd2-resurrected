@@ -1,0 +1,1 @@
+- The Buff HUD shows Enchant and its time left (#3752, thanks @x49QK2S25Jv)

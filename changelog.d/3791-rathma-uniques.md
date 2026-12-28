@@ -1,0 +1,1 @@
+- Rathma's three uniques, such as The Third Eye, can now drop (#3791, thanks @x49QK2S25Jv)
