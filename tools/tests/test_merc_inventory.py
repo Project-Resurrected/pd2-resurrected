@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 import data_tables
+from test_pause_loot_filter import load, widgets
 
 ROOT = Path(__file__).resolve().parents[2]
 LAYOUTS = ROOT / "files/data/global/ui/layouts"
@@ -86,6 +87,19 @@ class MercInventory(unittest.TestCase):
             if row["class"] in ("Hireling", "Hireling2"):
                 for loc in ("neck", "rHand", "lHand", "belt", "feet", "gloves"):
                     self.assertNotEqual(row[f"{loc}Left"], "-1", (row["class"], loc))
+
+    def test_controller_leaves_the_panel_from_the_end_of_each_row(self):
+        # D2R moves the focus along a link only: a slot without one to the right keeps it (#3948)
+        panel = load(LAYOUTS / "controller/hirelinginventorypanelhd.json")
+        slots = {w["name"]: w["fields"] for w in widgets(panel) if w.get("type") == "InventorySlotWidget"}
+        self.assertLessEqual(NEW_SLOTS, set(slots))
+        for name in slots:
+            row = [name]
+            while "name" in (link := slots[row[-1]]["navigation"].get("right", {})):
+                self.assertIn(link["name"], slots)
+                self.assertGreater(slots[link["name"]]["rect"]["x"], slots[row[-1]]["rect"]["x"], row)
+                row.append(link["name"])
+            self.assertEqual(link, {"panelBoundary": True}, " > ".join(row) + " does not reach the inventory")
 
     def test_panels_have_the_new_slots(self):
         for name in ("hirelinginventorypanelhd.json", "hirelinginventorypanel.json", "controller/hirelinginventorypanelhd.json"):
