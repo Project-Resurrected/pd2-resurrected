@@ -62,6 +62,17 @@ class ItemsMercsParity(unittest.TestCase):
                 first.setdefault((r["Version"], r["Class"]), r["Act"])
         self.assertEqual({k for k, act in first.items() if act in ("", "0")}, set())
 
+    def test_every_hireling_has_a_vendor(self):
+        # #3865: the load of a saved mercenary looks up the vendor of its row's Seller (0x53be5c) and stops the game without
+        # one. The rows that are not for hire (ids 30 to 38) keep D2R's: Greiz and Qual-Kehk.
+        sellers = {}
+        for r in data_tables.rows("hireling"):
+            if r["Class"]:
+                sellers.setdefault(r["Class"], set()).add(r["Seller"])
+                if r["Id"] in {str(i) for i in range(30, 39)}:
+                    self.assertEqual((r["Act"], r["Seller"]), ("6", "198" if int(r["Id"]) < 36 else "515"), r["Id"])
+        self.assertTrue(all(len(s) == 1 and s != {"0"} and s != {""} for s in sellers.values()), sellers)
+
     def test_barbarian_names_lead_to_act_5(self):
         # #3865: D2R's name lookup (0x396790) returns the Act of the first row with the version and the name range.
         # The Frenzy Barbarian (Act 6) shares MercX101 to MercX167 with the Act 5 Barbarian, whose rows must come first.

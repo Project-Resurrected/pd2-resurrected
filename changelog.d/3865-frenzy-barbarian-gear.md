@@ -1,1 +1,1 @@
-- A Frenzy Barbarian hired before 0.10.0 keeps his helm, armor and other gear at load (#3865, thanks @x49QK2S25Jv)
+- Characters with a Frenzy Barbarian or old Act 2 mercenary from before 0.10.0 load again (#3865, thanks @x49QK2S25Jv)
