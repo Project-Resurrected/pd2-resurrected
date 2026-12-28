@@ -105,6 +105,21 @@ class InvaderDressTests(unittest.TestCase):
                     self.assertEqual(body, [int(r[k] or 0) for k in ("Torso", "Legs", "rArm", "lArm", "rSPad", "lSPad")])
         self.assertLessEqual(set(have), tc_codes())
 
+    def test_drop_lists_name_every_base_once_with_a_weight(self):
+        """#3838: PD2 lists Shadow Plate as light armor, tier 1 bolts twice and a sword with no weight."""
+        for r in table_rows("treasureclassex"):
+            if not r["Treasure Class"].startswith("Invader"):
+                continue
+            entries = [(r[f"Item{i}"], r[f"Prob{i}"]) for i in range(1, 11) if r[f"Item{i}"]]
+            with self.subTest(r["Treasure Class"]):
+                self.assertEqual(len({code for code, _ in entries}), len(entries))
+                self.assertTrue(all(int(weight or 0) > 0 for _, weight in entries))
+        armor = [tc_codes([f"Invader{weight}Armor"]) for weight in ("Light", "Medium", "Heavy")]
+        elite = {r["ultracode"] for r in table_rows("armor") if r["type"] == "tors" and r["code"] == r["normcode"]}
+        self.assertEqual(set().union(*armor), elite)
+        self.assertEqual(sum(map(len, armor)), len(elite))
+        self.assertEqual(tc_codes(["InvaderAmazonBolt"]), {"cqv", "cqv2", "cqv3"})
+
     def test_class_lists_are_the_monstats2_lists(self):
         rows = {r["Id"]: r for r in table_rows("monstats2") if r["Id"] in CLASSES}
         got = header_classes()

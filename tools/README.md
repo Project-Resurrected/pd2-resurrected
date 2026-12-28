@@ -12,7 +12,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `check_plugin_repro.py`: fails when a built plugin DLL can differ between two builds of one commit (#2537).
 - `entry_uses.py`: writes each plugin's `entry_uses.inc`, the signature entries every part, rule and slot can reach, from the built objects; the plugin build's CTest runs `--check` (#1080).
 - `hosted_unit.py`: runs Python discovery for hosted Windows CI and rejects unexpected skips.
-- `hosted_parity.py`: runs the full offline parity comparison and checks its baseline coverage in hosted CI.
+- `hosted_parity.py`: checks every pinned PD2 table exactly once and fails on unexplained differences.
 - `hosted_portability.py`: runs the pinned portability scanner and uses a first-parent diff when the PR base has a verified push.
 - `pd2_diff.py`: compares the committed tables to the PD2 baseline.
 - `pd2_diff_reference.py`: compares committed tables against the offline PD2 parity fixture.

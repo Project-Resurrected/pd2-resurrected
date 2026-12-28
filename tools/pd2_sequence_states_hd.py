@@ -7,6 +7,7 @@ the skill runs while the body plays no clip. Each new state copies a D2R state w
   Berserk (152, seq 11)   <- Frenzy (147, seq 11): the Barbarian's melee sequence 11 (Frenzy and Double Swing share one clip).
   Blade Dance (452, seq 10) <- Whirlwind (151, seq 10): the only Assassin state on sequence 10, a claw spin clip.
   Talic's MonWhirlwind (495) <- Whirlwind (151): D2R's Talic spins with Whirlwind (#1858).
+  The Act 5 mercenary's MonWhirlwind (495) uses Talic's spin on the mercenary skeleton (#3906).
   Korlic's Leap Attack Korlic (602) <- MonLeapAttack (367): D2R's Korlic leaps with MonLeapAttack, four steps (#1858).
   Decoy's DoppleZonStrafe (557) draws at SQ step 0. The client rule sends steps 2 and 3 on the two missile events.
     Navi's body and both bows release at those steps, including when a slow changes the gap between arrows (#2156).
@@ -88,6 +89,8 @@ STATES = {
     ("player", "sorceress"): (PLAYER_SEQUENCE_MODE, 64, 53, "FrozenOrb_Cast", "_frozenorb"),
     ("player", "barbarian"): (PLAYER_SEQUENCE_MODE, 152, 147, "Berserk_Sequence", "_berserk"),
     ("player", "assassin"): (PLAYER_SEQUENCE_MODE, 452, 151, "BladeDance_Sequence", "_bladedance"),
+    # Borrow Attack1's transitions and weapon classes only. The clip comes from Talic in build_unit.
+    ("enemy", "act5hire1"): (MONSTER_SEQUENCE_MODE, 495, -1, "Seq_MonWhirlwind", "_monwhirlwind", 4),
     ("enemy", "ancientbarb1"): [(MONSTER_SEQUENCE_MODE, 495, 151, "Seq_MonWhirlwind", "_monwhirlwind"),
                                 mon(579, 151, "UberTalicWhirlwind")],
     ("enemy", "ancientbarb3"): [(MONSTER_SEQUENCE_MODE, 602, 367, "Skill_LeapAttackKorlic", "_leapattackkorlic"),
@@ -243,6 +246,14 @@ def build_unit(sm: dict, kind: str, unit: str) -> dict:
     spec = STATES[kind, unit]
     for one in spec if isinstance(spec, list) else [spec]:
         sm = build(sm, *one)
+    if (kind, unit) == ("enemy", "act5hire1"):
+        # The merc already loads other units' clips (act5barb1/2). Talic shares the body and weapon
+        # attachment tracks, but his own hth binding would leave the merc's sword classes unanimated.
+        path = "data/hd/character/enemy/ancientbarb1/animation/whirlwind.animation"
+        sm["dependencies"]["animations"].append({"path": path})
+        sm["animations"].append({"type": "AnimationItem", "name": "whirlwind", "filename": path})
+        spin = sm["states"][-1]
+        spin["animationBindings"] = {weapon: ["whirlwind"] for weapon in spin["animationBindings"]}
     if (kind, unit) == ("enemy", "roguehire"):
         sm = bind_decoy_strafe(sm, DECOY_STRAFE_CLIP)
     return sm
