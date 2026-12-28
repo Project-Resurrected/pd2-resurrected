@@ -121,6 +121,9 @@ auto FragmentParams(Unit* owner, Unit* missile, int32_t sub) noexcept -> d2r::Mi
 	params.missile = sub;
 	params.skill = MissileInt(d2r::sig::MissileSkill, missile);
 	params.skillLevel = MissileInt(d2r::sig::MissileLevel, missile);
+	// The parent's cast, as D2R's srvhit 4 and 12 pass it on. Left 0 the create takes the owner's newest cast, and Next
+	// Hit Delay (kept per cast and target) let a split blade hit the unit its parent just hit (#4020).
+	params.sourceKey = MissileInt(d2r::sig::UnitStateKey, missile);
 	return params;
 }
 
@@ -179,6 +182,30 @@ auto missiles::SendToWatchers(Game* game, Unit* missile) noexcept -> uint32_t {
 	const auto* room = static_cast<const uint8_t*>(d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(missile));
 	return static_cast<uint32_t>(pd2::room_send::ToWatchers(room, [&](void* client) { send(client, game, missile, 1); }));
 }
+
+// Only bladefragment1 uses sdo 48. PD2 0x103a9270/0x103a9350 shares this row's delay across a player's throws.
+// The SDK has no pre-collision delay filter. Reuse the player's first blade cast ID in this game instead of inventing
+// an ID that could alias another skill. As for Infernal Descent, the counter key is a tag and the 24-bit unit ID.
+// Stock sdo 1 still checks each target and expires the delay. Never change the player's current cast.
+auto SrvDoBladeFragment(Game* game, Unit* missile) noexcept -> int64_t {
+	if (game == nullptr || missile == nullptr) {
+		return 0;
+	}
+	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, missile);
+	if (owner != nullptr && At<int32_t>(owner, d2r::rva::UnitType) == 0) {
+		uint32_t key = 0x4b000000u | (At<uint32_t>(owner, d2r::rva::UnitIdField) & 0xffffffu);
+		auto* first = d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
+		    reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
+		const int32_t cast = MissileInt(d2r::sig::UnitStateKey, missile);
+		if (first != nullptr && *first == 0) {
+			*first = cast;
+		} else if (first != nullptr && cast != *first) {
+			d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetUnitStateKey)(missile, *first);
+		}
+	}
+	return d2r::Engine<MissileSrvDoFn>(d2r::sig::MissileSrvDoDefault)(game, missile);
+}
+PD2R_SLOT(73, MissileSrvDo, 48, static_cast<MissileSrvDoFn>(SrvDoBladeFragment), "blade delay")
 
 // shit 69 (PD2 34, 0x103a7c70; bladefragment1): a fragment of generation cHitPar3 or more only deals its damage (3).
 // Otherwise a wall hit bounces it (WallBounce, HitSubMissile1) and returns 0; a unit hit splits it with Param1% chance

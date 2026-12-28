@@ -171,8 +171,8 @@ auto RemoveGreyPortal(Game* game, Unit* portal) noexcept -> void {
 
 // PD2 0x103a9780: each entry heals the fight's bosses by 20% of their max life, capped at max. They are still in the
 // game because KeepBossRoom keeps their rooms.
-// shortcut: the bosses are found by class in the level, where PD2 heals the ones its phase scripts registered; use
-// those once the fights' scripts are ported
+// PD2 heals the bosses registered by the phase scripts. Here we find them by class in the level,
+// without reading the boss ids stored by rathma_ai.cpp.
 auto HealBosses(Game* game, int32_t level) noexcept -> int32_t {
 	using namespace d2r::rva;
 	const auto stat = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat);

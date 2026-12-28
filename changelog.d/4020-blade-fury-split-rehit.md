@@ -1,0 +1,1 @@
+- Blade Fury: a split blade no longer hits the same enemy a second time right away (#4020, thanks @x49QK2S25Jv)

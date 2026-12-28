@@ -1,0 +1,1 @@
+- Oblivion Knights and Rathma's void knights now cast their curses (#3879, thanks @x49QK2S25Jv)

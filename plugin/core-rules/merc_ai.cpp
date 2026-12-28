@@ -21,8 +21,9 @@
 //   D2R player data +0x88; same party by D2R's 0x48e4d0, 1.13c +0xe0570) or one of the owner's other pets in a target
 //   list (pet table +0x98) lacks the state and is closer than 30. Native calls: no SDK service walks these lists.
 // The follow rework (1.13c +0x1deb3, +0x1ded6, +0x1defb, +0x1e0eb, +0x1e11c; #1926) is skill/pet_leash.cpp's, with the pre-think leash that replaces it.
-// PD2 keys its rules on its own hireling ids and skill ids; ours are renumbered, so these key on the merc's skills and
-// monstats class. A merc without the skill (a Classic hireling row, another merc type) keeps D2R's think.
+// PD2 keys its rules on its own hireling ids and skill ids; ours are renumbered, so these key on the merc's own skills
+// and monstats class. A merc without the skill (a Classic hireling row, another merc type, or one that only wears it: a
+// Call to Arms, #4008) keeps D2R's think.
 #include "merc_ai.h"
 #include "part_registry.h"
 
@@ -104,8 +105,11 @@ auto HasState(Unit* unit, int32_t state) noexcept -> bool {
 auto Distance(Unit* a, Unit* b) noexcept -> int32_t {
 	return d2r::Engine<DistanceFn>(d2r::sig::UnitDistance)(a, b);
 }
+// The merc's own skill: its hireling.txt row gives it a base level (0x5454e0). One an item gives (item_nonclassskill) is
+// listed at base level 0, also after the item is off, and no merc casts it: D2R's skill pick reads the row (0x5bf070).
 auto HasSkill(Unit* unit, int32_t skill) noexcept -> bool {
-	return d2r::Engine<UnitSkillFn>(d2r::sig::GetUnitSkill)(unit, skill, 0) != nullptr;
+	void* own = d2r::Engine<UnitSkillFn>(d2r::sig::GetUnitSkill)(unit, skill, 0);
+	return own != nullptr && d2r::Engine<int32_t (*)(Unit*, void*, int32_t) noexcept>(d2r::sig::UnitSkillLevel)(unit, own, 0) > 0;
 }
 
 // PD2's 0x10356bc0 second half (0x10356c8b-0x10356def), in its order: the party players first, then the pets; the
@@ -314,10 +318,10 @@ constexpr uint8_t SearchRollStock[] = {0x72, 0x74}, SearchRollNop[] = {0x66, 0x9
 
 }  // namespace
 
-sigscan::Entry* const MercAiUses[11] = {&d2r::sig::AiUseSkill,  &d2r::sig::UnitHasState, &d2r::sig::UnitDistance,
+sigscan::Entry* const MercAiUses[12] = {&d2r::sig::AiUseSkill,  &d2r::sig::UnitHasState, &d2r::sig::UnitDistance,
                                         &d2r::sig::GetUnitSkill, &d2r::sig::UnitStat,     &d2r::sig::GetSkillRecord,
                                         &d2r::sig::RecordOffsets, &d2r::sig::UnitRoom,   &d2r::sig::RoomLevelId,
-                                        &d2r::sig::UnitId,       &d2r::sig::AiIdle};
+                                        &d2r::sig::UnitId,       &d2r::sig::AiIdle,       &d2r::sig::UnitSkillLevel};
 
 static int g_mercAiTotal = 0;
 

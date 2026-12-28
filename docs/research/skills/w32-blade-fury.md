@@ -88,6 +88,13 @@ docs/deviations.md):
   bounce.
 - The rolls use the D2 seed (owner's for the split, the fragment's for dmg 19) instead of `rand()`.
 
+New fragments carry the cast ID of the fragment they came from (`MissileParams` `+0x68`, #4020), as D2R's srvhit 4
+(`0x45ddb0`) and 12 pass it on. The row has NextHit 1 and NextDelay 2. PD2's timer is keyed by player and missile row
+([Next Hit Delay](../pd2/next-hit-delay-2011.md)), so neither a split fragment nor a later throw can hit the same
+target during that window. PD2R slot 48 gives this player's blades the first blade's cast ID from a per-game counter
+before calling stock server step 1 (`0x4550e0` jumps to `0x463100`). The native collision check still owns target
+matching and expiry. Each player has a separate key. The caster's current skill, split rolls and damage stay unchanged.
+
 ## The channel check
 
 [W21](https://github.com/synpoox/pd2-resurrected/issues/96) built PD2's gate A for Blade Fury (srvdo 48): another skill takes over at once, a second Blade Fury does not cut

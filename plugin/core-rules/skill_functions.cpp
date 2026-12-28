@@ -74,7 +74,7 @@ PD2R_RULE(InstallStrikeForAll, -130)
 
 PD2R_SLOT(12, MissileSrvHit, 65, static_cast<MissileSrvHitFn>(SrvHitSpawnReturn), "return spawn")
 PD2R_SLOT(13, MissileSrvDo, 46, static_cast<MissileSrvDoFn>(SrvDoReturn), "return")
-PD2R_SLOT(14, MissileCltDo, 78, static_cast<MissileCltDoFn>(CltDoReturn), "return")
+PD2R_SLOT(14, MissileCltDo, 78, static_cast<MissileCltDoFn>(CltDoReturn), "return drawn")
 PD2R_SLOT(20, MissileSrvHit, 66, static_cast<MissileSrvHitFn>(SrvHitBounce), "bounce")
 PD2R_SLOT(21, MissileSrvDmg, 21, static_cast<MissileSrvDmgFn>(SrvDmgFirstHit), "first hit")
 PD2R_SLOT(22, MissileSrvHit, 63, static_cast<MissileSrvHitFn>(SrvHitExplodeSpread), "explode spread")
@@ -96,6 +96,8 @@ PD2R_SLOT(63, MissileSrvHit, 67, static_cast<MissileSrvHitFn>(SrvHitSummon), "su
 PD2R_SLOT(66, MissileSrvDmg, 18, static_cast<MissileSrvDmgFn>(SrvDmgRathmaSpear), "rathma bone spear")
 PD2R_SLOT(67, MissileSrvHit, 68, static_cast<MissileSrvHitFn>(SrvHitThrowPotion), "throw potion")
 PD2R_SLOT(68, MissileCltHit, 72, static_cast<MissileCltHitFn>(CltHitThrowPotion), "throw potion")
+PD2R_SLOT(71, MissileCltHit, 73, static_cast<MissileCltHitFn>(CltHitSpawnReturn), "return drawn")
+PD2R_SLOT(72, MissileCltDo, 82, static_cast<MissileCltDoFn>(CltDoThrown), "return drawn")
 
 auto InstallSkillFunctions(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> int {
 	static constexpr uint8_t Empty[8] = {};  // the slot must still be a null pointer

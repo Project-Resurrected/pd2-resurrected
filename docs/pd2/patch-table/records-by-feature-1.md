@@ -166,13 +166,13 @@ Each row lists its record count, then each site. A D2Game call site is the `e8` 
 
 | Records | 1.13c function | Change | Status | Ours / evidence | D2R |
 |---|---|---|---|---|---|
-| 4: D2Game `+0xebf7`..`+0xebfc`: `0f8485000000` -> `909090909090`<br>D2Game `+0xecb5`..`+0xecba`: `0f85fd000000` -> `909090909090`<br>D2Game call `+0x106af`, `+0x10ca8` (to `0xec90`) -> PD2 `0x10374c50` | `+0x10600`, `+0x10a20`, `+0xebb0`, `+0xec90` | the socket roll at item creation (+0xec90, caller +0xebb0) also runs for set items and runs only for non-stackable items or throwing weapons and quivers (types 42 43 44 87 5 6) (10374c50) | missing | [#1828](https://github.com/synpoox/pd2-resurrected/issues/1828); no port found; low confidence on the exact rule | D2R's item-creation socket roll |
+| 4: D2Game `+0xebf7`..`+0xebfc`: `0f8485000000` -> `909090909090`<br>D2Game `+0xecb5`..`+0xecba`: `0f85fd000000` -> `909090909090`<br>D2Game call `+0x106af`, `+0x10ca8` (to `0xec90`) -> PD2 `0x10374c50` | `+0x10600`, `+0x10a20`, `+0xebb0`, `+0xec90` | the socket roll at item creation (+0xec90, caller +0xebb0) also runs for set items and runs only for non-stackable items or throwing weapons and quivers (types 42 43 44 87 5 6) (10374c50) | ported | `plugin/core-rules/socket_rules.cpp` ([#1828](https://github.com/synpoox/pd2-resurrected/issues/1828)) | D2R's item-creation socket roll |
 
 ### Rarity-0 uniques
 
 | Records | 1.13c function | Change | Status | Ours / evidence | D2R |
 |---|---|---|---|---|---|
-| 1: D2Game `+0xf5ce`: `7d` -> `eb` | `+0xf370` | +0xf5ce jge to jmp: a unique row with blank or 0 rarity weighs 0 (vanilla and D2R weigh it 1) | missing | [#1852](https://github.com/synpoox/pd2-resurrected/issues/1852); Embersworn (lvl 74, blank rarity) can drop for us; data fix: Embersworn spawnable 1 to 0 | D2R 0x443910 sets weight 1 for rarity < 1 |
+| 1: D2Game `+0xf5ce`: `7d` -> `eb` | `+0xf370` | +0xf5ce jge to jmp: a unique row with blank or 0 rarity weighs 0 (vanilla and D2R weigh it 1) | deviation | data: Embersworn is unspawnable ([#1852](https://github.com/synpoox/pd2-resurrected/issues/1852)) | D2R 0x443910 sets weight 1 for rarity < 1 |
 
 ### Item and save serialisation buffers
 
@@ -190,7 +190,7 @@ Each row lists its record count, then each site. A D2Game call site is the `e8` 
 
 | Records | 1.13c function | Change | Status | Ours / evidence | D2R |
 |---|---|---|---|---|---|
-| 2: D2Game call `+0x1040c`, `+0x1047c` (to `0x144d0`) -> PD2 `0x103855d0` | `+0x103c0` | the magic affix roll (+0x103c0, calls +0x1040b and +0x1047b to 103855d0) forces a prefix and a suffix at ilvl 65+ (85+ rings amulets jewels, 90+ charms, always type 105) | missing | [#1829](https://github.com/synpoox/pd2-resurrected/issues/1829); companions/config/ruffneckk-progressive-affixes.toml [magic] is all 255 and its header says no magic item is forced; likely a config fix; data fix: Progressive Affixes companion [magic] 255 to 65/85/90 | D2R's magic affix roll |
+| 2: D2Game call `+0x1040c`, `+0x1047c` (to `0x144d0`) -> PD2 `0x103855d0` | `+0x103c0` | the magic affix roll (+0x103c0, calls +0x1040b and +0x1047b to 103855d0) forces a prefix and a suffix at ilvl 65+ (85+ rings amulets jewels, 90+ charms, always type 105) | ported | data: `companions/config/ruffneckk-progressive-affixes.toml` ([#1829](https://github.com/synpoox/pd2-resurrected/issues/1829)) | D2R's magic affix roll |
 
 ### Forced unique and set id
 
@@ -250,13 +250,13 @@ Each row lists its record count, then each site. A D2Game call site is the `e8` 
 
 | Records | 1.13c function | Change | Status | Ours / evidence | D2R |
 |---|---|---|---|---|---|
-| 3: D2Game `+0x242eb`..`+0x242ee`: ptr PD2 `0x1036e8f0`<br>D2Game call `+0x24e4d` (to `0x9f9a0` Skills.cpp) -> PD2 `0x1036f950`<br>D2Game `+0x24e52`..`+0x24e63`: `8b87b0e4d26f6aff508bce33..` -> `909090909090909090909090..` | `+0x24cd0` | bosses with umod aura pick an aura from PD2's list at level mlvl/7 clamped 1-13 (1036e8f0, 1036f950, NOP +0x24e52) | missing | [#1830](https://github.com/synpoox/pd2-resurrected/issues/1830); no port found | D2R 0x495cd0 (umod 30 of 0x494a60) |
+| 3: D2Game `+0x242eb`..`+0x242ee`: ptr PD2 `0x1036e8f0`<br>D2Game call `+0x24e4d` (to `0x9f9a0` Skills.cpp) -> PD2 `0x1036f950`<br>D2Game `+0x24e52`..`+0x24e63`: `8b87b0e4d26f6aff508bce33..` -> `909090909090909090909090..` | `+0x24cd0` | bosses with umod aura pick an aura from PD2's list at level mlvl/7 clamped 1-13 (1036e8f0, 1036f950, NOP +0x24e52) | ported | `plugin/core-rules/boss_aura.cpp` ([#1830](https://github.com/synpoox/pd2-resurrected/issues/1830)) | D2R 0x495cd0 (umod 30 of 0x494a60) |
 
 ### Frenzy stacks
 
 | Records | 1.13c function | Change | Status | Ours / evidence | D2R |
 |---|---|---|---|---|---|
-| 2: D2Game call `+0x2966e`, `+0x296af` (to `0x28e70`) -> PD2 `0x10306790` | `+0x29600` | srvdo 9 helper (+0x28e70 to 10306790) stacks skill_frenzy (169) capped by calc4, sets stat 351 and fills aurastats per stack | missing | [#1831](https://github.com/synpoox/pd2-resurrected/issues/1831); low confidence; check D2R's srvdo 9 first | D2R's srvdo 9 |
+| 2: D2Game call `+0x2966e`, `+0x296af` (to `0x28e70`) -> PD2 `0x10306790` | `+0x29600` | srvdo 9 helper (+0x28e70 to 10306790) stacks skill_frenzy (169) capped by calc4, sets stat 351 and fills aurastats per stack | ported | `plugin/core-rules/skill/frenzy.cpp` ([#1831](https://github.com/synpoox/pd2-resurrected/issues/1831)) | D2R's srvdo 9 |
 
 ### Timed state helper
 
@@ -340,7 +340,7 @@ Each row lists its record count, then each site. A D2Game call site is the `e8` 
 
 | Records | 1.13c function | Change | Status | Ours / evidence | D2R |
 |---|---|---|---|---|---|
-| 2: D2Game call `+0x43386` (to `0xa430` D2Common#10744) -> PD2 `0x102fb350`<br>D2Game `+0x4338f`..`+0x433ca`: `6a0455e89970fcff85c07547..` -> `909090909090909090909090..` | `+0x431c0` | Telekinesis (+0x431c0, 102fb350) no longer picks up arrows and bolts (type 56 removed) | missing | [#1833](https://github.com/synpoox/pd2-resurrected/issues/1833); no port found; minor | D2R's Telekinesis item check |
+| 2: D2Game call `+0x43386` (to `0xa430` D2Common#10744) -> PD2 `0x102fb350`<br>D2Game `+0x4338f`..`+0x433ca`: `6a0455e89970fcff85c07547..` -> `909090909090909090909090..` | `+0x431c0` | Telekinesis (+0x431c0, 102fb350) no longer picks up arrows and bolts (type 56 removed) | ported | `plugin/core-rules/item/patches.cpp` ([#1833](https://github.com/synpoox/pd2-resurrected/issues/1833)) | D2R's Telekinesis item check |
 
 ### Skill start rules
 
@@ -352,7 +352,7 @@ Each row lists its record count, then each site. A D2Game call site is the `e8` 
 
 | Records | 1.13c function | Change | Status | Ours / evidence | D2R |
 |---|---|---|---|---|---|
-| 3: D2Game `+0x4d879`: `14` -> `08`<br>D2Game `+0x50ad1`: `0f` -> `08`<br>D2Game call `+0x51529` (to `0xa5da` D2Common#10704) -> PD2 `0x102fb2c0` | `+0x4d710`, `+0x509e0`, `+0x51340` | Valkyrie first think 20 to 8 frames (+0x4d879), Revive pet 15 to 8 (+0x50ad1), revive state 96 and path +0x44 capped at 2 (102fb2c0) | missing | [#1835](https://github.com/synpoox/pd2-resurrected/issues/1835); no port found | D2R's srvdo 16 and 58 |
+| 3: D2Game `+0x4d879`: `14` -> `08`<br>D2Game `+0x50ad1`: `0f` -> `08`<br>D2Game call `+0x51529` (to `0xa5da` D2Common#10704) -> PD2 `0x102fb2c0` | `+0x4d710`, `+0x509e0`, `+0x51340` | Valkyrie first think 20 to 8 frames (+0x4d879), Revive pet 15 to 8 (+0x50ad1), revive state 96 and path +0x44 capped at 2 (102fb2c0) | ported | `plugin/core-rules/skill/summon_think.cpp` ([#1835](https://github.com/synpoox/pd2-resurrected/issues/1835)) | D2R's srvdo 16 and 58 |
 
 ### Fend, Zeal and Fury splash radius
 
