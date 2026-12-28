@@ -1,0 +1,1 @@
+- Nova, Frost Nova and Chain Lightning cast on striking hit around the target again (#4002, thanks @x49QK2S25Jv)
