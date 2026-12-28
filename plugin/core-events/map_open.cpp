@@ -158,7 +158,7 @@ auto OnSpawnCore(void* params) noexcept -> d2r::Unit* {
 	d2r::Game* game = params != nullptr ? *static_cast<d2r::Game**>(params) : nullptr;  // params +0: the game
 	// The core returns 1, not a monster, when bit 0 of params+0x30 is set (0x49427c; spawns nothing, #1050): null and 1 are no unit.
 	if (game != nullptr && reinterpret_cast<uintptr_t>(monster) > 1 && d2r::At<int32_t>(monster, d2r::rva::UnitType) == d2r::rva::UnitMonster) {
-		if (IsUberLevel(ai_common::LevelOf(monster))) {
+		if (ScalesUberMonsters(ai_common::LevelOf(monster))) {
 			ScaleUberMonster(game, monster);
 		}
 		native_stats::MonsterSpawned(game, monster);  // a native map level's monster list (#2361)

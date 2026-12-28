@@ -3,6 +3,7 @@
 #include "native_area.h"
 #include "native_map.h"
 #include "native_map_panel.h"
+#include "native_open.h"
 
 #include <array>
 #include <cstring>
@@ -15,6 +16,18 @@ struct Properties {
 	uint32_t identified {};
 };
 
+// The Bitter Depths (PD2 207), where a map's Void/Tomb portal leads: its monsters and players have the open map's stats too
+// (native_stats.cpp), but its own monster region and boss stay as they are (#3886).
+inline constexpr int32_t BitterDepths = 220;
+static_assert(native_open::TierOf(BitterDepths) == 0);  // no map item opens it
+
+// The rolls that change only the levels ApplyMapArea or the boss preset reaches
+constexpr bool OnlyOnTheMap(const Stat& stat) noexcept {
+	const auto out = DisplayRoute(stat);
+	return out.route == native_stats::Route::Area && (out.stat == native_area::Density || out.stat == native_area::Rarity ||
+	                                                  out.stat == native_area::AddMonster || out.stat == native_area::ExtraBoss);
+}
+
 struct Map {
 	d2r::Game* game {};
 	Properties properties {};
@@ -23,6 +36,7 @@ struct Map {
 	void Add(int32_t entry) noexcept {
 		if (!native_map::IsNativeMapLevel(entry)) return;
 		levels[entry - native_map::FirstLevel] = true;
+		levels[BitterDepths - native_map::FirstLevel] = true;
 		if (const auto* floors = native_area::OtherLevels(entry)) {
 			for (size_t i = 0; i < 3 && native_map::IsNativeMapLevel(floors[i]); ++i)
 				levels[floors[i] - native_map::FirstLevel] = true;
@@ -31,6 +45,18 @@ struct Map {
 
 	bool Contains(int32_t level) const noexcept {
 		return native_map::IsNativeMapLevel(level) && levels[level - native_map::FirstLevel];
+	}
+
+	// The map's rolls that apply on `level`
+	Properties On(int32_t level) const noexcept {
+		Properties out {};
+		if (!Contains(level)) return out;
+		out.identified = properties.identified;
+		for (size_t i = 0; i < properties.count; ++i) {
+			const Stat& stat = properties.stats[i];
+			if (level != BitterDepths || !OnlyOnTheMap(stat)) out.stats[out.count++] = stat;
+		}
+		return out;
 	}
 };
 
@@ -58,10 +84,11 @@ static_assert(sizeof(Request) == 8 && sizeof(Reply) == 16 + 12 * MaxStats);
 inline Reply Snapshot(const Map& map, Request request) noexcept {
 	Reply reply {request, {}};
 	if (!map.Contains(request.level)) return reply;
+	const Properties here = map.On(request.level);
 	auto& out = reply.properties;
-	out.identified = map.properties.identified;
-	for (size_t i = 0; i < map.properties.count; ++i) {
-		const Stat stat = map.properties.stats[i];
+	out.identified = here.identified;
+	for (size_t i = 0; i < here.count; ++i) {
+		const Stat stat = here.stats[i];
 		if (Visible(stat, out.identified != 0)) out.stats[out.count++] = stat;
 	}
 	return reply;

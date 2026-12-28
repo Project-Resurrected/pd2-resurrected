@@ -129,6 +129,7 @@
                 "navigation": {
                     "left": { "name": "slot_left_hand" },
                     "up": { "name": "slot_left_arm" },
+                    "right": { "panelBoundary": true },
                 },
             }
         },

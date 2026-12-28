@@ -1,0 +1,1 @@
+- A controller can go from the mercenary's boots straight to the inventory (#3948, thanks @x49QK2S25Jv)

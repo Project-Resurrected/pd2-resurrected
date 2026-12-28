@@ -1,0 +1,1 @@
+- Corrupted white quivers and throwing weapons no longer merge into plain ones (#3996, thanks @x49QK2S25Jv)

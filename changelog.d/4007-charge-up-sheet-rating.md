@@ -1,0 +1,1 @@
+- The character screen shows the attack rating charge-up attacks gain with each charge (#4007, thanks @x49QK2S25Jv)

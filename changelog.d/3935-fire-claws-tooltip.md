@@ -1,0 +1,1 @@
+- Fire Claws' tooltip no longer ends its firestorm line with "Mana Cost: %d" (#3935, thanks @x49QK2S25Jv)

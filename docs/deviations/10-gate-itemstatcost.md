@@ -16,6 +16,7 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | Stat display: itemstatcost rows that show a D2R string take the descfunc and descval D2R gives it | `itemstatcost.passive_mag_pierce.descpriority` `itemstatcost.passive_mag_pierce.descfunc` `itemstatcost.passive_mag_pierce.descstrpos` `itemstatcost.passive_mag_pierce.descstrneg` |
 | Stat display: the All Attributes group uses D2R's formatter | `itemstatcost.strength.dgrpfunc` `itemstatcost.strength.dgrpval` `itemstatcost.energy.dgrpfunc` `itemstatcost.energy.dgrpval` `itemstatcost.dexterity.dgrpfunc` `itemstatcost.dexterity.dgrpval` `itemstatcost.vitality.dgrpfunc` `itemstatcost.vitality.dgrpval` |
 | Stat display: the oskill and class-skill lines keep D2R's strings | `itemstatcost.item_singleskill.descstr*` `itemstatcost.item_nonclassskill.descstr*` |
+| Stat display: the charge refill and the life steal cap print their own number | `itemstatcost.item_replenish_charges.descfunc` `itemstatcost.lifedrain_percentcap.descfunc` |
 | Skill on cast and skill on block: D2R's item event 20 | `itemstatcost.item_skilloncast.itemevent1` `itemstatcost.item_skilloncast.itemeventfunc1` `itemstatcost.item_skillonblock.itemevent1` `itemstatcost.item_skillonblock.itemeventfunc1` |
 | Durability and hitpoints stats call back on change | `itemstatcost.durability.fCallback` `itemstatcost.hitpoints.fCallback` |
 | Catalyst marker stat map_force_event: 6 param bits | `itemstatcost.map_force_event.Send Param Bits` `itemstatcost.map_force_event.Save Param Bits` |

@@ -1,0 +1,1 @@
+- Curses and auras lower the resistance of immune monsters by half their value, not a fifth (#3919, thanks @x49QK2S25Jv).

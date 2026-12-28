@@ -1,0 +1,1 @@
+- An Amazon's Joust no longer raises her critical strike for the rest of the game (#3835, thanks @x49QK2S25Jv)

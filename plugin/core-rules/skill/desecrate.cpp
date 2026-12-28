@@ -237,8 +237,7 @@ auto CltDoDesecrate(Unit* unit, int32_t skillId, int32_t level) noexcept -> int3
 // unit, the struck unit aside, takes a hit with no to-hit roll: a player's current skill's damage (W35) and the
 // attacker's weapon damage at that skill's SrcDam, with half the life leech, through D2R's area search with PD2's unit
 // mask. The radius is calc3 + the inc_splash_radius held by the weapon's item types / 20, 1 less on a normal-tier base.
-// shortcut: Smite's splash takes Smite's skill damage, not its shield damage and state 224 list (0x103060c0), and the
-// radius counts only the weapon's own item types, not PD2's off-hand rules for 1han / 2han (0x10381720); upgrade with
+// shortcut: Smite's splash takes Smite's skill damage, not its shield damage and state 224 list (0x103060c0); upgrade with
 // the deviation row. PD2's room check (0x1037c820) refuses only PD2's PvP maps, cut.
 
 }  // namespace

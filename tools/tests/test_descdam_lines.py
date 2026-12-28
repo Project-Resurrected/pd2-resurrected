@@ -1,5 +1,6 @@
 """PD2's character screen skill damage lines (#2005): which skilldesc rows use which descdam id, and the ids core-ui's descdam part
-fills. 28 moves to D2R's 24 (the same line) as data; 11, 13, 15, 25 and 26 keep PD2's id and core-ui prints PD2's line."""
+fills. 28 moves to D2R's 24 (the same line) as data; 11, 13, 15, 25 and 26 keep PD2's id and core-ui prints PD2's line. Dragon
+Tail's 16 is D2R's line on PD2's kick base, as the server kick deals it (#3945)."""
 import re
 import unittest
 from pathlib import Path
@@ -27,13 +28,13 @@ class DescDamLines(unittest.TestCase):
         for row, want in WANT.items():
             self.assertEqual(desc[row], want, row)
         # every row on a filled id is one of PD2's: no D2R row would print a PD2 line
-        hooked = {"11", "13", "15", "25", "26"}
+        hooked = {"11", "13", "15", "16", "25", "26"}
         self.assertEqual({k for k, v in desc.items() if v in hooked}, {k for k, v in WANT.items() if v in hooked})
 
-    def test_core_ui_fills_ids_11_13_15_25_26(self):
+    def test_core_ui_fills_ids_11_13_15_16_25_26(self):
         text = (ROOT / "plugin" / "core-ui" / "descdam_lines.h").read_text(encoding="utf-8")
         ids = re.search(r"Ids\[\]\s*=\s*\{([^}]*)\}", text).group(1)
-        self.assertEqual([int(x) for x in ids.split(",")], [11, 13, 15, 25, 26])
+        self.assertEqual([int(x) for x in ids.split(",")], [11, 13, 15, 25, 26, 16])
         cpp = (ROOT / "plugin" / "core-ui" / "descdam_lines.cpp").read_text(encoding="utf-8")
         # registered as an engine part with no off default (#2873): on unless core-ui-off.txt lists it
         self.assertIn('PartReg g_part(130, "descdam", descdam_lines::Install, descdam_lines::Uses);', cpp)

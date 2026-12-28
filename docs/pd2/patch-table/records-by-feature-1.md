@@ -328,7 +328,7 @@ Each row lists its record count, then each site. A D2Game call site is the `e8` 
 
 | Records | 1.13c function | Change | Status | Ours / evidence | D2R |
 |---|---|---|---|---|---|
-| 7: D2Game call `+0x5034c`, `+0x50c47`, `+0x51e44`, `+0x42819`, `+0x44166`, `+0x3acf8`, `+0x9a22c` (to `0xa00b0`) -> PD2 `0x1036d840` | `+0x3abd0`, `+0x42730`, `+0x43fa0`, `+0x50250`, `+0x50b70`, `+0x9a1a0` | PD2's curse rules (1036d840) | ported | plugin/core-rules/item_rules.cpp (curses), with deviation rows | - |
+| 7: D2Game call `+0x5034c`, `+0x50c47`, `+0x51e44`, `+0x42819`, `+0x44166`, `+0x3acf8`, `+0x9a22c` (to `0xa00b0`) -> PD2 `0x1036d840` | `+0x3abd0`, `+0x42730`, `+0x43fa0`, `+0x50250`, `+0x50b70`, `+0x9a1a0` | PD2's curse rules (1036d840) | ported | `plugin/core-rules/item/curses.cpp`, with deviation rows; Attract's and Confuse's own calls: `item/list_curses.cpp` (#3974) | - |
 
 ### Parry and block roll
 
@@ -370,7 +370,7 @@ Each row lists its record count, then each site. A D2Game call site is the `e8` 
 
 | Records | 1.13c function | Change | Status | Ours / evidence | D2R |
 |---|---|---|---|---|---|
-| 3: D2Game call `+0x502bf`, `+0x503a0`, `+0x9a2a0` (to `0x4e230`) -> PD2 `0x1036df80` | `+0x50250`, `+0x9a1a0` | PD2's resist reduction | ported | plugin/core-rules/skill_functions.cpp (resist reduction) | - |
+| 3: D2Game call `+0x502bf`, `+0x503a0`, `+0x9a2a0` (to `0x4e230`) -> PD2 `0x1036df80` | `+0x50250`, `+0x9a1a0` | PD2's resist reduction | ported | `plugin/core-rules/skill/immune_resist_cut.cpp` ([#3919](https://github.com/Project-Resurrected/pd2-resurrected/issues/3919)): curses and auras. The cuts of Static Field, Enchant's and Frozen Armor's allies and missile debuffs go through `ImmuneHalved` in `skill/common.h` | `0x55bfb0`, called at `0x55a86b`, `0x55aae5`, `0x561b5b` |
 
 ### Curse effectiveness
 

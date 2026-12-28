@@ -63,7 +63,8 @@ class SequenceStates(unittest.TestCase):
         # #1858, #1964, #2083, #2092: the HD clip is picked by skill id, so the copied states must carry the merged row of PD2's skill
         rows = list(csv.reader((FILES / "global/excel/skills.txt").open(encoding="utf-8-sig"), delimiter="\t"))
         ids = {row[0]: int(row[1]) for row in rows[1:]}
-        for unit, skill, steps in (("ancientbarb1", "MonWhirlwind", 1), ("ancientbarb3", "Leap Attack Korlic", 4),
+        for unit, skill, steps in (("act5hire1", "MonWhirlwind", 1),
+                                  ("ancientbarb1", "MonWhirlwind", 1), ("ancientbarb3", "Leap Attack Korlic", 4),
                                   ("roguehire", "DoppleZonStrafe", 3), ("duriel", "MonCharge", 1),
                                   ("duriel", "MonJab", 1), ("duriel", "MonSmite", 1),
                                   # #2092
@@ -90,6 +91,21 @@ class SequenceStates(unittest.TestCase):
             froms = [g["from"] for g in sm["transitions"]]
             for s in states:
                 self.assertIn(s["stateId"], froms)
+
+    def test_act5_merc_whirlwind_uses_talics_spin(self):
+        def machine(unit):
+            return json.loads((FILES / gen.hd("enemy", unit)).read_text("utf-8"))
+
+        merc = machine("act5hire1")
+        talic = machine("ancientbarb1")
+        clip = next(a for a in talic["animations"] if a["name"] == "whirlwind")
+        self.assertIn(clip, merc["animations"])
+        self.assertIn({"path": clip["filename"]}, merc["dependencies"]["animations"])
+        spin, = [s for s in merc["states"] if (s["modeId"], s["skillIndex"]) == (14, 495)]
+        self.assertEqual((spin["stepIndex"], spin["loopCount"]), (0, 0))
+        self.assertEqual(spin["animationBindings"], {"1hs": ["whirlwind"], "2hs": ["whirlwind"]})
+        for group in merc["transitions"]:
+            self.assertIn(spin["stateId"], [item["to"] for item in group["settings"]])
 
     def test_output_matches_the_generator(self):
         # every committed state machine is exactly what tools/pd2_sequence_states_hd.py writes from D2R's file

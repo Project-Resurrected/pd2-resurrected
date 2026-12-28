@@ -72,6 +72,7 @@ auto RefreshOpBase(Unit* unit, uint32_t stat) noexcept -> void;
 auto AllocateRelay(uint64_t image) noexcept -> uint8_t*;
 auto AltSkinned(Unit* item) noexcept -> bool;
 auto BossCurse(Game* game, Unit* caster, Unit* target, int32_t level) noexcept -> void;
+auto CurseList(d2r::StateListRequest* request) noexcept -> void*;
 auto CappedAddLife(Unit* unit, int32_t amount) noexcept -> int32_t;
 auto ChargesReplenishEvent(Game* game, Unit* item, int32_t type) noexcept -> void;
 auto CrushingBlow(Game* game, Unit* unit, Unit* target, d2r::CrushingBlowArgs* args) noexcept -> int32_t;

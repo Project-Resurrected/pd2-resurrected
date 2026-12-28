@@ -125,7 +125,7 @@ bool sync::Read(int32_t level, uint64_t& revision, Properties& properties) noexc
 	if (g_guest.Expire(now)) ++g_revision;
 	if (revision == g_revision) return false;
 	revision = g_revision;
-	properties = g_host.Contains(level) ? g_host.properties : g_guest.properties;
+	properties = g_host.Contains(level) ? g_host.On(level) : g_guest.properties;
 	return true;
 }
 

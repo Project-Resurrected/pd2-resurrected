@@ -1,0 +1,1 @@
+- A controller can change the settings under Esc > Loot Filter (#3946, thanks @x49QK2S25Jv)

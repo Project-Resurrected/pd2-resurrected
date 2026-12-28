@@ -1,0 +1,1 @@
+- Mendeln and Rathma walk into the portal they open when they retreat, as in PD2 (#3912, thanks @x49QK2S25Jv)
