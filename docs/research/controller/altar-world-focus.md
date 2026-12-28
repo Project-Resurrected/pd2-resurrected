@@ -91,3 +91,22 @@ and B, and from the frame watcher for X or Escape). B is skipped when the messag
 handled after (`0x843fc0`), as BankPanel does. Slot 4 check: pad pickup and place of an amulet, DOWN, A on confirm (an
 uncorrupted amulet: `desecration: refused`, amulet back in the inventory), B, and Escape then the pad; each time the log reads
 `pad close: focus cleared, controller overlay closed`, the frame and help bar are gone and the left stick walks.
+
+## A change between mouse and controller (#3947)
+
+Game test (slot 4, level 99, Hell): the first D-pad press on an altar opened with the mouse, and the first click on one opened
+with the pad, closed the altar and the inventory. Read in D2R 3.4 (loader 1.4.0 image), this is D2R's own rule for its screens:
+
+- A left or right click (`0x13b480`), a pad button (`0x13edd0`) or a stick (`0x13f470`) asks for the other input through
+  `0x8a5440`. The mouse moving and the keyboard do not. The press or click that makes the change goes to no panel.
+- `0x8a5440` closes D2R's screens (`0xc8240`, 21 UI ids: inventory 1, pause 9, vendor 11, stash 24, cube 25 and more), then sends
+  `SystemMessage:InputMethodChanged`. Every other use of that name in the code only receives it.
+- The panel manager's next update (`0x8a40c0`) sets the new input (`0x8a690`, what `PadMode` reads), builds every panel again
+  from the other layout and restores which were open. A panel without a UI id, as Season Challenges, stays open through it
+  (#3520). The altar, which the loader pairs with the inventory, closed in the test.
+
+So `altar_panel.cpp` takes the message as "closed by a change of input". While the altar is in use, and no confirm is under way,
+it keeps its selection (and a guest's grant) and leaves the amulet on the page. Once `PadMode` has changed it opens the panel
+again, with the steps above if the pad is now in use. After 30 frames without the change it gives up and the amulet goes back.
+Closes by the player send no such message: B and the X end the selection at once, Escape and the rest in the next frame. While a
+confirm is under way the message is ignored.

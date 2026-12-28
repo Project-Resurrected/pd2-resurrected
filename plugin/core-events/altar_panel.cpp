@@ -58,6 +58,7 @@ constexpr uint32_t WatchFrames = 30;
 
 constexpr char FullPanelName[] = "core-maps/SacrificeAltar";
 constexpr uint32_t FocusWaitFrames = 120;
+constexpr uint32_t ReopenWaitFrames = 30;
 
 // The signatures of the stash's pad open are shared (pad_panel.h). Any miss leaves the panel without pad focus, as before.
 using namespace pad_panel;
@@ -72,6 +73,8 @@ uint32_t g_focusReady = 0;  // frames both panels have been active
 uint32_t g_focusStage = 0;  // 0: overlay not asked for yet, 1: waiting for it
 void* g_focusedPanel = nullptr;
 bool g_padOpen = false;     // UI thread: a pad open asked for the ControllerOverlay, so a close must undo it
+uint32_t g_reopenFrames = 0;  // UI thread: frames left to open the altar again after a change of input
+bool g_reopenPad = false;     // the pad was the input in use before that change
 
 const D2RL::PluginContext* g_context = nullptr;
 const D2RL::PanelService* g_panels = nullptr;
@@ -451,9 +454,29 @@ void ReturnAltarItem(const D2RL::PluginContext*, void* user) noexcept {
 	if (moved) ++g_returned;
 }
 
+// UI thread. When the player changes between the mouse and the controller, D2R closes every screen, its stash and cube too, sends
+// SystemMessage:InputMethodChanged (its only sender; 1.4.0 0x8a5440) and builds the panels from the other layout on its next
+// update. The altar in use then opens again (Reopen) and keeps its selection and its amulet until it does. The player's own
+// closes send no such message; B and X end the selection at once, the others in the next frame. A confirm under way ignores the
+// message. The press or click that makes the change reaches no panel, so it is never a B or an X.
+void InputChanged() noexcept {
+	const Selection selected = CurrentSelection();
+	if (!g_focusSigs || selected.serial == 0 || selected.confirmQueued) {
+		return;
+	}
+	g_reopenFrames = ReopenWaitFrames;
+	g_reopenPad = reinterpret_cast<bool (*)() noexcept>(PadMode.address)();
+	g_focusPending = false;  // the closed panel's
+}
+
 auto OnUiMessage(const D2RL::PluginContext*, const D2RL::SharedEvents::UiMessageEvent* event, void*) noexcept
 	-> D2RL::SharedEvents::UiMessageAction {
 	using Action = D2RL::SharedEvents::UiMessageAction;
+	if (event != nullptr && event->target != nullptr && event->command != nullptr &&  // sent without a text
+	    std::strcmp(event->target, "SystemMessage") == 0 && std::strcmp(event->command, "InputMethodChanged") == 0) {
+		InputChanged();
+		return Action::Continue;
+	}
 	if (event == nullptr || event->target == nullptr || event->command == nullptr || event->text == nullptr ||
 	    std::strcmp(event->target, "PanelManager") != 0) {
 		return Action::Continue;
@@ -624,11 +647,47 @@ void FocusAltarPanel() noexcept {
 	}
 }
 
+// UI thread: the pad takes the panel that was just opened (FocusAltarPanel, each frame)
+void StartPadFocus() noexcept {
+	g_focusPending = true;
+	g_focusWait = 0;
+	g_focusReady = 0;
+	g_focusStage = 0;
+}
+
+// UI thread, each frame after InputChanged. True while the closed altar waits for D2R's other layout (the input in use changes
+// with it) and in the frame it opens again. False ends the wait: the altar is closed for good and its amulet goes back.
+auto Reopen(panels::PresentationState state) noexcept -> bool {
+	--g_reopenFrames;
+	if (state != panels::PresentationState::Closed || CurrentSelection().serial == 0) {
+		return false;
+	}
+	PadCleanup();
+	const bool pad = reinterpret_cast<bool (*)() noexcept>(PadMode.address)();
+	if (pad == g_reopenPad) {
+		return g_reopenFrames != 0;
+	}
+	g_reopenFrames = 0;
+	const auto status = g_panels->openPanel(g_context, g_panel);
+	if (status != panels::Result::Success) {
+		plog::Info("altar: NOT open again for the %s: result %u", pad ? "controller" : "mouse", static_cast<uint32_t>(status));
+		return false;
+	}
+	++g_opened;
+	if (pad) {
+		StartPadFocus();
+	}
+	return true;
+}
+
 // UI thread, every WatchFrames frames: a closed panel with an amulet still on the page returns it
 void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noexcept {
 	const auto state = PanelState();
 	if (g_padClose.exchange(false) && state == panels::PresentationState::Open) {
 		PadClose();
+		return;
+	}
+	if (g_reopenFrames != 0 && Reopen(state)) {
 		return;
 	}
 	if (state == panels::PresentationState::Closed) {
@@ -694,6 +753,7 @@ void PickPlayer(const D2RL::PluginContext*, void* user) noexcept {
 		g_return = {};
 	}
 	g_padClose.store(false);
+	g_reopenFrames = 0;
 	const auto status = g_panels->openPanel(g_context, g_panel);
 	if (status != panels::Result::Success) {
 		InvalidateSelection();
@@ -701,10 +761,7 @@ void PickPlayer(const D2RL::PluginContext*, void* user) noexcept {
 		++g_opened;
 		const bool pad = g_focusSigs && reinterpret_cast<bool (*)() noexcept>(PadMode.address)();
 		if (pad) {
-			g_focusPending = true;
-			g_focusWait = 0;
-			g_focusReady = 0;
-			g_focusStage = 0;
+			StartPadFocus();
 		}
 	}
 }
