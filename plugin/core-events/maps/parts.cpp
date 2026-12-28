@@ -29,7 +29,7 @@ sigscan::Entry* const WandererUses[] = {
 	&d2r::sig::SpawnMonsterAt, &d2r::sig::SetUnitFlags, &d2r::sig::AiSetModeXY, &d2r::sig::AiIdle, &d2r::sig::WalkToSpot,
 	&d2r::sig::SpotDistance, &d2r::sig::AiStepBeforeWalk, &d2r::sig::GameCounter,
 	// PlayLevelSound and LevelOf (level_fx.cpp)
-	&d2r::sig::ClientMessage, &d2r::sig::SoundPacket, &d2r::sig::ClientUnit, &d2r::sig::RoomLevelId,
+	&d2r::sig::SoundPacket, &d2r::sig::ClientUnit, &d2r::sig::RoomLevelId,
 	// the record offsets the part reads (unit, game, client and AI tick fields), gated as a set
 	&d2r::sig::RecordOffsets,
 };
