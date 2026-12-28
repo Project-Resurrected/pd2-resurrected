@@ -1,0 +1,1 @@
+- Uber bosses no longer have immunities that PD2 does not give them (#3980, thanks @x49QK2S25Jv).

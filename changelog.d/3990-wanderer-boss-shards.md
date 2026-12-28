@@ -1,0 +1,1 @@
+- Every Dark Wanderer boss drops its shards, also with two alive (#3990, thanks @x49QK2S25Jv)

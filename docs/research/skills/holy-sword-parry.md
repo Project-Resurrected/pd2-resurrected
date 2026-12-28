@@ -22,7 +22,7 @@ The avoid roll is `0x103035f0(defender, attacker, ranged)`.
 
 The window: D2R's frame counter is `Game+0x170` (`rva::GameFrame`), the game is `Unit+0xd8`. D2R has no playerdata field to spare and a unit stat is not allowed, so `pd2::parry::AvoidWindow` (`parry_roll.h`) keeps a 16-slot table of (player id, until frame) beside the hook, server thread only. An entry is live only while `0 < until - frame <= 4`, so a new game (frame counter restarted) or a passed window frees its slot at no cost, and a full table overwrites round-robin (`next_ % 16`), which cannot happen with 8 players. The wrapper refuses (returns 0) while live and sets it when the result has a bit of 0x1e, so D2R's own block, evade, dodge and avoid are covered. Checked by `plugin/tests/parry_roll_check.cpp`.
 
-Not ported: the level 157/159/166 halving (those levels are cut), sound 4713, Lucion's third for the class 13 block outside walk and run. The class 5 parry rolls before the original, so it works in every mode.
+Not ported: the level 157/159/166 halving (those levels are cut), Lucion's third for the class 13 block outside walk and run. The class 5 parry rolls before the original, so it works in every mode.
 
 ## Slot check
 

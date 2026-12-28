@@ -49,8 +49,12 @@ cold `+0x34`, poison `+0x38`, leeches `+0x120/+0x124/+0x128`; the missile record
 (D2R dmg 1 `0x453490` evaluates it with `0x3b4a90(dataFlag, missile, owner, calc, -1, -1)`). D2R's dmg table has 31
 slots, 18-30 empty; ours takes 20 so PD2's own 18 and 19 keep their numbers.
 
-Deviation (approximated, on the deviation list): without PD2's pierce hook, core-rules counts hits on pierce_count
-(merged id 522) inside the function. Every hit but the last matches; the last, not piercing hit takes one step less.
+core-rules counts the same pierces without PD2's hook (#4010). D2R's collision (`0x4639a0`) spends a pierce first (it lowers
+pierce_idx at `0x463bde`), then rolls the to-hit (`0x463c5f`) and calls the damage function (`0x463f1d`). The pierce roll
+is ours (`item/patches.cpp`, one per missile made); it also puts its result on pierce_count (merged id 522), so inside the
+function n = pierce_count - pierce_idx. A missed arrow ends at that unit (the collision returns 2 and `0x466ce0` removes the
+missile), so a miss never shifts the count. Before that, core-rules counted hits, and the last unit, which the arrow does not
+pierce, took one step less than in PD2.
 
 ## shit 63 (Fire Arrow, Exploding Arrow)
 

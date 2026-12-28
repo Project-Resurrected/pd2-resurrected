@@ -275,6 +275,10 @@ class ReleasePr(unittest.TestCase):
             self.bump()
         self.assertTrue((self.root / "changelog.d/1-fix.md").is_file())   # nothing written
 
+    def test_draft_notes_keep_the_thanks_without_the_issue(self):  # #4024
+        notes = prepare_release.player_notes("- One (#1, thanks @name)\n- Two (#2, #3, thanks @name).\n- Three (#4)\n")
+        self.assertEqual(notes, "- One (thanks @name)\n- Two (thanks @name).\n- Three\n")
+
     def test_release_pr_workflow_never_publishes(self):
         text = (self.repo / ".github/workflows/release-pr.yml").read_text("utf-8")
         for word in ("gh release", "git tag", "github_release.py", "stage.py", "LAUNCHER_FEED_TOKEN"):

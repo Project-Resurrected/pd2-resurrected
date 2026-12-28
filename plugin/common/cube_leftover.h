@@ -63,6 +63,36 @@ constexpr auto JobRuns(bool game, bool player, bool handle) noexcept -> bool {
 	return game && player && handle;
 }
 
+// Is the cube read through a player handle the presser's? Expect every item the game has in the presser's cube, then
+// Found every item the handle's cube lists: unit ids are unique in a game, so another player's cube never holds them.
+template <int Capacity>
+class SameCube {
+public:
+	constexpr void Expect(uint32_t id) noexcept {
+		if (count_ < Capacity) {
+			ids_[count_++] = id;
+		}
+	}
+	constexpr void Found(uint32_t id) noexcept {
+		for (int i = 0; i < count_; ++i) {
+			if (!seen_[i] && ids_[i] == id) {
+				seen_[i] = true;
+				++found_;
+				return;
+			}
+		}
+	}
+	constexpr auto Holds() const noexcept -> bool {
+		return count_ > 0 && found_ == count_;
+	}
+
+private:
+	uint32_t ids_[Capacity] = {};
+	bool seen_[Capacity] = {};
+	int count_ = 0;
+	int found_ = 0;
+};
+
 // A job's press can run two rows (a corruption and its outcome): each row's leftovers join the batch, made once at the
 // end. False and nothing added when the batch has no room for all of them.
 template <class T>

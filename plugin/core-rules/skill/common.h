@@ -641,6 +641,10 @@ inline auto HalvedOnImmune(Unit* victim, const StatValue& s) noexcept -> StatVal
 	return {s.stat, ImmuneHalved(s.value, s.stat, monster, current)};
 }
 
+// The value a curse or an aura's aurastat puts on `target`: a resist cut on an immune monster is halved, not D2R's fifth
+// (immune_resist_cut.cpp, #3919).
+auto TargetStatValue(Game* game, Unit* target, int32_t stat, int32_t value) noexcept -> int32_t;
+
 constexpr size_t AuraStats = 6;  // aurastat1-6
 
 constexpr int32_t TempSkillBuff = 270;
@@ -754,6 +758,9 @@ void QueueHitHook(Game* game, Unit* unit, Unit* target, uint8_t* damage, uint8_t
 // The charge-up part of QueueHitHook (charge_up.cpp): true when it handled the call, queue included.
 auto ChargeUpQueueHit(Game* game, Unit* unit, Unit* target, uint8_t* damage, uint8_t srcDam, uint64_t returnAddress)
 	noexcept -> bool;
+
+// Smite's crushing blow chance (PD2's event 16): the crushingblow stat, its per-hand sum and Smite's calc3.
+auto SmiteBlowChance(Game* game, Unit* unit, int32_t level) noexcept -> int32_t;
 
 // srvdo 150 (D2R's Smite do, also MonSmite's, UberTalicSmite's, MonSmiteLucion's): only the Smite row rolls, as only
 // its PD2 start adds the event.

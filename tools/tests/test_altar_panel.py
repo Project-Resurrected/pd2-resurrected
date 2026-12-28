@@ -4,6 +4,8 @@ import re
 import unittest
 from pathlib import Path
 
+from data_tables import committed_rows
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / "plugin/core-events/altar_panel.cpp").read_text("utf-8")
 LAYOUT = ROOT / "files/data/global/ui/layouts/core-maps/SacrificeAltarhd.json"
@@ -56,6 +58,23 @@ class AltarPanel(unittest.TestCase):
                 strings = ROOT / "files/data/local/lng" / folder / "ui.json"
                 labels = {f'@{row["Key"]}': row["enUS"] for row in json.loads(strings.read_text("utf-8-sig"))}
                 self.assertEqual(labels[tooltip], "Sacrifice")
+
+    def test_every_amulet_comes_back(self):  # #3825: the slot takes item type amul, so the panel must know each of its codes
+        types = {row["Code"]: row for row in committed_rows("itemtypes")}
+
+        def is_amulet(code):
+            return code == "amul" or any(is_amulet(types[code][column]) for column in ("Equiv1", "Equiv2") if types[code][column])
+
+        items = [row for table in ("misc", "armor", "weapons") for row in committed_rows(table) if row["code"]]
+        taken = {row["code"] for row in items if any(row[column] and is_amulet(row[column]) for column in ("type", "type2"))}
+        session = (ROOT / "plugin/core-events/ubers/altar_session.h").read_text("utf-8")
+        known = re.findall(r'MakeItemCode\("(\w+)"\)', session.split("auto TakesCode", 1)[1].split("}", 1)[0])
+        self.assertIn("vip", taken)
+        self.assertEqual(taken, set(known))
+
+    def test_a_filled_socket_does_not_stop_the_brick(self):  # #3825: The Third Eye can hold a rune; a lost roll must replace it too
+        brick = (ROOT / "plugin/core-events/lucion.cpp").read_text("utf-8").split("auto BrickAmulet(", 1)[1].split("executeTransaction", 1)[0]
+        self.assertIn("SocketedItemPolicy::DestroyContents", brick)
 
     def test_no_cube_desecration(self):
         self.assertNotIn("Desecrate", (ROOT / "plugin/core-events/cube_ops.cpp").read_text("utf-8"))

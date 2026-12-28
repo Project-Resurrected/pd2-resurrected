@@ -1,0 +1,1 @@
+- The automap of a map no longer shows lines of another map from an earlier game (#3933, thanks @x49QK2S25Jv)

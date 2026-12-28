@@ -1,0 +1,1 @@
+- Multiple Shot: the last monster an arrow hits takes as much damage as in PD2 (#4010, thanks @x49QK2S25Jv)

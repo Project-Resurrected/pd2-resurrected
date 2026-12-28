@@ -130,8 +130,6 @@ The apply passes flag 0, so the walker gets the handler set `0x105dc628` (built 
 
 - Smite's splash takes Smite's own skill damage. PD2 deals its shield damage and adds a state 224 list with
   inc_splash_radius = skill `+0x158`.
-- The radius counts the layers of the weapon's own item types. PD2's off-hand rules for 1han and 2han are left out:
-  D2R's item-at-body-location (0x3885e0) treats weapons in slots 5 and 6 specially and is not decoded.
 - A player victim's last-hit skill (1.13c's `+0x194`) is not written.
 - The room check is left out: it refuses only the PvP maps, which are cut, as for [W9](https://github.com/synpoox/pd2-resurrected/issues/55)'s bounce.
 

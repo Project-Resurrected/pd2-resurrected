@@ -14,7 +14,8 @@
 //   (createItem) in the same callback, so a dropped job leaves the stack whole. D2R itself runs the executor from a
 //   deferred game event (0x4c1590 queues 0x4adad0, which finds the player by id) and ignores its return. The host
 //   makes the units for the presser (#2129): its own player, or a remote one whose core-rules named its unit id to
-//   the host; with no handle the transmute is refused.
+//   the host; with no handle the transmute is refused. The job runs only when that handle's cube holds the presser's
+//   items, as the Demonic Cube reroll checks (#2134): a client-named id alone does not say whose handle it is.
 // Native: the SDK has no cube-recipe service, and the matcher and search run inside D2R's cube packet handler.
 #include "cube_stacks.h"
 #include "part_registry.h"
@@ -282,6 +283,31 @@ auto Create(D2RL::PlayerHandle player, const Leftover& left, items::ItemContaine
 
 auto GameOf(uint32_t gameId) noexcept -> Game* { return d2r::HostGameById(static_cast<uint16_t>(gameId)).game; }
 
+using PresserCube = cl::SameCube<Slots>;
+
+auto ScanPresser(const D2RL::PluginContext*, const items::ItemInfo* item, void* user) noexcept
+	-> D2RL::Inventory::IterationAction {
+	static_cast<PresserCube*>(user)->Found(item->runtimeId);
+	return D2RL::Inventory::IterationAction::Continue;
+}
+
+// The handle that gets the leftovers is the presser's: its cube holds every item the game has in the presser's cube
+auto OwnsCube(const D2RL::PluginContext* context, Unit* player, D2RL::PlayerHandle handle) noexcept -> bool {
+	void* inventory = d2r::Engine<void* (*)(Unit*, const char*, int32_t) noexcept>(d2r::sig::UnitInventory)(player, __FILE__, __LINE__);
+	if (inventory == nullptr) {
+		return false;
+	}
+	PresserCube presser;
+	const CubeItems cube = ReadCube(inventory);
+	for (int k = 0; k < Slots && k < cube.count; ++k) {
+		presser.Expect(At<uint32_t>(cube.item[k], d2r::rva::UnitIdField));
+	}
+	const D2RL::Inventory::ItemFilter filter {.structSize = D2RL::Inventory::ItemFilterSize,
+	                                          .containerMask = items::ContainerBit(items::ItemContainer::Cube)};
+	return g_inventory->forEachInventoryItem(context, handle, &filter, ScanPresser, &presser) == D2RL::Inventory::Result::Success &&
+	       presser.Holds();
+}
+
 // Game thread, one update after the press: the whole transmute, or nothing when anything is gone (#2658)
 void RunDeferred(const D2RL::PluginContext* context, void* user) noexcept {
 	const auto ticket = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(user));
@@ -295,7 +321,9 @@ void RunDeferred(const D2RL::PluginContext* context, void* user) noexcept {
 	if (!request.local && !g_peers.handle(context, request.playerId, &handle)) {
 		handle = D2RL::InvalidPlayerHandle;
 	}
-	bool ran = cl::JobRuns(game != nullptr, player != nullptr, handle != D2RL::InvalidPlayerHandle);
+	const bool found = cl::JobRuns(game != nullptr, player != nullptr, handle != D2RL::InvalidPlayerHandle);
+	const bool owns = found && OwnsCube(context, player, handle);
+	bool ran = owns;
 	if (ran) {
 		g_inJob = true;
 		g_jobPlayer = handle;
@@ -305,8 +333,8 @@ void RunDeferred(const D2RL::PluginContext* context, void* user) noexcept {
 	}
 	if (!ran) {
 		++g_dropped;
-		plog::Info("stacks: player %u's transmute did not run (game %d, unit %d, handle %d); the stacks stay whole",
-		           request.playerId, game != nullptr, player != nullptr, handle != D2RL::InvalidPlayerHandle);
+		plog::Info("stacks: player %u's transmute did not run (game %d, unit %d, handle %d, its cube %d); the stacks stay whole",
+		           request.playerId, game != nullptr, player != nullptr, handle != D2RL::InvalidPlayerHandle, owns);
 	}
 	g_gate.Finish(ticket);
 }

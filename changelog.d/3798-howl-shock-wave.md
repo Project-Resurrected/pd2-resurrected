@@ -1,0 +1,1 @@
+- Howl's fear ends after 3 seconds again, and Shock Wave stuns (#3798, thanks @x49QK2S25Jv)

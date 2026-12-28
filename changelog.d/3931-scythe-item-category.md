@@ -1,0 +1,1 @@
+- The Chronicle lists scythe uniques such as The Reaper's Toll under Polearms again (#3931, thanks @x49QK2S25Jv)

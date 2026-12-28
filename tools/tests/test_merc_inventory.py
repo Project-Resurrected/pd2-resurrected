@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 import data_tables
+from test_pause_loot_filter import load, widgets
 
 ROOT = Path(__file__).resolve().parents[2]
 LAYOUTS = ROOT / "files/data/global/ui/layouts"
@@ -70,6 +71,28 @@ class MercInventory(unittest.TestCase):
         for code, parent in (("ashd", "shld"), ("ashd", "pala"), ("scep", "gen"), ("orb", "weap"), ("orb", "sorc"), ("scep", "rod")):
             self.assertTrue(is_a(code, parent), (code, parent))
 
+    def test_iron_wolf_class_gear_passes_the_class_test(self):
+        # #3903: D2R also compares an item's class with the merc's; core-rules lets these two rows pass for act3hire
+        data_tables.need(self)
+        header = (ROOT / "plugin/common/pd2_engine.h").read_text(encoding="utf-8")
+        passed = {int(n) for n in re.findall(r"ItemType(?:Orb|AuricShield) = (\d+)", header)}
+        types = [t for t in data_tables.rows("itemtypes") if t["ItemType"] != "Expansion"]
+        self.assertEqual({types[row]["Code"] for row in passed}, {"orb", "ashd"})
+        by_code = {t["Code"]: t for t in types if t["Code"]}
+
+        def is_a(code, parent):
+            t = by_code[code]
+            return code == parent or any(t[c] and is_a(t[c], parent) for c in ("Equiv1", "Equiv2"))
+
+        monsters = {m["Id"]: (n, m) for n, m in enumerate(m for m in data_tables.rows("monstats") if m["Id"] != "Expansion")}
+        row, wolf = monsters["act3hire"]
+        source = (ROOT / "plugin/core-rules/merc_rules.cpp").read_text(encoding="utf-8")
+        self.assertEqual(int(re.search(r"ClassAct3Hire = (\d+)", source).group(1)), row)
+        self.assertEqual({r["equivalentcharclass"] for r in data_tables.rows("hireling") if r["Class"] == str(row)}, {""})
+        arms = (wolf["rightArmItemType"], wolf["leftArmItemType"])
+        # 2hcs, the Paladin's two-handed phase blade, is a sword too: refused as two-handed
+        self.assertEqual({t["Code"] for t in types if t["Class"] and any(is_a(t["Code"], a) for a in arms)}, {"orb", "ashd", "2hcs"})
+
     def test_class_gear_hirelings_keep_their_class(self):
         # Amazon bows and Barbarian helms read this column; the skill bonus ignores it in core-rules (#3612)
         data_tables.need(self)
@@ -86,6 +109,19 @@ class MercInventory(unittest.TestCase):
             if row["class"] in ("Hireling", "Hireling2"):
                 for loc in ("neck", "rHand", "lHand", "belt", "feet", "gloves"):
                     self.assertNotEqual(row[f"{loc}Left"], "-1", (row["class"], loc))
+
+    def test_controller_leaves_the_panel_from_the_end_of_each_row(self):
+        # D2R moves the focus along a link only: a slot without one to the right keeps it (#3948)
+        panel = load(LAYOUTS / "controller/hirelinginventorypanelhd.json")
+        slots = {w["name"]: w["fields"] for w in widgets(panel) if w.get("type") == "InventorySlotWidget"}
+        self.assertLessEqual(NEW_SLOTS, set(slots))
+        for name in slots:
+            row = [name]
+            while "name" in (link := slots[row[-1]]["navigation"].get("right", {})):
+                self.assertIn(link["name"], slots)
+                self.assertGreater(slots[link["name"]]["rect"]["x"], slots[row[-1]]["rect"]["x"], row)
+                row.append(link["name"])
+            self.assertEqual(link, {"panelBoundary": True}, " > ".join(row) + " does not reach the inventory")
 
     def test_panels_have_the_new_slots(self):
         for name in ("hirelinginventorypanelhd.json", "hirelinginventorypanel.json", "controller/hirelinginventorypanelhd.json"):

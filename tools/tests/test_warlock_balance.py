@@ -47,6 +47,15 @@ class WarlockBalance(unittest.TestCase):
                     if d.get(f"{page}texta{i}") == "StrSkillCastingDelaySingular":
                         self.assertEqual(d[f"{page}calca{i}"], r["localdelay"], r["skill"])
 
+    def test_every_casting_delay_is_on_its_tooltip(self):
+        # #3715: as on the other classes' skills, golems included
+        desc = {r["skilldesc"]: r for r in dt.rows("skilldesc")}
+        delayed = [r for r in self.war if r["localdelay"] not in ("", "0") and desc[r["skilldesc"]]["SkillPage"] != "0"]
+        self.assertGreaterEqual(len(delayed), 10)
+        for r in delayed:
+            shown = {"StrSkillCastingDelaySingular", "StrCooldown"} & set(desc[r["skilldesc"]].values())
+            self.assertTrue(shown, r["skill"])
+
     def test_t4_flame_wave_burn_is_not_pd2_meteorfire(self):
         for n in ("flamewavefire", "flamewavelingerfire"):
             for i in (1, 2, 3):
@@ -72,6 +81,40 @@ class WarlockBalance(unittest.TestCase):
         for src in ("Blood Boil", "Summon Goatman"):
             self.assertIn(f"skill('{src}'.blvl)", f["EDmgSymPerCalc"])
         self.assertEqual((b["Param5"], b["Param6"], b["Param8"]), ("25", "15", "50"))
+
+    def test_tainted_fire_ball_owner_has_its_synergy_skills(self):
+        # #3715: skill('X'.blvl) reads the unit that casts, here the demon. It has only the skills Summon Tainted hands over.
+        by = {r["skill"]: r for r in self.skills}
+        tainted = by["Summon Tainted"]
+        given = {tainted[f"sumskill{i}"]: tainted[f"sumsk{i}calc"] for i in range(1, 6)}
+        sources = re.findall(r"skill\('([^']+)'\.blvl\)", by["Tainted Fire Ball"]["EDmgSymPerCalc"])
+        self.assertEqual(sources, ["Blood Boil", "Summon Goatman"])
+        for name in sources:
+            self.assertEqual(given.get(name), f"skill('{name}'.blvl)", name)
+
+    def test_demon_tooltips_list_every_synergy(self):
+        desc = {r["skilldesc"]: r for r in dt.rows("skilldesc")}
+        for row, wanted in {
+            "summon goatman": {"DeathMarkName": "par2", "SummonTaintedName": "12", "SummonDefilerName": "12"},
+            "summon tainted": {"BloodBoilName": "skill('Tainted Fire Ball'.par8)",
+                               "SummonGoatmanName": "skill('Tainted Fire Ball'.par8)"},
+        }.items():
+            shown = {desc[row][f"dsc3textb{i}"]: desc[row][f"dsc3calca{i}"] for i in range(2, 8) if desc[row][f"dsc3line{i}"]}
+            self.assertEqual(shown, wanted, row)
+
+    def test_tainted_resist_fire_tooltip_stops_with_the_aura(self):
+        # #3993: Summon Tainted hands the aura over at level 30 at most; dm34 at that level is the most it gives
+        by = {r["skill"]: r for r in self.skills}
+        tainted = by["Summon Tainted"]
+        given = [tainted[f"sumsk{i}calc"].strip('"') for i in range(1, 6) if tainted[f"sumskill{i}"] == "Tainted Resist Fire"]
+        self.assertEqual(given, ["min(ln56,30)"])
+        self.assertEqual((tainted["Param5"], tainted["Param6"]), ("1", "1"))  # so ln56 is the skill's own level
+        aura = by["Tainted Resist Fire"]
+        self.assertEqual(aura["aurastatcalc1"], "dm34")
+        low, high = int(aura["Param3"]), int(aura["Param4"])
+        most = low + 110 * 30 // (30 + 6) * (high - low) // 100
+        desc = next(r for r in dt.rows("skilldesc") if r["skilldesc"] == "summon tainted")
+        self.assertEqual(desc["desccalca5"], f"min(sklvl('Tainted Resist Fire'.lvl.dm34),{most})")
 
 
 if __name__ == "__main__":

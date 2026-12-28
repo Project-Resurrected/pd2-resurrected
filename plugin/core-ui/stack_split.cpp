@@ -10,7 +10,7 @@
 // In core-ui (client-only, ADR 0004) though it changes items: the result is what a put-down and a pick-up would give.
 //
 // shortcut: a TCP/IP client has no game thread (runOnGameThread is Unavailable), so it gets no split here and no pad legend
-// (#3823); upgrade with a plugin message to the host if online play needs it.
+// (#3823). A guest's ordinary splits go through the host in Core Rules (#363); maps and special grids stay whole.
 // A Ctrl+click on a stored stack of the same item (#362): D2R merges the whole held stack into it, so while a stack is
 // held the watch notes the stored stacks with its code, and the job splits N-1 back off the one that rose by N.
 // shortcut: a merge that stops at the stack cap leaves the rest on the cursor, and that is kept as D2R does it (PD2

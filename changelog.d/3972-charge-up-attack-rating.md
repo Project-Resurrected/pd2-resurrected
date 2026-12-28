@@ -1,0 +1,1 @@
+- Assassin charge-ups hit more often with each charge, as in PD2 (#3972, thanks @x49QK2S25Jv)

@@ -109,6 +109,25 @@ int Test() {
 	send();
 	Dispatch(nullptr, queued);
 	Check(executed == 3, "changed player on same connection");
+	// #3728: twenty guests join and leave without a Disconnected event; guest 11 stays.
+	static net::PeerHandle here;
+	mock.sendToClient = [](const D2RL::PluginContext*, net::ChannelHandle, net::PeerHandle peer, uint16_t id,
+	                       const void* data, uint32_t) noexcept {
+		if (peer != 11 && peer != here) return net::Result::StaleHandle;
+		if (id == Welcome) std::memcpy(&welcome, data, sizeof(welcome));
+		return net::Result::Success;
+	};
+	const auto stays = r.session;
+	bool all = true;
+	for (net::PeerHandle peer = 100; peer < 120; ++peer) {
+		here = peer;
+		welcome = 0;
+		Receive(nullptr, channel, peer, Welcome, &Version, sizeof(Version), nullptr);
+		all = all && welcome;
+	}
+	Check(all, "each new guest gets a connection epoch");
+	hello();
+	Check(welcome == stays, "the guest that stays keeps its epoch");
 	guest = true;
 	mock.sendToHost = [](const D2RL::PluginContext*, net::ChannelHandle, uint16_t id, const void* data, uint32_t size) noexcept {
 		Request wire {};

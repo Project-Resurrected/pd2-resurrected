@@ -14,7 +14,8 @@ void CollectMapStats(const D2RL::PluginContext*, void* native, void* user) noexc
 }
 
 // Core-rules' rule (#1326): two maps stack only when both are normal quality with equal non-quantity stats, or a rare's
-// mods would go into the stack. nullptr when they may, else the reason; shared by Route (MapRefusal) and the hand stack.
+// mods would go into the stack, and with no bonus stat (map_stack.h FirstExtra).
+// nullptr when they may, else the reason; shared by Route (MapRefusal) and the hand stack.
 // same is 1 or 0 once the stats were compared, else -1.
 auto MapStatsRefusal(const items::ItemInfo& a, const items::ItemInfo& b, int32_t& same) noexcept -> const char* {
 	static pd2::mapstack::Saved sa, sb;  // game thread only; too big for the stack
@@ -27,6 +28,9 @@ auto MapStatsRefusal(const items::ItemInfo& a, const items::ItemInfo& b, int32_t
 		return "stats unread";
 	}
 	same = pd2::mapstack::SameStats(sa, sb) ? 1 : 0;
+	if (pd2::mapstack::FirstExtra(sa, d2r::rva::StatMapLevel, d2r::rva::StatMapForceEvent) >= 0) {
+		return "bonus stats";
+	}
 	return same == 1 ? nullptr : "stats";
 }
 
