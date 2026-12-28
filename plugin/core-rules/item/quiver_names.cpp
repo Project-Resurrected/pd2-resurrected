@@ -5,7 +5,7 @@
 // (0x372c90, items +0x12e): 7 (`play`, a player's ear), 5 (`bowq`) and 6 (`xboq`) are refused. PD2 drops 5 and 6, the
 // quivers, and misc.txt sets `Nameable` on exactly its six quivers. The ear's test and every later one stay.
 // No SDK service reaches the check: a byte patch of both jumps, found by signature.
-#include "registry.h"
+#include "shared.h"
 
 #include "sig.h"
 
@@ -21,10 +21,13 @@ static void InstallItemQuiverNames(const D2RL::PluginContext* context, pd2r::Ite
 	static constexpr uint8_t Bow[] = {0x74, 0x71}, Crossbow[] = {0x74, 0x64}, Nop[] = {0x90, 0x90};
 	uint64_t bow = 0;
 	uint64_t crossbow = 0;
-	rule(sigscan::ScanUnique(context->exeBase, QuiverTests, BowQuiverAt, &bow) == 1 &&
-	         sigscan::ScanUnique(context->exeBase, QuiverTests, CrossbowQuiverAt, &crossbow) == 1 &&
-	         context->PatchBytes(bow, Bow, sizeof(Bow), Nop, sizeof(Nop)) &&
-	         context->PatchBytes(crossbow, Crossbow, sizeof(Crossbow), Nop, sizeof(Nop)),
-	     "personalized quivers");
+	const bool found = sigscan::ScanUnique(context->exeBase, QuiverTests, BowQuiverAt, &bow) == 1 &&
+	                   sigscan::ScanUnique(context->exeBase, QuiverTests, CrossbowQuiverAt, &crossbow) == 1;
+	const D2RL::Mutations::BytePatchRequest patches[] = {
+	    {.structSize = D2RL::Mutations::BytePatchRequestSize, .rva = bow, .expected = Bow,
+	     .expectedSize = sizeof(Bow), .bytes = Nop, .size = sizeof(Nop)},
+	    {.structSize = D2RL::Mutations::BytePatchRequestSize, .rva = crossbow, .expected = Crossbow,
+	     .expectedSize = sizeof(Crossbow), .bytes = Nop, .size = sizeof(Nop)}};
+	rule(found && PatchBytesTogether(context, patches, std::size(patches)), "personalized quivers");
 }
 PD2R_ITEM_RULE(InstallItemQuiverNames, 280)
