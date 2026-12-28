@@ -61,7 +61,7 @@ class MapDrops(unittest.TestCase):
     def test_horazon_rolls_a_unique_map_and_clears_the_second_maps_resists(self):
         # PD2 0x10377fbc: 1 in 10; 0x10377d10: the area entry goes in before the portal opens
         code = (Path(__file__).resolve().parents[2] / "plugin/core-events/horazon.cpp").read_text(encoding="utf-8")
-        self.assertRegex(code, r"std::rand\(\) % 10 < 1\) \{[^\n]*\n\s+native_area::DropUniqueMap\(game, monster\);")
+        self.assertRegex(code, r"RollRand\(\) % 10 < 1\) \{[^\n]*\n\s+native_area::DropUniqueMap\(game, monster\);")
         self.assertLess(code.index("native_stats::ClearResists(game, to)"), code.index("OpenEventPortal(game, room"))
 
     def test_odds_only_classes_are_back(self):
@@ -76,6 +76,22 @@ class MapDrops(unittest.TestCase):
         assert w("T1 Map Drop") == [("Map Tier 1", 66), ("Map Tier 2", 33)]
         assert w("T2 Map Drop") == [("Map Tier 1", 39), ("Map Tier 2", 40), ("Map Tier 3", 20)]
         assert w("T3 Map Drop") == [("Map Tier 1", 32), ("Map Tier 2", 33), ("Map Tier 3", 33)]
+
+    def leaves(self, name):
+        """Every item code a treasure class can give."""
+        got = set()
+        for n in range(1, 11):
+            if item := self.tc[name][f"Item{n}"]:
+                got |= self.leaves(item) if item in self.tc else {item}
+        return got
+
+    def test_the_class_item_and_shield_drops_reach_every_class(self):  # #3759: the Warlock had no item in either
+        types = {r["Code"]: r for r in data_tables.rows("itemtypes")}
+        bases = {r["code"]: r["type"] for t in ("armor", "weapons") for r in data_tables.rows(t)}
+        classes = {r["Class"] for r in types.values() if r["Class"]}
+        self.assertEqual({types[bases[c]]["Class"] for c in self.leaves("Druid Ear Drop")}, classes)
+        grimoires = {f"wa{c}" for c in "6789abcdef"}  # exceptional and elite, as the other classes' items
+        self.assertTrue(grimoires <= self.leaves("Druid Ear Drop") and grimoires <= self.leaves("Paladin Ear Drop"))
 
     def test_in_map_classes_call_the_tier_drop(self):
         for t, d in enumerate(DROPS, 1):

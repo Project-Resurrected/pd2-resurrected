@@ -95,6 +95,12 @@ class MercInventory(unittest.TestCase):
             text = (LAYOUTS / name).read_text(encoding="utf-8")
             self.assertEqual(text.count('"isHireable": true'), 10, name)
 
+    def test_handheld_panel_builds_on_the_controller_panel(self):
+        # D2R's own handheld file builds on the mouse panel, whose new slots lie over the handheld text (#3849)
+        text = (LAYOUTS / "controller/pc/handheld/hirelinginventorypanelhd.json").read_text(encoding="utf-8")
+        self.assertIn('"basedOn": "Controller/HirelingInventoryPanelHD.json"', text)
+        self.assertNotIn('"rect"', text)  # every position comes from the controller panel
+
 
 if __name__ == "__main__":
     unittest.main()
