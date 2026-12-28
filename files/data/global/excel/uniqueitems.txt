@@ -372,7 +372,7 @@ Firelizard's Talons	368	100		1					1		75	67	7lw	feral claws		5	5000								dmg%	
 Sandstorm Trek	369	100		1					1		72	64	uvb	scarabshell boots		5	5000								ac%		140	170	move2		30	30	balance2		20	20	res-pois-max		4	4	thorns		480	540	res-pois		30	50	rep-dur	10			str		10	15	vit		10	15	stamdrain		50	50										0
 Marrowwalk	370	100		1					1		74	66	umb	boneweave boots		5	5000	dgry							ac%		170	200	move2		20	20	regen-stam		10	10	regen-mana		10	20	nofreeze		1	1	str		10	20	dex		17	17	oskill	Skeleton Mastery	1	2																		0
 Heaven's Light	371	100		1					1		69	61	7sc	mighty scepter		5	5000	cblu	cblu						dmg%		275	325	swing2		20	20	reduce-ac		33	33	light		3	3	demon-heal		15	20	crush		33	33	sock		2	3	pal		2	3													splash	430	100	1		0
-Merman's Speed	372	100		1	1				1		45	45	ulb			5	5000	lblu	lblu		invlbt				ac		50	100	move2		60	60	regen-mana		10	20	stam		50	100	stamdrain		50	50	cold-min		40	40	cold-max		80	80																						0
+Merman's Speed	372	100		1	1				1		45	45	ulb			5	5000	lblu			invlbt				ac		50	100	move2		60	60	regen-mana		10	20	stam		50	100	stamdrain		50	50	cold-min		40	40	cold-max		80	80																						0
 Arachnid Mesh	373	100		1					1		87	80	ulc	spiderweb sash		5	5000	blac	blac						ac%		90	120	cast2		10	10	charged	Venom	31	3	allskills		1	1	slow		20	20	mana%		5	10																										0
 Nosferatu's Coil	374	100		1					1		68	51	uvc	vampirefang belt		5	5000								str		10	15	mana-kill		2	2	slow		10	10	lifesteal		3	6	swing2		20	20	deadly		10	10																										0
 Metalgrid	375	100		1					2		85	81	amu	amulet		5	5000								thorns		750	1000	res-all		25	35	att		400	450	oskill	IronGolem	25	25	charged	Iron Maiden Proc	20	12	ac		300	350	oskill	golem mastery	20	20																						0
@@ -508,7 +508,7 @@ unused	504	100		0					0							3	5000																																												
 unused	505	100		0					0							3	5000																																																									0
 unused	506	100		0					0							3	5000																																																									0
 unused	507	100		0					0							3	5000																																																									0
-Crackleshot	508	100		1					1		87	72	6hb			5	5000		lyel		invhbw				hit-skill	lightning bolt	15	25	hit-skill	lightning fury	2	28	dmg-ltng		100	600	mana-kill		5	5	swing2		20	20	dmg%		260	330	skill	valkyrie	2	3	skill	critical strike	2	3																		0
+Crackleshot	508	100		1					1		87	72	6hb			5	5000				invhbw				hit-skill	lightning bolt	15	25	hit-skill	lightning fury	2	28	dmg-ltng		100	600	mana-kill		5	5	swing2		20	20	dmg%		260	330	skill	valkyrie	2	3	skill	critical strike	2	3																		0
 Ureh City Map	509	100		1					0		80	80	m38			5	5000								map-glob-dropsocketed		100	100	map-glob-density		100	140	map-play-addxp		15	25	map-play-mag-gold%		40	80	map-mon-openwounds		10	20	map-mon-att-cast-speed		40	60	map-mon-phys-as-extra-cold		40	50	map-mon-balance1		80	100	map-mon-lifesteal-hp%		15	25	map-mon-dropweapons		10	15	map-mon-droparmor		10	15						0
 Arm of King Leoric	510	100		1					1		44	36	9bw			5	5000				invbwnu				nec		2	2	mana/lvl	10			regen		24	32	cast1		20	20	extra-skele-archer		2	2	skill	89	2	3	skill	69	2	3	skill	70	2	3																		0
 Nethercrux	511	100		1					1		60	52	7yw			5	5000	dgry			invywn				move2		20	20	extra-skele-mage		2	2	skill	Raise Skeletal Mage	2	3	skill	Revive	3	4	skill	Skeleton Mastery	3	4	res-pois		40	50	res-pois-len		75	75	nec		2	2																		
