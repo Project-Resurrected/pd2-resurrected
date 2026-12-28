@@ -1,0 +1,1 @@
+- War Cry's text no longer promises a stun, and Battle Orders' no longer promises stamina (#3905, thanks @x49QK2S25Jv).

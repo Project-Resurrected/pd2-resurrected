@@ -485,6 +485,25 @@ bool TryResolveSkillName(
     return true;
 }
 
+bool TryResolveEntryName(
+    const Core::BuffDisplayEntry& entry,
+    char* output,
+    std::size_t outputSize) noexcept {
+    if (output == nullptr || outputSize == 0) return false;
+    if (entry.nameKey == nullptr) return TryResolveSkillName(entry.sourceSkillId, output, outputSize);
+    output[0] = '\0';
+    const auto* localization = Core::LocalizationService();
+    const auto* context = Core::Services().context;
+    std::uint32_t required{};
+    // Without the service there is no name: the skill's would be wrong here.
+    if (localization == nullptr || context == nullptr || localization->getStringByKey == nullptr
+        || localization->getStringByKey(context, entry.nameKey, output, static_cast<std::uint32_t>(outputSize), &required)
+            != D2RL::Localization::Result::Success) {
+        output[0] = '\0';
+    }
+    return output[0] != '\0';
+}
+
 SkillIconResolverStatus SkillIconStatus() noexcept {
     std::lock_guard lock(StateMutex);
     return Cache.status;

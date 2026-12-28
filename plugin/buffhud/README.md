@@ -44,7 +44,8 @@ On unload the loader drops queued work. The plugin closes callback admission, jo
 in-flight scans, sends and lifecycle callbacks before releasing the channel and tracker.
 Use `buff-blood-aura status` for link, bindings and traffic counts, and `buff-panel status` for the display.
 
-Coverage follows the Excel catalog and available lifetime metadata. A packet holds up to 18 entries.
+Coverage follows the Excel catalog and available lifetime metadata. The shrines and the antidote, thawing and stamina
+potions come from no skill: `DefaultCatalogTsv` lends each a skill's icon and `StateNameKey` gives D2R's own name (#3780). A packet holds up to 18 entries.
 Connected polling runs every 125 ms with a one-second heartbeat. Jitter and stalls can affect short timers.
 The Blood Golem opt-out was already unavailable on 3.4 and remains disabled. Dedicated servers are outside this port.
 The tests simulate peers and use the committed PD2R tables. They do not verify rendering or live SDK timing.

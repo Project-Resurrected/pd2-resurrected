@@ -155,6 +155,32 @@ class CommittedMissileModels(unittest.TestCase):
                     self.assertEqual(path, f"data/hd/vfx/particles/missiles/zhar/{model}.particles")
                     self.assertIn(b"rathmaBone_flame_gradient.texture", (ROOT / "files" / path).read_bytes())
 
+    def test_no_pd2_missile_takes_an_empty_d2r_model(self):
+        # #3797: D2R ships these three definitions without any effect. Only its own missiles may keep them.
+        users = {"expansion_firenova": {"dragonbreath_missile"}, "fsexplode": {"suicidefireexplode"}, "teleport": {"teleport"}}
+        for model, missiles in users.items():
+            self.assertEqual({k for k, v in self.models.items() if v == model}, missiles, model)
+
+    def test_new_lightning_bolts_draw_as_d2rs(self):
+        # #3797: the bolt itself draws the lightning; its hits draw nothing, as for D2R's "sentry lightning"
+        for missile, model in (("sentrylightningbolt_pd2", "sentrylightningbolt"),
+                               ("wispminionlightningbolt", "willowisplightningbolt")):
+            self.assertIn(missile, self.names)
+            self.assertEqual(self.models[H.hd_key(missile)], model)
+        self.assertEqual(self.models["lightninghit"], "lightning_strike")
+        unit = json.loads((ROOT / "files/data/hd/missiles/lightning_strike.json").read_bytes())
+        layers = {}
+        for entity in unit["entities"][1:]:
+            parts = {c["type"]: c for c in entity["components"]}
+            layers[parts["UnitSourceSkillFilterComponent"]["sourceSkill"]] = parts["VfxDefinitionComponent"]["filename"]
+        for skill in ("sentry lightning", "Sentry Lightning_pd2", "WispMinionLightning"):
+            self.assertEqual(layers[skill], "", skill)
+        self.assertTrue(layers[""].endswith("/lightning_strike/LightningStrike.particles"))
+        skills = Table(excel(ROOT / "files/data") / "skills.txt")
+        cast = {row[0]: row[skills.header.index("cltmissile")] for row in skills.rows}
+        self.assertEqual(cast["Sentry Lightning_pd2"], "sentrylightningbolt_pd2")
+        self.assertEqual(cast["WispMinionLightning"], "wispminionlightningbolt")
+
     def test_parents_of_empty_hd_trails_have_a_model(self):
         # #2261: bone_spear_trail has no VFX. Its parents need their own models to draw in HD.
         empty = "bone_spear_trail"
