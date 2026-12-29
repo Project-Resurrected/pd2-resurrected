@@ -2,6 +2,8 @@
 // Moved verbatim from missile_functions.cpp (#2198).
 #include "shared.h"
 
+#include <map>
+
 namespace missiles {
 
 std::atomic<uint32_t> g_returnSpawns {0};
@@ -67,6 +69,22 @@ auto SrvDoReturn(Game* game, Unit* missile) noexcept -> int64_t {
 	return fallback(game, missile);
 }
 
+// A client builds a missile's model at the hand of the unit the missile names as its owner (0x750fb0 ->
+// 0x771a10), so a return that names the thrower appears in the thrower's hand and slides out to its place. The return names
+// the thrown weapon until its model exists; these are the throwers, by return missile id (#4031).
+struct Thrower {
+	int32_t type;
+	int32_t id;
+	int32_t steps;
+};
+constexpr int32_t ModelSteps = 3;  // client steps before the return names its thrower
+std::map<int32_t, Thrower> g_throwers;  // the client's missiles step on one thread
+
+void NameOwner(Unit* missile, int32_t type, int32_t id) noexcept {
+	*reinterpret_cast<int32_t*>(reinterpret_cast<uint8_t*>(missile) + d2r::rva::UnitOwnerType) = type;
+	*reinterpret_cast<int32_t*>(reinterpret_cast<uint8_t*>(missile) + d2r::rva::UnitOwnerId) = id;
+}
+
 // chit 73 (ours, #4011): where a client's copy of the thrown weapon hits, it starts CltHitSubMissile1, the row shit 65
 // starts on the server. The create call tells no client about that one: D2R sends a missile only to clients that begin to
 // watch its room, never to the owner's. PD2's rows name no client hit function.
@@ -78,13 +96,18 @@ auto CltHitSpawnReturn(Unit* missile, Unit* /*hit*/) noexcept -> int32_t {
 	}
 	d2r::MissileParams params;
 	std::memset(&params, 0, sizeof(params));
-	params.owner = owner;
+	params.owner = missile;
 	params.origin = missile;
 	params.missile = At<int16_t>(row, d2r::rva::MsCltHitSubMissile1);
 	params.skill = MissileInt(d2r::sig::MissileSkill, missile);
 	params.skillLevel = MissileInt(d2r::sig::MissileLevel, missile);
 	if (d2r::ValidMissile(d2r::api.unitDataFlag(missile), params.missile)) {
-		d2r::api.clientCreateMissile(&params, 0);
+		if (Unit* made = d2r::api.clientCreateMissile(&params, 0); made != nullptr) {
+			if (g_throwers.size() > 512) {
+				g_throwers.clear();
+			}
+			g_throwers[At<int32_t>(made, 0x08)] = {At<int32_t>(owner, 0x00), At<int32_t>(owner, 0x08), 0};
+		}
 	}
 	return 1;
 }
@@ -106,6 +129,14 @@ void CltDoThrown(Unit* missile, float partFrame) noexcept {
 // Arrow's client step does (0xfbd10). The server's step does it for every missile (0x491b50).
 void CltDoReturn(Unit* missile, float partFrame) noexcept {
 	using namespace d2r::rva;
+	const int32_t sourceType = At<int32_t>(missile, UnitOwnerType);
+	const int32_t sourceId = At<int32_t>(missile, UnitOwnerId);
+	const auto thrower = g_throwers.find(At<int32_t>(missile, 0x08));
+	const bool pending = thrower != g_throwers.end();
+	bool caught = false;
+	if (pending) {
+		NameOwner(missile, thrower->second.type, thrower->second.id);
+	}
 	Unit* owner = d2r::Engine<Unit* (*)(Unit*) noexcept>(d2r::sig::ClientMissileOwner)(missile);
 	if (owner == nullptr) {
 		uint8_t* path = At<uint8_t*>(missile, UnitPath);
@@ -114,8 +145,16 @@ void CltDoReturn(Unit* missile, float partFrame) noexcept {
 		}
 	} else if (d2r::Engine<int32_t (*)(Unit*, Unit*) noexcept>(d2r::sig::UnitDistance)(missile, owner) <= ReturnCatchDistance) {
 		d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetMissileFramesLeft)(missile, 0);  // the step below ends it
+		caught = true;
 	} else {
 		SteerHome(missile, owner, d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileCltFrames)(missile));
+	}
+	if (pending) {
+		if (caught || ++thrower->second.steps >= ModelSteps) {
+			g_throwers.erase(thrower);
+		} else {
+			NameOwner(missile, sourceType, sourceId);
+		}
 	}
 	d2r::Engine<MissileCltDoFn>(d2r::sig::MissileCltDoDefault)(missile, partFrame);
 }

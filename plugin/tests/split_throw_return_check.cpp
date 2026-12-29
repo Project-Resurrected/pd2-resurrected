@@ -29,7 +29,9 @@ void Check(bool ok, const char* name) {
 		std::exit(1);
 	}
 }
-auto Owner(Unit*) noexcept -> Unit* { return owner; }
+auto NamedOwner() noexcept -> int32_t { return d2r::At<int32_t>(axe, d2r::rva::UnitOwnerId); }
+int32_t askedOwner = 0;  // the owner id the axe names when the rule asks for its owner
+auto Owner(Unit*) noexcept -> Unit* { askedOwner = NamedOwner(); return owner; }
 auto Skill(Unit*) noexcept -> int32_t { return 387; }
 auto Level(Unit*) noexcept -> int32_t { return 21; }
 auto Frames(Unit*) noexcept -> int32_t { return framesLeft; }
@@ -61,8 +63,8 @@ int main() {
 	Put(row.data(), d2r::rva::MsCltHitSubMissile1, int16_t {1096});
 
 	Check(CltHitSpawnReturn(axe, nullptr) == 1 && creates == 1, "a hit starts one returning weapon");
-	Check(made.missile == 1096 && made.owner == thrower && made.origin == axe && made.flags == 0,
-	      "it is the row's, from the weapon that hit, and the thrower's");
+	Check(made.missile == 1096 && made.owner == axe && made.origin == axe && made.flags == 0,
+	      "it is the row's, and names the weapon that hit, so its model starts there and not in the thrower's hand");
 	Check(made.skill == 387 && made.skillLevel == 21, "with the throw's skill and level");
 	Put(row.data(), d2r::rva::MsCltHitSubMissile1, int16_t {-1});
 	Check(CltHitSpawnReturn(axe, nullptr) == 1 && creates == 1, "a row without one starts nothing");
@@ -95,5 +97,42 @@ int main() {
 	distance = 2;
 	CltDoReturn(axe, 1.0f);
 	Check(framesLeft == 0 && stepCount == 3, "and ends at the thrower, as on the server");
+
+	// The return's first steps (#4031): it flies to the thrower, and names the weapon until its model exists.
+	constexpr int32_t WeaponId = 55, ThrowerId = 7;
+	Put(axeBytes.data(), 0x08, int32_t {90});
+	Put(throwerBytes.data(), 0x08, ThrowerId);
+	const auto start = [&] {
+		Put(axeBytes.data(), d2r::rva::UnitOwnerId, WeaponId);
+		distance = 9;
+		framesLeft = 40;
+		owner = thrower;
+		CltHitSpawnReturn(axe, nullptr);
+	};
+	start();
+	for (int step = 1; step <= 2; ++step) {
+		CltDoReturn(axe, 0.0f);
+		Check(askedOwner == ThrowerId && NamedOwner() == WeaponId, "a first step flies to the thrower and leaves the weapon named");
+	}
+	CltDoReturn(axe, 0.0f);
+	Check(askedOwner == ThrowerId && NamedOwner() == ThrowerId, "the third step names the thrower");
+	CltDoReturn(axe, 0.0f);
+	Check(NamedOwner() == ThrowerId, "for good");
+
+	start();
+	owner = nullptr;
+	for (int step = 1; step <= 3; ++step) {
+		CltDoReturn(axe, 0.0f);
+		Check(d2r::At<Unit*>(path.data(), d2r::rva::PathTargetUnit) == nullptr && framesLeft == 40, "a thrower who leaves in the first steps is no target");
+	}
+
+	start();
+	distance = 2;
+	CltDoReturn(axe, 0.0f);
+	Check(framesLeft == 0, "a return next to the thrower is caught at its first step");
+	Put(axeBytes.data(), d2r::rva::UnitOwnerId, WeaponId);
+	distance = 9;
+	CltDoReturn(axe, 0.0f);
+	Check(askedOwner == WeaponId, "and leaves nothing behind for the next missile with its id");
 	return 0;
 }
