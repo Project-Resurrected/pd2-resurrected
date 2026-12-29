@@ -89,6 +89,7 @@ jobs:
           # validates (#171): a validation error or a validator crash exits non-zero and stops the release here
           py -3 -m modkit build .; if ($LASTEXITCODE) { throw "modkit build or validation failed" }
           py -3 tools/mirror_base_bank.py; if ($LASTEXITCODE) { throw "mirror_base_bank failed" }
+          py -3 tools/map_objects.py out/data; if ($LASTEXITCODE) { throw "map_objects failed" }
           # moving lava for the Phlegethon maps, from the game's own files (#3644): --require, so painted lava never ships
           py -3 tools/native_lava_maps.py out/data --game "$game34" --toolkit "$env:D2R_TOOLKIT" --require; if ($LASTEXITCODE) { throw "native lava failed" }
       - name: Package
