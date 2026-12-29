@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdlib>
+#include <vector>
 
 namespace missiles {
 auto CltMissileRecord(Unit* missile) noexcept -> const uint8_t* { return d2r::At<const uint8_t*>(missile, 0x200); }
@@ -31,8 +32,8 @@ void Check(bool ok, const char* name) {
 	}
 }
 auto NamedOwner() noexcept -> int32_t { return d2r::At<int32_t>(axe, d2r::rva::UnitOwnerId); }
-int32_t askedOwner = 0;  // the owner id the axe names when the rule asks for its owner
-auto Owner(Unit*) noexcept -> Unit* { askedOwner = NamedOwner(); return owner; }
+int32_t askedOwner = 0;  // the owner id a missile names when the rule asks for its owner
+auto Owner(Unit* missile) noexcept -> Unit* { askedOwner = d2r::At<int32_t>(missile, d2r::rva::UnitOwnerId); return owner; }
 auto Skill(Unit*) noexcept -> int32_t { return 387; }
 auto Level(Unit*) noexcept -> int32_t { return 21; }
 auto Frames(Unit*) noexcept -> int32_t { return framesLeft; }
@@ -41,7 +42,17 @@ void SetFrames(Unit*, int32_t frames) noexcept { framesLeft = frames; }
 void SetTarget(uint8_t* at, Unit* target) noexcept { Put(at, d2r::rva::PathTargetUnit, target); }
 void Steer(uint8_t*, Unit*, int32_t, int32_t) noexcept {}
 void Step(Unit*, float) noexcept { ++stepCount; }
-auto Create(d2r::MissileParams* params, int32_t) noexcept -> Unit* { made = *params; ++creates; return axe; }
+Unit* created = axe;  // what the next create returns
+auto Create(d2r::MissileParams* params, int32_t) noexcept -> Unit* { made = *params; ++creates; return created; }
+std::vector<Unit*> own;  // the missiles this client made that are still there
+auto FindOwn(int32_t id, int32_t type) noexcept -> Unit* {
+	for (Unit* unit : own) {
+		if (type == 3 && d2r::At<int32_t>(unit, 0x08) == id) {
+			return unit;
+		}
+	}
+	return nullptr;
+}
 auto DataFlag(Unit*) noexcept -> uint8_t { return 1; }
 auto Count(uint32_t) noexcept -> int32_t { return 1130; }
 }  // namespace
@@ -56,6 +67,7 @@ int main() {
 	Bind(d2r::sig::PathSetTargetUnit, SetTarget);
 	Bind(d2r::sig::PathSteer, Steer);
 	Bind(d2r::sig::MissileCltDoDefault, Step);
+	Bind(d2r::sig::ClientFindOwnUnit, FindOwn);
 	d2r::api.clientCreateMissile = Create;
 	d2r::api.unitDataFlag = DataFlag;
 	d2r::api.missileCount = Count;
@@ -104,6 +116,8 @@ int main() {
 	Put(axeBytes.data(), 0x08, int32_t {90});
 	Put(throwerBytes.data(), 0x08, ThrowerId);
 	const auto start = [&] {
+		own = {axe};
+		Put(axeBytes.data(), d2r::rva::UnitOwnerType, int32_t {3});
 		Put(axeBytes.data(), d2r::rva::UnitOwnerId, WeaponId);
 		distance = 9;
 		framesLeft = 40;
@@ -135,5 +149,45 @@ int main() {
 	distance = 9;
 	CltDoReturn(axe, 0.0f);
 	Check(askedOwner == WeaponId, "and leaves nothing behind for the next missile with its id");
+
+	// The host's missiles have ids of their own, so one of its returns can have the id of one this client made.
+	constexpr int32_t HostThrowerId = 42;
+	std::array<uint8_t, 0x300> hostBytes {};
+	Unit* host = reinterpret_cast<Unit*>(hostBytes.data());
+	Put(hostBytes.data(), 0x08, int32_t {90});
+	Put(hostBytes.data(), d2r::rva::UnitPath, path.data());
+	Put(hostBytes.data(), d2r::rva::UnitOwnerId, HostThrowerId);
+	const auto hostKeepsItsThrower = [&](const char* name) {
+		for (int step = 1; step <= 4; ++step) {
+			CltDoReturn(host, 0.0f);
+			Check(askedOwner == HostThrowerId && d2r::At<int32_t>(host, d2r::rva::UnitOwnerId) == HostThrowerId &&
+			      d2r::At<int32_t>(host, d2r::rva::UnitOwnerType) == 0, name);
+		}
+	};
+	start();
+	CltDoReturn(axe, 0.0f);
+	hostKeepsItsThrower("the host's return keeps its thrower beside one of ours with its id");
+	CltDoReturn(axe, 0.0f);
+	Check(askedOwner == ThrowerId && NamedOwner() == WeaponId, "and ours keeps its own");
+	start();
+	CltDoReturn(axe, 0.0f);
+	own.clear();
+	hostKeepsItsThrower("a return removed before its third step gives its thrower to no later one with its id");
+
+	// Returns removed early do not pile up, and dropping them leaves the ones still in flight alone.
+	start();
+	CltDoReturn(axe, 0.0f);
+	std::array<uint8_t, 0x300> goneBytes {};
+	Put(goneBytes.data(), d2r::rva::UnitOwnerType, int32_t {3});
+	Put(goneBytes.data(), d2r::rva::UnitOwnerId, WeaponId);
+	created = reinterpret_cast<Unit*>(goneBytes.data());
+	for (int32_t id = 1000; id < 1600; ++id) {
+		Put(goneBytes.data(), 0x08, id);
+		CltHitSpawnReturn(axe, nullptr);  // never in `own`: gone before the next one starts
+	}
+	created = axe;
+	CltDoReturn(axe, 0.0f);
+	Check(askedOwner == ThrowerId && NamedOwner() == WeaponId, "a return in flight keeps its thrower while 600 others come and go");
+	Check(g_throwers.size() == 2, "only it and the newest are still remembered");
 	return 0;
 }

@@ -70,10 +70,13 @@ auto SrvDoReturn(Game* game, Unit* missile) noexcept -> int64_t {
 
 // A client builds a missile's model at the hand of the unit the missile names as its owner (0x750fb0 ->
 // 0x771a10), so a return that names the thrower appears in the thrower's hand and slides out to its place. The return names
-// the thrown weapon until its model exists; these are the throwers, by return missile id (#4031).
+// the thrown weapon until its model exists; these are the throwers, by return missile id (#4031). An entry holds only for a
+// missile that still names that weapon: the host's missiles have ids of their own, so one of its returns can have the same.
 struct Thrower {
 	int32_t type;
 	int32_t id;
+	int32_t weaponType;
+	int32_t weaponId;
 	int32_t steps;
 };
 constexpr int32_t ModelSteps = 3;  // client steps before the return names its thrower
@@ -82,6 +85,19 @@ std::map<int32_t, Thrower> g_throwers;  // the client's missiles step on one thr
 void NameOwner(Unit* missile, int32_t type, int32_t id) noexcept {
 	*reinterpret_cast<int32_t*>(reinterpret_cast<uint8_t*>(missile) + d2r::rva::UnitOwnerType) = type;
 	*reinterpret_cast<int32_t*>(reinterpret_cast<uint8_t*>(missile) + d2r::rva::UnitOwnerId) = id;
+}
+
+auto NamesWeapon(Unit* missile, const Thrower& thrower) noexcept -> bool {
+	return At<int32_t>(missile, d2r::rva::UnitOwnerType) == thrower.weaponType && At<int32_t>(missile, d2r::rva::UnitOwnerId) == thrower.weaponId;
+}
+
+// A return can leave the client before its last model step (its room goes, the game ends): forget those, keep the ones in flight.
+void DropGoneReturns() noexcept {
+	const auto find = d2r::Engine<Unit* (*)(int32_t, int32_t) noexcept>(d2r::sig::ClientFindOwnUnit);
+	std::erase_if(g_throwers, [find](const auto& entry) {
+		Unit* missile = find(entry.first, 3);
+		return missile == nullptr || !NamesWeapon(missile, entry.second);
+	});
 }
 
 // chit 73 (ours, #4011): where a client's copy of the thrown weapon hits, it starts CltHitSubMissile1, the row shit 65
@@ -102,10 +118,9 @@ auto CltHitSpawnReturn(Unit* missile, Unit* /*hit*/) noexcept -> int32_t {
 	params.skillLevel = MissileInt(d2r::sig::MissileLevel, missile);
 	if (d2r::ValidMissile(d2r::api.unitDataFlag(missile), params.missile)) {
 		if (Unit* made = d2r::api.clientCreateMissile(&params, 0); made != nullptr) {
-			if (g_throwers.size() > 512) {
-				g_throwers.clear();
-			}
-			g_throwers[At<int32_t>(made, 0x08)] = {At<int32_t>(owner, 0x00), At<int32_t>(owner, 0x08), 0};
+			DropGoneReturns();
+			g_throwers[At<int32_t>(made, 0x08)] = {At<int32_t>(owner, 0x00), At<int32_t>(owner, 0x08),
+			                                       At<int32_t>(made, d2r::rva::UnitOwnerType), At<int32_t>(made, d2r::rva::UnitOwnerId), 0};
 		}
 	}
 	return 1;
@@ -131,7 +146,7 @@ void CltDoReturn(Unit* missile, float partFrame) noexcept {
 	const int32_t sourceType = At<int32_t>(missile, UnitOwnerType);
 	const int32_t sourceId = At<int32_t>(missile, UnitOwnerId);
 	const auto thrower = g_throwers.find(At<int32_t>(missile, 0x08));
-	const bool pending = thrower != g_throwers.end();
+	const bool pending = thrower != g_throwers.end() && NamesWeapon(missile, thrower->second);
 	bool caught = false;
 	if (pending) {
 		NameOwner(missile, thrower->second.type, thrower->second.id);
