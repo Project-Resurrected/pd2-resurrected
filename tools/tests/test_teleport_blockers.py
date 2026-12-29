@@ -1,38 +1,21 @@
-"""PD2's levels Teleport 3 needs no blocker check on the native maps (#3177).
-
-PD2's 3 refuses a teleport past a blocker_teleport_* object (teleport core 0x1036cd20). Those objects come only from Act 1
-object presets 137-139 (PD2's patched D2Common preset table, docs/pd2/patch-table/records-outside-range-3.md, record 29),
-and of the Act 1 DS1s only the cut Monastery Map's places them. The native Teleport 3 levels keep D2R's Teleport 1, which plays the same.
-"""
+"""PD2 Teleport 3 uses the classic Act I slots even in later acts (#4037)."""
 import csv
-import os
-import struct
+import sys
 import unittest
+from collections import Counter
 from pathlib import Path
 
 from data_tables import committed_csv_rows
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import map_objects as maps  # noqa: E402
+
 LEVELS = {189: "Realm of Terror", 194: "Sanctuary Of Sin Map", 212: "Imperial Boss Map"}
-# PD2's DS1s of those levels (lvlprest File1-6)
-DS1S = ("RealmOfTorment1", "RealmOfTorment2", "RealmOfTorment3", "SanctuaryOfSin", "SanctuaryOfSinV2",
-        "SanctuaryOfSinV3", "ImperialPalaceBossRoom")
-BLOCKER_PRESETS = {137, 138, 139}  # Act 1 slots of blocker_teleport_xy, _x, _y
-
-
-def presets(path: Path) -> set[int]:
-    """The object preset ids a version 18 DS1 places (in any act: stricter than Act 1 only)."""
-    data = path.read_bytes()
-    ver, w, h, _act, tag, files = struct.unpack_from("<6i", data)
-    assert ver == 18, f"{path.name}: DS1 version {ver}"
-    pos = 24
-    for _ in range(files):
-        pos = data.index(b"\0", pos) + 1
-    walls, floors = struct.unpack_from("<2i", data, pos)
-    pos += 8 + (walls * 2 + floors + 1 + (tag in (1, 2))) * (w + 1) * (h + 1) * 4
-    count = struct.unpack_from("<i", data, pos)[0]
-    objects = (struct.unpack_from("<2i", data, pos + 4 + i * 20) for i in range(count))
-    return {oid for kind, oid in objects if kind == 2}
+# Per variant in lvlprest order, counts of PD2 slots 137 (xy), 138 (x), 139 (y).
+COUNTS = {189: [(4, 18, 18), (3, 22, 15), (4, 15, 16)],
+          194: [(0, 0, 15), (2, 6, 5), (0, 0, 12)],
+          212: [(0, 3, 0)]}
 
 
 class TeleportBlockers(unittest.TestCase):
@@ -47,14 +30,20 @@ class TeleportBlockers(unittest.TestCase):
         for name, mode in (("Act 2 - Duriel's Lair", "2"), ("Monastery Map", "1")):
             self.assertEqual(by_name[name]["Teleport"], mode, name)
 
-    def test_only_the_monastery_map_places_blockers(self):
-        s14 = Path(os.environ.get("PD2R_S14") or ROOT.parent / "pd2-data/s14-alliance")
-        maps = s14 / "extract/pd2maps/data/global/tiles/expansion/map"
-        if not (maps / "Monastery.ds1").exists():
-            self.skipTest("no PD2 s14-alliance map extract (PD2R_S14)")
-        self.assertTrue(presets(maps / "Monastery.ds1") & BLOCKER_PRESETS)  # the parser finds them where they are
-        for name in DS1S:
-            self.assertFalse(presets(maps / f"{name}.ds1") & BLOCKER_PRESETS, name)
+    def test_negative_blockers_in_every_native_variant(self):
+        presets = committed_csv_rows("lvlprest", quoting=csv.QUOTE_NONE)
+        objects = {r["Class"]: r["*ID"] for r in committed_csv_rows("objects", quoting=csv.QUOTE_NONE)}
+        self.assertEqual([objects["blocker_teleport_" + suffix] for suffix in ("xy", "x", "y")],
+                         ["631", "632", "633"])
+        for level, expected in COUNTS.items():
+            layouts = [row[f"File{i}"] for row in presets if row["LevelId"] == str(level)
+                       for i in range(1, 7) if row[f"File{i}"].lower().endswith(".ds1")]
+            actual = []
+            for name in layouts:
+                act, units = maps.ds1_objects(ROOT / "files/data/global/tiles" / name)
+                slots = Counter(act * 150 + index for kind, index in units if kind == 2 and index < 0)
+                actual.append(tuple(slots[i] for i in (137, 138, 139)))
+            self.assertEqual(actual, expected, level)
 
 
 if __name__ == "__main__":

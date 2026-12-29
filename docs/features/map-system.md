@@ -8,6 +8,24 @@ How the port rebuilds PD2's map system, decided in [#152](https://github.com/syn
 ([#145](https://github.com/synpoox/pd2-resurrected/issues/145)). Terms (map item, map tier, map area, map stat, map event, invader) are in [GLOSSARY.md](../../GLOSSARY.md). The
 work items are placed on [roadmap.md](../roadmap.md) by [#210](https://github.com/synpoox/pd2-resurrected/issues/210); MS6 was folded into [IR6](https://github.com/synpoox/pd2-resurrected/issues/241) there.
 
+## Native object presets
+
+The source layouts retain PD2's signed object IDs. After the HD build, installs and releases run
+[`map_objects.py`](../../tools/map_objects.py) on the packaged DS1s. A negative type-2 ID indexes the
+classic flat table at `150 * headerAct + id` (zero-based act). D2R needs a nonnegative index in the
+same act. The appended PD2R rows in `objpreset.txt` are destinations only.
+
+Across 60 layouts this restores 366 usable objects, 9,802 scenery placements and 158 teleport markers.
+The HD fog wash reads only the original positive fog IDs. The 3,155 negative fog placements get D2R's
+native particles in HD and classic fog in legacy. The Outer Void effects and Triune chests remain
+plugin-owned. Spawners, control records, gold proxies, waypoints and PD2's event placeholders stay out.
+
+PD2's Teleport 3 levels 189, 194 and 212 keep D2R mode 1. In the shared teleport core, the closest marker
+of each type in the rooms near the caster and adjusted target can trigger a path and landing check.
+PD2 slots 137?139 map to PD2R objects 631?633. An X or Y marker tests crossing its coordinate within 24
+subtiles on the other axis. An XY marker within 24 tests either axis. A crossing refuses the cast if
+the path or the 3?3 landing area collides under mask `0x80d`. The boss gates are separate objects.
+
 ## The design now (#1303)
 
 [#942](https://github.com/synpoox/pd2-resurrected/issues/942) (merged in [#1058](https://github.com/synpoox/pd2-resurrected/pull/1058)) cut PD2's map items, map stats, tiers and the generated PD2-only map areas: maps are native Cartographer maps (`m01`-`m25`), and `core-events` keeps the map events and uber fights ([ADR 0006](../adr/0006-cartographer-and-core-events.md), the migration plan, in git history). The owner reversed part of that cut on 2026-11-17 ([#1303](https://github.com/synpoox/pd2-resurrected/issues/1303)): the Cartographer maps get PD2's map progression back, with table edits wherever tables can express it. The sections below `## Scope` describe the older PD2-parity plan; read them for what PD2 does, not for what the port builds.
@@ -206,7 +224,7 @@ Allocation rules:
 | [MS4](https://github.com/synpoox/pd2-resurrected/issues/219) | Area map stats (`map_glob_*`): density, area level, monster rarity, extra monster groups, extra boss, fortify, drop stats | core-events | [MS2](https://github.com/synpoox/pd2-resurrected/issues/217) |
 | [MS4b](https://github.com/synpoox/pd2-resurrected/issues/286) | The extra boss and the drop chance area stats (corrupted, socketed, ethereal), [#286](https://github.com/synpoox/pd2-resurrected/issues/286) | core-events | [MS4](https://github.com/synpoox/pd2-resurrected/issues/219) |
 | [MS5](https://github.com/synpoox/pd2-resurrected/issues/220) | Map recipes: cube op 30, and one recipe per group checked in game | core-events | [MS1](https://github.com/synpoox/pd2-resurrected/issues/216) |
-| [MS7](https://github.com/synpoox/pd2-resurrected/issues/221) | Dungeons and unique maps: their multi-level areas, the Nihlathak map death nova (Teleport 3 needs no check: no native level places a blocker, [#3177](https://github.com/synpoox/pd2-resurrected/issues/3177)) | core-events, core-rules (nova) | [MS2](https://github.com/synpoox/pd2-resurrected/issues/217), the level pipeline for those areas |
+| [MS7](https://github.com/synpoox/pd2-resurrected/issues/221) | Dungeons and unique maps: their multi-level areas, the Nihlathak map death nova and Teleport 3 markers ([#4037](https://github.com/Project-Resurrected/pd2-resurrected/issues/4037)) | core-events, core-rules (nova) | [MS2](https://github.com/synpoox/pd2-resurrected/issues/217), the level pipeline for those areas |
 | [MS8](https://github.com/synpoox/pd2-resurrected/issues/222) | Events that only spawn: Dark Wanderer, Shadow of Mendeln, Treasure Fallen, Gheed, Altar of the Catalyst, Spire of Darkness | core-events | [MS4](https://github.com/synpoox/pd2-resurrected/issues/219) |
 | [MS9](https://github.com/synpoox/pd2-resurrected/issues/223) | Events that open areas: Horazon, Void/Tomb | core-events | [MS8](https://github.com/synpoox/pd2-resurrected/issues/222), [MS7](https://github.com/synpoox/pd2-resurrected/issues/221) |
 | [MS10](https://github.com/synpoox/pd2-resurrected/issues/224) | Invaders on their table AIs (approximated), with their ears | core-events | [MS8](https://github.com/synpoox/pd2-resurrected/issues/222) |

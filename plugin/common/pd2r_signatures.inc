@@ -1,4 +1,6 @@
 // core-rules, core-events, core-ui: PD2R's own engine entries (pd2_engine.h): PD2R_SIG(name, kind, at, next, pattern)  // 93847 RVA: meaning
+PD2R_SIG(TeleportFreePoint, Code, -19, 0, "c7 44 24 38 32 00 00 00 89 44 24 30 44 89 4c 24 28")  // 0x362f90: TeleportUnit's free-point search
+PD2R_SIG(UnitCollidesAt, Code, -14, 0, "41 57 48 83 ec 40 45 8b f1 45 8b f8 44 8b e2")  // 0x350a20: srvdo 27's unit-to-target collision check
 PD2R_SIG(ItemSpellUseTable, Rip, 3, 7, "4c 8d 0d ?? ?? ?? ?? 41 80 fe ff")  // 0x1d3ea90: 16 use handlers, uint8 fn(game, player, item)
 PD2R_SIG(ItemSpellCheckTable, Rip, 3, 7, "4c 8d 0d ?? ?? ?? ?? 41 80 ff ff")  // 0x1d3ea30: 11 check handlers, uint64 fn(game, player, item)
 PD2R_SIG(KeyStubOriginal, Rip, 1, 5, "e8 ?? ?? ?? ?? 84 c0 74 4b 48 8b 0d ?? ?? ?? ??")  // 0x77ee0: `mov al,1; ret`, slot 0 of both tables

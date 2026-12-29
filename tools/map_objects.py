@@ -1,4 +1,4 @@
-"""Translate PD2's negative interactable presets in out/data after modkit build (#3770).
+"""Translate PD2's negative map presets in out/data after modkit build (#3770, #4036, #4037).
 
 Keep the source DS1s intact for 2.5D rendering and plugin placement checks. Classic
 looks up a type-2 id in one flat table (D2Common +0x9e2c8, 150 per zero-based act).
@@ -11,6 +11,15 @@ from pathlib import Path
 
 # Stock preset counts in D2R 93847 and 95032. Act V also has four D2R-only rows.
 STOCK = (113, 135, 116, 66, 154)
+# The only PD2-patched slots we need. Boss gates (135-136) and event placeholders
+# (140-149) are handled by core-events. These three are invisible teleport markers.
+MARKERS = {137: "blocker_teleport_xy", 138: "blocker_teleport_x", 139: "blocker_teleport_y"}
+# These maps have no waypoints. Spawners, gold proxies and engine control records are not scenery.
+SKIP = {"waypointact2", "waypointdesertvalley", "skeletonspawnhell", "skeletonspawnhell2",
+        "goldproxy", "controlobject", "placearcanethingamajig"}
+# Objects placed by map_open.cpp (#2456) and native_unique.cpp (#2479).
+PLUGIN = {"lucionvault": {"consolationchest"},
+          "voideventmap": {"ripple4", "waterrock1act3", "waterrockgirl2act3", "bubblesact3"}}
 
 
 def object_offsets(data: bytes) -> tuple[int, range]:
@@ -34,29 +43,27 @@ def ds1_objects(path: Path) -> tuple[int, list[tuple[int, int]]]:
 
 
 def presets(excel: Path):
-    with (excel / "objects.txt").open(encoding="latin-1") as f:
-        usable = {r["Class"].lower() for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
-                  if r["Selectable0"] == "1" and r["OperateFn"] not in ("", "0", "23")}  # no waypoints
-    classic, local = {}, {}
+    classic, local = MARKERS.copy(), {}
     with (excel / "objpreset.txt").open(encoding="latin-1") as f:
         for row in csv.DictReader(f, delimiter="\t"):
             act, index = int(row["Act"]) - 1, int(row["Index"])
             name = row["ObjectClass"].lower()
             local[act, name] = index
             # Only stock slots can be sources. PD2R additions must never fill a PD2 placeholder.
-            if index < min(STOCK[act], 150) and name in usable:
+            if index < min(STOCK[act], 150) and name not in SKIP:
                 classic[150 * act + index] = name
     return classic, local
 
 
-def restore(data: bytearray, classic: dict, local: dict) -> int:
+def restore(data: bytearray, stem: str, classic: dict, local: dict) -> int:
     act, offsets = object_offsets(data)
+    placed = PLUGIN.get(stem, ())
     changed = 0
     for pos in offsets:
         kind, index = struct.unpack_from("<2i", data, pos)
         if kind == 2 and index < 0:
             name = classic.get(150 * act + index)
-            if name:
+            if name and name not in placed:
                 struct.pack_into("<i", data, pos + 4, local[act, name])
                 changed += 1
     return changed
@@ -66,10 +73,8 @@ def build(data: Path) -> int:
     classic, local = presets(data / "global/excel")
     total = 0
     for path in (data / "global/tiles/pd2r25d").glob("*.ds1"):
-        if path.stem == "lucionvault":  # map_open.cpp places the ten chests as Lucion chests (#2456)
-            continue
         contents = bytearray(path.read_bytes())
-        count = restore(contents, classic, local)
+        count = restore(contents, path.stem, classic, local)
         if count:
             tmp = path.with_suffix(".ds1.tmp")
             tmp.write_bytes(contents)

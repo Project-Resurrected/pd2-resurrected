@@ -176,8 +176,10 @@ if ($Data) {
         # Classic and LoD read excel/base/: give them our tables too (#1853)
         py -3 (Join-Path $PSScriptRoot "mirror_base_bank.py") --root $Data
         if ($LASTEXITCODE -ne 0) { throw "mirror_base_bank failed ($LASTEXITCODE)" }
-        py -3 (Join-Path $PSScriptRoot "map_objects.py") (Join-Path $Data "out\data")
-        if ($LASTEXITCODE -ne 0) { throw "map_objects failed ($LASTEXITCODE)" }
+        if (Test-Path $maps25d) {
+            py -3 (Join-Path $PSScriptRoot "map_objects.py") (Join-Path $Data "out\data")
+            if ($LASTEXITCODE -ne 0) { throw "map_objects failed ($LASTEXITCODE)" }
+        }
     } finally { Pop-Location }
 }
 New-Item -ItemType Directory -Force $plugins | Out-Null
