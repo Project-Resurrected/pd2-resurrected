@@ -1,6 +1,7 @@
 // Exploding Arrow's extra explosions are sent to the clients (#4021): the server makes them at the hit, and D2R's own
 // unit assign skips a missile's owner, so the archer would not see them. Engine calls are host probes.
 #include "../core-rules/missile/amazon.cpp"
+#include "../core-rules/missile/sub_missiles.cpp"
 
 #include <array>
 #include <cstdlib>
@@ -14,6 +15,7 @@ std::array<uint8_t, 0x400> gameBytes {}, arrowBytes {}, ownerBytes {}, targetByt
 std::array<uint8_t, 0x40> damageUnit {}, drawnUnit {};
 Unit* owner = reinterpret_cast<Unit*>(ownerBytes.data());
 Unit* target = reinterpret_cast<Unit*>(targetBytes.data());
+Unit* thrower = owner;  // whom the arrow finds as its owner
 int32_t explosions = Count;
 bool full = false;  // the game has no room for another missile
 uint32_t seed[2] = {1, 666};
@@ -29,7 +31,7 @@ void Check(bool ok, const char* name) {
 	}
 }
 auto SubMissiles(Game*, Unit*, Unit*) noexcept -> int32_t { return 3; }
-auto Owner(Game*, Unit*) noexcept -> Unit* { return owner; }
+auto Owner(Game*, Unit*) noexcept -> Unit* { return thrower; }
 auto Row(uint32_t, int32_t) noexcept -> const uint8_t* { return row.data(); }
 auto Level(Unit*) noexcept -> int32_t { return 20; }
 auto Seed(Unit*) noexcept -> uint32_t* { return seed; }
@@ -88,6 +90,9 @@ int main() {
 	explosions = 0;
 	Check(hit(target) == 3 && made.empty() && sent.empty(), "Fire Arrow, without calc2, makes none");
 	explosions = Count;
+	thrower = nullptr;
+	Check(hit(target) == 1 && made.empty() && sent.empty(), "an archer who left the game makes none");
+	thrower = owner;
 	full = true;
 	Check(hit(target) == 3 && sent.empty(), "a missile that was not made is not sent");
 }

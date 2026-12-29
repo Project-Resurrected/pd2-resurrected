@@ -9,6 +9,7 @@ auto CltMissileRecord(Unit* missile) noexcept -> const uint8_t* { return d2r::At
 auto MissileInt(const sigscan::Entry& getter, Unit* missile) noexcept -> int32_t {
 	return d2r::Engine<int32_t (*)(Unit*) noexcept>(getter)(missile);
 }
+auto HitSubMissiles(Game*, Unit*, Unit*) noexcept -> int32_t { return 1; }  // sub_missiles.cpp's, not reached here
 }  // namespace missiles
 
 namespace {

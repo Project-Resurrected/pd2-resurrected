@@ -41,11 +41,10 @@ void SteerHome(Unit* missile, Unit* owner, int32_t framesLeft) noexcept {
 // sub-missile when the parent row has an explosion; PD2's may differ. Upgrade when PD2's shit 65 is read from
 // ProjectDiablo.dll. Returns srvhit 4's result, so the collision deals the missile's damage as srvhit 4's do.
 auto SrvHitSpawnReturn(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
-	if (game == nullptr || missile == nullptr) {
-		return 1;
+	const int32_t result = HitSubMissiles(game, missile, hit);
+	if (result != 1) {  // 1: no missile row, or the thrower left the game
+		++g_returnSpawns;
 	}
-	const int32_t result = d2r::Engine<MissileSrvHitFn>(d2r::sig::SrvHitSubMissiles)(game, missile, hit);
-	++g_returnSpawns;
 	return result;
 }
 

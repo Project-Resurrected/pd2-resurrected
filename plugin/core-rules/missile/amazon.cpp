@@ -68,7 +68,7 @@ auto SrvHitExplodeSpread(Game* game, Unit* missile, Unit* hit) noexcept -> int32
 	if (game == nullptr || missile == nullptr) {
 		return 1;
 	}
-	const int32_t result = d2r::Engine<MissileSrvHitFn>(d2r::sig::SrvHitSubMissiles)(game, missile, hit);
+	const int32_t result = HitSubMissiles(game, missile, hit);
 	Unit* owner = hit == nullptr ? nullptr : d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, missile);
 	if (owner == nullptr) {
 		return result;
