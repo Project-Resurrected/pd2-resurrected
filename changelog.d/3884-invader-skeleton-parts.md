@@ -1,1 +1,1 @@
-- Invader skeletons use complete summon parts in HD and Legacy (#3884, thanks @x49QK2S25Jv)
+- Invader skeletons use complete summon parts, weapons and bone color in HD and Legacy (#3884, thanks @x49QK2S25Jv)
