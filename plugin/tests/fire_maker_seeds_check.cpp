@@ -47,7 +47,8 @@ auto Target(Game*, Unit*) noexcept -> Unit* { return target; }
 auto ClientTarget(Unit*) noexcept -> Unit* { return target; }
 auto NoHit(Unit*, Unit*) noexcept -> uint8_t* { return nullptr; }
 auto Melee(Game*, Unit*, int32_t, int32_t) noexcept -> int64_t { return 1; }
-void SkillFlag(Unit*, int32_t) noexcept {}
+bool clawDone = false;
+void SkillFlag(Unit* unit, int32_t done) noexcept { clawDone = unit == druid && done == 1; }
 std::array<uint64_t, 200> srvDo {};
 
 void Reset() {
@@ -124,6 +125,10 @@ int main() {
 	Check(Same(), "nor does a monster with the same id");
 
 	Reset();
-	Check(SrvDoFireClaws(game, druid, FireClaws, Level) == 1 && CltDoFireClaws(druid, FireClaws, Level) == 1, "Fire Claws");
+	Check(SrvDoFireClaws(game, druid, FireClaws, Level) == 1, "Fire Claws");
+	clawDone = false;
+	Check(CltDoFireClaws(druid, FireClaws, Level) == 1 && clawDone, "the client marks the claw done to prevent a second draw");
 	Check(Same(), "Fire Claws' makers too");
+	Storm(druid);
+	Check(Same(), "Firestorm after Fire Claws stays in step");
 }

@@ -102,6 +102,8 @@ auto CltDoFireClaws(Unit* unit, int32_t skillId, int32_t level) noexcept -> int3
 	if (!d2r::ValidMissile(dataFlag, missile)) {
 		return 0;
 	}
+	// Unlike PD2 cltdo 110, D2R needs the done flag to avoid drawing the same claw again.
+	d2r::api.setUnitSkillFlag(unit, 1);
 	const int32_t count =
 		d2r::api.evalSkillCalc(dataFlag, unit, At<int32_t>(skill, d2r::rva::SkCalc2), skillId, level);
 	const int32_t created = Walls(unit, true, missile, count, skillId, level, tx, ty, [](d2r::MissileParams* p) {
