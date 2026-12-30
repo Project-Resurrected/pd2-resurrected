@@ -15,7 +15,7 @@ PD2R_USES("item", "InstallItemDyeTint", &sig::ItemQuality, &sig::ItemRecord, &si
 PD2R_USES("item", "InstallItemEquip", &sig::AddUnitEvent, &sig::ClientFindUnit, &sig::CurrentSkill, &sig::DataTables, &sig::EvalSkillCalc, &sig::FindUnit, &sig::GameById, &sig::GameKey, &sig::GetSkillRecord, &sig::InventoryBodyItem, &sig::ItemAuraTick, &sig::ItemIsEthereal, &sig::PathSetCollisionMask, &sig::RemoveUnitEvent, &sig::SetUnitFlag, &sig::SetUnitStat, &sig::SetUnitStateKey, &sig::SkillTickMaskA, &sig::SkillTickMaskB, &sig::SrvSkillDispatch, &sig::StatCallback, &sig::StatCallbackInit, &sig::UnitBaseStat, &sig::UnitDataFlag, &sig::UnitDead, &sig::UnitHasState, &sig::UnitInventory, &sig::UnitSkillId, &sig::UnitStat, &sig::UnitStateKey)
 PD2R_USES("item", "InstallItemLifeStealCap", &sig::AddLife, &sig::UnitMaxLife, &sig::UnitStat)
 PD2R_USES("item", "InstallItemListCurses", &sig::CurseStatValue, &sig::ListStatValue, &sig::NewStateList, &sig::SetListStat, &sig::SetUnitStat, &sig::StateIsCurse, &sig::UnitHasState, &sig::UnitStat, &sig::UnitStateList)
-PD2R_USES("item", "InstallItemMagicMaps", &sig::ItemIsType, &sig::ItemQuality)
+PD2R_USES("item", "InstallItemMapQuality", &sig::ItemIsType, &sig::ItemQuality)
 PD2R_USES("item", "InstallItemMapStacking", &sig::ItemIsType, &sig::ItemQuality, &sig::UnitItemData, &sig::UnitStat, &sig::UnitStatEntries)
 PD2R_USES("item", "InstallItemMissileStrike", &sig::MasteryBonus, &sig::MissileCritRoll, &sig::UnitSeed, &sig::UnitStat)
 PD2R_USES("item", "InstallItemOrmus", &sig::DataTables, &sig::GetSkillRecord, &sig::ItemRandom, &sig::PropertyFuncTable, &sig::PropertySetStat)

@@ -1,4 +1,4 @@
-"""The map item types keep PD2's tier chain and roll no natural magic maps (#2373). Cartographer's catalogue tests retired with its data (#2377)."""
+"""The map item types keep PD2's tier chain (#2373). Cartographer's catalogue tests retired with its data (#2377)."""
 import unittest
 
 import data_tables
