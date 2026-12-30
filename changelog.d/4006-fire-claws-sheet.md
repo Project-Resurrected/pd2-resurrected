@@ -1,1 +1,0 @@
-- The character screen's damage for Fire Claws counts the weapon too (#4006, thanks @x49QK2S25Jv)

@@ -1,1 +1,0 @@
-- Inventory hotkeys: 'off' in single quotes works, and left-click stash binds sound right (#3880, thanks @x49QK2S25Jv)

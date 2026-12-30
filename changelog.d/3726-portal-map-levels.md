@@ -1,1 +1,0 @@
-- TCP/IP guests need Rite of Passage for every map's red portal, not only for some maps (#3726, thanks @x49QK2S25Jv)

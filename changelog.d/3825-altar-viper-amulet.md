@@ -1,1 +1,0 @@
-- The Sacrifice Altar gives a Viper Amulet back when you close it (#3825, thanks @x49QK2S25Jv)

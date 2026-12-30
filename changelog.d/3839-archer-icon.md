@@ -1,1 +1,0 @@
-- Skeleton Archers have a picture among the pet icons (#3839, thanks @x49QK2S25Jv)

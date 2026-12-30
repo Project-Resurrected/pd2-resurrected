@@ -1,1 +1,0 @@
-- Split Throw's returning weapons are visible (#4011, thanks @x49QK2S25Jv)

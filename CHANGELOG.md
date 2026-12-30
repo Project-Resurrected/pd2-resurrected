@@ -2,6 +2,202 @@
 
 Player-facing changes, newest first. Entries follow PD2 unless noted. Until multiplayer, a build may break characters (ADR 0003).
 
+### 0.11.0-alpha (2026-12-29)
+
+- TCP/IP: a stack's Cube leftovers only go back to the player who transmuted it (#2129, thanks @x49QK2S25Jv)
+- Verified TCP/IP guests now see the chat replies of /aura, /portal, /noexp and /set-home (#3433, thanks @x49QK2S25Jv)
+- A guest's /noexp or /set-home is no longer lost when another request follows it (#3433, thanks @x49QK2S25Jv)
+- Colour codes in other players' chat messages no longer change how the line looks (#3567, thanks @x49QK2S25Jv)
+- The Archangel's Wake tooltip no longer says you own the look when you don't.
+- The Phlegethon's lava now flows and glows like the lava of D2R's own maps.
+- Maps can now use D2R’s moving liquids without rebuilding the map images (#3646).
+- Added flowing lava to all four Demon Road layouts in HD. (#3647)
+- Green water now flows around the banks and bridges in all three Poisoned Well layouts.
+- Rivers and pools now ripple around the banks and bridges of the Torajan Jungle.
+- Added flowing lava to Stygian Caverns and the Stronghold of Acheron (#3651).
+- Animated the River of Blood and the moat at the Temple of the Triune (#3652).
+- Added moving water to all three layouts of the Sewers of Harrogath (#3653).
+- Water now ripples around Kurast, the Fallen Gardens and Rathma's waterways.
+- Added ripples to the canals and ponds in Caldeum, Marketplace, Cistern, Aranoch and the Djinn maps.
+- Added moving water to the rocky channels of Blood Moon and the Skovos Stronghold.
+- Added moving water to the rivers in Descent, Daken-Shar and Hidden Waterways.
+- Added moving water beside the ice shelves in Ancestral Trial, Kanemith and Colonnades of Madness.
+- Added shared tools for fitting moving water around shorelines and bridges.
+- Added support for moving Ice Cave water in the map builder (#3670).
+
+#### Maps
+
+- Fixed a build failure on maps with densely detailed water edges (#3671).
+- Shoreline fitting now distinguishes stacked variants of the same floor tile.
+- Shoreline tools can now fit water more precisely through small openings in layered floors.
+- Map authors can adjust shallow water colour, opacity and ripple strength per layout.
+- Fixed tiny gaps along diagonal water edges at detailed shoreline cutouts.
+- Water surfaces can now share edge vertices so waves stay joined as they move.
+- Empty shoreline batches no longer prevent water from building in the Colonnades.
+- Hitting a monster with Rabies no longer stops the game. (#3688, thanks @RuffDood)
+- Right-clicking a second map no longer changes the event odds of the map you have open (#3691, thanks @x49QK2S25Jv)
+- Immortal King's Soul Cage and the Palace Cellar Level 1 entrance show their names (#3698, thanks @x49QK2S25Jv)
+- An Amazon avoiding a ranged attack no longer raises a game error (#3701, thanks @x49QK2S25Jv)
+- A Council Member's Hydra shows its end effect and no longer raises a game error (#3702, thanks @x49QK2S25Jv)
+- Many PD2 boss missiles that were invisible in HD now show, such as Rathma's, Iskatu's and Urzael's (#3705, thanks @x49QK2S25Jv)
+- Fire Golems and some aura-enchanted bosses no longer raise a game error on each aura hit (#3707, thanks @x49QK2S25Jv)
+- Badly wounded spiders no longer raise game errors as they run (#3708, thanks @x49QK2S25Jv)
+- Low-level grimoires no longer roll a bonus to a hidden skill, which raised a game error (#3709, thanks @x49QK2S25Jv)
+- Bind Demon works on 11 more PD2 demons, such as the Flayers, Soul Killers and Hell Spawn in maps (#3710, thanks @x49QK2S25Jv)
+- Summon Goatman's bonus now reaches Summon Tainted's fireball, as its tooltip says (#3715, thanks @x49QK2S25Jv)
+- Warlock tooltips show the missing demon synergies, casting delays and Blade Warp's radius (#3715, thanks @x49QK2S25Jv)
+- Warlock skill charges on magic and rare items are as common as the other classes' (#3716, thanks @x49QK2S25Jv)
+- Throwing knives no longer roll bonuses to Warlock skills (#3716, thanks @x49QK2S25Jv)
+- Anya can put your name on quivers, as in Project Diablo 2 (#3717, thanks @x49QK2S25Jv)
+- TCP/IP guests now see the Area Level line above Monsters Remaining (#3718, thanks @x49QK2S25Jv)
+- Season Challenges: a TCP/IP guest who rejoins the same game gets kill credit again (#3723, thanks @x49QK2S25Jv)
+- TCP/IP guests need Rite of Passage for every map's red portal, not only for some maps (#3726, thanks @x49QK2S25Jv)
+- TCP/IP hosts forget guests who left, so later guests keep the altar, Ctrl+click splits and tab routing (#3728, thanks @x49QK2S25Jv)
+- Three rare maps or dungeons make a new one again, and rare T1 maps no longer become a normal map (#3730, thanks @x49QK2S25Jv)
+- Angelic and Arcane Orbs work on normal maps, as their tooltips say (#3730, thanks @x49QK2S25Jv)
+- Open wounds from monsters deal mercenaries and summons a quarter, as intended, not the full damage (#3731, thanks @x49QK2S25Jv)
+- Magic and rare quivers and throwing weapons can be crafted, rerolled and corrupted in the Cube (#3732, thanks @x49QK2S25Jv)
+- One normal quiver no longer makes a second one in the Cube (#3732, thanks @x49QK2S25Jv)
+- The Warlock runewords Authority and Void can be made, instead of using up the runes (#3733, thanks @x49QK2S25Jv)
+- Worldstone Shards, Standards of Heroes and class ears now work properly on dungeon maps (#3738, thanks @x49QK2S25Jv)
+- Evil Urns release their monsters again (#3739, thanks @x49QK2S25Jv)
+- The Cow King and the Dark Elder have their own HD models again (#3740, thanks @x49QK2S25Jv)
+- With the inventory locked, the stash and Cube hotkeys hold back only charms, not every item in rows 5-8 (#3741, thanks @x49QK2S25Jv)
+- Skill tooltips show the right numbers and units, such as Raise Skeletal Mage's damage (#3746, thanks @x49QK2S25Jv)
+- Items show their bonus to enemy magic resistance (#3747, thanks @x49QK2S25Jv)
+- Rathma's second and third stages scale with the uber tier, as his first does (#3750, thanks @x49QK2S25Jv)
+- Diablo Clone, Rathma and Lucion keep their resistances after each immune phase (#3751, thanks @x49QK2S25Jv)
+- The Buff HUD shows Enchant and its time left (#3752, thanks @x49QK2S25Jv)
+- A slow first answer no longer hides other players' account looks for the whole game (#3753, thanks @x49QK2S25Jv)
+- The Chronicle no longer counts 15 uniques that cannot be found, so Uniques can reach 100% (#3758, thanks @x49QK2S25Jv)
+- Maps that drop extra class items or shields can drop grimoires too (#3759, thanks @x49QK2S25Jv)
+- Missing and placeholder texts filled in, such as Max Chains in every language and Hex Bane's effect length (#3760, thanks @x49QK2S25Jv)
+- Raise Skeletal Mage's mages can shoot at levels 1 to 3 without a point in Skeleton Mastery (#3764, thanks @x49QK2S25Jv)
+- Hell Spawns in Abaddon and Worldstone Keep Level 2 count as demons on Nightmare and Hell (#3765, thanks @x49QK2S25Jv)
+- Corpse Explosion's gore disappears after 30 seconds instead of staying on the ground (#3766, thanks @x49QK2S25Jv)
+- Qual-Kehk's hire list says which Barbarian has Might and which has Whirlwind (#3767, thanks @x49QK2S25Jv)
+- The Horadric Cube's tooltip says "Right Click to Open" again (#3768, thanks @x49QK2S25Jv)
+- Skeletons have their idle sounds back, and the uber organs their own drop sounds (#3769, thanks @x49QK2S25Jv)
+- Restored missing chests, shrines, racks, scenery and teleport barriers on maps.
+- Split Throw's outer axes cause Open Wounds, Crushing Blow, Blind and Slow, as in PD2 (#3777, thanks @x49QK2S25Jv)
+- The Spire of Darkness and Catalyst altars play their sounds instead of a player emote (#3778, thanks @x49QK2S25Jv)
+- Guests in a TCP/IP game see when they complete a season challenge (#3779, thanks @x49QK2S25Jv)
+- The Buff HUD shows how long shrines and antidote, thawing and stamina potions last (#3780, thanks @x49QK2S25Jv)
+- Five loot filters show rare and magic quivers by the same rules as other gear (#3781, thanks @x49QK2S25Jv)
+- Charge refill, life steal cap, Orb of Fortification and Charge texts match what the game does (#3782, thanks @x49QK2S25Jv)
+- Tooltips of Blade Sentinel, Death Sentry, Blaze, golems and others show the skill's real numbers (#3789, thanks @x49QK2S25Jv)
+- Rathma's three uniques, such as The Third Eye, can now drop (#3791, thanks @x49QK2S25Jv)
+- Loot filters no longer hide Wirt's Leg, Khalim's Flail and other quest items (#3792, thanks @x49QK2S25Jv)
+- Bog Creatures on three maps hide under water again until you come near (#3795, thanks @x49QK2S25Jv)
+- The weapon runeword Mania casts its Burst of Speed (#3796, thanks @x49QK2S25Jv)
+- Fists of Fire's ring, boss fire novas and Lightning Sentry's bolt show in HD (#3797, thanks @x49QK2S25Jv)
+- Howl's fear ends after 3 seconds again, and Shock Wave stuns (#3798, thanks @x49QK2S25Jv)
+- Shift + Left Click on a quiver swaps your quiver again instead of taking off your bow (#3799, thanks @x49QK2S25Jv)
+- Duriel, Siege Beasts and other monsters charge at full speed again (#3803, thanks @x49QK2S25Jv)
+- Normal Terror Zone bosses at level 48 drop their own loot, not Nightmare's (#3804, thanks @x49QK2S25Jv)
+- Monsters weakened by Static Field show their sparks in HD (#3805, thanks @x49QK2S25Jv)
+- Inferno Sentry's flames now have their fire sound (#3806, thanks @x49QK2S25Jv)
+- Hsarus' Iron Fist's set bonus and the Fallen Gardens map deal splash damage (#3809, thanks @x49QK2S25Jv)
+- Council members in The Fallen Gardens and Urzael have the right names (#3810, thanks @x49QK2S25Jv)
+- Dung Soldier packs in The Djinn's Domain have map life and map drops throughout (#3811, thanks @x49QK2S25Jv)
+- /set-home, /played, /kills and the padlock work for names with accents, Cyrillic, Korean and more (#3819, thanks @x49QK2S25Jv)
+- Gheed's map store no longer comes up short when a unique already dropped this game (#3820, thanks @x49QK2S25Jv)
+- The Outer Void's first boss is random again right after starting the game (#3821, thanks @x49QK2S25Jv)
+- Paging the Shared stash with a controller no longer runs into the Maps and Bossing pages (#3822, thanks @x49QK2S25Jv)
+- The controller's Split Stack hint shows only for stacks it can split (#3823, thanks @x49QK2S25Jv)
+- Stack tab clicks and inventory hotkeys keep working after you leave a game mid-action (#3824, thanks @x49QK2S25Jv)
+- The Sacrifice Altar gives a Viper Amulet back when you close it (#3825, thanks @x49QK2S25Jv)
+- /played and /accountstats no longer count the time your PC sleeps (#3826, thanks @x49QK2S25Jv)
+- Curse Resistance also lowers a stronger curse that replaces the same curse on you (#3834, thanks @x49QK2S25Jv)
+- An Amazon's Joust no longer raises her critical strike for the rest of the game (#3835, thanks @x49QK2S25Jv)
+- An on-hit effect that ends during a Whirlwind hit no longer disturbs the others (#3836, thanks @x49QK2S25Jv)
+- Metamorphosis no longer removes Holy Shield and Bone Armor (#3837, thanks @x49QK2S25Jv)
+- Invaders can also drop Dusk Shrouds, Mythical Swords and tier 2 bolts (#3838, thanks @x49QK2S25Jv)
+- Skeleton Archers have a picture among the pet icons (#3839, thanks @x49QK2S25Jv)
+- Legacy graphics show Worldstone Shards, Demonic Cubes and Black Soulstones on the ground (#3844, thanks @x49QK2S25Jv)
+- The new icons of Merman's Speed and Crackleshot keep their own colors (#3845, thanks @x49QK2S25Jv)
+- Feral Rage, Shadow Master, Decoy, wolves and other tooltips match the skill (#3846, thanks @x49QK2S25Jv)
+- The Kehjistan Marketplace map item has its right name again, not Kehjistan Wasteland (#3848, thanks @x49QK2S25Jv)
+- Handheld PCs: the mercenary's new gear slots no longer lie over the text (#3849, thanks @x49QK2S25Jv)
+- Bul-Kathos' Tribal Guardian looks like a Colossal Sword in the hand and on the ground (#3859, thanks @x49QK2S25Jv)
+- One Handed Weapon Mastery widens the melee splash of two-handed swords in one hand (#3860, thanks @x49QK2S25Jv).
+- Your controller choices in Options > Gameplay survive a launcher Repair (#3861, thanks @x49QK2S25Jv).
+- Source installs work when the game or user folder has accented or non-Latin letters (#3862, thanks @x49QK2S25Jv).
+- Source installs no longer refuse because a game in a folder with a longer name is running (#3863, thanks @x49QK2S25Jv).
+- Characters with a Frenzy Barbarian or old Act 2 mercenary from before 0.10.0 load again (#3865, thanks @x49QK2S25Jv)
+- Selling a Stone of Jordan in Hell no longer starts D2R's own Diablo Clone event (#3873, thanks @x49QK2S25Jv)
+- With the inventory locked, Ctrl + click no longer moves charms from rows 5-8 to the stash or Cube (#3877, thanks @x49QK2S25Jv)
+- Oblivion Knights and Rathma's void knights now cast their curses (#3879, thanks @x49QK2S25Jv)
+- Inventory hotkeys: 'off' in single quotes works, and left-click stash binds sound right (#3880, thanks @x49QK2S25Jv)
+- A corrupted map from a low area can become a unique map with its stats (#3883, thanks @x49QK2S25Jv)
+- Invader skeletons use complete summon parts, weapons and bone color in HD and Legacy (#3884, thanks @x49QK2S25Jv)
+- Levels gained as a guest in a TCP/IP game count for the season challenges (#3885, thanks @x49QK2S25Jv)
+- The map's properties stay on screen in the Bitter Depths, where they still apply (#3886, thanks @x49QK2S25Jv)
+- A Valkyrie Wing corrupted with +1 to All Skills no longer vanishes when you load (#3889, thanks @x49QK2S25Jv)
+- Vendors no longer take the Shadow of Hatred, as with the other uber keys (#3893, thanks @x49QK2S25Jv)
+- Enchant, Dark Pact and Skeleton Mastery tooltips match the skill (#3895, thanks @x49QK2S25Jv)
+- Killing Diablo Clone opens a gold portal back to Harrogath, as in PD2 (#3901, thanks @x49QK2S25Jv)
+- Fortified maps no longer stack, so none of them loses its fortification (#3902, thanks @x49QK2S25Jv)
+- Iron Wolves can really wear orbs and Paladin shields (#3903, thanks @x49QK2S25Jv)
+- Zhar the Mad and his mini-bosses drop skill charms again, as the map says (#3904, thanks @x49QK2S25Jv)
+- War Cry's text no longer promises a stun, and Battle Orders' no longer promises stamina (#3905, thanks @x49QK2S25Jv).
+- The Act 5 mercenary now spins during Whirlwind in HD.
+- Corrupting Spellsteel, Pus Spiter or The Redeemer no longer makes requirements +155% (#3911, thanks @x49QK2S25Jv)
+- Mendeln and Rathma walk into the portal they open when they retreat, as in PD2 (#3912, thanks @x49QK2S25Jv)
+- Hosted checks now report which table changed its parity coverage (#3913).
+- Curses and auras lower the resistance of immune monsters by half their value, not a fifth (#3919, thanks @x49QK2S25Jv).
+- Smite can deal Crushing Blow to every monster its Melee Splash hits, as in PD2 (#3920, thanks @x49QK2S25Jv).
+- Strafe's arrows, Mephisto's bolts and nova, and Blood Raven's fire are drawn as they hit (#3921, thanks @x49QK2S25Jv)
+- Exploding Arrow's tooltip shows its main explosion's radius, and Dodge's says it works on missiles (#3922, thanks @x49QK2S25Jv)
+- Armageddon's and Molten Boulder's tooltips no longer count a bonus their ground fire does not get (#3923, thanks @x49QK2S25Jv)
+- Entering an uber area kills your mercenary instead of deleting it with all its gear. (#3927, thanks @x49QK2S25Jv)
+- The Chronicle lists scythe uniques such as The Reaper's Toll under Polearms again (#3931, thanks @x49QK2S25Jv)
+- Leap and Leap Attack look as slow as they are while you are chilled or under Decrepify. (#3932, thanks @x49QK2S25Jv)
+- The automap of a map no longer shows lines of another map from an earlier game (#3933, thanks @x49QK2S25Jv)
+- Shock Web and Fists of Fire tooltips show the damage they really do (#3934, thanks @x49QK2S25Jv)
+- Fire Claws' tooltip no longer ends its firestorm line with "Mana Cost: %d" (#3935, thanks @x49QK2S25Jv)
+- Raise Skeleton Archer's tooltip shows how many archers you can have (#3936, thanks @x49QK2S25Jv)
+- Carrion Vine's tooltip shows its healing in life points, not percent (#3937, thanks @x49QK2S25Jv)
+- The character screen shows the damage Dragon Tail really deals (#3945, thanks @x49QK2S25Jv)
+- A controller can change the settings under Esc > Loot Filter (#3946, thanks @x49QK2S25Jv)
+- A controller can go from the mercenary's boots straight to the inventory (#3948, thanks @x49QK2S25Jv)
+- Legacy graphics show the boss barriers in the three dungeons as an iron gate (#3949, thanks @x49QK2S25Jv)
+- What Sacrifice's explosions and dying vines leave on the ground goes away with the body (#3950, thanks @x49QK2S25Jv)
+- Diablo Clone no longer loses all his life when a player leaves early in the fight (#3958, thanks @x49QK2S25Jv)
+- Holding the mouse button with Ice Barrage, Holy Nova, Split Throw and more no longer stops at each kill (#3959, thanks @x49QK2S25Jv)
+- The Assassin's finishing moves use up all charges, as in PD2 (#3960, thanks @x49QK2S25Jv)
+- Vine and Shadow labels under the pet icons read right in every language (#3961, thanks @x49QK2S25Jv)
+- Phoenix, Wind, Loyalty and Purity have their translated names on every base (#3963, thanks @x49QK2S25Jv)
+- Table changes no longer need shared coverage count updates to pass parity checks (#3970).
+- Assassin charge-ups hit more often with each charge, as in PD2 (#3972, thanks @x49QK2S25Jv)
+- Attract and Confuse now use the extra curse slot from items instead of removing your other curse (#3974, thanks @x49QK2S25Jv)
+- Iron Golem's tooltip shows the flat damage its attackers take (#3976, thanks @x49QK2S25Jv)
+- Followers of packs in the Decaying Swamplands drop that area's loot (#3978, thanks @x49QK2S25Jv)
+- Uber bosses no longer have immunities that PD2 does not give them (#3980, thanks @x49QK2S25Jv).
+- Inferno and Arctic Blast tooltips show PD2's damage per second, not half of it (#3982, thanks @x49QK2S25Jv)
+- Bosses of an uber area no longer lose all their life when a player comes back in (#3986, thanks @x49QK2S25Jv)
+- Act bosses and map bosses that hit a Clay Golem are no longer slowed (#3988, thanks @x49QK2S25Jv).
+- Every Dark Wanderer boss drops its shards, also with two alive (#3990, thanks @x49QK2S25Jv)
+- Summon Tainted's tooltip shows the Resist Fire its aura gives at high levels (#3993, thanks @x49QK2S25Jv)
+- Corrupted white quivers and throwing weapons no longer merge into plain ones (#3996, thanks @x49QK2S25Jv)
+- A Paladin keeps an aura's own passive bonus while that aura is on (#3997, thanks @x49QK2S25Jv)
+- Ears, Standards and Shards say which maps they work on in the Cube (#4000, thanks @x49QK2S25Jv)
+- Nova, Frost Nova and Chain Lightning cast on striking hit around the target again (#4002, thanks @x49QK2S25Jv)
+- Your own Firestorm and Fire Claws show their flames on the ground that burns (#4004, thanks @x49QK2S25Jv)
+- The lightning rings in Lucion's arena show where they hit, also after a death or a late join (#4005, thanks @x49QK2S25Jv)
+- The character screen's damage for Fire Claws counts the weapon too (#4006, thanks @x49QK2S25Jv)
+- The character screen shows the attack rating charge-up attacks gain with each charge (#4007, thanks @x49QK2S25Jv)
+- A mercenary no longer casts the Battle Orders of a Call to Arms it holds (#4008, thanks @x49QK2S25Jv)
+- Curses from item charges show their real radius, and no bonuses they do not get (#4009, thanks @x49QK2S25Jv)
+- Multiple Shot: the last monster an arrow hits takes as much damage as in PD2 (#4010, thanks @x49QK2S25Jv)
+- Split Throw's returning weapons are visible (#4011, thanks @x49QK2S25Jv)
+- Blade Fury: a split blade no longer hits the same enemy a second time right away (#4020, thanks @x49QK2S25Jv)
+- Exploding Arrow: its extra explosions behind the target are drawn (#4021, thanks @x49QK2S25Jv)
+- Drafted player notes keep the thanks to a contributor when issue numbers are taken out (#4024, thanks @x49QK2S25Jv).
+- Holy Sword's parry sound plays once instead of twice (#4027, thanks @x49QK2S25Jv)
+- Split Throw's weapons fly straight back instead of first sliding out of your hand (#4031, thanks @RuffDood)
+- A TCP/IP guest who leaves with Split Throw weapons in the air no longer stops the host's game (#4032, thanks @RuffDood)
+
 ### 0.10.0-alpha (2026-12-25)
 
 

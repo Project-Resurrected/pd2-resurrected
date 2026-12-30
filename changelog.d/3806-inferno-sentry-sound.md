@@ -1,1 +1,0 @@
-- Inferno Sentry's flames now have their fire sound (#3806, thanks @x49QK2S25Jv)

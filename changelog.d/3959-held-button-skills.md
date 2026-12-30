@@ -1,1 +1,0 @@
-- Holding the mouse button with Ice Barrage, Holy Nova, Split Throw and more no longer stops at each kill (#3959, thanks @x49QK2S25Jv)

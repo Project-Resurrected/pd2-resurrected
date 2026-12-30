@@ -1,1 +1,0 @@
-- Tooltips of Blade Sentinel, Death Sentry, Blaze, golems and others show the skill's real numbers (#3789, thanks @x49QK2S25Jv)

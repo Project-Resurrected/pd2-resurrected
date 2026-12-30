@@ -1,1 +1,0 @@
-- The Spire of Darkness and Catalyst altars play their sounds instead of a player emote (#3778, thanks @x49QK2S25Jv)

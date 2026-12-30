@@ -1,1 +1,0 @@
-- One Handed Weapon Mastery widens the melee splash of two-handed swords in one hand (#3860, thanks @x49QK2S25Jv).

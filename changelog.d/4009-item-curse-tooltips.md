@@ -1,1 +1,0 @@
-- Curses from item charges show their real radius, and no bonuses they do not get (#4009, thanks @x49QK2S25Jv)

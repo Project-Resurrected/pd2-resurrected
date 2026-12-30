@@ -1,1 +1,0 @@
-- Paging the Shared stash with a controller no longer runs into the Maps and Bossing pages (#3822, thanks @x49QK2S25Jv)

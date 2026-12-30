@@ -1,1 +1,0 @@
-- Anya can put your name on quivers, as in Project Diablo 2 (#3717, thanks @x49QK2S25Jv)

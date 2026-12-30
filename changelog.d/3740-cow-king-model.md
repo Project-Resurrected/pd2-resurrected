@@ -1,1 +1,0 @@
-- The Cow King and the Dark Elder have their own HD models again (#3740, thanks @x49QK2S25Jv)

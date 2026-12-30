@@ -1,1 +1,0 @@
-- Split Throw's weapons fly straight back instead of first sliding out of your hand (#4031, thanks @RuffDood)

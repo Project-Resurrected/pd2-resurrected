@@ -1,1 +1,0 @@
-- Iron Wolves can really wear orbs and Paladin shields (#3903, thanks @x49QK2S25Jv)

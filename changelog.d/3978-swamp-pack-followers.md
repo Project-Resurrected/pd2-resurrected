@@ -1,1 +1,0 @@
-- Followers of packs in the Decaying Swamplands drop that area's loot (#3978, thanks @x49QK2S25Jv)

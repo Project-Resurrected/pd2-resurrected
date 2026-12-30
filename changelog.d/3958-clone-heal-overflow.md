@@ -1,1 +1,0 @@
-- Diablo Clone no longer loses all his life when a player leaves early in the fight (#3958, thanks @x49QK2S25Jv)

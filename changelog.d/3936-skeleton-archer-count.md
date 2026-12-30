@@ -1,1 +1,0 @@
-- Raise Skeleton Archer's tooltip shows how many archers you can have (#3936, thanks @x49QK2S25Jv)

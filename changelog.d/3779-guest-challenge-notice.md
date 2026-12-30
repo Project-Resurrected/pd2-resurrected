@@ -1,1 +1,0 @@
-- Guests in a TCP/IP game see when they complete a season challenge (#3779, thanks @x49QK2S25Jv)

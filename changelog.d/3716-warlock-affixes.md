@@ -1,2 +1,0 @@
-- Warlock skill charges on magic and rare items are as common as the other classes' (#3716, thanks @x49QK2S25Jv)
-- Throwing knives no longer roll bonuses to Warlock skills (#3716, thanks @x49QK2S25Jv)

@@ -1,1 +1,0 @@
-- TCP/IP guests now see the Area Level line above Monsters Remaining (#3718, thanks @x49QK2S25Jv)

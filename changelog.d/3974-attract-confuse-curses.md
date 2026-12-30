@@ -1,1 +1,0 @@
-- Attract and Confuse now use the extra curse slot from items instead of removing your other curse (#3974, thanks @x49QK2S25Jv)

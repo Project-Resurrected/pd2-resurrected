@@ -1,1 +1,0 @@
-- Selling a Stone of Jordan in Hell no longer starts D2R's own Diablo Clone event (#3873, thanks @x49QK2S25Jv)

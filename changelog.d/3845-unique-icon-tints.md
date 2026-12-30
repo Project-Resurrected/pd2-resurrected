@@ -1,1 +1,0 @@
-- The new icons of Merman's Speed and Crackleshot keep their own colors (#3845, thanks @x49QK2S25Jv)

@@ -1,1 +1,0 @@
-- Duriel, Siege Beasts and other monsters charge at full speed again (#3803, thanks @x49QK2S25Jv)

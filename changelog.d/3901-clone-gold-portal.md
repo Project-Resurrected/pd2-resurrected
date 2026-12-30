@@ -1,1 +1,0 @@
-- Killing Diablo Clone opens a gold portal back to Harrogath, as in PD2 (#3901, thanks @x49QK2S25Jv)

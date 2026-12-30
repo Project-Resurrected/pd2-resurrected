@@ -1,1 +1,0 @@
-- Maps can now use D2R’s moving liquids without rebuilding the map images (#3646).

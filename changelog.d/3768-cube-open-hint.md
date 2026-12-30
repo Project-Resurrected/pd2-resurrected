@@ -1,1 +1,0 @@
-- The Horadric Cube's tooltip says "Right Click to Open" again (#3768, thanks @x49QK2S25Jv)

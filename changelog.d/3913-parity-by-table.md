@@ -1,1 +1,0 @@
-- Hosted checks now report which table changed its parity coverage (#3913).

@@ -1,1 +1,0 @@
-- Immortal King's Soul Cage and the Palace Cellar Level 1 entrance show their names (#3698, thanks @x49QK2S25Jv)

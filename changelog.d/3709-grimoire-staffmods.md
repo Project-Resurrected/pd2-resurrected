@@ -1,1 +1,0 @@
-- Low-level grimoires no longer roll a bonus to a hidden skill, which raised a game error (#3709, thanks @x49QK2S25Jv)

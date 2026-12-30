@@ -1,1 +1,0 @@
-- Zhar the Mad and his mini-bosses drop skill charms again, as the map says (#3904, thanks @x49QK2S25Jv)

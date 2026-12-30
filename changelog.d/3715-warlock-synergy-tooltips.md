@@ -1,2 +1,0 @@
-- Summon Goatman's bonus now reaches Summon Tainted's fireball, as its tooltip says (#3715, thanks @x49QK2S25Jv)
-- Warlock tooltips show the missing demon synergies, casting delays and Blade Warp's radius (#3715, thanks @x49QK2S25Jv)

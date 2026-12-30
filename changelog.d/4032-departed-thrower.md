@@ -1,1 +1,0 @@
-- A TCP/IP guest who leaves with Split Throw weapons in the air no longer stops the host's game (#4032, thanks @RuffDood)

@@ -1,1 +1,0 @@
-- TCP/IP hosts forget guests who left, so later guests keep the altar, Ctrl+click splits and tab routing (#3728, thanks @x49QK2S25Jv)

@@ -1,1 +1,0 @@
-- The Assassin's finishing moves use up all charges, as in PD2 (#3960, thanks @x49QK2S25Jv)

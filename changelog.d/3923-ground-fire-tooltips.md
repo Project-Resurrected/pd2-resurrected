@@ -1,1 +1,0 @@
-- Armageddon's and Molten Boulder's tooltips no longer count a bonus their ground fire does not get (#3923, thanks @x49QK2S25Jv)

@@ -1,1 +1,0 @@
-- Ears, Standards and Shards say which maps they work on in the Cube (#4000, thanks @x49QK2S25Jv)

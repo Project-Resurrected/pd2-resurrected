@@ -1,1 +1,0 @@
-- Map authors can adjust shallow water colour, opacity and ripple strength per layout.

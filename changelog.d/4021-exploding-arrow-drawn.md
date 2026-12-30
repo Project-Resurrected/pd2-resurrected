@@ -1,1 +1,0 @@
-- Exploding Arrow: its extra explosions behind the target are drawn (#4021, thanks @x49QK2S25Jv)

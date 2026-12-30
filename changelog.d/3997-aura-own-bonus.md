@@ -1,1 +1,0 @@
-- A Paladin keeps an aura's own passive bonus while that aura is on (#3997, thanks @x49QK2S25Jv)

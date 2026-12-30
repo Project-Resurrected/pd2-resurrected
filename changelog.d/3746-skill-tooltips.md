@@ -1,1 +1,0 @@
-- Skill tooltips show the right numbers and units, such as Raise Skeletal Mage's damage (#3746, thanks @x49QK2S25Jv)

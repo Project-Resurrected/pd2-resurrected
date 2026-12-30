@@ -1,1 +1,0 @@
-- Restored missing chests, shrines, racks, scenery and teleport barriers on maps.

@@ -1,1 +1,0 @@
-- Loot filters no longer hide Wirt's Leg, Khalim's Flail and other quest items (#3792, thanks @x49QK2S25Jv)

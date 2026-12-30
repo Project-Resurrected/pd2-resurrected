@@ -1,1 +1,0 @@
-- Metamorphosis no longer removes Holy Shield and Bone Armor (#3837, thanks @x49QK2S25Jv)

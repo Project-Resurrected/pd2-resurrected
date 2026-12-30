@@ -1,1 +1,0 @@
-- Maps that drop extra class items or shields can drop grimoires too (#3759, thanks @x49QK2S25Jv)

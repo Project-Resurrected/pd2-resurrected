@@ -1,1 +1,0 @@
-- Handheld PCs: the mercenary's new gear slots no longer lie over the text (#3849, thanks @x49QK2S25Jv)

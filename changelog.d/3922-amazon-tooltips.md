@@ -1,1 +1,0 @@
-- Exploding Arrow's tooltip shows its main explosion's radius, and Dodge's says it works on missiles (#3922, thanks @x49QK2S25Jv)

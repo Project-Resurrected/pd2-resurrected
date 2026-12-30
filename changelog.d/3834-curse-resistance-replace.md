@@ -1,1 +1,0 @@
-- Curse Resistance also lowers a stronger curse that replaces the same curse on you (#3834, thanks @x49QK2S25Jv)

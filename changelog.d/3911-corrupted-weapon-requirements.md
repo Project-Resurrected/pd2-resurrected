@@ -1,1 +1,0 @@
-- Corrupting Spellsteel, Pus Spiter or The Redeemer no longer makes requirements +155% (#3911, thanks @x49QK2S25Jv)

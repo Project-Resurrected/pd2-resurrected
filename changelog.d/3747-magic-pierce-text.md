@@ -1,1 +1,0 @@
-- Items show their bonus to enemy magic resistance (#3747, thanks @x49QK2S25Jv)

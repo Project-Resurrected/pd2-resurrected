@@ -1,1 +1,0 @@
-- Fire Golems and some aura-enchanted bosses no longer raise a game error on each aura hit (#3707, thanks @x49QK2S25Jv)

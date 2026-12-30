@@ -1,1 +1,0 @@
-- Hell Spawns in Abaddon and Worldstone Keep Level 2 count as demons on Nightmare and Hell (#3765, thanks @x49QK2S25Jv)

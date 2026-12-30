@@ -1,1 +1,0 @@
-- The Buff HUD shows how long shrines and antidote, thawing and stamina potions last (#3780, thanks @x49QK2S25Jv)

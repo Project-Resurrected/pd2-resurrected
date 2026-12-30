@@ -1,1 +1,0 @@
-- A slow first answer no longer hides other players' account looks for the whole game (#3753, thanks @x49QK2S25Jv)

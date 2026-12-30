@@ -1,1 +1,0 @@
-- What Sacrifice's explosions and dying vines leave on the ground goes away with the body (#3950, thanks @x49QK2S25Jv)

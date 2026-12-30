@@ -1,1 +1,0 @@
-- Bosses of an uber area no longer lose all their life when a player comes back in (#3986, thanks @x49QK2S25Jv)

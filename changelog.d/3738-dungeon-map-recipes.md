@@ -1,1 +1,0 @@
-- Worldstone Shards, Standards of Heroes and class ears now work properly on dungeon maps (#3738, thanks @x49QK2S25Jv)

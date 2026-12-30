@@ -1,1 +1,0 @@
-- Drafted player notes keep the thanks to a contributor when issue numbers are taken out (#4024, thanks @x49QK2S25Jv).

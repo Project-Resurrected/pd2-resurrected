@@ -1,1 +1,0 @@
-- Legacy graphics show the boss barriers in the three dungeons as an iron gate (#3949, thanks @x49QK2S25Jv)

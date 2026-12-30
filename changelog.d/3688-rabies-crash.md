@@ -1,1 +1,0 @@
-- Hitting a monster with Rabies no longer stops the game. (#3688, thanks @RuffDood)

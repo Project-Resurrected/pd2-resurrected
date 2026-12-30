@@ -1,1 +1,0 @@
-- Animated the River of Blood and the moat at the Temple of the Triune (#3652).

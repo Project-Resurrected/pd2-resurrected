@@ -1,1 +1,0 @@
-- Your own Firestorm and Fire Claws show their flames on the ground that burns (#4004, thanks @x49QK2S25Jv)

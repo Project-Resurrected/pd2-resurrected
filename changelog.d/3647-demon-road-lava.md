@@ -1,1 +1,0 @@
-- Added flowing lava to all four Demon Road layouts in HD. (#3647)

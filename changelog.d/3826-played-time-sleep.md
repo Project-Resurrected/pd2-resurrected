@@ -1,1 +1,0 @@
-- /played and /accountstats no longer count the time your PC sleeps (#3826, thanks @x49QK2S25Jv)

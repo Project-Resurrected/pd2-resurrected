@@ -1,1 +1,0 @@
-- Inferno and Arctic Blast tooltips show PD2's damage per second, not half of it (#3982, thanks @x49QK2S25Jv)

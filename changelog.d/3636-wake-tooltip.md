@@ -1,1 +1,0 @@
-- The Archangel's Wake tooltip no longer says you own the look when you don't.

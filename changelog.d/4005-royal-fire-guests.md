@@ -1,1 +1,0 @@
-- The lightning rings in Lucion's arena show where they hit, also after a death or a late join (#4005, thanks @x49QK2S25Jv)

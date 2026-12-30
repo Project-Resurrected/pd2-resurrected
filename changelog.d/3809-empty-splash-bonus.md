@@ -1,1 +1,0 @@
-- Hsarus' Iron Fist's set bonus and the Fallen Gardens map deal splash damage (#3809, thanks @x49QK2S25Jv)

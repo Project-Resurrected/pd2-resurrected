@@ -1,1 +1,0 @@
-- The controller's Split Stack hint shows only for stacks it can split (#3823, thanks @x49QK2S25Jv)

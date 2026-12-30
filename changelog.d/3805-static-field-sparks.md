@@ -1,1 +1,0 @@
-- Monsters weakened by Static Field show their sparks in HD (#3805, thanks @x49QK2S25Jv)

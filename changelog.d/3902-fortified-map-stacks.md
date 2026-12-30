@@ -1,1 +1,0 @@
-- Fortified maps no longer stack, so none of them loses its fortification (#3902, thanks @x49QK2S25Jv)

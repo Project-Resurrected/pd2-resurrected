@@ -1,1 +1,0 @@
-- Feral Rage, Shadow Master, Decoy, wolves and other tooltips match the skill (#3846, thanks @x49QK2S25Jv)

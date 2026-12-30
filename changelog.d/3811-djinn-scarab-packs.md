@@ -1,1 +1,0 @@
-- Dung Soldier packs in The Djinn's Domain have map life and map drops throughout (#3811, thanks @x49QK2S25Jv)

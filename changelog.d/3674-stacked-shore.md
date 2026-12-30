@@ -1,1 +1,0 @@
-- Shoreline fitting now distinguishes stacked variants of the same floor tile.

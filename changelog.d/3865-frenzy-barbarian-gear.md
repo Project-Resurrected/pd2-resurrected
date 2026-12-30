@@ -1,1 +1,0 @@
-- Characters with a Frenzy Barbarian or old Act 2 mercenary from before 0.10.0 load again (#3865, thanks @x49QK2S25Jv)

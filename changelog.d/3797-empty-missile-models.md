@@ -1,1 +1,0 @@
-- Fists of Fire's ring, boss fire novas and Lightning Sentry's bolt show in HD (#3797, thanks @x49QK2S25Jv)

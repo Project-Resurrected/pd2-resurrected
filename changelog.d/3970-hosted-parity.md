@@ -1,1 +1,0 @@
-- Table changes no longer need shared coverage count updates to pass parity checks (#3970).

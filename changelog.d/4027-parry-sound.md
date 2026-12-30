@@ -1,1 +1,0 @@
-- Holy Sword's parry sound plays once instead of twice (#4027, thanks @x49QK2S25Jv)

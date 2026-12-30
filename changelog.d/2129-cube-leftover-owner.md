@@ -1,1 +1,0 @@
-- TCP/IP: a stack's Cube leftovers only go back to the player who transmuted it (#2129, thanks @x49QK2S25Jv)

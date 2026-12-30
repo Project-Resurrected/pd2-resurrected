@@ -1,1 +1,0 @@
-- Added flowing lava to Stygian Caverns and the Stronghold of Acheron (#3651).

@@ -1,1 +1,0 @@
-- Corpse Explosion's gore disappears after 30 seconds instead of staying on the ground (#3766, thanks @x49QK2S25Jv)
