@@ -1,0 +1,1 @@
+- Cold potions are blue and lightning potions yellow in hand and when thrown (#4044, thanks @RuffDood)
