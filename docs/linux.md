@@ -1,7 +1,7 @@
 # Playing on Linux
 
 PD2 Resurrected runs on Linux through Wine/Proton, with D2RLoader started in the same Wine prefix as Battle.net.
-The launcher is not used: it needs Windows and WebView2, and the [manual install](../README.md#manual) does the same job.
+The launcher is not used: it needs Windows and WebView2, and the [manual install](../README.md#install) does the same job.
 D2RLoader lists "Linux supported via Wine/Proton" on its [download page](https://d2rloader.net/download.html).
 
 ## Tested setup
@@ -24,7 +24,7 @@ Other distributions and GPUs should work the same way; only this setup is tested
    Warlock from Battle.net.
 2. Unzip `D2RLoader-<version>.zip` into the D2R folder in the Wine prefix,
    `<prefix>/drive_c/Program Files (x86)/Diablo II Resurrected/`, so that `D2RLoader.exe` sits beside `D2R.exe`.
-3. Install the mod into that folder as in the README's [manual install](../README.md#manual): unpack
+3. Install the mod into that folder as in the README's [manual install](../README.md#install): unpack
    `PD2Resurrected-<version>.7z` into `mods/` and set `default_mod = "PD2Resurrected"` in
    `d2rloader/config/d2rloader.toml`.
 4. In Lutris, right-click Battle.net and duplicate it and give it a name like "PD2R". The name is not important, but I
@@ -35,7 +35,7 @@ Other distributions and GPUs should work the same way; only this setup is tested
    directly.
 
 D2RLoader shows "This D2R version hasn't been fully tested yet" on D2R 3.4. Click OK: the mod runs D2RLoader's 3.3
-engine on the 3.4 data (see [Requirements](../README.md#requirements)).
+engine on the 3.4 data (supported versions: [Install](../README.md#install)).
 
 Characters are saved in the prefix, in
 `<prefix>/drive_c/users/steamuser/Saved Games/Diablo II Resurrected/mods/PD2Resurrected/`.

@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import native_lava_maps  # noqa: E402
 import pd2_25d_install as I  # noqa: E402
 
 
@@ -47,6 +48,8 @@ def pick(installed: Path, mod_data: Path) -> Path | None:
 
 def main(argv=None) -> int:
     mod_data = Path((argv or sys.argv[1:])[0])
+    if native_lava_maps.restore(mod_data):   # its presets and bin match no map tree (#3644)
+        print("native lava taken off: run tools/native_lava_maps.py again")
     I.check_mod_bin(I.ROOT / "files" / "data", mod_data)   # #3043: a stale bin fails here, not as a startup assert
     tree = pick(Path(I.default_cache()) / "installed", mod_data)
     if tree is None:

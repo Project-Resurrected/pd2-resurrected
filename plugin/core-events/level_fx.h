@@ -2,6 +2,7 @@
 #pragma once
 
 #include "pd2_engine.h"
+#include "unit_message.h"
 
 #include <D2RLPlugin/api.h>
 
@@ -14,6 +15,16 @@ auto SetDarkness(d2r::Game* game, d2r::Unit* unit, bool on) noexcept -> void;
 // SetDarkness for the act of `level`, found through a player in it (PD2 passes the level's act). False when no
 // player is in the level.
 auto SetLevelDarkness(d2r::Game* game, int32_t level, bool on) noexcept -> bool;
+// A player's packet 0x2c carries D2R's own message ids up to 0x68 (0x1a-0x27 are its emotes), so a sounds.txt row that low
+// goes with bit 15 set, which D2R's client drops (#3778). Rows end far below 0x8000.
+constexpr int32_t LastSoundMessage = 0xff;
+constexpr int32_t LowRowMark = 0x8000;
+constexpr auto SoundId(int32_t row) noexcept -> int32_t { return row > LastSoundMessage ? row : row | LowRowMark; }
+// The row a received id names, or 0 for one of D2R's messages.
+constexpr auto SoundRow(int32_t id) noexcept -> int32_t { return id > LastSoundMessage ? id & ~LowRowMark : 0; }
+using pd2::UnitMessage;
+using pd2::UnitMessageTo;
+using pd2::WithMessage;
 // PD2 0x1037f240: plays sounds.txt row `sound` on each player in `level` (packet 0x2c), or on every player in game
 // for a level of 0 or less (PD2's 0).
 auto PlayLevelSound(d2r::Game* game, int32_t level, int32_t sound) noexcept -> void;

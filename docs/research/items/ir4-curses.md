@@ -69,7 +69,7 @@ ApplyCurse with every other curse hidden. Approximated (deviation list): at or a
 ## In the port
 
 D2R's `NewStateList` (`0x433d20`) starts with `jmp [rip+x]`: D2RCore hooks it, so core-rules cannot. The curse srvdo
-(slot 30, `0x55c840`, every player curse, Dark Pact included) hands D2R's necromancer curse function `0x55a7e0`
+(slot 30, `0x55c840`, every player curse but Attract and Confuse, Dark Pact included) hands D2R's necromancer curse function `0x55a7e0`
 (`SkillNec.cpp`, `(target, &CurseParams)`) to its area walk, once per target; `0x5598f0` and `0x568ad0` call it too.
 Its entry is D2R's own. core-rules hooks it (`item_rules.cpp`):
 
@@ -78,9 +78,9 @@ Its entry is D2R's own. core-rules hooks it (`item_rules.cpp`):
   curse flag while `0x55a7e0` runs: all of them while a slot is free, all but the oldest when full, all but this state's
   own when the target has it;
 - after: the flags come back; a new list gets `curse_slots`; each stat `0x55a7e0` set is set again, resisted. The
-  value comes from D2R's own per-stat helper `0x55bfb0` (a fifth of a resist cut on an immune monster), so the order is
-  PD2's: the immunity cut, then resistance. aurastat1 is resisted only on a new list, as PD2 does it before the
-  refresh check.
+  value comes from `TargetStatValue` (D2R's own per-stat helper `0x55bfb0`, with PD2's half in place of its fifth of a
+  resist cut on an immune monster, #3919), so the order is PD2's: the immunity cut, then resistance. aurastat1 is
+  resisted only on a new list, as PD2 does it before the refresh check.
 
 PD2's gate ([#264](https://github.com/synpoox/pd2-resurrected/issues/264)), before the slot walk: a curse whose aurastat1 resists to 0 (the cap above) is cancelled;
 stat 109 cuts the frames to `frames * (100 - r) / 100`, r at most 75 on a player, and 0 frames cancel it. D2R's
@@ -89,6 +89,22 @@ NewStateList, for a curse state, refuses at stat 109 >= 100, otherwise takes `fr
 `0x55a7e0` with the target's stat 109 cleared on its base layer (`SetUnitStat` to `base - r`) and the PD2 frames in
 CurseParams, and with the attract bit off (the state bits at stat owner `+0xaf0` that `0x2f6220` reads; `SetUnitState` writes a second array, so it does not do); both come back after the call, the bit only while the
 attract list is still there.
+
+## Attract and Confuse (#3974)
+
+Attract (srvdo 59, `0x55ccb0`, call at `0x55cf58`) and Confuse (srvdo 61, its area callback `0x55ac40`, call at `0x55ad6a`)
+do not use `0x55a7e0`: each hands its own request to `NewStateList`. So neither rule above saw them. With a free slot they
+still took the target's other curse off, and Confuse was refused on a unit with attract.
+
+PD2 probably has them on its rules: two of its seven redirected calls, `+0x50c47` and `+0x51e44`, lie in 1.13c's Necromancer
+code. D2R has three candidates there: Attract, Confuse and Clay Golem's slow event (27), which PD2 replaces as a whole
+(`0x10347300`). So the two are read as Attract and Confuse. That is inferred, not read in 1.13c.
+
+With a free slot, Attract stays when Confuse lands. The monster then carries Confuse's mark and attack speed, but keeps
+Attract's behaviour until Attract ends.
+
+core-rules sends both calls to `CurseList` (`curses.cpp`, installed by `list_curses.cpp`): the gate, the slot walk, then D2R's
+`NewStateList`, then `curse_slots`. The request names no stat, so `curse_effectiveness` changes nothing here.
 
 ## Game check
 

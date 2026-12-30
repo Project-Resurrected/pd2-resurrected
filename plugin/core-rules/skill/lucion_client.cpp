@@ -134,9 +134,9 @@ PD2R_SLOT(47, CltDo, 114, static_cast<CltDoFn>(CltDoLucionDash), "lucion dash")
 void pd2::lucion::draw(const Cast& cast) noexcept {
 	using namespace d2r::rva;
 	Unit* owner = d2r::Engine<Unit* (*)(uint32_t, int32_t) noexcept>(d2r::sig::ClientFindUnit)(cast.owner, UnitMonster);
-	if (!owner || At<int32_t>(owner, UnitClassId) != 1129) return;
-	const bool punish = cast.wave == Wave::Punish;
-	const int skillId = punish ? 645 : 640;
+	const bool punish = cast.wave == Wave::Punish, royal = cast.wave == Wave::RoyalFire;
+	if (!owner || At<int32_t>(owner, UnitClassId) != (royal ? 1130 : 1129)) return;
+	const int skillId = punish ? 645 : royal ? 643 : 640;
 	const auto bank = d2r::api.unitDataFlag(owner);
 	const auto* skill = d2r::api.getSkillRecord(bank, skillId);
 	if (!skill) return;

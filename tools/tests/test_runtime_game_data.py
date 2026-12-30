@@ -11,6 +11,13 @@ def _rows(table: str, key: str) -> dict:
 
 
 class RuntimeGameData(unittest.TestCase):
+    def test_blade_fury_delay(self):
+        rows = _rows("missiles", "Missile")
+        self.assertEqual([name for name, row in rows.items() if row["pSrvDoFunc"] == "48"], ["bladefragment1"])
+        blade = rows["bladefragment1"]
+        self.assertEqual((blade["NextHit"], blade["NextDelay"], blade["HitSubMissile1"]), ("1", "2", "bladefragment1"))
+        self.assertEqual(_rows("skills", "skill")["Blade Fury"]["srvmissilea"], "bladefragment1")
+
     def test_chilling_armor_melee_retaliation(self):
         skills = _rows("skills", "skill")
         for name in ("Chilling Armor", "Chilling Armor SelfAura"):

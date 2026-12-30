@@ -1,4 +1,6 @@
 // core-rules, core-events, core-ui: PD2R's own engine entries (pd2_engine.h): PD2R_SIG(name, kind, at, next, pattern)  // 93847 RVA: meaning
+PD2R_SIG(TeleportFreePoint, Code, -19, 0, "c7 44 24 38 32 00 00 00 89 44 24 30 44 89 4c 24 28")  // 0x362f90: TeleportUnit's free-point search
+PD2R_SIG(UnitCollidesAt, Code, -14, 0, "41 57 48 83 ec 40 45 8b f1 45 8b f8 44 8b e2")  // 0x350a20: srvdo 27's unit-to-target collision check
 PD2R_SIG(ItemSpellUseTable, Rip, 3, 7, "4c 8d 0d ?? ?? ?? ?? 41 80 fe ff")  // 0x1d3ea90: 16 use handlers, uint8 fn(game, player, item)
 PD2R_SIG(ItemSpellCheckTable, Rip, 3, 7, "4c 8d 0d ?? ?? ?? ?? 41 80 ff ff")  // 0x1d3ea30: 11 check handlers, uint64 fn(game, player, item)
 PD2R_SIG(KeyStubOriginal, Rip, 1, 5, "e8 ?? ?? ?? ?? 84 c0 74 4b 48 8b 0d ?? ?? ?? ??")  // 0x77ee0: `mov al,1; ret`, slot 0 of both tables
@@ -22,6 +24,7 @@ PD2R_SIG(ItemCells, Rip, 1, 5, "e8 ?? ?? ?? ?? 0f b6 44 24 68")  // 0x371850: (i
 PD2R_SIG(ItemPicture, Code, -19, 0, "48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 84 24 10 01 00 00 48 89 54 24 38")  // 0x15bb80: (item, y << 32 | x, scale, out)
 PD2R_SIG(TextDraw, Code, -15, 0, "0f 29 74 24 60 49 8b f0 0f 28 f3")  // 0x902e20: (text, int32 rect[4] screen px, D2WinFont*, scale), TextBoxWidget::Draw 0x86d410 calls it
 PD2R_SIG(ClientRemoveMissile, Code, -14, 0, "48 8b f9 48 89 5c 24 30 e8 ?? ?? ?? ?? 41 b8 3b 20 00 00")  // 0x1b8500: (missile) off the client at once, its own or the host's; how D2R's client do functions end one
+PD2R_SIG(ClientFindOwnUnit, Code, 0, 0, "4c 63 ca 48 8d 05 ?? ?? ?? ?? 8b d1 44 8b c1 49 8b c9 83 e2 7f 48 c1 e1 0a 48 03 c8 e9 ?? ?? ?? ?? cc cc cc cc cc cc cc cc cc cc cc cc cc cc cc 4c 63 ca 48 8d 05")  // 0x9a5a0: (id, type) -> a unit this client made itself; ClientFindUnit, right after it, has the host's, and the two share ids
 PD2R_SIG(InventoryGridVtable, Rip, 3, 7, "48 8d 05 ?? ?? ?? ?? 48 89 03 33 d2")  // 0x1cf3800: InventoryGridWidget's vtable
 PD2R_SIG(AwardKillXp, Code, -9, 0, "55 56 57 48 81 ec f0 00 00 00 48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 84 24 b0 00 00 00 49 8b e8 48 8b fa 48 8b f1")  // 0x44a3b0: (game, killer, monster) kill experience to the party and the mercenary; the caller checks UnitNoExperience
 PD2R_SIG(ShapeshiftFormMode, Code, 4, 0, "44 8b 4d 30 41 b8 ?? 00 00 00 8b 55 cc 48 8b ce 88 5c 24 28 48 89 44 24 20 e8")  // 0x3514df: `mov r8d,4` in the unit rate setter 0x350b40, the form's animation mode (#3615)
@@ -29,3 +32,4 @@ PD2R_SIG(DualWieldClassCall, Code, 8, 0, "eb 03 49 8b de 48 8b ce e8 ?? ?? ?? ??
 PD2R_SIG(DualWieldClass, Rip, 10, 14, "40 53 48 83 ec 20 48 8b d9 e8 ?? ?? ?? ?? 85 c0 74 14 48 8b cb e8")  // 0x348510: (unit) -> 1 for a Barbarian, an Assassin or a monster with two weapons (#3615)
 PD2R_SIG(MissileStoredToHit, Code, 0, 0, "8b c7 4d 85 f6 74 0e 45 33 c0 8d 57 13 49 8b ce e8 ?? ?? ?? ?? 48 8b 4c 24 40 41 b9 01 00 00 00 44 8b c0 49 8b d7 e8")  // 0x463c39: missile collision reads the missile's stat 19 for its to-hit roll (missile/attack_rating.cpp)
 PD2R_SIG(HirelingClass, Code, -41, 0, "83 39 01 75 34 f7 81 24 01 00 00 00 02 00 00 74 28 0f b6 89 bd 01 00 00 33 d2 44 8b 40 04")  // 0x3473d0: (unit) -> a hireling's hireling.txt EquivalentCharClass, 8 = none
+PD2R_SIG(KillPetsOfType, Code, -12, 0, "48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 84 24 a0 00 00 00 49 89 5b 20 45 33 ff 49 8b 18 41 8b c1")  // 0x501120: (game, owner, pet type's entry, 1 = hireling, 1 = keep it on the list, dead, for an NPC to revive), as a player's death calls it (0x4ff0b1)

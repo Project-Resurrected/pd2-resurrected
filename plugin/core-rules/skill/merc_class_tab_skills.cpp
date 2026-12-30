@@ -7,8 +7,8 @@
 // D2R's UnitSkillLevel (0x33d1e0) and bonus (0x3400a0) are thunks into D2RCore, whose bonus (1.4.0 D2RCore +0x4c3680)
 // gives a hireling (unit type 1, +0x125 & 2) the class of its hireling.txt EquivalentCharClass (game 0x3473d0) and then
 // adds 83 and 188 for that class's skills. With class 8 (none) the same code takes exactly 1.13c's non-player path.
-// The column itself must stay: 0x3473d0's three direct callers in D2R (0x159ef4, 0x36c247, 0x472c09) let the Act 1
-// Rogue wear Amazon bows and the Act 5 Barbarian wear Barbarian helms through it.
+// The column itself must stay: three equip checks in D2R (0x159ef4, 0x36c247, 0x472c09; through merc_rules.cpp's
+// GearClass, #3903) let the Act 1 Rogue wear Amazon bows and the Act 5 Barbarian wear Barbarian helms with it.
 //
 // No SDK service reaches the skill bonus (GameRuleService only reads a skill's maximum), and D2RCore is never written.
 // So 0x3473d0 is hooked and answers 8 when its caller is D2RCore's bonus, by return address; that is D2RCore's only call.

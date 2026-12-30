@@ -11,7 +11,7 @@
 // clone's death (0x10376840) sets stage 6 and the survivor casts RathmaDeath's buff through PD2's helper 0x1036d7d0
 // (its AI keeps it on); the second's sets 7, kills the void knights, golems and totem, drops the Tainted Worldstone
 // Shard, rolls 1 in (50 - 6 x tier) for an unlimited tome or key and, at tiers 1-2, 1 in 200 for one of three uniques
-// (all at item level 130), and opens a gold portal to Harrogath.
+// (item level 130, the uniques 131), and opens a gold portal to Harrogath.
 #include "rathma.h"
 
 #include "log.h"
@@ -236,11 +236,12 @@ auto OpenNextLevelPortal(Game* game, Unit* monster, Spot at, int32_t level) noex
 	}
 }
 
-// PD2 makes these at item level 130 (the three uniques are level 131)
-constexpr int32_t DropLevel = 130;
-auto Drop(Game* game, Unit* monster, uint32_t code, int32_t quality, int32_t uniqueRow) noexcept -> void {
-	if (!DropUniqueAt(game, monster, code, uniqueRow, DropLevel, quality)) {
-		plog::Warn("rathma: %.4s did not drop at item level %d", reinterpret_cast<const char*>(&code), DropLevel);
+// PD2 makes these at item level 130. The three uniques are level 131, and D2R's unique roll (0x443910) skips a row above
+// the item's level, so they drop at 131, as Diablo Clone's five do (uber_drops.cpp)
+constexpr int32_t DropLevel = 130, UniqueLevel = 131;
+auto Drop(Game* game, Unit* monster, uint32_t code, int32_t quality, int32_t uniqueRow, int32_t level = DropLevel) noexcept -> void {
+	if (!DropUniqueAt(game, monster, code, uniqueRow, level, quality)) {
+		plog::Warn("rathma: %.4s did not drop at item level %d", reinterpret_cast<const char*>(&code), level);
 	}
 }
 
@@ -257,7 +258,7 @@ auto PairDead(Game* game, Unit* monster) noexcept -> void {
 	}
 	if (tier >= 1 && d2r::RandomBelow(seed, 200) == 0) {
 		const UniqueDrop& u = Uniques[d2r::RandomBelow(seed, 3)];
-		Drop(game, monster, u.code, QualityUnique, u.row);
+		Drop(game, monster, u.code, QualityUnique, u.row, UniqueLevel);
 		++g_uniques;
 	}
 	int32_t xy[2] = {};

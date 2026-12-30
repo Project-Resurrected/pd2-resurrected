@@ -198,11 +198,13 @@ void OnGameLeft(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent
 	g_arenas = {};
 }
 
-// Level ups between kills (UI thread).
+// Level ups between kills (UI thread). A TCP/IP guest has no local mode and gets no level from the host: its own save says
+// which mode it counts for (#3885).
 void OnLevelChanged(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent* event, void*) noexcept {
-	if (event && event->currentValue > 0)
-		persistence::RecordChallengeFact(playtime::LocalMode(nullptr, nullptr), alpha::LevelKey,
-		                                 static_cast<uint64_t>(event->currentValue));
+	if (!event || event->currentValue <= 0 || !persistence::ChallengeFactsOn()) return;
+	const auto mode = playtime::IsReplicaSession() ? persistence::ReadSaveMode(playtime::ReadReplicaCharacter().name)
+	                                               : playtime::LocalMode(nullptr, nullptr);
+	persistence::RecordChallengeFact(mode, alpha::LevelKey, static_cast<uint64_t>(event->currentValue));
 }
 
 void OnMonsterDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterDeathEvent* event, void*) noexcept {

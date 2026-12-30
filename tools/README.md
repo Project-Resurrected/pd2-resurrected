@@ -12,7 +12,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `check_plugin_repro.py`: fails when a built plugin DLL can differ between two builds of one commit (#2537).
 - `entry_uses.py`: writes each plugin's `entry_uses.inc`, the signature entries every part, rule and slot can reach, from the built objects; the plugin build's CTest runs `--check` (#1080).
 - `hosted_unit.py`: runs Python discovery for hosted Windows CI and rejects unexpected skips.
-- `hosted_parity.py`: runs the full offline parity comparison and checks its baseline coverage in hosted CI.
+- `hosted_parity.py`: checks every pinned PD2 table exactly once and fails on unexplained differences.
 - `hosted_portability.py`: runs the pinned portability scanner and uses a first-parent diff when the PR base has a verified push.
 - `pd2_diff.py`: compares the committed tables to the PD2 baseline.
 - `pd2_diff_reference.py`: compares committed tables against the offline PD2 parity fixture.
@@ -27,6 +27,7 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
   `testing/install_target.py` decides what `-Game` is and where its backups go (#2523).
 - `loot_filter_upgrade.ps1` backs up the previous filter and keeps player settings and profiles during installation.
 - `mirror_base_bank.py`: copies the RotW tables into the Classic/LoD bank, `excel/base/` (#1853).
+- `map_objects.py` translates negative object IDs in the packaged native maps (#3770, #4036, #4037).
 - `model_lod_records.py`: the loader's saved model records for the mod's models (#2732).
 - `loader140_cache.py`: generates `plugin/common/loader140_cache.inc`, the loader 1.4.0 image build cache (#2680). No test: run once per loader image; its output is committed.
 
@@ -88,8 +89,38 @@ for the fork trial, the `main` promotion and the remaining self-hosted release j
 - `pd2_25d_automap.py`: automap rows and checks for a staged preset (#2325).
 - `pd2_25d_install.py`: builds the 2.5D floor and wall images (#2418).
 - `link_maps.py`: links an install to 2.5D maps already built, no key and no build (#3054).
+- `native_liquid_waterways.py` selects water in the Kurast, Fallen Gardens and Rathma layouts.
+- `native_liquid_desert.py` selects canal and oasis water in Caldeum, Marketplace, Cistern, Aranoch and the Djinn ponds.
+- `native_liquid_stony.py` selects river beds and mixed bridge tiles in Blood Moon and Skovos Stronghold.
+- `native_liquid_mountain.py` selects the rivers in Descent, Daken-Shar and Hidden Waterways.
+- `native_liquid_icecave.py` fits ice cave water around floes, shelves and planks in five layouts.
+- `native_lava_maps.py`: applies native liquids to finished maps for `install.ps1` and, with `--require`, `release.yml` (#3644, #3646). Its docstring describes how to opt in with `native_liquid_<slug>.py`. Generated files stay in `PD2R_CACHE\native-lava` and out of Git.
+- `native_liquid_blood.py` fits Travincal blood around bones and terraces in River of Blood and the Temple of the Triune moat.
+- `native_liquid_sewers.py` fits moving water around masonry, algae and boats in the Sewers of Harrogath.
+- `native_liquid_lava.py`: opts the three Phlegethon layouts into moving lava using `native_lava.py` and `native_lava_dress.py`.
+- `native_lava.py`: one Phlegethon map's lava surface, rock bank and terrain, fitted to the painted lava, as a preset fragment.
+- `native_liquid_demon_road.py` fits moving lava beneath the bridges in all four Demon Road layouts (#3647).
+- `native_lava_dress.py`: D2R's own lava effects and lights for that map, within an entity budget, as a second fragment.
+- `native_liquid_hellcaves.py` fits moving lava beneath the broken rock in Stygian Caverns and Stronghold of Acheron (#3651).
+- `native_lava_overlay.py`: merges fragments into the map's preset, `model_lod_desc.bin` and model records; `size` measures the packed growth.
+- `native_shore.py` matches installed floor variants to DS1 layers and traces water around opaque cutouts.
+- `native_riverbed.py` identifies cobbles and pond edges in river tiles and their recoloured copies.
+- `native_lava_common.py`: a 2.5D map's DS1 cells and what blocks walking on them, for the two builders.
+- `native_liquid_poisoned_well.py` fits native sewer water to the two floor atlases of each Poisoned Well layout (#3648).
+- `native_water.py` builds a water fragment without opting in any maps. In the map script run by `build(context)`, call
+  `native_water.emit(name, blocks, wet, out, namespace="marsh")` and return the fresh fragment directory in the builder's list.
+  Key `blocks` by `(x // 64, z // 64, floor_entity_y)`. Each value is a list of upward-facing `(n, 3, 2)` triangle arrays
+  in absolute cell coordinates (x, z). Supply a 1024-square boolean `wet[z, x]` mask at four texels per cell.
+  Override the Act III river with `preset`, `model`, `flow_suffix`, `transmission` and `foam`. The default `lift=0.015`
+  places water at band y + 0.055. For other encodings supply `write_flow(wet, path)` and `direction` in radians.
+  Pass `flow_suffix=None` to retain a constant-current donor's direction and skip the flow texture (`UseFlowTexture=0`).
+  For Ice Cave water, use `preset="hd/env/preset/expansion/icecave/riverice01.json"`,
+  `model=native_water.ICE_MODEL + "riverice01.model"` and `flow_suffix="/riverice01_flow.texture"`.
+  The builder checks the four material maps before replacing the biome placeholder or empty texture list.
+- `native_liquid_torajan_jungle.py` fits Act III river water to the painted banks in all three Torajan Jungle layouts (#3649).
 - `check_clean_rebuild.py`: a clean rebuild of the 2.5D maps equals the cached installed tree, by sha256 (#2938).
 - `pd2_25d_art.py`: puts stored per-tile repaint art on the 4x atlases between the upscale and the stage 4x (#2920).
+- `moved_25d_keys.py`: pairs new 2.5D cache keys with the entries they already have, so a key edit builds nothing (#3629).
 - `prune_25d_cache.py`: inventories the shared 2.5D cache and, with `--delete`, removes what nothing uses (#2506); `install.ps1` runs it
   in the background under 150 GB free. With the pinned toolkit as `--toolkit`, set `MODKIT_CASCLIB` (#3032).
 

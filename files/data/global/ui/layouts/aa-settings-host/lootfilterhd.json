@@ -3,7 +3,8 @@
     "fields": {
         "priority": 9003,
         "rect": "$LootFilterOptionsPanelRect",
-        "anchor": { "x": 0.5 }
+        "anchor": { "x": 0.5 },
+        "defaultWidget": "loot-filter:loot-filter_selected_filter"
     },
     "children": [
         {

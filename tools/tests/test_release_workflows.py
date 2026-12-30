@@ -54,6 +54,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         publish = job(self.release, "publish")
         self.assertIn("if ($code -eq 0) { throw", publish)
         self.assertIn("if ($out -notmatch 'HTTP 404') { throw", publish)
+        self.assertLess(publish.index("if ($draft -and $draft -ne $env:GITHUB_SHA) { throw"),
+                        publish.index("release\\github_release.py"))
         # the refusal points to the doc's recovery path, never to a version bump (#2589)
         refusal = re.search(r'if \(\$code -eq 0\) \{ throw "([^"]*)"', publish).group(1)
         self.assertIn("never bump", refusal)
@@ -71,12 +73,12 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(triggers(self.auto).strip(), "push:\n    branches: [main]")
         detect = job(self.auto, "detect")
         self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/main' && "
-                      "(vars.PD2R_AUTO_PUBLISH == '1' || vars.PD2R_AUTO_PUBLISH == 'dry-run')", detect)
+                      "(vars.AUTO_PUBLISH == '1' || vars.AUTO_PUBLISH == 'dry-run')", detect)
         call = job(self.auto, "release")
         self.assertIn("if: needs.detect.outputs.release == 'true'", call)
         self.assertIn("uses: ./.github/workflows/release.yml", call)
         # anything but exactly "1" is a dry run
-        self.assertIn("dry_run: ${{ vars.PD2R_AUTO_PUBLISH != '1' }}", call)
+        self.assertIn("dry_run: ${{ vars.AUTO_PUBLISH != '1' }}", call)
         self.assertNotIn("workflow_dispatch", self.auto)   # the manual path stays in release.yml
         self.assertIn("\npermissions:\n  contents: read\n", self.auto)
         self.assertNotIn("write", detect)
@@ -90,7 +92,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
                       '"$(git rev-list --parents -n 1 HEAD | wc -w)" -ne 3',
                       "python tools/prepare_release.py --detect HEAD^1) || fail",
                       "\"$(git rev-parse 'HEAD^{tree}')\" = \"$(git rev-parse 'HEAD^2^{tree}')\" ] || fail",
-                      "sys.exit(key(\"HEAD\") <= key(\"HEAD^1\"))' || fail",
+                      "sys.exit(key(\"HEAD\") < key(\"HEAD^1\"))' || fail",
                       'rc=0; git ls-remote --exit-code --tags origin "refs/tags/v$v" > /dev/null || rc=$?',
                       '[ "$rc" -eq 2 ] || fail',
                       "for check in hosted-table-diff hosted-unit; do",

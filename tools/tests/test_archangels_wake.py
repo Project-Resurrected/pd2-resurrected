@@ -34,7 +34,7 @@ class ArchangelsWake(unittest.TestCase):
             cache = Path("hd/texture_desc_cache.json")
             (out / "hd").mkdir()
             (out / cache).write_bytes((wake.DATA / cache).read_bytes())
-            wake.eclipse.write_masks(out, wake.MASK, wake.masks)
+            wake.eclipse.write_masks(out, wake.MASK, self.masks.items)
             written = [p for p in out.rglob("*") if p.is_file()]
             self.assertEqual(len(written), len(self.masks) + 1)
             for path in written:

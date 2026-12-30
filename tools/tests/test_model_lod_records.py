@@ -55,6 +55,30 @@ class ModelLodRecords(unittest.TestCase):
                 if meshes:
                     self.assertEqual(rec["meshes"], meshes)
 
+    def test_many_models_keep_their_own_size_and_crc(self):
+        """The files are read by several threads: each record still gets its own file's values, in path order."""
+        import struct
+        import zlib
+        with tempfile.TemporaryDirectory() as tmp:
+            data, models = Path(tmp), [f"data/hd/env/model/pd2r25d/x/m{i:02}.model" for i in range(40)]
+            (data / M.LOD_DESC).parent.mkdir(parents=True)
+            (data / "hd/env/model/pd2r25d/x").mkdir(parents=True)
+            rows = b""
+            for i, m in enumerate(models):   # two LODs each (mask bits 1 and 2), no meshes, one shared LOD block
+                at = 4 + len(models) * 44 - (i * 44 + 36)
+                rows += struct.pack("<I24xB3x3I", M.fnv1a(m), 0b110, 2, at, 5)
+            # lod_entries: a row's LODs start at row + 36 + rel; 4 + r1 is the first row
+            (data / M.LOD_DESC).write_bytes(struct.pack("<2i", len(models), 4) + rows + struct.pack("<4x3I3I", 0, 0, 0, 0, 0, 0))
+            want = []
+            for i, m in enumerate(models):
+                want.append((m, []))
+                for k in (0, 1):
+                    blob = bytes([i, k]) * (52 + 1000 * ((i * 7 + k) % 5) + i)
+                    (data / (m[5:-6] + f"_lod{k}.model")).write_bytes(blob)
+                    want[-1][1].append((k, len(blob), zlib.crc32(blob[104:])))
+            got = [(r["path"], [(x["lod"], x["file_size"], x["file_crc"]) for x in r["lods"]]) for r in M.records(data)]
+            self.assertEqual(got, want)
+
     def test_a_linked_model_missing_from_the_bin_fails_and_writes_nothing(self):
         import struct
         with tempfile.TemporaryDirectory() as tmp:

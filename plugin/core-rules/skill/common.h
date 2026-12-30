@@ -534,14 +534,13 @@ struct Spread {
 	int32_t x, y, dx, dy;  // first aim point and the step to the next
 };
 
-// shortcut: PD2 seeds each maker from a counter it keeps on the caster (+0xcc, bumped per maker); D2R's callback 1
-// seeds from its argument plus a path value, so each maker gets the next value of one game-wide counter. Upgrade if
-// the walls' paths look less spread than PD2's in play.
+// The argument that seeds the caster's next maker on one side (walls.cpp)
+auto MakerArg(Unit* caster, bool client, int32_t skillId, int32_t tx) noexcept -> int32_t;
+
 // shortcut: makers are capped at 64 (PD2 has no cap; no PD2 row gets near it), upgrade if a row ever needs more.
-extern std::atomic<int32_t> g_makerSeeds;
 
 template <typename Create>
-auto Walls(Unit* unit, int32_t missile, int32_t count, int32_t skillId, int32_t level,
+auto Walls(Unit* unit, bool client, int32_t missile, int32_t count, int32_t skillId, int32_t level,
            int32_t tx, int32_t ty, Create create) noexcept -> int32_t {
 	int32_t ux = 0, uy = 0;
 	if (!d2r::UnitXY(unit, &ux, &uy)) {
@@ -561,7 +560,7 @@ auto Walls(Unit* unit, int32_t missile, int32_t count, int32_t skillId, int32_t 
 	params.callback = d2r::rva::MissileCallbackFirestorm;
 	int32_t created = 0;
 	for (int32_t i = 0; i < std::min(count, 64); ++i) {
-		params.callbackArg = g_makerSeeds.fetch_add(1);
+		params.callbackArg = MakerArg(unit, client, skillId, tx);
 		created += create(&params) ? 1 : 0;
 	}
 	return created;
@@ -640,6 +639,10 @@ inline auto HalvedOnImmune(Unit* victim, const StatValue& s) noexcept -> StatVal
 	const int32_t current = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(victim, s.stat, 0);
 	return {s.stat, ImmuneHalved(s.value, s.stat, monster, current)};
 }
+
+// The value a curse or an aura's aurastat puts on `target`: a resist cut on an immune monster is halved, not D2R's fifth
+// (immune_resist_cut.cpp, #3919).
+auto TargetStatValue(Game* game, Unit* target, int32_t stat, int32_t value) noexcept -> int32_t;
 
 constexpr size_t AuraStats = 6;  // aurastat1-6
 
@@ -754,6 +757,9 @@ void QueueHitHook(Game* game, Unit* unit, Unit* target, uint8_t* damage, uint8_t
 // The charge-up part of QueueHitHook (charge_up.cpp): true when it handled the call, queue included.
 auto ChargeUpQueueHit(Game* game, Unit* unit, Unit* target, uint8_t* damage, uint8_t srcDam, uint64_t returnAddress)
 	noexcept -> bool;
+
+// Smite's crushing blow chance (PD2's event 16): the crushingblow stat, its per-hand sum and Smite's calc3.
+auto SmiteBlowChance(Game* game, Unit* unit, int32_t level) noexcept -> int32_t;
 
 // srvdo 150 (D2R's Smite do, also MonSmite's, UberTalicSmite's, MonSmiteLucion's): only the Smite row rolls, as only
 // its PD2 start adds the event.

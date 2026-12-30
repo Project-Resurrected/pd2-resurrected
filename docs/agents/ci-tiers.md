@@ -10,7 +10,7 @@ contributors. Independent review still applies, including review of changes to w
 | `hosted-table-diff` | Ubuntu | Portability scan, fixture verification, 93-table PD2 alpha parity and an offline build with stock D2R validation |
 | `hosted-unit` | Ubuntu | Always reports and requires success from both Windows jobs |
 | `hosted-python` | Windows | Python discovery and Ruff |
-| `hosted-native` | Windows | Pinned PluginSDK, Release builds of all four plugins and all 49 CTests |
+| `hosted-native` | Windows | Pinned PluginSDK, Release builds of every plugin and all CTests |
 
 | Event or change | `hosted-table-diff` | `hosted-unit` |
 |---|---|---|
@@ -33,9 +33,10 @@ to pushes and manual dispatch. Fixture checks still run on every event.
 
 The Windows jobs run independently. The `hosted-unit` check uses `always()` and fails if either result is anything
 other than success, including a missing, cancelled or skipped job. The native job checks out `plugin/`,
-`toolkit.version` and `tools/check_plugin_repro.py`. The 48 native executables use sources and resources under
-`plugin/`, the pinned toolkit and SDK, and the existing pinned SQLite download. The 49th test checks the four Release
-DLLs for the `/Brepro` marker and embedded checkout paths. The build allows two concurrent build projects and caps
+`toolkit.version` and the few tools and tables the build and checks read (`sparse-checkout` in `hosted.yml`). The native
+executables also use the pinned toolkit, SDK and source downloads. Two more CTests run Python tools:
+`plugin_repro_check` checks every Release DLL for the `/Brepro` marker and embedded checkout paths, and
+`entry_uses_check` checks each plugin's `entry_uses.inc`. The build allows two concurrent build projects and caps
 MSVC at two processes per project. An empty CTest suite fails the build.
 
 ## Cutover in #3248
@@ -129,7 +130,12 @@ and [hosted-unit](https://github.com/Project-Resurrected/pd2-resurrected/actions
 Both hosted checks passed on the [push to `next` at `b6c511c7`](https://github.com/Project-Resurrected/pd2-resurrected/actions/runs/48911236143).
 Verify both checks on the exact future promotion head before promoting it.
 
-The table gate checks all 93 parity tables and the covered-cell baseline in one comparison. The Python mutation cases
+The table gate requires exactly one result for every table in the pinned upstream manifest.
+Document intentional differences in the [deviation list](../deviations.md) and run `python tools/hosted_parity.py`.
+Unexplained differences fail the gate. The report displays covered-cell counts for review. Concurrent table
+edits require no shared count updates.
+
+The Python mutation cases
 run the parity CLI with only the `skills` table selected. Negative checks exercise the real offline validators with
 a changed Fire Bolt mana cell, an unresolved base monster
 string, missing stock tables or banks, and missing, corrupt or stale-checksum fixtures. The hosted workflow tests also

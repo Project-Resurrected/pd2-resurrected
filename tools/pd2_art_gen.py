@@ -64,13 +64,19 @@ def group_of(kind: str) -> str:
     return kind if kind in GROUPS else "wall"
 
 
+def exports_of(cache: Path, m: str) -> list:
+    """The finished stage-1x exports that have map m's floor atlas, newest first."""
+    hits = [d for d in (cache / "maps").glob(f"*/out/export/{m}_floor_atlas.json") if (d.parents[2] / ".done").exists()]
+    return [p.parent for p in sorted(hits, key=lambda p: ((p.parents[2] / ".done").stat().st_mtime, str(p)), reverse=True)]
+
+
 def export_of(cache: Path, m: str) -> Path:
     """The newest finished stage-1x export that has map m's floor atlas.
     shortcut: newest by .done time, not the current build's key; upgrade if a stale entry is ever newer."""
-    hits = [d for d in (cache / "maps").glob(f"*/out/export/{m}_floor_atlas.json") if (d.parents[2] / ".done").exists()]
+    hits = exports_of(cache, m)
     if not hits:
         raise SystemExit(f"pd2_art_gen: no finished export of {m} in {cache / 'maps'} (install the map once)")
-    return max(hits, key=lambda p: ((p.parents[2] / ".done").stat().st_mtime, str(p))).parent
+    return hits[0]
 
 
 def tiles_of(export: Path):

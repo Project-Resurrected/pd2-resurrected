@@ -12,6 +12,8 @@
 auto SrvHitSpawnReturn(d2r::Game* game, d2r::Unit* missile, d2r::Unit* hit) noexcept -> int32_t;  // shit 65
 auto SrvDoReturn(d2r::Game* game, d2r::Unit* missile) noexcept -> int64_t;             // sdo 46 (PD2 38)
 void CltDoReturn(d2r::Unit* missile, float partFrame) noexcept;                             // cdo 78 (PD2 70)
+void CltDoThrown(d2r::Unit* missile, float partFrame) noexcept;                             // cdo 82
+auto CltHitSpawnReturn(d2r::Unit* missile, d2r::Unit* hit) noexcept -> int32_t;             // chit 73
 
 // Double Throw's missiles.
 auto SrvHitBounce(d2r::Game* game, d2r::Unit* missile, d2r::Unit* hit) noexcept -> int32_t;  // shit 66 (PD2 30)
@@ -19,6 +21,7 @@ void SrvDmgFirstHit(d2r::Game* game, d2r::Unit* missile, d2r::Unit* hit, d2r::Da
 void SrvDmgChainFalloff(d2r::Game* game, d2r::Unit* missile, d2r::Unit* target, d2r::Damage* damage) noexcept;  // dmg 22 (PD2 15)
 auto SrvHitExplodeSpread(d2r::Game* game, d2r::Unit* missile, d2r::Unit* hit) noexcept -> int32_t;  // shit 63
 void SrvDmgPierceFalloff(d2r::Game* game, d2r::Unit* missile, d2r::Unit* target, d2r::Damage* damage) noexcept;  // dmg 20
+void KeepPierceRoll(d2r::Unit* missile, const uint8_t* row, int32_t pierces) noexcept;  // what dmg 20 counts from
 auto SrvHitState(d2r::Game* game, d2r::Unit* missile, d2r::Unit* hit) noexcept -> int32_t;  // shit 61
 auto SrvHitBoltSplash(d2r::Game* game, d2r::Unit* missile, d2r::Unit* hit) noexcept -> int32_t;  // shit 62
 auto SrvHitUberImmolation(d2r::Game* game, d2r::Unit* missile, d2r::Unit* hit) noexcept -> int32_t;  // shit 64

@@ -10248,6 +10248,42 @@
     "plPL": "Winorośl"
   },
   {
+    "id": 51729,
+    "Key": "StrUICarrionVine",
+    "enUS": "Carrion",
+    "zhTW": "食屍藤",
+    "deDE": "Aasranke",
+    "esES": "Liana carroñera",
+    "frFR": "Cycle de vie",
+    "itIT": "Vite Carogna",
+    "koKR": "캐리언 바인",
+    "plPL": "Tr. Winorośl"
+  },
+  {
+    "id": 51730,
+    "Key": "StrUISolarCreeper",
+    "enUS": "Solar",
+    "zhTW": "太陽藤",
+    "deDE": "Sonnenkriecher",
+    "esES": "Enredadera solar",
+    "frFR": "Cycle de l'esprit",
+    "itIT": "Rampicante Solare",
+    "koKR": "솔라 크리퍼",
+    "plPL": "Słoneczny pełzacz"
+  },
+  {
+    "id": 27247,
+    "Key": "UIShadowMinion",
+    "enUS": "Shadow",
+    "zhTW": "暗影分身",
+    "deDE": "Schatten",
+    "esES": "Sombra",
+    "frFR": "Ombre",
+    "itIT": "Ombra",
+    "koKR": "그림자",
+    "plPL": "Cień"
+  },
+  {
     "id": 22329,
     "Key": "strUI14",
     "enUS": "Spirit",

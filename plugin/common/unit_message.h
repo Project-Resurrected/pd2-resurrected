@@ -1,0 +1,30 @@
+// core-rules, core-events: a unit's waiting sound message (packet 0x2c), as D2R's SoundPacket (0x5397f0) reads it, and how
+// to send one sound once.
+#pragma once
+
+#include <cstdint>
+
+namespace d2r {
+struct Unit;
+}
+
+namespace pd2 {
+
+constexpr int UnitMessage = 0xb2, UnitMessageTo = 0xb8;  // the id, and the player it goes to
+
+// Runs `send` with `id` for `player` as its message, then puts back what waited there. D2R's ClientMessage (0x491960) also
+// marks the unit (+0x124 bit 0x400), and its next update then sends the message a second time.
+template <class Send>
+auto WithMessage(d2r::Unit* player, int32_t id, Send&& send) noexcept -> void {
+	auto& message = *reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(player) + UnitMessage);
+	auto& to = *reinterpret_cast<d2r::Unit**>(reinterpret_cast<uint8_t*>(player) + UnitMessageTo);
+	const uint16_t oldMessage = message;
+	d2r::Unit* const oldTo = to;
+	message = static_cast<uint16_t>(id);
+	to = player;
+	send();
+	message = oldMessage;
+	to = oldTo;
+}
+
+}  // namespace pd2

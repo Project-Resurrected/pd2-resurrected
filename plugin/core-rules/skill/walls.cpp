@@ -1,6 +1,7 @@
 // walls
 #include "common.h"
 #include "registry.h"
+#include "royal_fire_seeds.h"
 
 #include "ai_registry.h"
 #include "../item_rules.h"
@@ -14,6 +15,7 @@
 #include "skill_router.h"
 #include "../skill_functions.h"
 
+#include <D2RLPlugin/lifecycle.h>
 #include <D2RLPlugin/mutations.h>
 
 #include <algorithm>
@@ -40,20 +42,37 @@ namespace {
 constexpr int32_t DiabWall = 197, Firestorm = 225, FingermageBossDiabWall = 473, UberDiabWall = 502,
                   KanemithFirestorm = 632;  // merged ids
 
-// shortcut: PD2 seeds each maker from a counter it keeps on the caster (+0xcc, bumped per maker); D2R's callback 1
-// seeds from its argument plus a path value, so each maker gets the next value of one game-wide counter. Upgrade if
-// the walls' paths look less spread than PD2's in play.
-// shortcut: makers are capped at 64 (PD2 has no cap; no PD2 row gets near it), upgrade if a row ever needs more.
+// The makers' seeds (#4004). A maker walks a path drawn from its seed, and the client makes its own, so both sides need the
+// same seed or the flames are drawn away from the ground that burns. PD2 seeds each maker from a counter on the caster
+// (+0xcc, bumped per maker by 0x103805f0), one on the server's unit and one on the client's, so the two agree while both
+// have run the same casts. D2R's own Firestorm makes flame 1 without the callback (93847: server call to 0x4333f0 at
+// 0x576a6f, client 0x213f50) and gives flames 2, 3 and 4 the arguments 0, 1 and 2 on both sides (0x576b65, 0x2b1de2).
+RoyalFireSeeds g_makerSeeds;
+// shortcut: the four monster walls keep one game-wide counter. Their client half is D2R's cltdo 58, which seeds by the
+// flame's number, so no counter here can match it. Upgrade together with a client half of our own.
+std::atomic<int32_t> g_monsterSeeds {0};
+
+auto MonsterWall(int32_t skillId) noexcept -> bool {
+	return skillId == DiabWall || skillId == UberDiabWall || skillId == FingermageBossDiabWall || skillId == KanemithFirestorm;
+}
 
 }  // namespace
 
 namespace pd2r::skills {
 
-// shortcut: PD2 seeds each maker from a counter it keeps on the caster (+0xcc, bumped per maker); D2R's callback 1
-// seeds from its argument plus a path value, so each maker gets the next value of one game-wide counter. Upgrade if
-// the walls' paths look less spread than PD2's in play.
-// shortcut: makers are capped at 64 (PD2 has no cap; no PD2 row gets near it), upgrade if a row ever needs more.
-std::atomic<int32_t> g_makerSeeds {0};
+// Callback 1 (93847: 0x3b75c0) seeds the maker with its argument plus the path's target X, which is targetX (one more for a
+// cast at the caster's own feet: 0x5378a8, client 0x1b80c5). Taken off here, the seed is PD2's counter, also when the two
+// sides see the target a step apart.
+auto MakerArg(Unit* caster, bool client, int32_t skillId, int32_t tx) noexcept -> int32_t {
+	if (MonsterWall(skillId)) {
+		return g_monsterSeeds.fetch_add(1);
+	}
+	// a player and a monster can share an id, and only the player's makers are ours on the client: the type tells them apart,
+	// above the 20 bits the first seed takes
+	const uint32_t key = At<uint32_t>(caster, d2r::rva::UnitIdField) ^ (At<uint32_t>(caster, d2r::rva::UnitType) << 28);
+	const uint32_t seed = g_makerSeeds.Next(client ? RoyalFireSeeds::Side::Client : RoyalFireSeeds::Side::Server, key);
+	return static_cast<int32_t>(seed - static_cast<uint32_t>(tx));
+}
 
 }  // namespace pd2r::skills
 
@@ -73,7 +92,7 @@ auto SrvDoWall(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept 
 	}
 	d2r::api.setUnitSkillFlag(unit, 1);
 	const int32_t count = d2r::EvalCalc(game, unit, skill, d2r::rva::SkCalc1, skillId, level);
-	const int32_t created = Walls(unit, missile, count, skillId, level, tx, ty, [&](d2r::MissileParams* p) {
+	const int32_t created = Walls(unit, false, missile, count, skillId, level, tx, ty, [&](d2r::MissileParams* p) {
 		return d2r::api.createMissile(game, p) != nullptr;
 	});
 	return 1;
@@ -98,7 +117,7 @@ auto CltDoWall(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_t {
 	d2r::api.setUnitSkillFlag(unit, 1);
 	const int32_t count =
 		d2r::api.evalSkillCalc(dataFlag, unit, At<int32_t>(skill, d2r::rva::SkCalc1), skillId, level);
-	const int32_t created = Walls(unit, missile, count, skillId, level, tx, ty, [](d2r::MissileParams* p) {
+	const int32_t created = Walls(unit, true, missile, count, skillId, level, tx, ty, [](d2r::MissileParams* p) {
 		return d2r::api.clientCreateMissile(p, 0) != nullptr;
 	});
 	return 1;
@@ -118,3 +137,20 @@ PD2R_ROUTE(42, DiabWall, SrvDoWall)
 PD2R_ROUTE(43, UberDiabWall, SrvDoWall)
 PD2R_ROUTE(44, FingermageBossDiabWall, SrvDoWall)
 PD2R_ROUTE(45, KanemithFirestorm, SrvDoWall)
+
+// Both sequences belong to the game that is left: the next game's units reuse the ids.
+auto InstallMakerSeedReset(const D2RL::PluginContext* context, char* report, size_t size) noexcept -> bool {
+	const D2RL::LifecycleService* lifecycle = nullptr;
+	const auto listener = g_makerSeeds.Listener();
+	D2RL::Lifecycle::ListenerHandle handle = D2RL::Lifecycle::InvalidHandle;
+	if (context->QueryService(&lifecycle) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize) ||
+	    lifecycle->registerGameplayEventListener(context, &listener, &handle) != D2RL::Lifecycle::Result::Success) {
+		std::snprintf(report, size, "FAILED (Firestorm game leave listener unavailable)");
+		return false;
+	}
+	std::snprintf(report, size, "Firestorm sequences reset on game leave");
+	return true;
+}
+
+PD2R_RULE(InstallMakerSeedReset, 850)

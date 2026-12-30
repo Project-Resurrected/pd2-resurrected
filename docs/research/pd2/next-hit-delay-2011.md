@@ -80,7 +80,9 @@ The audit's related to-hit call and hit-by-missile call are visible at `0x103063
 
 ## Owner decision
 
-**Keep PD2R's current Next Hit Delay rules in all cases.** PD2R continues to match by cast ID and target. The differences below are intentional.
+**Keep PD2R's cast and target rules except for player Blade Fury (#4020).** The owner chose PD2's shared timer
+for [Blade Fury](../skills/w32-blade-fury.md) across overlapping throws and their splits. The differences below
+remain intentional for other skills.
 
 - **Overlapping player casts.** Cast breakpoints space out launches. Collisions can occur closer together when travel times differ. For example, a monster moving toward the caster could meet two Tornados eight frames apart even if they were cast ten frames apart. PD2R keeps each distinct cast eligible to hit. The timing example is illustrative. Its frequency was not measured in game.
 - **Item procs from different players.** Two players' independent procs should each have a chance to hit. The port keeps those casts independent, including same-row Nova rings that can suppress each other in PD2.

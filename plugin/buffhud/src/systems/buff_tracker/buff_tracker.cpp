@@ -378,6 +378,8 @@ using NativeTimerMetadata = Internal::TimerMetadata;
 // (+0x90) and secondary/suppressed (+0x98) chains and returns the first state
 // match. If that first match is non-temporary or suppressed, walk the active
 // +0x90 chain directly so an active timer is never hidden by a secondary list.
+// No match at all means that chain holds no list of the state, so there is
+// nothing to walk: the usual case for each catalog state on every game frame.
 [[nodiscard]] bool FindActiveTimerOnUnit(
     void* unit,
     std::uint32_t expectedState,
@@ -391,8 +393,8 @@ using NativeTimerMetadata = Internal::TimerMetadata;
     if (unit == nullptr || expectedState == 0 || currentFrame == 0) return false;
     if (GetStatListFromUnitAndState != nullptr) {
         void* candidate = GetStatListFromUnitAndState(unit, static_cast<std::int32_t>(expectedState));
-        if (candidate != nullptr
-            && TryResolveStatListTimer(
+        if (candidate == nullptr) return false;
+        if (TryResolveStatListTimer(
                 candidate, expectedState, configuredSkill, currentFrame, skill, expiry, requiredSkill)) {
             return true;
         }
@@ -666,6 +668,7 @@ void DiscoverAttachedTimers(std::uint32_t currentFrame) noexcept {
         Core::BuffDisplayEntry entry{};
         entry.key = witness.key;
         entry.sourceSkillId = static_cast<std::int32_t>(skill);
+        entry.nameKey = LooseBuffHud::StateNameKey(state);
         entry.displayMode = Core::BuffDisplayMode::Timer;
         entry.expireGameFrame = expiry;
         entry.stacks = 1;
@@ -927,6 +930,7 @@ void OnStatListPost(
         Core::BuffDisplayEntry entry{};
         entry.key = AutomaticBuffKey(state, resolvedSkill);
         entry.sourceSkillId = static_cast<std::int32_t>(resolvedSkill);
+        entry.nameKey = LooseBuffHud::StateNameKey(state);
         entry.displayMode = Core::BuffDisplayMode::Timer;
         entry.expireGameFrame = expireFrame;
         entry.stacks = 1;
@@ -1248,6 +1252,7 @@ void ApplyRemoteBuffs(const Core::RemoteBuffList& list) noexcept {
         Core::BuffDisplayEntry entry{};
         entry.key = AutomaticBuffKey(buff.state, static_cast<std::uint32_t>(skill));
         entry.sourceSkillId = skill;
+        entry.nameKey = LooseBuffHud::StateNameKey(buff.state);
         entry.displayMode = definition->displayMode;
         entry.stacks = 1;
         entry.priority = 100;

@@ -34,7 +34,20 @@ namespace {
 
 using namespace std::chrono;
 using namespace std::chrono_literals;
-using Clock = steady_clock;
+// The time the PC is awake: steady_clock also counts sleep and hibernation, so a game left open overnight on a sleeping PC
+// added the whole night to the played time (#3826)
+struct Clock {
+	using duration = std::chrono::duration<int64_t, std::ratio<1, 10'000'000>>;
+	using rep = duration::rep;
+	using period = duration::period;
+	using time_point = std::chrono::time_point<Clock>;
+	static constexpr bool is_steady = true;
+	static auto now() noexcept -> time_point {
+		ULONGLONG ticks = 0;
+		QueryUnbiasedInterruptTime(&ticks);
+		return time_point(duration(static_cast<int64_t>(ticks)));
+	}
+};
 namespace store = persistence;
 constexpr auto Counter = store::LanCounter::PlaytimeSeconds;
 
@@ -74,7 +87,7 @@ store::HomeIdentity g_replica {};
 store::ProgressMode g_replicaMode {};
 int64_t g_replicaCreated = 0;
 uint32_t g_readyUnit = 0xffffffffu;
-char g_replicaName[16] {};
+char g_replicaName[sethome::NameBytes] {};
 char g_replicaNonce[17] {};
 lan::TimeBinding g_replicaBinding {};
 
@@ -276,7 +289,7 @@ void LoadCosmetics(const D2RL::PluginContext* context) noexcept {
 
 void VerifyReplicaBinding() noexcept {
 	lan::TimeBinding binding {};
-	char name[16] {};
+	char name[sethome::NameBytes] {};
 	{
 		std::lock_guard lock(g_lock);
 		if (!g_ready || g_local.game || g_replica.key[0] || !g_replicaBinding.nonce[0]) return;
@@ -340,7 +353,7 @@ void RepeatReplicaBinding(const D2RL::PluginContext* context) noexcept {
 
 // chat_line.h. A guest reads its own save's header: the host's binding can come later or never.
 auto CharacterMode() noexcept -> store::ProgressMode {
-	char name[16] {};
+	char name[sethome::NameBytes] {};
 	{
 		std::lock_guard lock(g_lock);
 		if (!g_ready) return store::ProgressMode::Unknown;
@@ -464,7 +477,7 @@ void LocalReady(uint32_t unitId) noexcept {
 	if (!unit || d2r::At<uint32_t>(unit, 0) != 0 || d2r::At<uint32_t>(unit, UnitIdField) != unitId) return;
 	const auto* data = d2r::Engine<const char* (*)(d2r::Unit*) noexcept>(d2r::sig::UnitPlayerData)(unit);
 	if (!data) return;
-	char name[16] {};
+	char name[sethome::NameBytes] {};
 	std::memcpy(name, data, sizeof(name) - 1);
 	uint64_t nonce = 0;
 	if (BCryptGenRandom(nullptr, reinterpret_cast<PUCHAR>(&nonce), sizeof(nonce), BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) return;

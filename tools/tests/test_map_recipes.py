@@ -43,6 +43,13 @@ class MapRecipeTests(unittest.TestCase):
         outs = sorted(r["output"] for r in self.block if r["description"].startswith(("t1 > ", "t2 > ", "t3 > ")))
         assert sorted(set(outs)) == [f'"m{n},uni"' for n in range(33, 41)]
 
+    def test_a_corrupted_map_from_a_low_area_can_become_the_unique_map(self):  # #3883: D2R skips a unique above the item's level
+        levels = {r["code"]: int(r["lvl"]) for r in data_tables.rows("uniqueitems") if re.fullmatch(r"m\d\d", r["code"])}
+        outs = [r for r in self.block if r["output"].endswith(',uni"')]
+        assert len(outs) == 24
+        for r in outs:  # `lvl` makes the map at that level; `ilvl` alone copies the old map's, 67 and up in Hell's Act 1
+            assert int(r["lvl"] or 0) >= levels[r["output"].strip('"').split(",")[0]], r["description"]
+
     def test_stat_ids_are_pd2rs(self):
         ops = [r for r in self.block if r["op"] in ("16", "18")]
         assert len(ops) == 121 and {r["param"] for r in ops} == STATS
@@ -56,6 +63,58 @@ class MapRecipeTests(unittest.TestCase):
             ins = [r[f"input {k}"].strip('"') for k in range(1, 8) if r[f"input {k}"]]
             want = sum(int(m.group(1)) if (m := re.search(r"qty=(\d+)", i)) else 1 for i in ins)
             assert int(r["numinputs"]) == want, r["description"]
+
+    def test_any_map_recipes_reach_every_map(self):  # #3738: `cmap` holds the T1-T3 types only, so they skipped T4 and T5
+        types = {r["Code"]: r for r in data_tables.rows("itemtypes") if r["Code"]}
+
+        def parents(code):
+            row = types.get(code)
+            return {code} | parents(row["Equiv1"]) | parents(row["Equiv2"]) if row else set()
+
+        maps = [r for r in data_tables.rows("misc") if re.fullmatch(r"m\d\d", r["code"])]
+        assert len(maps) == 40
+        for r in maps:
+            assert "map" in parents(r["type"]) | parents(r["type2"]), r["code"]
+        first = [r["input 1"].strip('"').split(",")[0] for r in self.block]
+        assert "cmap" not in first and first.count("map") == 31  # PD2's word; the 32nd, the 3-gem refusal, stands above the block
+
+    def test_a_dungeon_map_rolls_before_its_corruption_outcomes(self):  # #3738: else the first outcome row takes every map
+        shard = [r for r in self.rows if r["input 2"] == '"wss,qty=1"' and r["op"] in ("16", "18")]
+        roll = next(i for i, r in enumerate(shard) if r["op"] == "18")
+        outcomes = [i for i, r in enumerate(shard) if r["op"] == "16" and r["input 1"].strip('"') == "t4me"]
+        assert shard[roll]["input 1"] == "map" and len(outcomes) == 10 and roll < min(outcomes)
+
+    def inputs(self, row):
+        return [row[f"input {k}"].strip('"') for k in range(1, 8) if row[f"input {k}"]]
+
+    def test_the_orbs_take_normal_maps_as_their_tooltips_say(self):  # #3730: a magic map never exists (#1304, #1415)
+        for t in (1, 2, 3):
+            normal, rows = f"t{t}me,nor,qty=1", [r for r in self.rows if r["enabled"] == "1" and f"t{t}me,nor,qty=1" in self.inputs(r)]
+            got = {frozenset(self.inputs(r)) - {normal}: r["output"].strip('"') for r in rows}
+            want = {frozenset({"upma,qty=1", "rune,qty=1", "ggm4,qty=1"}): "usetype,rar", frozenset({"urma,qty=1"}): "usetype,rar",
+                    frozenset({"imma,qty=1"}): f"t{t}me,nor", frozenset({"irma,qty=1"}): f"t{t}me,nor"}
+            self.assertEqual({k: got.get(k) for k in want}, want, f"tier {t}")
+
+    def test_no_recipe_needs_the_same_input_on_two_lines(self):
+        # #3730: core-rules' matcher gives every matching item to the first line, so such a row never matches
+        # (docs/features/map-recipes.md). PD2's own spares are fine beside a `qty=N` row with the same output.
+        rows = [r for r in self.rows if r["enabled"] == "1" and r["op"] != "30"]
+
+        def kind(i):
+            return i.split(",qty=")[0].split(",")[0]
+
+        whole = {(r["output"], tuple(sorted({kind(i) for i in self.inputs(r)}))) for r in rows
+                 if len({kind(i) for i in self.inputs(r)}) == len(self.inputs(r))}
+        for r in rows:
+            kinds = [kind(i) for i in self.inputs(r)]
+            if len(set(kinds)) < len(kinds) and ",mag" not in r["input 1"]:
+                self.assertIn((r["output"], tuple(sorted(set(kinds)))), whole, r["description"])
+
+    def test_three_to_one_keeps_the_quality(self):  # #3730: three rare T1 maps made one normal map
+        for t in (1, 2, 3):
+            three = {self.inputs(r)[0]: r["output"].strip('"') for r in self.rows
+                     if r["enabled"] == "1" and len(self.inputs(r)) == 1 and self.inputs(r)[0].startswith(f"t{t}me")}
+            self.assertEqual(three, {f"t{t}me,nor,qty=3": f"t{t}me,nor", f"t{t}me,rar,qty=3": f"t{t}me,rar"})
 
     def test_the_ear_refusals_stand_directly_before_their_recipe(self):
         for i, r in enumerate(self.block):

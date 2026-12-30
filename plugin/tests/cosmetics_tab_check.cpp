@@ -118,7 +118,7 @@ auto ChallengeRewards() -> int {
 	candidate.alpha = true;
 	if (!Cell(capstone, candidate, 0, 0).unlocked || candidate.portal.Allows(PortalChoice::Retired)) return 210;
 	// #3541: Archangel's Wake is an account look, in either mode: locked until owned, never a grant, equipped as stored
-	const Row wake[] = {R("portal", 5, "Archangel's Wake", "Owned by your account", "portal_wake")};
+	const Row wake[] = {R("portal", 5, "Archangel's Wake", "Account appearance reward", "portal_wake")};
 	Snapshot looks {true, {}, PortalChoice {}, {}};
 	if (Grants(wake, {"milestone-6"}) || Cell(wake, looks, 0, 0).unlocked || Allows(looks, 0, wake[0])) return 212;
 	// a milestone on such a row unlocks none of the account looks (#3602)

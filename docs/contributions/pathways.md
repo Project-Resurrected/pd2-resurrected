@@ -4,10 +4,6 @@ One section per way to help, each with a first task, how to check it, and how yo
 the validation tiers are in [CONTRIBUTING.md](../../CONTRIBUTING.md); this page does not repeat them. Only the native
 plugin pathway needs C++. None of it needs an AI tool.
 
-Where setup is still manual (configurable
-test installs [#2523](https://github.com/Project-Resurrected/pd2-resurrected/issues/2523), portable fork CI
-[#2524](https://github.com/Project-Resurrected/pd2-resurrected/issues/2524)), this page says what works today and links the issue.
-
 ## Credit, for every pathway
 
 - A merged PR is squash-merged under your name: git history is the credit record.
@@ -40,12 +36,12 @@ lives, and only as the edited tables the mod ships ([ADR 0007](../adr/0007-mod-d
 - **First task**: pick a row from [docs/testing/TESTING.md](../testing/TESTING.md), run its setup on a copied character, and open an issue with the steps, expected, actual, and the mod version.
 - **Validate**: another person can follow your steps and get the same result. Commands: [console-commands.md](../console-commands.md).
 - **Credit**: the issue and the fix PR's `Closes` link name you; say so if you want a mention in the fix.
-- **Today**: test installs share your D2R folder, so back up first; safer configurable installs are [#2523](https://github.com/Project-Resurrected/pd2-resurrected/issues/2523).
+- **Test install**: use a copy of D2R, not your own game, and back up your saves first. See [QA and game testing](../../CONTRIBUTING.md#qa-and-game-testing).
 
 ### PD2 parity evidence
 
 - **Needs**: your own PD2 install or play time; no build.
-- **First task**: take one row in [docs/deviations.md](../deviations.md) or one `pd2-origin` bug ([origin-bugs.md](../pd2/origin-bugs.md)) and report what live PD2 does: exact steps, the values you saw, your PD2 version. Write numbers as text, not screenshots.
+- **First task**: take one row in the [deviation list](../deviations/README.md) or one `pd2-origin` bug ([origin-bugs.md](../pd2/origin-bugs.md)) and report what live PD2 does: exact steps, the values you saw, your PD2 version. Write numbers as text, not screenshots.
 - **Validate**: the issue states the PD2 version and steps so a maintainer can reproduce on live PD2. Odd ports need this evidence before merge.
 - **Credit**: named in the issue; the fix PR links it.
 
@@ -60,7 +56,7 @@ lives, and only as the edited tables the mod ships ([ADR 0007](../adr/0007-mod-d
 
 - **Needs**: a text editor. Strings live in `files/data/local/lng/strings/*.json`, one entry per key with a column per language (`deDE`, `frFR`, ...).
 - **First task**: fill empty or still-English cells in one language's column of one file, such as `ui.json`, for keys this mod added. Edit only your language's column; never change `id`, `Key` or `enUS`. Keep colour codes, line breaks and `%d`/`%s` placeholders as in `enUS` ([strings-inventory.md](../pd2/strings-inventory.md) lists the markup).
-- **Validate**: the file is still valid JSON in the same layout; running the [tool tests](../../CONTRIBUTING.md#setup) (installs numpy, Pillow and PyYAML, then `unittest discover`) is optional (CI runs them). In game, set the language and open the screen if you can.
+- **Validate**: the file is still valid JSON in the same layout; running the [tool tests](../../CONTRIBUTING.md#setup) (installs the pinned packages, then `unittest discover`) is optional (CI runs them). In game, set the language and open the screen if you can.
 - **Credit**: git history; ask for a line in the release notes if you translated a whole language.
 - **Open**: which locales are accepted, and how translators are listed, are the owner's call. Do not copy PD2's text.
 
@@ -68,16 +64,16 @@ lives, and only as the edited tables the mod ships ([ADR 0007](../adr/0007-mod-d
 
 - **Needs**: a text editor and git.
 - **First task**: fix a wrong, missing or dead link in a page under `docs/`, or add a missing entry to [GLOSSARY.md](../../GLOSSARY.md).
-- **Validate**: every relative link resolves; no personal paths in the text. Docs-only PRs get a fast `table-diff` pass, but on a fork PR `table-diff` and `unit` show red by design (below); a maintainer merges them.
+- **Validate**: every relative link resolves; no personal paths in the text. On a docs-only PR `hosted-table-diff` skips the table comparison and `hosted-unit` runs in full. On a fork PR both wait until a maintainer approves the run.
 - **Credit**: git history. Docs-only changes need no changelog fragment.
 
 ### Data-table edits
 
 - **Needs**: git, Python 3.13 and a clone of the public [d2rAI-toolkit](https://github.com/Project-Resurrected/d2rAI-toolkit) at the pin; the doctor in [CONTRIBUTING.md](../../CONTRIBUTING.md#setup) checks it (`--capability data`).
-- **First task**: correct one value in a table under `files/data/` that [docs/deviations.md](../deviations.md) or an issue says is wrong. Edit the table; never add a patch.
-- **Validate**: The [tool tests](../../CONTRIBUTING.md#setup) that cover your change. For parity work, `py -3 tools/pd2_diff.py --scope P2` needs a PD2 install; say in the PR if you could not run it and a maintainer will. A deliberate difference from PD2 needs a deviations row. JSON keys are case-sensitive.
+- **First task**: correct one value in a table under `files/data/` that the [deviation list](../deviations/README.md) or an issue says is wrong. Edit the table; never add a patch.
+- **Validate**: The [tool tests](../../CONTRIBUTING.md#setup) that cover your change. For parity work, run `py -3 tools/pd2_diff.py --scope P2`; it compares with committed reference data, so it needs no PD2 install. A deliberate difference from PD2 needs a deviations row. JSON keys are case-sensitive.
 - **Credit**: git history and the changelog line.
-- **Today**: on a fork PR both `table-diff` and `unit` show red by design ([#901](https://github.com/Project-Resurrected/pd2-resurrected/issues/901)); it is not your fault. A maintainer runs `unit` and `pd2_diff` for you. A hosted tier that needs no game data is described in [docs/agents/ci-tiers.md](../agents/ci-tiers.md); it is switched on for pull requests in [#2525](https://github.com/Project-Resurrected/pd2-resurrected/issues/2525).
+- **On a fork PR**: `hosted-table-diff` and `hosted-unit` start once a maintainer approves the run, and both must pass. Neither needs game data; [CI tiers](../agents/ci-tiers.md) lists what they cover.
 
 ### Native plugins (C++)
 

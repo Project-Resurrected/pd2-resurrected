@@ -24,6 +24,21 @@ class PyreProfileTests(unittest.TestCase):
             self.assertEqual(shield["stats"], [{"stat": "allResist", "gte": 25}], path.name)
             self.assertLessEqual(shield["stats"][0]["gte"], maximum)
 
+    def test_every_filter_shows_quest_items(self):
+        # #3792: D2R drops these as unique (Wirt's Leg as normal). The lists of cheap uniques and the plain base rules hid them.
+        excel = Path(__file__).resolve().parents[2] / "files/data/global/excel"
+        with (excel / "weapons.txt").open(encoding="latin-1") as stream:
+            quest = {r["code"] for r in csv.DictReader(stream, delimiter="\t") if r["quest"] not in ("", "0")} | {"leg"}
+        self.assertLessEqual({"msf", "qf1", "hfh"}, quest)
+        for path in PROFILES.glob("pd2r-*.json"):
+            blocks = [(a, b) for r in json.loads(path.read_text(encoding="utf-8"))["rules"] for a, b in r.items()]
+            for code in quest:
+                for rarity in ("normal", "unique"):
+                    item = {"code": code, "rarity": rarity, "tier": "normal"}  # Pyre's tier for a base that is its own normcode
+                    first = next((a, b["ruleName"]) for a, b in blocks if b["conditions"].keys() <= item.keys()
+                                 and all(item[k] == v or item[k] in v for k, v in b["conditions"].items()))
+                    self.assertEqual(first[0], "show", (path.name, code, rarity, first[1]))
+
     def test_light_beams_follow_icon_tiers(self):
         # Beams ride on the icon tier (24 chase, 18 high, 10 notable); Good tier and hides stay beamless.
         sizes = {24: (63, 610), 18: (51, 455), 10: (39, 330)}
@@ -37,6 +52,20 @@ class PyreProfileTests(unittest.TestCase):
                     self.assertEqual((beam["width"], beam["height"]), sizes[icon["size"]], block["ruleName"])
                 else:
                     self.assertIsNone(beam, f"{path.name}: {block['ruleName']}")
+
+    def test_quivers_follow_the_rare_and_magic_gear_rules(self):
+        # #3781: Pyre reads a tier from normcode, ubercode and ultracode, which misc.txt lacks, so no tier rule matches a quiver
+        # and the misc group's "Hide" took them all. The second and third quiver are the exceptional and elite ones.
+        tiers = {"aqv": "normal", "aqv2": "exceptional", "aqv3": "elite", "cqv": "normal", "cqv2": "exceptional", "cqv3": "elite"}
+        for path in PROFILES.glob("pd2r-*.json"):
+            rules = json.loads(path.read_text(encoding="utf-8"))["rules"]
+            for rarity in ("rare", "magic"):
+                gear = {b["conditions"]["tier"]: a for r in rules for a, b in r.items()
+                        if b["conditions"].keys() == {"rarity", "tier"} and b["conditions"]["rarity"] == rarity}
+                for code, tier in tiers.items():
+                    first = next(a for r in rules for a, b in r.items() if b["conditions"].keys() <= {"code", "rarity"}
+                                 and code in b["conditions"].get("code", [code]) and b["conditions"].get("rarity", rarity) == rarity)
+                    self.assertEqual(first, gear[tier], (path.name, rarity, code))
 
     def test_visible_skill_roll_priority(self):
         for profile in ("ultra-strict", "endgame"):

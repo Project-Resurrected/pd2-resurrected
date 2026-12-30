@@ -24,6 +24,7 @@
 #include "image_gate.h"
 #include "log.h"
 #include "host_game.h"
+#include "set_home.h"
 #include "stash_affinity.h"
 #include "stash_home.h"
 #include "sig_hook.h"
@@ -223,6 +224,13 @@ static_assert([] {
 constexpr auto Homeless7 = [](uint32_t id) { return id == 7; };
 constexpr auto Homed = [](uint32_t) { return false; };
 static_assert(QuickMoveOnTab(QuickIn, sizeof QuickIn, aff::MapsPage, Homeless7));
+// #3877: the padlock and a quick-move out of the charm rows: 0x55 to a shared page, 0x54 (item +1, from grid +5 cell +9, to grid
+// +0x0d cell +0x11) to the player's own stash or Cube
+constexpr uint8_t QuickOwn[] = {0x54, 7, 0, 0, 0, 0, 0, 0, 0, 1, 0, 4, 0, 4, 0, 0, 0, 2, 0, 3, 0};
+static_assert(sizeof QuickOwn == 0x15);
+static_assert(TouchesCharmRows(QuickOwn, sizeof QuickOwn, OnlyId7Row4, AllCharms) && TouchesCharmRows(QuickIn, sizeof QuickIn, OnlyId7Row4, AllCharms));
+static_assert(!TouchesCharmRows(QuickOwn, sizeof QuickOwn, RowIs3, AllCharms) && !TouchesCharmRows(QuickOwn, sizeof QuickOwn, RowIs4, NoCharms));
+static_assert(!TouchesCharmRows(QuickOut, sizeof QuickOut, NoRow, AllCharms));  // out of the stash: not a stored inventory item
 static_assert(!QuickMoveOnTab(QuickIn, sizeof QuickIn, aff::MapsPage, Homed));  // a homed item: the watch routes it
 static_assert(!QuickMoveOnTab(QuickOut, sizeof QuickOut, aff::MapsPage, Homeless7));  // out of the page
 static_assert(!QuickMoveOnTab(QuickIn, sizeof QuickIn, 0, Homeless7) && !QuickMoveOnTab(QuickIn, 0x1c, aff::MapsPage, Homeless7));
@@ -328,65 +336,66 @@ static_assert([] {
 	return queue.Push(b, ok) && !queue.Pop(previous).ticket && queue.Pop(queue.ticket).client == b.client;
 }());
 
-// D2R's PlayerData starts with the character name (16 bytes).
+// D2R's PlayerData starts with the character name (UTF-8, in 0x40 bytes).
 auto NameOf(void* player) noexcept -> std::string {
 	const auto* data = player != nullptr ? d2r::At<const char*>(player, d2r::rva::UnitData) : nullptr;
 	if (data == nullptr) {
 		return {};
 	}
-	std::string name;
-	for (size_t i = 0; i < 16 && data[i] != 0; ++i) {
-		const char c = data[i];
-		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) {
-			return {};  // not a character name: keep the lock in memory only
-		}
-		name += c;
+	char name[pd2::sethome::NameBytes] {};
+	std::memcpy(name, data, sizeof(name) - 1);
+	if (pd2::sethome::NameSize(name) != 0) return name;
+	// Older padlock markers also accepted ASCII digits. Keep that exception local to the lock.
+	const std::string legacy(name);
+	if (legacy.size() >= 2 && legacy.size() <= 16 &&
+	    legacy.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::string::npos) {
+		return legacy;
 	}
-	return name.size() >= 2 ? name : std::string {};
+	return {};
 }
 
 // <mod>/d2rloader/config/inventory-lock<suffix>.locked, beside our d2rloader/plugins folder: suffix -<name> is a
 // character's lock, an empty one the last lock in use (what the padlock shows on entry, before the name is read)
-auto SavePath(const std::string& suffix) noexcept -> std::string {
+auto SavePath(const std::string& suffix) noexcept -> std::wstring {
 	HMODULE self = nullptr;
-	char path[MAX_PATH];
-	if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-	                        reinterpret_cast<LPCSTR>(&SavePath), &self)) {
+	wchar_t path[MAX_PATH];
+	if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+	                        reinterpret_cast<LPCWSTR>(&SavePath), &self)) {
 		return {};
 	}
-	const DWORD n = GetModuleFileNameA(self, path, MAX_PATH);
+	const DWORD n = GetModuleFileNameW(self, path, MAX_PATH);
 	if (n == 0 || n >= MAX_PATH) {
 		return {};
 	}
-	std::string file(path, n);
+	std::wstring file(path, n);
 	for (int i = 0; i < 2; ++i) {  // drop core-ui.dll, then plugins
-		const size_t slash = file.find_last_of("\\/");
-		if (slash == std::string::npos) {
+		const size_t slash = file.find_last_of(L"\\/");
+		if (slash == std::wstring::npos) {
 			return {};
 		}
 		file.resize(slash);
 	}
-	file += "\\config";
-	CreateDirectoryA(file.c_str(), nullptr);
-	return file + "\\inventory-lock" + suffix + ".locked";
+	file += L"\\config";
+	CreateDirectoryW(file.c_str(), nullptr);
+	return file + L"\\inventory-lock" + pd2::sethome::NamePath(suffix).native() + L".locked";
 }
 
-void Mark(const std::string& file, bool locked) noexcept {
+void Mark(const std::wstring& file, bool locked) noexcept {
 	if (file.empty()) {
 		return;
 	}
 	if (!locked) {
-		DeleteFileA(file.c_str());
+		DeleteFileW(file.c_str());
 		return;
 	}
-	const HANDLE h = CreateFileA(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+	const HANDLE h = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
 	if (h != INVALID_HANDLE_VALUE) {
 		CloseHandle(h);
 	}
 }
 
-auto Marked(const std::string& file) noexcept -> bool {
-	return !file.empty() && GetFileAttributesA(file.c_str()) != INVALID_FILE_ATTRIBUTES;
+auto Marked(const std::wstring& file) noexcept -> bool {
+	return !file.empty() && GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
 // An unreadable name keeps only the last lock.
@@ -404,7 +413,7 @@ sigscan::Entry* const Sigs[] = {&d2r::sig::FindUnit, &d2r::sig::ItemPage, &d2r::
 
 // Every opcode Refuses reads: body slots, charm rows and the stash tabs' moves
 constexpr uint8_t Opcodes[] = {0x14, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x21, 0x22, 0x45,
-                               0x46, 0x51, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x60};
+                               0x46, 0x51, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x60};
 
 // charm family (itemtypes parents are walked); a non-charm in the charm rows stays movable (#2181)
 auto IsCharm(Unit* item) noexcept -> bool {
@@ -563,12 +572,17 @@ auto OnSwapTarget(void* inventory, Unit* item, int32_t x, int32_t y, uint32_t pa
 	return found;
 }
 
+auto QuickMove(const uint8_t* message) noexcept -> bool { return message[0] == 0x54 || message[0] == 0x55; }
+
 // true: the message is dropped (the old dispatch hook returned 0 for it, as a handled message)
 auto Refuses(void* game, void* player, bool local, bool locked, const uint8_t* message, size_t size) noexcept -> bool {
 	if (locked && (ChangesEquipment(message, size) ||
 	               TouchesCharmRows(message, size, [game](uint32_t id) noexcept { return RowOf(game, id); },
 	                                [game](uint32_t id) noexcept { return IsCharm(UnitOf(game, id)); }))) {
 		++g_refused;
+		if (local && QuickMove(message)) {  // the client keeps its item pending until it is sent again (#1766)
+			stash_affinity::Resend(ReadU32(message + 1));
+		}
 		return true;
 	}
 	const uint32_t view = stash_affinity::ViewPage();
@@ -882,6 +896,15 @@ auto RefuseDeposit(void* sender, const net::ClientCommandRequest& request) noexc
 	});
 }
 
+// The item of a guest's quick-move the lock refused, sent again: 0x54's source grid and cell are +5 and +9, 0x55's +9 and +0x0d
+void ResendGuestMove(const net::ClientCommandRequest& request) noexcept {
+	const auto* bytes = request.bytes;
+	const size_t grid = bytes[0] == 0x54 ? 5 : 9;
+	if (request.size >= grid + 8) {
+		stash_affinity::RefuseGuestDeposit(request.player, ReadU32(bytes + 1), ReadU32(bytes + grid + 4), ReadU32(bytes + grid));
+	}
+}
+
 auto OnCommand(const D2RL::PluginContext*, const net::ClientCommandRequest* request, void*) noexcept
 	-> net::ClientCommandOutcome {
 	void* game = HostGame();
@@ -891,7 +914,11 @@ auto OnCommand(const D2RL::PluginContext*, const net::ClientCommandRequest* requ
 		RefreshGuestSession();
 		const bool locked = local ? g_locked.load(std::memory_order_relaxed)
 		                          : request->clientId != net::InvalidClientCommandClientId && g_guests.Contains(request->player);
-		if (Refuses(game, player, local, locked, request->bytes, request->size) ||
+		const bool refused = Refuses(game, player, local, locked, request->bytes, request->size);
+		if (refused && !local && QuickMove(request->bytes)) {
+			ResendGuestMove(*request);
+		}
+		if (refused ||
 		    (!local && (RefuseDeposit(player, *request) || QueueTake(game, player, *request) || GuestDrop(player, *request)))) {
 			return net::ClientCommandOutcome::Done;
 		}
@@ -1085,10 +1112,31 @@ auto IsLocked() noexcept -> bool {
 	return g_locked.load();
 }
 
-// Game thread, same lower-row guard as the #2115 hotkey. Fail closed there until lock sync.
-auto GuestRowAllowed(D2RL::PlayerHandle player, int32_t row) noexcept -> bool {
+namespace {
+
+// Readable and no charm. An item that cannot be read may be one.
+auto KnownOther(Unit* item) noexcept -> bool {
+	return item != nullptr && d2r::sig::ItemIsType.state == sigscan::State::Ok && !IsCharm(item);
+}
+
+auto HostItem(uint32_t id) noexcept -> Unit* {
+	void* game = d2r::sig::FindUnit.state == sigscan::State::Ok ? HostGame() : nullptr;
+	return game != nullptr ? UnitOf(game, id) : nullptr;
+}
+
+}  // namespace
+
+auto Holds(void* unit, int32_t row) noexcept -> bool {
+	return row >= d2r::CharmFirstRow && IsLocked() && !KnownOther(static_cast<Unit*>(unit));
+}
+
+auto HoldsHostItem(uint32_t id, int32_t row) noexcept -> bool {
+	return row >= d2r::CharmFirstRow && IsLocked() && !KnownOther(HostItem(id));
+}
+
+auto GuestMoveAllowed(D2RL::PlayerHandle player, uint32_t id, int32_t row) noexcept -> bool {
 	RefreshGuestSession();
-	return row < d2r::CharmFirstRow || (g_guests.PeerFor(player) && !g_guests.Contains(player));
+	return row < d2r::CharmFirstRow || (g_guests.PeerFor(player) && !g_guests.Contains(player)) || KnownOther(HostItem(id));
 }
 
 void Counters(char* out, size_t size) noexcept {

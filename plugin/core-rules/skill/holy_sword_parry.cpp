@@ -12,6 +12,7 @@
 #include "sig.h"
 #include "sig_hook.h"
 #include "skill_router.h"
+#include "unit_message.h"
 #include "../skill_functions.h"
 
 #include <D2RLPlugin/lifecycle_events.h>
@@ -114,17 +115,18 @@ auto AvoidWithParry(Unit* attacker, Unit* defender, int32_t ranged) noexcept -> 
 
 constexpr int32_t SoundParry = 11926;  // sounds.txt `parry` (PD2 4713), files/data/hd/global/sfx/pd2/holysword/parry.flac
 
-// As the chest operate plays its sound (lucion_chests.cpp): the unit sound, then packet 0x2c to the player's client.
-// PD2 sends 0x2c only to the defender's client too (0x103036fe).
+// Packet 0x2c to the defender's client, once, as PD2 sends it (0x103036fe). D2R's ClientMessage would have the player's
+// next update send it a second time (#4027).
 auto PlayParrySound(Unit* player) noexcept -> void {
 	using namespace d2r::sig;
-	if (At<int32_t>(player, d2r::rva::UnitType) != 0 || ClientMessage.state != sigscan::State::Ok ||
-	    PlayerClient.state != sigscan::State::Ok || SoundPacket.state != sigscan::State::Ok) {
+	if (At<int32_t>(player, d2r::rva::UnitType) != 0 || PlayerClient.state != sigscan::State::Ok ||
+	    SoundPacket.state != sigscan::State::Ok) {
 		return;
 	}
 	if (void* client = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::PlayerClient)(player); client != nullptr) {
-		d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::sig::ClientMessage)(player, SoundParry, player);
-		d2r::Engine<void (*)(Unit*, void*) noexcept>(d2r::sig::SoundPacket)(player, client);
+		pd2::WithMessage(player, SoundParry, [&] {
+			d2r::Engine<void (*)(Unit*, void*) noexcept>(d2r::sig::SoundPacket)(player, client);
+		});
 	}
 }
 
@@ -185,12 +187,7 @@ thread_local int32_t t_smiteLevel = 0;
 // shortcut: if D2R also rolls item crushing blow inline (outside the dump), a Smite hit rolls the item's chance twice;
 // upgrade if the game check shows more blows than crushingblow + calc3 allows.
 void SmiteCrushingBlow(Game* game, Unit* unit, Unit* target, uint8_t* damage, int32_t level) noexcept {
-	const uint8_t* skill = d2r::api.getSkillRecord(d2r::DataFlag(game), SkillSmite);
-	const int32_t stat = std::max(d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(
-	                                  unit, StatCrushingBlow, 0),
-	                              0);
-	const int32_t calc3 = skill != nullptr ? d2r::EvalCalc(game, unit, skill, d2r::rva::SkCalc3, SkillSmite, level) : 0;
-	const int32_t chance = stat + HandStatSum(unit, StatCrushingBlow) + calc3;
+	const int32_t chance = SmiteBlowChance(game, unit, level);
 	const int32_t roll = chance > 0 ? static_cast<int32_t>(
 	                                      d2r::Roll(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit)) % 100)
 	                                : 100;
@@ -209,6 +206,15 @@ using QueueHitFn = void (*)(Game*, Unit*, Unit*, uint8_t*, uint8_t) noexcept;
 }  // namespace
 
 namespace pd2r::skills {
+
+auto SmiteBlowChance(Game* game, Unit* unit, int32_t level) noexcept -> int32_t {
+	const uint8_t* skill = d2r::api.getSkillRecord(d2r::DataFlag(game), SkillSmite);
+	const int32_t stat = std::max(d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(
+	                                  unit, StatCrushingBlow, 0),
+	                              0);
+	const int32_t calc3 = skill != nullptr ? d2r::EvalCalc(game, unit, skill, d2r::rva::SkCalc3, SkillSmite, level) : 0;
+	return stat + HandStatSum(unit, StatCrushingBlow) + calc3;
+}
 
 QueueHitFn g_queueHitOriginal = nullptr;
 

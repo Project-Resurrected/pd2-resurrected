@@ -22,6 +22,14 @@ int main() {
 	      stats[2].value == 31 && stats[3].value == 4 && stats[4].value == -10);
 	check("duplicate", !guest.Accept(first, 102));
 	check("unrelated level", Snapshot(map, {1, 197}).properties.count == 0);
+	const auto depths = Snapshot(map, {1, 220}).properties;  // the Void/Tomb portal's level (#3886)
+	check("Bitter Depths lists what applies there", depths.count == 3 && depths.identified == 1 && depths.stats[0].value == 31 &&
+	      depths.stats[1].value == 4 && depths.stats[2].value == -10);
+	map.properties.stats[map.properties.count++] = {490, 0, 690};  // Stygian Dolls join the map's own packs
+	map.properties.stats[map.properties.count++] = {551, 0, 1};    // a second boss on the map
+	check("the map's own packs and second boss", Snapshot(map, {1, 180}).properties.count == 7 &&
+	      Snapshot(map, {1, 220}).properties.count == 3);
+	map.properties.count -= 2;
 	map.Add(197);
 	check("Horazon and floors", map.Contains(180) && map.Contains(197) && map.Contains(200) && !map.Contains(201));
 	map.properties.identified = 0;

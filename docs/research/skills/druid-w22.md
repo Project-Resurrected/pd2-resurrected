@@ -33,12 +33,17 @@ of that many frames on the maker.
 
 D2R replaced create callbacks with an index (params +0x70) and an argument (+0x74), run by the create (`0x3bac90`) from
 the table at `0x2381f30`. Index 1 (`0x3b75c0`, D2R's Firestorm) is PD2's callback but for the seed: it seeds the maker
-from the argument plus a path value. Index 7 (`0x3b7f70`, DiabWall) is the same and then skips the path one time in
-five. D2R's Firestorm (`0x5764e0` -> `0x5769f0`) also sends its first maker through a plain create, without the
-callback, and the rest with callback 1 and their index; DiabWall (`0x578bb0`) sends all with callback 7.
+from the argument plus the path's target X (`0x341cc0`). Index 7 (`0x3b7f70`, DiabWall) is the same and then skips the
+path one time in five. D2R's Firestorm (`0x5764e0` -> `0x5769f0`) also sends its first maker through a plain create,
+without the callback, and the rest with callback 1 and an index from 0; DiabWall (`0x578bb0`) sends all with callback 7.
 
-core-rules builds PD2's loop with callback 1 and the next value of one game-wide counter as each maker's argument, so
-every maker gets a different seed on each cast, as PD2's counter gives; the values are not PD2's (`docs/deviations.md`).
+core-rules builds PD2's loop with callback 1 and the caster's counter, one for the server and one for the client, so every
+maker gets a different seed on each cast and both sides draw the same path while both have run the same casts (#4004). It
+used to be one counter for both sides, which never gave them the same value. The argument is the counter minus the target
+X, so the seed is the counter, as in PD2, also when the two sides see the target a step apart. The create (server
+`0x5378a8`, client `0x1b80c5`) puts the params' target into the path, and moves it one subtile on when it is the start
+spot: a cast at the caster's own feet gets the counter plus one on both sides (`docs/deviations.md`). The monster walls
+(DiabWall, UberDiabWall, FingermageBossDiabWall, KanemithFirestorm) keep the one counter: their client half is D2R's cltdo 58.
 
 ## Game check
 
