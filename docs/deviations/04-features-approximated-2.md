@@ -90,6 +90,7 @@ Part of the [deviation list](README.md) index.
 | Raise Skeleton warrior shield chance is read from `calc2` | approximated | 1.13c (`+0x4e960`) reads the chance from `Param1`; D2R (`0x55a5d0`) reads `calc2`, so `calc2` is `par1`: the same chance per level | [#3607](https://github.com/Project-Resurrected/pd2-resurrected/issues/3607) |
 | Raise Skeletal Mage keeps its missile at levels 1 to 3 without Skeleton Mastery | approximated | PD2's `sumsk1calc` is Skeleton Mastery's level plus 0 below skill level 4, so there it gives 0, and at 0 the summon code (95032 `0x55f4cd`) takes `NecromageMissile` away from the mage. D2R's own cell is the same formula inside `max(...,1)` | [#3764](https://github.com/Project-Resurrected/pd2-resurrected/issues/3764) |
 | The Reign of the Warlock runewords Authority and Void | approximated | PD2's rows `Runeword3` and `Runeword157` hold only those names; D2R's own rows are kept, as for Coven, Vigilance and Ritual | [#3733](https://github.com/Project-Resurrected/pd2-resurrected/issues/3733) |
+| A Death Sentry never casts its empty second skill | approximated | With no corpse to explode, the Death Sentry AI rolls monstats `aip3` to cast the skill in slot 2. PD2 has 50 there and leaves `Skill2` blank. D2R casts the slot without checking it and stops on an assertion (`Units.cpp:2835`, `ptUnit->hAnimSequence`). At 0 the trap waits, as when the roll fails; its corpse explosion is unchanged | [#4050](https://github.com/Project-Resurrected/pd2-resurrected/issues/4050) |
 
 ### Level-scaled missile lifetimes
 

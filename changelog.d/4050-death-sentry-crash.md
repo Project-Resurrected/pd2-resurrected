@@ -1,0 +1,1 @@
+- A Death Sentry with no corpse to explode no longer crashes the game (#4050, thanks @RuffDood)
