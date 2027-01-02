@@ -1,0 +1,1 @@
+- Gheed in a map keeps his uniques when a party member leaves the Rogue Encampment (#4094, thanks @x49QK2S25Jv)

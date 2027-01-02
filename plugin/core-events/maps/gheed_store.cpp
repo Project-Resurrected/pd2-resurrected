@@ -122,6 +122,10 @@ constexpr CallSite FillRecord {0x43, {0x49, 0x8b, 0xd6, 0x49, 0x8b, 0xcc}, {0x48
 constexpr CallSite FillNow {0x50, {0xf8, 0x48, 0x89, 0x44, 0x24, 0x58}, {0x33, 0xf6, 0x48, 0x89, 0x47, 0x38}};
 constexpr CallSite MakerFree {0x2f4, {0x48, 0x8b, 0xd7, 0x49, 0x8b, 0xcf}, {0x41, 0xff, 0xc6, 0x33, 0xc0, 0x41}};
 constexpr int StoreStamp = 0x38;
+// The record's flags, one record per NPC class for both Gheeds (95032). When a player leaves a town, D2R looks at the act's
+// stores that were opened (+0x30, u32) and filled (+0x34): the last one out empties them at once, else +0x35 goes up after
+// 4 minutes (0x503290, from 0x502d00 and 0x502e50). The next trade throws a store with +0x35 away and fills it again (0x540850).
+constexpr int StoreOpened = 0x30, StoreFilled = 0x34, StoreRestock = 0x35;
 
 // The drop request 0x43d530 fills for ItemSpawn (d2r::rva Drop* offsets: +0x00 unit, +0x18 item level, +0xc0 flags)
 constexpr int ReqGame = 0x10, ReqItemLevel = 0x18, ReqRow = 0x20, ReqMode = 0x24, ReqOne = 0x38, ReqGameWord = 0x3a,
@@ -511,7 +515,6 @@ auto BuildStock(Game* game, Unit* npc) noexcept -> bool {
 }
 
 auto Fill(Game* game, Unit* player, Unit* npc) noexcept -> void {
-	// shortcut: a later restock of the map's Gheed (D2R's refresh) gets D2R's plain stock; PD2 keeps its one store all game
 	if (game == nullptr || MapEvent(game) != GheedEvent || MapEventSpawns(game) >= StockBuilt || !IsMapGheed(npc)) {
 		g_fill(game, player, npc);
 		return;
@@ -527,8 +530,31 @@ auto Fill(Game* game, Unit* player, Unit* npc) noexcept -> void {
 	}
 }
 
+// PD2 keeps the event's stock in one store of its own all game (act index -1); here it lies in D2R's record for both Gheeds.
+// Once built, the record reads as not opened, so no player who leaves the Rogue Encampment takes the stock away. Before
+// that, a store the Act I Gheed has filled is marked for D2R's restock, so the first trade builds the event's.
+// shortcut: a trade sets "opened" again until his next think, a second later; a party member who leaves town in that second
+// still loses the stock. Hook 0x503290 if that is ever seen.
+auto KeepStore(Game* game, Unit* gheed) noexcept -> void {
+	if (g_fill == nullptr || MapEvent(game) != GheedEvent) {
+		return;
+	}
+	uint64_t index = 0;
+	uint8_t* record = g_record(game, gheed, &index);
+	if (record == nullptr) {
+		return;
+	}
+	if (MapEventSpawns(game) >= StockBuilt) {
+		*reinterpret_cast<uint32_t*>(record + StoreOpened) = 0;
+		record[StoreRestock] = 0;
+	} else if (record[StoreFilled] != 0) {
+		record[StoreRestock] = 1;
+	}
+}
+
 auto ThinkNpc(Game* game, Unit* unit, uint8_t* tick) noexcept -> void {
 	if (IsMapGheed(unit)) {
+		KeepStore(game, unit);
 		g_idles.fetch_add(1, std::memory_order_relaxed);
 		d2r::Engine<void (*)(Game*, Unit*, int32_t) noexcept>(d2r::sig::AiIdle)(game, unit, IdleFrames);
 		return;
