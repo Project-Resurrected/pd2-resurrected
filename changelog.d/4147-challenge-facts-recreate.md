@@ -1,0 +1,1 @@
+- Season Challenge progress is saved at each Recreate Game, not only on leaving (#4147, thanks @x49QK2S25Jv)
