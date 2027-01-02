@@ -1,0 +1,1 @@
+- Battle Orders' tooltip shows its life and mana as points, not as a percentage (#4114, thanks @x49QK2S25Jv)

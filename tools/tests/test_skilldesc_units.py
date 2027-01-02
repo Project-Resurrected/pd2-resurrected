@@ -1,4 +1,4 @@
-"""#3746: tooltip numbers have the unit PD2 prints: 256ths divided, flat bonuses without a percent sign, percents with one."""
+"""#3746, #4114: tooltip numbers have the unit PD2 prints: 256ths divided, flat bonuses without a percent sign, percents with one."""
 import json
 import re
 import unittest
@@ -16,7 +16,7 @@ MORE_FLAT = [("clay golem", "dsc2texta2"), ("bloodgolem", "dsc2texta1"), ("irong
              ("raise skeleton", "desctexta4"), ("raise skeleton archer", "desctexta2"), ("oak sage", "desctexta3"), ("revive", "dsc2texta1"),
              ("clay golem", "dsc3texta5"), ("bloodgolem", "dsc3texta4"), ("bloodgolem", "dsc3texta6"), ("irongolem", "dsc3texta3"),
              ("firegolem", "dsc3texta3"), ("firegolem", "dsc3texta4"), ("valkyrie", "dsc3texta5"), ("holy nova", "dsc3texta2"),
-             ("holy nova", "dsc3texta3"), ("cycle of life", "desctexta2")]
+             ("holy nova", "dsc3texta3"), ("cycle of life", "desctexta2"), ("battle orders", "desctexta2"), ("battle orders", "desctexta3")]
 PERCENT = [("golem mastery", "desctexta3"), ("wearbear", "dsc2texta3"), ("wearwolf", "dsc2texta3"), ("corpse explosion", "dsc2texta1"),
            ("firegolem", "desctexta4"), ("energy shield", "desctexta2"), ("energy shield selfaura", "desctexta2")]
 CODES = {"74": 1, "75": 2, "76": 2}  # values D2R's line function prints into text a
@@ -59,6 +59,19 @@ class SkilldescUnits(unittest.TestCase):
         for row, (_, stat) in FLAT.items():
             given = {v for k, v in skills[row].items() if re.fullmatch(r"(aura|passive)stat\d+", k)}
             self.assertIn(stat, given, row)
+
+    def test_battle_orders_shows_the_points_it_gives(self):  # #4114: stats maxmana and maxhp are in 256ths
+        skill = next(r for r in dt.rows("skills") if r["skill"] == "Battle Orders")
+        given = {skill[f"aurastat{i}"]: skill[f"aurastatcalc{i}"] for i in (1, 2)}
+        self.assertEqual(given, {"maxmana": "ln34 * 128", "maxhp": "ln34 * 256"})
+        row = self.desc["battle orders"]
+        self.assertEqual([(row[f"desctexta{i}"], row[f"desccalca{i}"]) for i in (2, 3)],
+                         [("StrSkillMaxManaFlat", "ln34 / 2"), ("StrSkillMaxLifeFlat", "ln34")])
+        for folder, texts in self.texts.items():
+            for key in ("StrSkillMaxManaFlat", "StrSkillMaxLifeFlat"):
+                for lang, text in texts[key].items():
+                    if lang not in ("id", "Key"):
+                        self.assertRegex(text, r"^[^%]+%\+d$", (folder, key, lang))
 
     def test_skeletal_mage_damage_is_the_missiles_damage(self):  # D2R's misscalc: edns and edxs are in 256ths
         missiles = {r["Missile"].lower(): r for r in dt.rows("missiles")}
