@@ -33,6 +33,7 @@
 #include <D2RLPlugin/threads.h>
 #include <D2RLPlugin/widgets.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -84,6 +85,7 @@ D2RL::Panels::RegistrationHandle g_panel = D2RL::Panels::InvalidHandle;
 using Use = altar::Grant;
 struct Job {
 	uintptr_t serial {};
+	uint64_t queued {};
 	event_players::Session session {};
 	Use use {};
 	altar::Peer peer {};
@@ -276,6 +278,8 @@ auto ResolveGame(const Use& use) noexcept -> d2r::Game* {
 struct Witness {
 	d2r::Game* game;
 	void* inventory;
+	d2r::Unit* item {};
+	D2RL::ItemHandle handle {};
 	bool found {};
 };
 
@@ -284,6 +288,8 @@ auto CheckOwner(const D2RL::PluginContext*, const items::ItemInfo* info, void* u
 	auto* item = d2r::Engine<d2r::Unit* (*)(d2r::Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(proof.game, 4, info->runtimeId);
 	auto* data = item ? At<const uint8_t*>(item, d2r::rva::UnitData) : nullptr;
 	proof.found = data && At<void*>(data, 0xa0) == proof.inventory;
+	proof.item = item;
+	proof.handle = info->handle;
 	return proof.found ? inv::IterationAction::Stop : inv::IterationAction::Continue;
 }
 
@@ -297,10 +303,10 @@ auto Holding(d2r::Game* game, d2r::Unit* unit, D2RL::PlayerHandle player,
 	if (!proof.inventory) return false;
 	if (selected) {
 		CheckOwner(g_context, selected, &proof);
-		return proof.found;
+	} else if (g_inventory->forEachInventoryItem(g_context, player, &filter, CheckOwner, &proof) != inv::Result::Success) {
+		return false;
 	}
-	return g_inventory->forEachInventoryItem(g_context, player, &filter, CheckOwner, &proof) == inv::Result::Success &&
-	       proof.found;
+	return proof.found && event_players::IsUnit(g_context, *g_items, proof.handle, proof.item);
 }
 
 void RollAmulet(d2r::Game* game, d2r::Unit* unit, D2RL::PlayerHandle player, D2RL::ItemHandle amulet) noexcept {
@@ -311,8 +317,14 @@ void RollAmulet(d2r::Game* game, d2r::Unit* unit, D2RL::PlayerHandle player, D2R
 	}
 }
 
-std::array<altar::Grant, 8> g_grants {};  // host game thread, indexed by peer slot
+std::array<altar::Grant, event_players::MaxGuests> g_grants {};  // host game thread, indexed by peer slot
 uint64_t g_ticket {};
+
+// The local player's session, or the guests' own on a server without a local player (#4173)
+auto Live(const event_players::Session& now) noexcept -> bool {
+	const uint64_t local = g_session.load();
+	return now.generation && (now.generation == local || (!local && now.Hosted()));
+}
 
 void RemoteOperate(const Job& job, const event_players::Session& now) noexcept {
 	auto use = job.use;
@@ -346,7 +358,7 @@ void RunJob(const D2RL::PluginContext*, void* token) noexcept {
 		}
 	}
 	const auto now = event_players::Current();
-	if (!job.serial || !now.generation || now.generation != job.session.generation || now.generation != g_session.load()) return;
+	if (!job.serial || now.generation != job.session.generation || !Live(now)) return;
 	if (job.message == altar::Open) return RemoteOperate(job, now);
 	for (size_t i = 0; i < now.peers.size(); ++i) {
 		if (job.peer != now.peers[i] || !job.session.Same(now, i)) continue;
@@ -375,17 +387,18 @@ void RunJob(const D2RL::PluginContext*, void* token) noexcept {
 	}
 }
 
-// Bounded storage also covers game work discarded by the loader at game leave.
+// Bounded storage also covers game work discarded by the loader at game leave. A server without a local player has no
+// leave that empties it, so a full list gives up its oldest job once that is ten seconds old.
 void Schedule(Job job) noexcept {
 	job.session = event_players::Current();
-	if (!job.session.generation || job.session.generation != g_session.load()) return;
+	if (!Live(job.session)) return;
 	{
 		const std::lock_guard lock(g_requestMutex);
-		for (auto& pending : g_jobs) {
-			if (pending.serial) continue;
+		job.queued = GetTickCount64();
+		const auto slot = std::min_element(g_jobs.begin(), g_jobs.end(), [](const Job& a, const Job& b) { return a.serial < b.serial; });
+		if (!slot->serial || job.queued - slot->queued > 10'000) {
 			job.serial = ++g_nextSerial;
-			pending = job;
-			break;
+			*slot = job;
 		}
 	}
 	if (job.serial && g_threads->runOnGameThread(g_context, RunJob, reinterpret_cast<void*>(job.serial)) != D2RL::Threads::Result::Success) {
@@ -736,14 +749,14 @@ auto OpenAltarPanel(d2r::Game* game, d2r::Unit* player) noexcept -> void {
 		plog::Info("altar: used, no panel (the SDK panel services are off)");
 		return;
 	}
-	const uint64_t session = g_session.load();
+	const auto current = event_players::Current();
+	const uint64_t session = current.Hosted() ? current.generation : g_session.load();
 	const uint16_t id = At<uint16_t>(game, d2r::rva::GameIdField);
 	const uint64_t key = ReadGameKey(id);
 	if (session == 0 || key == 0) {
 		return;
 	}
 	const Use request {session, key, id, At<uint32_t>(player, d2r::rva::UnitIdField)};
-	const auto current = event_players::Current();
 	if (current.generation == session && request.playerId != current.localId) {
 		if (d2r::sig::UnitInventory.state == sigscan::State::Ok) Schedule({.use = request, .message = altar::Open});
 		return;

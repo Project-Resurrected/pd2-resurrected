@@ -37,6 +37,10 @@ void OnHello(const D2RL::PluginContext* context, net::ChannelHandle channel, net
 	}
 	{
 		const std::lock_guard lock(g_lock);
+		if (!g_session.generation) {
+			g_session.generation = HostedGeneration;
+			g_session.localId = life::InvalidUnitId;
+		}
 		g_session.Join(peer);
 	}
 	entrance_look::Joined(peer);
