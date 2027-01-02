@@ -1,0 +1,85 @@
+// A missile that passes through its targets hits each of them once, as PD2's does (#3406).
+// LastCollide keeps a missile off the unit it just hit. D2R stores one unit (missile data +0x20 / +0x24, set by 0x3bd580,
+// read by 0x3be5b0), so with two units inside one missile's footprint the collision takes them in turns, one each frame:
+// A, B, A, B. PD2 keeps one timed event per target (ProjectDiablo.dll 0x1037c1e0, 0x103a9420, 0x103a94a0) for as long as
+// the missile's range lasts, and its table counts on that: Fissure's cracks and Strafe's arrows have no NextHit there.
+//
+// The server's three calls go through the two functions below: the collision 0x4639a0 tests and stores, the default
+// step's unit search 0x467aa0 tests. The targets go into D2R's own Next Hit Delay table (game +0x1aa80) under a key of
+// the missile's id, which D2R checks, expires and frees like a cast's entry. No SDK service sees a collision before D2R
+// accepts it. Rows with NextHit keep D2R's rule (the owner's choice, docs/research/pd2/next-hit-delay-2011.md).
+#include "shared.h"
+
+#include "../item_rules.h"
+#include "../skill/registry.h"
+#include "sig.h"
+
+namespace missiles {
+
+constexpr int GameHitDelays = 0x1aa80;  // Game: the Next Hit Delay table, as the collision passes it at 0x463a82
+constexpr int MsFlags = 0x24, MsNextHit = 0x1b0;
+constexpr uint8_t LastCollide = 1;      // MsFlags bit 0
+constexpr uint32_t MissileKey = 0x80000000u;  // cast ids count up from 1, so a missile's key never meets one
+
+using LastTargetFn = int32_t (*)(Unit* missile, Unit* unit) noexcept;   // 0x3be5b0: 1 for the unit hit last
+using KeepTargetFn = void (*)(Unit* missile, Unit* unit) noexcept;      // 0x3bd580
+LastTargetFn g_lastTarget = nullptr;
+KeepTargetFn g_keepTarget = nullptr;
+
+auto HitKey(Unit* missile) noexcept -> uint32_t { return MissileKey | At<uint32_t>(missile, d2r::rva::UnitIdField); }
+
+auto AlreadyHit(Unit* missile, Unit* unit) noexcept -> int32_t {
+	const int32_t last = g_lastTarget(missile, unit);
+	Game* game = missile != nullptr && unit != nullptr ? At<Game*>(missile, d2r::rva::UnitGame) : nullptr;
+	if (last != 0 || game == nullptr) {
+		return last;
+	}
+	// 1 when nothing blocks the hit
+	const int32_t open = d2r::Engine<int32_t (*)(void*, uint32_t, uint32_t, int32_t, int32_t) noexcept>(
+	    d2r::sig::HitDelayOpen)(reinterpret_cast<uint8_t*>(game) + GameHitDelays, HitKey(missile),
+	                            At<uint32_t>(unit, d2r::rva::UnitIdField), At<int32_t>(unit, d2r::rva::UnitType),
+	                            At<int32_t>(game, d2r::rva::GameFrame));
+	return open != 0 ? 0 : 1;
+}
+
+void RememberHit(Unit* missile, Unit* unit) noexcept {
+	g_keepTarget(missile, unit);
+	Game* game = missile != nullptr && unit != nullptr ? At<Game*>(missile, d2r::rva::UnitGame) : nullptr;
+	const auto* row = game != nullptr ? d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
+	                                        d2r::DataFlag(game), At<int32_t>(missile, d2r::rva::UnitClassId))
+	                                  : nullptr;
+	if (row == nullptr || (At<uint8_t>(row, MsFlags) & LastCollide) == 0 || At<uint8_t>(row, MsNextHit) != 0) {
+		return;
+	}
+	const int32_t left = std::max(MissileInt(d2r::sig::MissileSrvFrames, missile), 0);
+	d2r::Engine<int32_t (*)(void*, uint32_t, uint32_t, int32_t, int32_t, int32_t, int32_t, uint32_t, int32_t) noexcept>(
+	    d2r::sig::HitDelayAdd)(reinterpret_cast<uint8_t*>(game) + GameHitDelays, HitKey(missile),
+	                           At<uint32_t>(unit, d2r::rva::UnitIdField), At<int32_t>(unit, d2r::rva::UnitType),
+	                           At<int32_t>(game, d2r::rva::GameFrame), left, At<int32_t>(missile, d2r::rva::UnitOwnerType),
+	                           At<uint32_t>(missile, d2r::rva::UnitOwnerId), MissileInt(d2r::sig::MissileSkill, missile));
+}
+
+}  // namespace missiles
+
+auto InstallMissileTargetHistory(const D2RL::PluginContext* context, char* report, size_t reportSize) noexcept -> bool {
+	// the collision's test and store (0x463aae, 0x463abd), and the unit search's test (0x467b5c)
+	static constexpr char Collision[] = "49 8b d7 49 8b ce e8 ?? ?? ?? ?? 85 c0 75 2f 49 8b d7 49 8b ce e8 ?? ?? ?? ?? 49 8b ce e8";
+	static constexpr char Search[] = "48 8b d5 49 8b cc e8 ?? ?? ?? ?? 85 c0 75 33 4d 85 ff 74 1b";
+	bool on = true;
+	for (const sigscan::Entry* entry : {&d2r::sig::HitDelayOpen, &d2r::sig::HitDelayAdd, &d2r::sig::MissileRecord,
+	                                    &d2r::sig::MissileSrvFrames, &d2r::sig::MissileSkill}) {
+		on = on && entry->state == sigscan::State::Ok;
+	}
+	// The store first: a test without it finds nothing, so a failure between them leaves D2R's rule.
+	on = on && RedirectCall(context, Collision, 21, reinterpret_cast<uint64_t>(&RememberHit), reinterpret_cast<uint64_t*>(&g_keepTarget)) &&
+	     RedirectCall(context, Collision, 6, reinterpret_cast<uint64_t>(&AlreadyHit), reinterpret_cast<uint64_t*>(&g_lastTarget)) &&
+	     RedirectCall(context, Search, 6, reinterpret_cast<uint64_t>(&AlreadyHit), reinterpret_cast<uint64_t*>(&g_lastTarget));
+	plog::Info("missile target history %s", on ? "on" : "FAILED");  // own line: the skills report is full (#2286)
+	const size_t used = std::strlen(report);
+	if (used < reportSize) {
+		std::snprintf(report + used, reportSize - used, "; missile target history%s", on ? "" : " FAILED");
+	}
+	return on;
+}
+
+PD2R_RULE(InstallMissileTargetHistory, 890)

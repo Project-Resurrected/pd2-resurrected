@@ -1,0 +1,1 @@
+- Fissure, Lightning and other piercing missiles hit each enemy once (#3406, thanks @x49QK2S25Jv)
