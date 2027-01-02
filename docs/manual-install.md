@@ -79,6 +79,7 @@ a file, and old plugin DLLs would stay behind. A safe clean moves the whole old 
    | `d2rloader\config\bind-and-summon\`, `controller-qol-skills\` | Per-character binds, if present |
    | `d2rloader\config\*.locked` | Inventory locks |
    | `d2rloader\config\*-off.txt` | Parts you switched off |
+   | `d2rloader\config\aa-settings-host-choices.txt` | Your controller choices from Options > Gameplay, if present |
    | your own files in `d2rloader\config\filter\` | Include edited bundled profiles and any separate `d2rloader\config\filter.json` |
    | plugins you added to `d2rloader\plugins\` | Only your own. Never PD2 Resurrected's or its bundled DLLs |
    | `pd2r-lan-host.txt` | TCP/IP host pipe name; it goes beside `PD2Resurrected.mpq` |

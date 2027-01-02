@@ -29,9 +29,9 @@ runes.
 
 PD2's Teleport 3 levels 189, 194 and 212 keep D2R mode 1. In the shared teleport core, the closest marker
 of each type in the rooms near the caster and adjusted target can trigger a path and landing check.
-PD2 slots 137?139 map to PD2R objects 631?633. An X or Y marker tests crossing its coordinate within 24
+PD2 slots 137-139 map to PD2R objects 631-633. An X or Y marker tests crossing its coordinate within 24
 subtiles on the other axis. An XY marker within 24 tests either axis. A crossing refuses the cast if
-the path or the 3?3 landing area collides under mask `0x80d`. The boss gates are separate objects.
+the path or the 3x3 landing area collides under mask `0x80d`. The boss gates are separate objects.
 
 ## The design now (#1303)
 

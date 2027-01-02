@@ -10,8 +10,9 @@ skill at a time. Balance targets and items were set in [#195](https://github.com
 
 1. **Identity.** Keep D2R's three trees and their themes: Demon (summons, blood), Eldritch (sword, blades, hexes) and
    Chaos (fire, sigils, miasma).
-2. **Skill count.** The class ends at 33 skills, 11 per tree, like PD2's classes. The alpha ships D2R's 30 skills,
-   changed where needed, with one grid position per tree left empty; the three new skills fill those positions in the beta.
+2. **Skill count.** The class ends at 33 skills, 11 per tree, like PD2's classes. The alpha started with D2R's 30 skills,
+   changed where needed, with one grid position per tree left empty for a new skill. It has 31 since
+   Infernal Descent ([#3360](https://github.com/synpoox/pd2-resurrected/issues/3360), Demon tree). The rest follow in the beta.
 3. **The PD2-style bar.**
    - Every tree carries at least one full endgame build.
    - Main skills get PD2-style synergies written on their descriptions, mostly from their own tree.
@@ -112,6 +113,11 @@ What [WL1](https://github.com/synpoox/pd2-resurrected/issues/233) found and did 
 | Summon Tainted | `localdelay` 25 | Cooldown (#2990) |
 | Tainted Fire Ball | Synergy `Param8` 20 to 8, sources Blood Boil and Summon Goatman | Flatter damage (#2990). Level brackets lowered (owner-approved as written): `EMinLev4/5` 48/50 to 38/36, `EMaxLev4/5` 50/55 to 40/38 |
 | Blood Oath | Demon life `Param5/6` 50/35 to 25/15; resist `Param8` 79 to 50 | PD2 pet size (#2990) |
+| Infernal Descent | New skill (id 683, the class's 31st): Demon tree, row 5, column 3, required level 24, prerequisite Summon Defiler. See [Infernal Descent](../research/warlock/infernal-descent.md) | A more active Demon build ([#3360](https://github.com/synpoox/pd2-resurrected/issues/3360)) |
+| Bind Demon | Second prerequisite Summon Defiler to Infernal Descent | The new skill sits between the two (#3360) |
+| Summon Tainted | `passivecalc2` adds the player's `passive_fire_mastery` to the demon's own | The player's +% Fire Skill Damage reaches the Tainted's fireballs ([#3363](https://github.com/synpoox/pd2-resurrected/issues/3363)) |
+| Summon Tainted | `sumskill4` hands the demon the hard points of Summon Goatman | Tainted Fire Ball's synergy is worked out on the demon ([#3715](https://github.com/Project-Resurrected/pd2-resurrected/issues/3715)) |
+| Sigil Death Explosion | Helper skill: `reqlevel` 1 to blank | With 31 class skills, grimoires could roll it as a skill bonus ([#3709](https://github.com/Project-Resurrected/pd2-resurrected/issues/3709)) |
 
 ## Item and mana changes
 

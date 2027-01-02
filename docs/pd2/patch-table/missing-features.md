@@ -6,7 +6,7 @@ Part of the [PD2's patch table against our ports](README.md) index.
 ## Missing features and their issues
 
 Filed by this audit, each a sub-issue of [#1817](https://github.com/synpoox/pd2-resurrected/issues/1817) (verdicts from the triage on PR [#1850](https://github.com/synpoox/pd2-resurrected/issues/1850)):
-- [#1828](https://github.com/synpoox/pd2-resurrected/issues/1828): item sockets also roll on set items, and only for non-stackables, throwing weapons and quivers.
+- [#1828](https://github.com/synpoox/pd2-resurrected/issues/1828): set items can be ethereal, and item sockets roll only for non-stackables, throwing weapons and quivers.
 - [#1829](https://github.com/synpoox/pd2-resurrected/issues/1829): magic items get both affixes at high item level. Data fix: the Progressive Affixes companion's `[magic]` 255 to 65/85/90.
 - [#1830](https://github.com/synpoox/pd2-resurrected/issues/1830): aura-enchanted bosses take their aura from PD2's list at level mlvl/7.
 - [#1831](https://github.com/synpoox/pd2-resurrected/issues/1831): Frenzy stacks in the srvdo 9 helper.
@@ -32,6 +32,10 @@ Closed by triage as close enough (now not needed):
 - [#1840](https://github.com/synpoox/pd2-resurrected/issues/1840): frame advance and frame-event scheduler. Close enough: the 0x90 cap and event 4 are vanilla's; D2R `0x491240` runs the same loop.
 - [#1841](https://github.com/synpoox/pd2-resurrected/issues/1841): monster 991's leap hold. Close enough: monster 991 is `uberancientbarb3`, cut content.
 - [#1845](https://github.com/synpoox/pd2-resurrected/issues/1845): 5 or 20 stat and skill points per click. Close enough: D2R already has bulk stat assignment; only the 5/20 steps differ.
+
+Closed by the owner as not planned. The rows keep `missing` or `unclear`, but nobody has to build them:
+- Rules: [#1832](https://github.com/synpoox/pd2-resurrected/issues/1832) (starting items), [#1844](https://github.com/synpoox/pd2-resurrected/issues/1844) (stun on hit), [#1846](https://github.com/synpoox/pd2-resurrected/issues/1846) (ambient light), [#1868](https://github.com/synpoox/pd2-resurrected/issues/1868) (elemental mastery on missiles), [#1998](https://github.com/synpoox/pd2-resurrected/issues/1998) (crafted item colour), [#1999](https://github.com/synpoox/pd2-resurrected/issues/1999) (shapeshift skills under Delirium or the Cow King set), [#2006](https://github.com/synpoox/pd2-resurrected/issues/2006) (Dragon Tail state), [#2008](https://github.com/synpoox/pd2-resurrected/issues/2008) (Holy Sword parry animation), [#2029](https://github.com/synpoox/pd2-resurrected/issues/2029) (Anya personalizes rares and sets).
+- Checks of the `unclear` rows, with what was read for each in the issue: [#3387](https://github.com/synpoox/pd2-resurrected/issues/3387) (mercenary gear after a trade), [#3390](https://github.com/synpoox/pd2-resurrected/issues/3390) (dodge and attacker on area hits), [#3396](https://github.com/synpoox/pd2-resurrected/issues/3396) (Diablo's lightning), [#3398](https://github.com/synpoox/pd2-resurrected/issues/3398) (Thorns order), [#3399](https://github.com/synpoox/pd2-resurrected/issues/3399) (Skeleton Mage parts), [#3407](https://github.com/synpoox/pd2-resurrected/issues/3407) (monster Inferno), [#3408](https://github.com/synpoox/pd2-resurrected/issues/3408) (AI counters), [#3410](https://github.com/synpoox/pd2-resurrected/issues/3410) (missiles entering town).
 
 Already tracked, not refiled:
 - [#1803](https://github.com/synpoox/pd2-resurrected/issues/1803): the mercenary think.

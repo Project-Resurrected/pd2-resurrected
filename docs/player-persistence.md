@@ -93,7 +93,7 @@ The SDK opens the command channel after placement. The host rechecks the command
 
 Enter **/noexp** to turn kill experience off for the current character. Enter it again to resume. Experience starts enabled on older characters. The game server changes the character's base stat and confirms the change in chat. Authenticated TCP/IP guests use the same movement confirmation as **/set-home**.
 
-The ordinary native character save records the flag on its next save. Exit through Save & Exit before switching games or hosts. A forced exit before the native save can lose a change. Mercenary experience, corpse recovery and the Ancients quest reward use separate game routines.
+The ordinary native character save records the flag on its next save. Exit through Save & Exit before switching games or hosts. A forced exit before the native save can lose a change. Mercenary experience and the Ancients quest reward use separate game routines and go on. The experience in your corpse does not: D2R empties the corpse and then awards it through the same routine as a kill, so a corpse taken while **/noexp** is on gives none of it back. Turn **/noexp** off first.
 
 ## Unranked TCP/IP progress
 

@@ -8,6 +8,9 @@ reading only: the game was not run. Addresses are PD2's: `ProjectDiablo.dll` add
 Builds on [pd2-map-system-dll.md](map-system-dll.md) (section 4, the event roll and spawns) and the #1006 research
 comment (the boss).
 
+**Status:** the shard drop below is built (`plugin/core-events/maps/wanderer.cpp`): 4-6 shards, the owner's number, where PD2 drops
+4-10 ([#1064](https://github.com/synpoox/pd2-resurrected/issues/1064), [features cut](../deviations/01-features-cut.md)). "Main" in this file is the commit named above, before that.
+
 ## Answer in brief
 
 | Owner's goal | PD2 | Main |
