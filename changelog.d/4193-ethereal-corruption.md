@@ -1,0 +1,1 @@
+- An ethereal weapon or armor that corrupts into a random rare stays ethereal, as in PD2 (#4193)
