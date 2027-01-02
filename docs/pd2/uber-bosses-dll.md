@@ -142,7 +142,7 @@ matter here:
 
 The scripts read their numbers from the boss's monstats record: `aip1`-`aip8` per difficulty at +0x56, skills `Skill1-8`
 at +0x170 with modes at +0x180. They use stats 446/447 (`mon_cooldown1/2`) as timers and phase counters. Shared by all
-three: while `game+0x26fe` > 0 the boss is immune (all six resists set to 200 and curses removed, `0x10380770`) and idles.
+three: while `game+0x26fe` > 0 the boss is immune (all six resists set to 200, poison and open wounds removed, `0x10380770`) and idles.
 The counter goes down only while a player is in the level. A hook at `0x102fc6c0`, on D2Game's room-release pass
 (`D2Game+0x2cf30`, called when a room has gone more than 10 ticks without a player), starts that 15-tick window when the
 room holds a registered boss (`game+0x2600` to `+0x2624`) from the fight-monster set at `0x105dc078`. That set holds 30

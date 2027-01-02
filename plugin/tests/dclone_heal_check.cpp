@@ -7,6 +7,7 @@
 // What the thinks need from other files
 auto IdleWindow(Game*, Unit*, bool) noexcept -> bool { return false; }
 auto ArenaSpotAt(int32_t, const char*, placements::Spot*) noexcept -> bool { return false; }
+auto ImmunityStates(Game*, Unit*, bool, bool) noexcept -> int { return 0; }
 auto RegisterNihlathakAi(const D2RL::PluginContext*) noexcept -> bool { return false; }
 auto NihlathakAiCounts(uint32_t[5]) noexcept -> void {}
 
