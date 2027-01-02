@@ -1,0 +1,1 @@
+- King Leoric runs as he charges in HD, instead of sliding without moving (#4056, thanks @x49QK2S25Jv)
