@@ -33,7 +33,9 @@ Spider Boss has no Param3, so it makes 64 clouds, as in PD2.
 ## cltdo 102 (`0x103ab760`): 122
 
 Takes the target from the caster's path and calls `0x1036d370`, the client ring: cltmissilea at the target's x/y with
-count 6 (pushed as a constant), so 7 client clouds whatever Param3 is. D2R fills cltdo 102; core-rules uses free 122.
+count 6 (pushed as a constant), so 7 client clouds whatever Param3 is. D2R fills cltdo 102; core-rules uses free 122 and
+takes the server's count, Param3, so the Necromancer sees all 11 where they fly (#4150): D2R sends a player's missiles to
+the other clients only (`0x538690`). The Spider Boss has no Param3 and keeps 6.
 
 ## shit 61 (`0x103a84f0`): 61
 
@@ -62,7 +64,7 @@ Rows on shit 61: poisondaggercloud, the nine `tpot_*_nova/_cloud/_bolt` rows, ka
 
 - `tests/game/core_rules_checks.py`, tag `core-rules-w11` (Slot5, 2026-11-03): 4 passed. One level 10 stab made 11
   poisondaggercloud missiles (row 772) with poison 261 over 50 frames (261 * 50 / 256 = 51, the tooltip's 50-53), the
-  client made 7, and the cloud hit gave a zombie poison_strike (282) for 52 frames. No crash.
+  client made 7 (PD2's count, before #4150), and the cloud hit gave a zombie poison_strike (282) for 52 frames. No crash.
 - Same tag (Slot5, 2026-11-04), after the hit function returned PD2's result: 4 passed. The clouds carry poison 522
   over 50 frames (the 261 the cloud is created with plus the rolled 261, as PD2 adds them), the hit returned 2, and
   cloud-hit zombies lost life (a temporary log showed 12 -> 5, 11 -> 4).
