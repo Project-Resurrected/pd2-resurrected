@@ -1,0 +1,1 @@
+- The Chronicle lists Odium, Constricting Loop and three more uniques that drop (#4125, thanks @x49QK2S25Jv)
