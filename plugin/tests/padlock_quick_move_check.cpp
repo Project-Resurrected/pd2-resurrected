@@ -33,7 +33,7 @@ constexpr D2RL::PlayerHandle GuestPlayer = 22;
 alignas(8) uint8_t game[0x1000] {}, item[0x400] {}, players[3][0x400] {}, clients[3][0x1000] {};
 bool charm = true, native = false;
 uint32_t row = 4;
-int failures = 0;
+int failures = 0, said[3] {};
 
 void Check(bool ok, const char* name) {
 	std::printf("%s  %s\n", ok ? "PASS" : "FAIL", name);
@@ -88,11 +88,16 @@ int main() {
 	Bind(d2r::sig::ItemIsType, +[](d2r::Unit*, int32_t type) noexcept -> int32_t { return charm && type == d2r::rva::ItemTypeCharm; });
 	Bind(d2r::sig::UnitInventory, +[](d2r::Unit*, const char*, int) noexcept -> void* { return nullptr; });
 
+	Bind(d2r::sig::ClientMessage, +[](d2r::Unit* unit, int32_t message, d2r::Unit* to) noexcept {
+		++(message == 0x14 && unit == to ? said[d2r::At<uint32_t>(unit, d2r::rva::UnitIdField)] : failures);  // D2R's "I can't"
+	});
+
 	g_localId = HostUnit;
 	g_locked = true;
 	Check(!Runs(ToStash, HostUnit) && resent == ItemId, "locked: a charm in row 5 stays out of the personal stash and is sent again");
 	Check(!Runs(ToCube, HostUnit) && resent == ItemId, "locked: nor does it go to the Cube");
 	Check(!Runs(ToShared, HostUnit) && resent == ItemId, "locked: nor to a shared stash page");
+	Check(said[HostUnit] == 3 && said[GuestUnit] == 0, "the host says \"I can't\" on each refused move");
 	charm = false;
 	Check(Runs(ToStash, HostUnit) && Runs(ToShared, HostUnit), "locked: an item that is no charm goes");
 	charm = true;
@@ -105,6 +110,7 @@ int main() {
 	g_guests.Set(1, GuestPlayer, 3);
 	Check(!Runs(ToStash, GuestUnit) && guestResent == ItemId && resent == 0, "a guest's lock: its charm stays and is sent to it again");
 	Check(!Runs(ToShared, GuestUnit) && guestResent == ItemId && resent == 0, "a guest's lock: nor to a shared stash page");
+	Check(said[HostUnit] == 3 && said[GuestUnit] == 2, "a guest says it for its own moves only, and no one on a move that goes");
 	std::printf(failures == 0 ? "all passed\n" : "%d failed\n", failures);
 	return failures == 0 ? 0 : 1;
 }

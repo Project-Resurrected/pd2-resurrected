@@ -15,7 +15,7 @@
 // client marks the item pending and its timer clears it, as for any refused move.
 //
 // A TCP/IP guest sends its lock preference to the host over a private SDK channel.
-// shortcut: no "I can't" sound on a refused move. The charm rows (#1727) are locked by the 0x19 take and 0x18 put messages.
+// The charm rows (#1727) are locked by the 0x19 take and 0x18 put messages.
 #include "inventory_lock.h"
 #include "binds/stock_exchange.h"
 #include "stash_tabs.h"
@@ -28,6 +28,7 @@
 #include "stash_affinity.h"
 #include "stash_home.h"
 #include "sig_hook.h"
+#include "unit_message.h"
 
 #include <D2RLPlugin/lifecycle.h>
 #include <D2RLPlugin/lifecycle_events.h>
@@ -409,7 +410,7 @@ void Save(const std::string& name, bool locked) noexcept {
 sigscan::Entry* const Sigs[] = {&d2r::sig::FindUnit, &d2r::sig::ItemPage, &d2r::sig::UnitPackedXY, &d2r::sig::UnitClassOf,
                                 &d2r::sig::ItemRecord, &d2r::sig::UnitDataFlag, &d2r::sig::UnitInventory, &d2r::sig::UnitStat, &d2r::sig::ItemIsType,
                                 &d2r::sig::GameKey, &d2r::sig::GameById, &d2r::sig::ClientUnit,
-                                &d2r::sig::ClientFindUnit};
+                                &d2r::sig::ClientFindUnit, &d2r::sig::ClientMessage};
 
 // Every opcode Refuses reads: body slots, charm rows and the stash tabs' moves
 constexpr uint8_t Opcodes[] = {0x14, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x21, 0x22, 0x45,
@@ -580,6 +581,8 @@ auto Refuses(void* game, void* player, bool local, bool locked, const uint8_t* m
 	               TouchesCharmRows(message, size, [game](uint32_t id) noexcept { return RowOf(game, id); },
 	                                [game](uint32_t id) noexcept { return IsCharm(UnitOf(game, id)); }))) {
 		++g_refused;
+		auto* sender = static_cast<Unit*>(player);
+		d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::sig::ClientMessage)(sender, pd2::SayCant, sender);
 		if (local && QuickMove(message)) {  // the client keeps its item pending until it is sent again (#1766)
 			stash_affinity::Resend(ReadU32(message + 1));
 		}

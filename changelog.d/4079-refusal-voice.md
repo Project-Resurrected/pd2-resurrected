@@ -1,0 +1,1 @@
+- Your character says "I can't" at Zhar's closed seals, on locked items and refused wolves (#4079, thanks @x49QK2S25Jv)
