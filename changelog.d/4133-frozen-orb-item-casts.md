@@ -1,0 +1,1 @@
+- Frozen Orbs that items cast when you strike, such as Chaos' and Rift's, can be seen (#4133, thanks @x49QK2S25Jv)

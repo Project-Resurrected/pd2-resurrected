@@ -9,6 +9,7 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | PD2 skill columns checkfunc, nocostinstate | `skills.*.checkfunc` `skills.*.nocostinstate` |
 | PD2 skill column general | `skills.*.general` |
 | Katar item stats resolve off-tree skill descriptions | `skills.proc_SplashDamage.skilldesc` `skills.Imp Fireball.skilldesc` |
+| Items' Frozen Orbs on striking are drawn by the skill's own client function | `skills.Frozen Orb.ItemCltEffect` |
 | Items can cast Burst of Speed | `skills.Quickness.ItemEffect` |
 | Bash: the 50% knockback roll | `skills.Bash.srvdofunc` `skills.UberTalicBash.srvdofunc` |
 | Force Move | `skills.Force Move.srvdofunc` `skills.Force Move.cltdofunc` `skills.Force Move.srvstfunc` `skills.Force Move.cltstfunc` |
