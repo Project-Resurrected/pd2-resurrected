@@ -87,7 +87,7 @@ auto SrvStWolves(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcep
 		accepted = left() || limit != 0;
 	}
 	if (!accepted) {  // PD2 0x1036d1b0
-		d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::sig::ClientMessage)(unit, pd2::SayCant, unit);
+		d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::sig::ClientMessage)(unit, pd2::SayCant, nullptr);
 	}
 	++(accepted ? g_wolfStarts : g_wolfRefusals);
 	return accepted ? 1 : 0;

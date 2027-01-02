@@ -34,6 +34,8 @@ alignas(8) uint8_t game[0x1000] {}, item[0x400] {}, players[3][0x400] {}, client
 bool charm = true, native = false;
 uint32_t row = 4;
 int failures = 0, said[3] {};
+int32_t frame = 1000, wait = 75;  // the game's frame, and how long a player takes from one move to the next
+constexpr int32_t Warlock = 7, Sorceress = 1;
 
 void Check(bool ok, const char* name) {
 	std::printf("%s  %s\n", ok ? "PASS" : "FAIL", name);
@@ -54,6 +56,7 @@ template <size_t N>
 auto Runs(const uint8_t (&bytes)[N], uint32_t sender) -> bool {
 	native = false;
 	resent = guestResent = 0;
+	Put(game, d2r::rva::GameFrame, frame += wait);
 	if (std::find(std::begin(Opcodes), std::end(Opcodes), bytes[0]) == std::end(Opcodes)) return true;
 	const net::ClientCommandRequest request {.structSize = sizeof request, .opcode = bytes[0], .clientId = sender, .size = N,
 	    .player = sender == GuestUnit ? GuestPlayer : D2RL::PlayerHandle {21}, .bytes = bytes,
@@ -88,8 +91,13 @@ int main() {
 	Bind(d2r::sig::ItemIsType, +[](d2r::Unit*, int32_t type) noexcept -> int32_t { return charm && type == d2r::rva::ItemTypeCharm; });
 	Bind(d2r::sig::UnitInventory, +[](d2r::Unit*, const char*, int) noexcept -> void* { return nullptr; });
 
-	Bind(d2r::sig::ClientMessage, +[](d2r::Unit* unit, int32_t message, d2r::Unit* to) noexcept {
-		++(message == 0x14 && unit == to ? said[d2r::At<uint32_t>(unit, d2r::rva::UnitIdField)] : failures);  // D2R's "I can't"
+	Put(players[HostUnit], d2r::rva::UnitClassId, Warlock);
+	Put(players[GuestUnit], d2r::rva::UnitClassId, Sorceress);
+	Bind(d2r::sig::PlayerClient, +[](d2r::Unit* unit) noexcept -> void* { return clients[d2r::At<uint32_t>(unit, d2r::rva::UnitIdField)]; });
+	Bind(d2r::sig::SoundPacket, +[](d2r::Unit* unit, void* client) noexcept {  // packet 0x2c, to one client
+		const uint32_t id = d2r::At<uint32_t>(unit, d2r::rva::UnitIdField);
+		const int32_t line = id == HostUnit ? 4770 : 3268;  // sounds.txt warlock_needkey_2, sorceress_needkey_2
+		++(client == clients[id] && d2r::At<uint16_t>(unit, pd2::UnitMessage) == line ? said[id] : failures);
 	});
 
 	g_localId = HostUnit;
@@ -97,7 +105,17 @@ int main() {
 	Check(!Runs(ToStash, HostUnit) && resent == ItemId, "locked: a charm in row 5 stays out of the personal stash and is sent again");
 	Check(!Runs(ToCube, HostUnit) && resent == ItemId, "locked: nor does it go to the Cube");
 	Check(!Runs(ToShared, HostUnit) && resent == ItemId, "locked: nor to a shared stash page");
-	Check(said[HostUnit] == 3 && said[GuestUnit] == 0, "the host says \"I can't\" on each refused move");
+	Check(said[HostUnit] == 3 && said[GuestUnit] == 0, "the host alone hears \"it's locked\" on each refused move");
+	Check(d2r::At<uint16_t>(players[HostUnit], pd2::UnitMessage) == 0, "no message is left waiting on the player");
+	wait = 20;
+	Runs(ToStash, HostUnit), Runs(ToStash, HostUnit), Runs(ToStash, HostUnit);
+	Check(said[HostUnit] == 3, "fast clicks: not again within 75 frames of the last one");
+	Runs(ToStash, HostUnit);
+	Check(said[HostUnit] == 4, "and then again");
+	frame = 0;
+	Runs(ToStash, HostUnit);
+	Check(said[HostUnit] == 5, "a new game starts anew");
+	wait = 75;
 	charm = false;
 	Check(Runs(ToStash, HostUnit) && Runs(ToShared, HostUnit), "locked: an item that is no charm goes");
 	charm = true;
@@ -110,7 +128,7 @@ int main() {
 	g_guests.Set(1, GuestPlayer, 3);
 	Check(!Runs(ToStash, GuestUnit) && guestResent == ItemId && resent == 0, "a guest's lock: its charm stays and is sent to it again");
 	Check(!Runs(ToShared, GuestUnit) && guestResent == ItemId && resent == 0, "a guest's lock: nor to a shared stash page");
-	Check(said[HostUnit] == 3 && said[GuestUnit] == 2, "a guest says it for its own moves only, and no one on a move that goes");
+	Check(said[HostUnit] == 5 && said[GuestUnit] == 2, "a guest alone hears it for its own moves, and no one on a move that goes");
 	std::printf(failures == 0 ? "all passed\n" : "%d failed\n", failures);
 	return failures == 0 ? 0 : 1;
 }

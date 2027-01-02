@@ -13,7 +13,8 @@ namespace pd2 {
 constexpr int UnitMessage = 0xb2, UnitMessageTo = 0xb8;  // the id, and the player it goes to
 
 // The player says "I can't" (sounds.txt `<class>_impossible_1`), as a ClientMessage id. The client's table of a player's
-// own lines (0x106b70) has it at 0x14; 1.13c and PD2 have it at 0x13, for which D2R's client has no player's line.
+// own lines (0x106b70) has it at 0x14; 1.13c and PD2 have it at 0x13, for which D2R's client has no player's line. PD2 sends it
+// with no target (0x103b6d33, 0x103aa774, 0x103aa85f), so every client that gets the unit's update hears it.
 constexpr int32_t SayCant = 0x14;
 
 // Runs `send` with `id` for `player` as its message, then puts back what waited there. D2R's ClientMessage (0x491960) also

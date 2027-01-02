@@ -263,8 +263,7 @@ auto ExitTrip(Game* game, Unit* player, int link) noexcept -> bool {
 }
 
 auto Refuse(Unit* player) noexcept -> int32_t {
-	// PD2 attaches the sound with no target unit; D2R's own refusals (map_open.cpp) pass the player
-	d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::sig::ClientMessage)(player, pd2::SayCant, player);
+	d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::sig::ClientMessage)(player, pd2::SayCant, nullptr);
 	++g_refused;
 	return 0;
 }

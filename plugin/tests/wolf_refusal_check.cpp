@@ -1,4 +1,5 @@
-// A refused Spirit Wolf or Fenris start has the Druid say "I can't" (#4079), by D2R's message id.
+// A refused Spirit Wolf or Fenris start has the Druid say "I can't" (#4079), by D2R's message id and, as in PD2, to every client
+// that gets the Druid (no target).
 #include "../core-rules/skill/wolves.cpp"
 
 #include <array>
@@ -36,7 +37,7 @@ int main() {
 		Put(entry.data(), PetHead, static_cast<void*>(nullptr));
 		Put(entry.data(), PetCount, int32_t {0});
 	});
-	Bind(d2r::sig::ClientMessage, +[](Unit* unit, int32_t message, Unit* to) noexcept { ++(message == Impossible && unit == druid && to == druid ? said : other); });
+	Bind(d2r::sig::ClientMessage, +[](Unit* unit, int32_t message, Unit* to) noexcept { ++(message == Impossible && unit == druid && to == nullptr ? said : other); });
 	d2r::api.getSkillRecord = [](uint32_t, int32_t) noexcept -> uint8_t* { return skillRow.data(); };
 	d2r::api.evalSkillCalc = [](uint32_t, Unit*, int32_t, int32_t, int32_t) noexcept -> int32_t { return petMax; };
 	Put(playerData.data(), PlayerPets, static_cast<void*>(playerData.data()));

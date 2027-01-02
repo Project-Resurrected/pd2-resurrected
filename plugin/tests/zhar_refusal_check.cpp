@@ -1,4 +1,5 @@
-// A seal or portal of Zhar's sanctum that does nothing has the player say "I can't" (#4079), by D2R's message id.
+// A seal or portal of Zhar's sanctum that does nothing has the player say "I can't" (#4079), by D2R's message id
+// and, as in PD2, to every client that gets the player (no target).
 #include "../core-events/maps/native_zhar.cpp"
 
 #include <array>
@@ -24,7 +25,7 @@ auto OpenMap(Game*) noexcept -> Map { return map; }
 int main() {
 	alignas(8) static std::array<uint8_t, 0x400> game {}, player {}, seal {};
 	d2r::sig::ClientMessage.address = reinterpret_cast<uint64_t>(+[](Unit* unit, int32_t message, Unit* to) noexcept {
-		++(message == Impossible && unit == to && unit == reinterpret_cast<Unit*>(player.data()) ? said : other);
+		++(message == Impossible && to == nullptr && unit == reinterpret_cast<Unit*>(player.data()) ? said : other);
 	});
 	d2r::sig::ClientMessage.state = sigscan::State::Ok;
 	ObjectOperate args {};
