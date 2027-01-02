@@ -4,6 +4,7 @@
 // first unit the search takes.
 #include "../core-rules/missile/target_history.cpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <tuple>
@@ -12,7 +13,18 @@
 auto missiles::MissileInt(const sigscan::Entry& getter, Unit* missile) noexcept -> int32_t {
 	return d2r::Engine<int32_t (*)(Unit*) noexcept>(getter)(missile);
 }
-auto RedirectCall(const D2RL::PluginContext*, const char*, uint32_t, uint64_t, uint64_t*) noexcept -> bool { return false; }
+// Each call goes in by itself, in the order of the install; the failAt-th one fails and ends it
+std::vector<uint64_t> redirected;
+size_t failAt = 0;
+uint64_t nativeTest = 0, nativeStore = 0;
+auto RedirectCall(const D2RL::PluginContext*, const char*, uint32_t, uint64_t to, uint64_t* original) noexcept -> bool {
+	if (redirected.size() + 1 == failAt) {
+		return false;
+	}
+	redirected.push_back(to);
+	*original = original == reinterpret_cast<uint64_t*>(&missiles::g_keepTarget) ? nativeStore : nativeTest;
+	return true;
+}
 
 namespace {
 using namespace d2r::rva;
@@ -113,8 +125,8 @@ auto Reopens(Bytes& missile, Bytes& unit, Bytes* between) -> int {
 }  // namespace
 
 int main() {
-	missiles::g_lastTarget = Last;
-	missiles::g_keepTarget = Keep;
+	nativeTest = reinterpret_cast<uint64_t>(&Last);
+	nativeStore = reinterpret_cast<uint64_t>(&Keep);
 	Bind(d2r::sig::HitDelayOpen, Open);
 	Bind(d2r::sig::HitDelayAdd, Add);
 	Bind(d2r::sig::MissileRecord, Row);
@@ -136,6 +148,23 @@ int main() {
 	Put(row.data(), 0xbc, int32_t {77});
 	Put(gameBytes.data(), GameFrame, int32_t {1000});
 	row[0x24] = 1;  // LastCollide
+
+	// An install that stops at any of the three calls leaves D2R's rule, whichever of them are in by then
+	const auto in = [](auto* fn) { return std::find(redirected.begin(), redirected.end(), reinterpret_cast<uint64_t>(fn)) != redirected.end(); };
+	char report[200] = "";
+	for (failAt = 1; failAt <= 3; ++failAt) {
+		redirected.clear();
+		Check(!InstallMissileTargetHistory(nullptr, report, sizeof(report)) && redirected.size() == failAt - 1, "a redirect fails");
+		const Store store = in(&missiles::RememberHit) ? missiles::RememberHit : Keep;
+		for (const Test test : {Test {Last}, in(&missiles::AlreadyHit) ? Test {missiles::AlreadyHit} : Test {Last}}) {
+			Check(Stand(test, store, missileBytes, 84, {&a}) == std::vector<int>({1}), "one unit alone is hit once, as in D2R");
+			Check(Stand(test, store, missileBytes, 84, {&a, &b}) == std::vector<int>({42, 41}) && table.empty(), "two units as in D2R");
+		}
+	}
+	failAt = 0;
+	redirected.clear();
+	Check(InstallMissileTargetHistory(nullptr, report, sizeof(report)) && redirected.size() == 3, "all three go in");
+	Put(gameBytes.data(), GameFrame, int32_t {1000});
 
 	// Fissure's crack: 84 frames, two monsters on it
 	Check(Stand(Last, Keep, missileBytes, 84, {&a, &b}) == std::vector<int>({42, 41}), "D2R's one unit: A, B, A, B on every frame");

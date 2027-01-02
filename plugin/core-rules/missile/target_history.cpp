@@ -26,13 +26,16 @@ using LastTargetFn = int32_t (*)(Unit* missile, Unit* unit) noexcept;   // 0x3be
 using KeepTargetFn = void (*)(Unit* missile, Unit* unit) noexcept;      // 0x3bd580
 LastTargetFn g_lastTarget = nullptr;
 KeepTargetFn g_keepTarget = nullptr;
+// All three calls are redirected. Each goes in by itself and stays when a later one fails, and the store without both tests
+// would take D2R's own memory away. Until then the two functions below only call D2R's.
+bool g_historyOn = false;
 
 auto HitKey(Unit* missile) noexcept -> uint32_t { return MissileKey | At<uint32_t>(missile, d2r::rva::UnitIdField); }
 
 auto AlreadyHit(Unit* missile, Unit* unit) noexcept -> int32_t {
 	const int32_t last = g_lastTarget(missile, unit);
 	Game* game = missile != nullptr && unit != nullptr ? At<Game*>(missile, d2r::rva::UnitGame) : nullptr;
-	if (last != 0 || game == nullptr) {
+	if (last != 0 || game == nullptr || !g_historyOn) {
 		return last;
 	}
 	// 1 when nothing blocks the hit
@@ -58,6 +61,9 @@ auto TargetFrames(Game* game, Unit* missile, const uint8_t* row) noexcept -> int
 
 void RememberHit(Unit* missile, Unit* unit) noexcept {
 	g_keepTarget(missile, unit);
+	if (!g_historyOn) {
+		return;
+	}
 	Game* game = missile != nullptr && unit != nullptr ? At<Game*>(missile, d2r::rva::UnitGame) : nullptr;
 	const auto* row = game != nullptr ? d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::MissileRecord)(
 	                                        d2r::DataFlag(game), At<int32_t>(missile, d2r::rva::UnitClassId))
@@ -92,10 +98,10 @@ auto InstallMissileTargetHistory(const D2RL::PluginContext* context, char* repor
 	                                    &d2r::sig::MissileOwner, &d2r::sig::EvalMissileCalc}) {
 		on = on && entry->state == sigscan::State::Ok;
 	}
-	// The store first: a test without it finds nothing, so a failure between them leaves D2R's rule.
 	on = on && RedirectCall(context, Collision, 21, reinterpret_cast<uint64_t>(&RememberHit), reinterpret_cast<uint64_t*>(&g_keepTarget)) &&
 	     RedirectCall(context, Collision, 6, reinterpret_cast<uint64_t>(&AlreadyHit), reinterpret_cast<uint64_t*>(&g_lastTarget)) &&
 	     RedirectCall(context, Search, 6, reinterpret_cast<uint64_t>(&AlreadyHit), reinterpret_cast<uint64_t*>(&g_lastTarget));
+	g_historyOn = on;
 	plog::Info("missile target history %s", on ? "on" : "FAILED");  // own line: the skills report is full (#2286)
 	const size_t used = std::strlen(report);
 	if (used < reportSize) {
