@@ -1,4 +1,5 @@
-// Host self-check of plugin/common/event_roll.h (#950): the odds by map quality and the Altar redraw when forced.
+// Host self-check of plugin/common/event_roll.h (#950): the odds by map quality, the Altar redraw when forced and the
+// room counts the progress divides by (#4129).
 //   cmake -S plugin -B plugin/build-checks -A x64 && cmake --build plugin/build-checks --config Release --target event_roll_check
 #include "event_roll.h"
 
@@ -45,6 +46,9 @@ int main() {
 		events += er::Draws[d] != 0, invaders += er::Draws[d] == 20;
 	}
 	CHECK("Invaders hold 1 of 9 events unforced, 1 of 8 forced", events == 9 && invaders == 1 && events - 1 == 8);
+	CHECK("PD2's room counts: Lava 270, Siege Map 240, Spider Map 120", er::RoomsOf(177) == 270 && er::RoomsOf(172) == 240 && er::RoomsOf(187) == 120);
+	CHECK("a level PD2 does not name counts 200 rooms", er::RoomsOf(221) == 200 && er::RoomsOf(0) == 200);
+	CHECK("a cleared Tomb Map (197 rooms made) reaches full progress", 197 * 100 / er::RoomsOf(183) > 100);
 	std::printf("%d passed, %d failed\n", g_pass, g_fail);
 	return g_fail == 0 ? 0 : 1;
 }

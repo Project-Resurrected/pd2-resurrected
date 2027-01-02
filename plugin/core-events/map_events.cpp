@@ -71,11 +71,6 @@ constexpr auto RoomsKey(int32_t level) noexcept -> uint32_t {
 	return 0x4d520000u | static_cast<uint32_t>(level & 0xffff);
 }
 
-// 'MT' and the level: its room count, read once from the built level (native maps only)
-constexpr auto TotalKey(int32_t level) noexcept -> uint32_t {
-	return 0x4d540000u | static_cast<uint32_t>(level & 0xffff);
-}
-
 constexpr int32_t StatForceEvent = 553;  // map_force_event (PD2 500)
 constexpr int32_t QualityMagic = pd2::event_roll::QualityMagic;  // rva::QualityNormal is 2
 constexpr int32_t UnitItem = 4;      // D2 unit type of an item
@@ -106,10 +101,6 @@ constexpr int32_t GuardianClone = 1082;  // GuardianOfFateClone (PD2 1065)
 constexpr int32_t ModeNeutral = 1;
 constexpr int32_t UnitObject = 2;
 
-struct Tiered {
-	int16_t level;  // port level id
-	int16_t rooms;  // PD2's 0x1038b1d0: the level's room count for the progress, 200 when it names none
-};
 using PopulateFn = void (*)(Game* game, void* room) noexcept;
 PopulateFn g_populateOriginal = nullptr;
 
@@ -184,30 +175,15 @@ auto Set(Game* game, uint32_t key, int32_t value) noexcept -> void {
 	}
 }
 
-// A native map's progress divides by the room count of its built level (RealRooms); NativeTier.rooms (PD2's default 200) serves until it is read.
-// For game checks only: PD2R_MAP_ROOMS=<n> in the game's environment replaces the count.
-bool g_roomsOverride = false;
-Tiered NativeTier = {0, 200};
-
-// The rooms of the room's level, counted down its drlg room list (D2R 93847; the same
-// list LevelRoomExAt walks).
-auto RealRooms(void* room) noexcept -> int32_t {
-	constexpr int Cap = 32767;
-	void* drlgRoom = At<void*>(room, d2r::rva::RoomDrlg);
-	void* level = drlgRoom != nullptr ? At<void*>(drlgRoom, d2r::rva::DrlgRoomLevel) : nullptr;
-	int32_t n = 0;
-	for (void* r = level != nullptr ? At<void*>(level, d2r::rva::LevelFirstRoomEx) : nullptr; r != nullptr && n < Cap;
-	     r = At<void*>(r, d2r::rva::DrlgRoomNext)) {
-		++n;
-	}
-	return n;
-}
+// For game checks only: PD2R_MAP_ROOMS=<n> in the game's environment replaces PD2's room count of the level
+// (event_roll.h's RoomsOf) that the progress divides by.
+int32_t g_roomsOverride = 0;
 
 // Only the map levels roll an event and count rooms: PD2's tiered maps in the native block 171-223 (#2362). PD2 skips
 // its dungeon (T4) and unique-map (T5) sets, and the reserved rows open from no item (tier 0).
-auto Tier(int32_t level) noexcept -> const Tiered* {
+auto IsTiered(int32_t level) noexcept -> bool {
 	const int32_t tier = native_map::NativeMapTier(level);
-	return tier >= 1 && tier <= 3 ? &NativeTier : nullptr;
+	return tier >= 1 && tier <= 3;
 }
 
 // PD2 rolls with the CRT's rand(), whose state is per thread and starts at seed 1: seed each thread once
@@ -714,28 +690,21 @@ auto RollNative(Game* game, int32_t level) noexcept -> void {
 	RollEvent(game, level, map.quality != 0 ? map.quality : d2r::rva::QualityNormal, map.forced);
 }
 
-auto Divisor(Game* game, int32_t level, const Tiered* tier) noexcept -> int32_t {
-	const int32_t total = tier == &NativeTier ? Get(game, TotalKey(level)) : 0;
-	return total > 0 ? total : tier->rooms;
-}
-
 // Before the room's own monsters: a native map's event roll, then PD2's event spawn
-auto BeforeRoom(Game* game, void* room, int32_t level, const Tiered* tier) noexcept -> void {
+auto BeforeRoom(Game* game, void* room, int32_t level, bool tiered) noexcept -> void {
 	++g_rooms;
-	if (tier == &NativeTier && Get(game, EventKey) == 0) {
+	if (!tiered) {
+		return;
+	}
+	if (Get(game, EventKey) == 0) {
 		RollNative(game, level);
 	}
-	if (tier == &NativeTier && !g_roomsOverride && Get(game, TotalKey(level)) == 0) {
-		const int32_t total = RealRooms(room);
-		Set(game, TotalKey(level), total);
-	}
-	if (tier != nullptr) {
-		const int32_t rooms = Get(game, RoomsKey(level));
-		SpawnEvent(game, room, level, rooms, rooms * 100 / Divisor(game, level, tier));
-	}
+	const int32_t rooms = Get(game, RoomsKey(level));
+	const int32_t full = g_roomsOverride > 0 ? g_roomsOverride : pd2::event_roll::RoomsOf(level);
+	SpawnEvent(game, room, level, rooms, rooms * 100 / full);
 }
 
-auto AfterRoom(Game* game, int32_t level, const Tiered*) noexcept -> void {
+auto AfterRoom(Game* game, int32_t level) noexcept -> void {
 	const int32_t rooms = Get(game, RoomsKey(level)) + 1;
 	Set(game, RoomsKey(level), rooms);
 }
@@ -744,8 +713,8 @@ auto OnRoomPopulate(Game* game, void* room) noexcept -> void {
 	const int32_t level = game != nullptr && room != nullptr
 		? d2r::Engine<int32_t (*)(void*) noexcept>(d2r::sig::RoomLevelId)(room)
 		: -1;
-	const Tiered* tier = Tier(level);
-	BeforeRoom(game, room, level, tier);
+	const bool tiered = IsTiered(level);
+	BeforeRoom(game, room, level, tiered);
 	native_unique::ZharRoom(game, room, level);
 	native_unique::VoidRoom(game, room, level);
 	native_dungeon::PopulateRoom(game, room, level);
@@ -754,8 +723,8 @@ auto OnRoomPopulate(Game* game, void* room) noexcept -> void {
 		return;  // PD2 0x1036fef0: an arena room spawns none of its own monsters
 	}
 	g_populateOriginal(game, room);
-	if (tier != nullptr) {
-		AfterRoom(game, level, tier);
+	if (tiered) {
+		AfterRoom(game, level);
 	}
 }
 
@@ -827,7 +796,7 @@ auto SetMapEventSpawns(Game* game, int32_t spawns) noexcept -> void {
 }
 
 auto IsMapLevel(int32_t level) noexcept -> bool {
-	return Tier(level) != nullptr;
+	return IsTiered(level);
 }
 
 auto MapEventNotify(Game* game, int32_t event, const char* key) noexcept -> void {
@@ -931,8 +900,7 @@ auto InstallMapEvents(const D2RL::PluginContext* context, char* report, size_t r
 	char envRooms[16] = {};
 	size_t n = 0;
 	if (getenv_s(&n, envRooms, sizeof(envRooms), "PD2R_MAP_ROOMS") == 0 && n > 0 && std::atoi(envRooms) > 0) {
-		g_roomsOverride = true;
-		NativeTier.rooms = static_cast<int16_t>(std::clamp(std::atoi(envRooms), 1, 32767));
+		g_roomsOverride = std::clamp(std::atoi(envRooms), 1, 32767);
 	}
 	g_context = context;
 	if (context->QueryService(&g_strings) != D2RL::ServiceQueryResult::Success ||
