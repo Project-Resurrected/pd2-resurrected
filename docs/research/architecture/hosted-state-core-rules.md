@@ -46,9 +46,7 @@ that it does not.
 | `g_makerSeeds` `skill/walls.cpp:50`, server half `skill/royal_fire_seeds.h:39` | Next seed of a caster's Firestorm flames | Unit id and type (`skill/walls.cpp:72`). **No game** | Set per flame `skill/royal_fire_seeds.h:18`. All cleared on leave `:34` | Casters with the same id share one sequence, and any leave restarts it for all. Each client counts only the casts it saw, so flames are drawn away from the ground that burns | Never cleared: a caster whose id was used before starts in the middle of the old sequence, its client at the start |
 | `g_royalSeeds` `skill/royal_fire.cpp:49`, same type | Where LucionControl's next ring of Royal Fire starts | Unit id of the controller. **No game** | Set per cast `skill/royal_fire.cpp:68`. All cleared on leave | The order of the spots changes. Clients stay right, because the server sends each ring it made `skill/royal_fire.cpp:102` | As before: only the order of the spots |
 | `g_monsterSeeds` `skill/walls.cpp:53` | One counter for the four monster walls | None, on purpose (comment above it) | Never cleared | None: no client follows it | None |
-| `g_nests` `skill/monster_kits.cpp:93`, map `skill/torajan_nest.h:32` | How many monsters each Torajan nest made | Game pointer and unit id, no game id | Set `skill/monster_kits.cpp:110`. All cleared on leave `skill/torajan_nest.h:37`. A lower frame restarts a count `:16` | A leave in one game restarts the counts in all: a nest makes more than its cap | Entries stay. A later game at the same address and a higher frame takes over an old count, so a nest stops early |
-| `g_avoidWindow` `skill/holy_sword_parry.cpp:69`, slots `common/parry_roll.h:99` | The frame until which a player's avoid roll is off (4 frames) | Game pointer, game id and unit id `skill/holy_sword_parry.cpp:102` | Set `skill/holy_sword_parry.cpp:110`. All cleared after a leave or join `common/parry_roll.h:60` | A leave or join in one game ends the window in all. 16 slots for all games: a full table overwrites one `common/parry_roll.h:86` | Not cleared, but harmless: an entry counts only within 4 frames of its own end `common/parry_roll.h:97` |
-| `g_links` `skill/vengeance.cpp:193`, ring `skill/vengeance_links.h:56` | Vengeance's chain hits that wait for their delay | Game pointer, unit pointer and unit id `skill/vengeance_links.h:47` | Set `skill/vengeance.cpp:293`, taken `:235`. All cleared on leave and join, and on only after a join `skill/vengeance_links.h:28` | A leave turns the chain off in every game until the next join. A join drops the other games' waiting links | The chain never turns on |
+| `g_links` `skill/vengeance.cpp`, ring `skill/vengeance_links.h` | Vengeance's chain hits that wait for their delay | The game's number (`common/game_number.h`), unit pointer and unit id | Set by a hit, taken when its delay ends. Nothing else clears it | Safe since #4165: one ring of 256 links for all games | Safe: a new game has another number |
 | `g_blazeWatches` `skill/blaze_phasing.cpp:42` | Units in Blaze's state, looked at once per update | Game id, unit type and unit id; the value holds the game pointer and frame `skill/blaze_phasing.cpp:62` | Set `:98`, erased by its own job `:59` and pruned at each cast `:86` | Safe | Safe: a dropped watch counts as stale `common/phasing.h:42` |
 
 ### Guests
@@ -174,6 +172,9 @@ These rules keep their value in the game's own counters, so each game has its ow
 | Blade delay per player `missile/fragments.cpp:196` | A tag and the player's unit id |
 | Lucion's fight `skill/lucion_kit.cpp:54`, the Rathma pair `common/rathma_pair.h:18` | A tag |
 | Bosses credited once `lan_progress.cpp:57`, `:89`, `:92`, `:177` | A tag |
+| Torajan nests `skill/torajan_nest.h` (#4165) | A tag and the nest's unit id |
+| Holy Sword's avoid window `skill/holy_sword_parry.cpp` (#4165) | A tag and the player's unit id |
+| The number that names a game `common/game_number.h` (#4165) | A tag |
 
 ## Jobs
 
@@ -187,7 +188,7 @@ These rules keep their value in the game's own counters, so each game has its ow
 
 | Group | State | Effect | Smallest fix |
 | --- | --- | --- | --- |
-| 1. Skill state cleared by the local player | `g_makerSeeds`, `g_nests`, `g_avoidWindow`, `g_links` | Vengeance stops chaining, Firestorm is drawn in the wrong place, a nest passes its cap | Keep the first three in the game's counters. Give a Vengeance link its end frame and drop the on/off switch |
+| 1. Skill state cleared by the local player | `g_makerSeeds` | Firestorm is drawn in the wrong place | Keep it in the game's counters, as #4165 did for the Torajan nests and Holy Sword |
 | 2. Guests known by unit id alone | `g_peers`, `g_creditHost`, `slots`, `g_pending`, `g_localId` | Credit goes to another game's guest. Guests lose features when someone else's game starts | Key by game and unit id. Clear one guest, not all |
 | 3. Only the first live game is served | `lastId`, `g_local`, `g_actors`, `g_arenas`, the chat queues | No kill credit, play time or chat answers in other games | Take the game from the event or the request. Loop over the live games where there is none |
 | 4. One cube job per process | `g_request`, `g_press`, both gates | Presses in another game are refused or cancelled | One slot per player instead of one in all |
