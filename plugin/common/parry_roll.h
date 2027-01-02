@@ -4,7 +4,6 @@
 #pragma once
 
 #include <algorithm>
-#include <atomic>
 #include <cstdint>
 
 namespace pd2::parry {
@@ -36,70 +35,8 @@ constexpr auto RollsPd2Block(int32_t weaponClass, int32_t unitType, int32_t mode
 constexpr auto Parries(int32_t chance, uint32_t roll) noexcept -> bool { return roll % 100 < static_cast<uint32_t>(chance); }
 
 // PD2's no-avoid window (#1482): any avoid (block, evade, dodge, avoid: 0x1e) sets playerdata+0x1c0 = frame + 4, and while
-// frame < that the player's avoid roll returns 0 at once (PD2 0x103035f0, players only). D2R has no such field, so the port
-// keeps the deadline per game and player. A new game's frames can overlap the old window (#3304).
+// frame < that the player's avoid roll returns 0 at once (PD2 0x103035f0, players only).
 inline constexpr int32_t WindowFrames = 4;
 inline constexpr uint32_t AvoidMask = 0x1e;
-
-class AvoidWindow {
-public:
-	static constexpr int Slots = 16;  // a game holds 8 players at most; a full table overwrites round-robin (next_ % 16), which 8 players never reach
-	struct Player {
-		uintptr_t game;
-		uint16_t gameId;
-		uint32_t unitId;
-		constexpr bool operator==(const Player&) const noexcept = default;
-	};
-	// Only this notification runs on the UI thread. The game thread owns the slots,
-	// including any Set still in flight when the session changes (#3304).
-	void SessionChanged() noexcept {
-		generation_.fetch_add(1, std::memory_order_relaxed);
-	}
-	auto Blocked(Player player, int32_t frame) noexcept -> bool {
-		const auto generation = generation_.load(std::memory_order_relaxed);
-		if (generation != seen_) {
-			for (auto& e : slots_) {
-				e = {};
-			}
-			next_ = 0;
-			seen_ = generation;
-		}
-		for (const auto& e : slots_) {
-			if (e.player == player && Live(e.until, frame)) {
-				return true;
-			}
-		}
-		return false;
-	}
-	constexpr void Set(Player player, int32_t frame) noexcept {
-		Entry* pick = nullptr;
-		for (auto& e : slots_) {
-			if (e.player == player) {
-				pick = &e;
-				break;
-			}
-			if (pick == nullptr && !Live(e.until, frame)) {
-				pick = &e;
-			}
-		}
-		if (pick == nullptr) {
-			pick = &slots_[next_++ % Slots];
-		}
-		*pick = {player, frame + WindowFrames};
-	}
-
-private:
-	struct Entry {
-		Player player {};
-		int32_t until = 0;
-	};
-	static constexpr auto Live(int32_t until, int32_t frame) noexcept -> bool {
-		return until > frame && until - frame <= WindowFrames;
-	}
-	Entry slots_[Slots] {};
-	uint32_t next_ = 0;
-	std::atomic<uint64_t> generation_ {0};
-	uint64_t seen_ = 0;
-};
 
 }  // namespace pd2::parry

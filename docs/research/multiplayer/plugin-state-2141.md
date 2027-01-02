@@ -46,9 +46,6 @@ From the #2143 audit or the comments on #2141.
 | State | Remaining risk |
 | --- | --- |
 | Royal Fire seeds (`skill/royal_fire_seeds.h`) | Keyed by controller id only. Cleared for every game on any leave. |
-| Torajan nests (`skill/torajan_nest.h`) | Keyed by game and unit, but any leave clears every game's counts, so a nest can pass its cap. |
-| Vengeance links (`skill/vengeance_links.h`) | One game leaving turns links off for all games until the next join event. |
-| Holy Sword window (`common/parry_roll.h`) | Keyed correctly. Any leave clears all windows, and 16 slots are shared by all games. |
 | Invader held items (`core-events/maps/invaders.cpp:160`) | Keyed correctly. Any leave clears every game's held loot. |
 | Treasure Fallen counts (`core-events/treasure_fallen.cpp:101`) | Two games thinking in turn clear each other's counts, so the drop limit can be exceeded. |
 | Wanderer spots and queue (`core-events/maps/wanderer.cpp:128,129`) | Spots are keyed by unit id only. Eight queue slots are shared by all games. |
@@ -62,7 +59,7 @@ From the #2143 audit or the comments on #2141.
 | Fixed after install | Engine addresses, hook originals, SDK services, data table rows, property ids |
 | Counters for status output | `g_spawned`, `g_drops`, `g_thinks` and similar |
 | One call only (`thread_local`) | `t_chargeHit`, `t_cast`, `g_pendingGrant` |
-| Stored in the game's own counters | Infernal Descent timers, uber entry counts, the idle window length |
+| Stored in the game's own counters | Infernal Descent timers, uber entry counts, the idle window length, Torajan nest counts, Holy Sword's avoid window, the number that names a game's Vengeance links |
 | Keyed by game and unit, checked on use | Blaze phasing watches, ethereal recount, dead portal removal |
 | Client or UI only | Panels, hotkeys, stash tabs, whispers, the local player's Buff HUD, Lucion client dashes, map darkness |
 

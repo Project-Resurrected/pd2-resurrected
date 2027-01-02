@@ -4,6 +4,7 @@
 #include "vengeance_links.h"
 
 #include "ai_registry.h"
+#include "game_number.h"
 #include "../item_rules.h"
 #include "line_spread.h"
 #include "log.h"
@@ -15,8 +16,6 @@
 #include "skill_router.h"
 #include "../skill_functions.h"
 
-#include <D2RLPlugin/lifecycle.h>
-#include <D2RLPlugin/lifecycle_events.h>
 #include <D2RLPlugin/mutations.h>
 
 #include <algorithm>
@@ -189,36 +188,9 @@ struct VengeanceBurst {
 	int64_t hit, linked;
 };
 
-// The UI thread reports session boundaries. The game thread queues and consumes justhit markers.
+// The waiting links of every game in the process; the lock is for games on different threads.
 VengeanceLinks g_links;
 std::mutex g_linksLock;
-
-void OnVengeanceSession(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent* event, void*) noexcept {
-	const std::lock_guard<std::mutex> lock(g_linksLock);
-	g_links.Reset(event->kind == D2RL::Lifecycle::GameplayEventKind::GameJoined);
-}
-
-auto InstallVengeanceSession(const D2RL::PluginContext* context, char* report, size_t size) noexcept -> bool {
-	using namespace D2RL::Lifecycle;
-	const D2RL::LifecycleService* lifecycle = nullptr;
-	if (context->QueryService(&lifecycle) != D2RL::ServiceQueryResult::Success ||
-	    !D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize)) {
-		std::snprintf(report, size, "Vengeance links disabled (no lifecycle service)");
-		return false;
-	}
-	// Register leave first so a partial install can never enable links without cleanup.
-	for (auto kind : {GameplayEventKind::GameLeft, GameplayEventKind::GameJoined}) {
-		const GameplayEventListener listener {
-			.structSize = GameplayEventListenerSize, .kind = kind, .callback = OnVengeanceSession};
-		ListenerHandle handle = InvalidHandle;
-		if (lifecycle->registerGameplayEventListener(context, &listener, &handle) != Result::Success) {
-			std::snprintf(report, size, "Vengeance links disabled (session listener refused)");
-			return false;
-		}
-	}
-	std::snprintf(report, size, "Vengeance links cleared on game change");
-	return true;
-}
 
 auto Burst(Game* game, Unit* caster, Unit* center, Unit* origin, const uint8_t* skill, int32_t skillId, int32_t level,
            int32_t link) noexcept -> VengeanceBurst;
@@ -231,8 +203,9 @@ void VengeanceLinkDue(void* context, Unit* unit, int32_t state) noexcept {
 	Game* game = unit != nullptr ? At<Game*>(unit, UnitGame) : nullptr;
 	VengeanceLink due {};
 	if (game != nullptr) {
+		const int32_t number = d2r::GameNumber(game);
 		const std::lock_guard<std::mutex> lock(g_linksLock);
-		due = g_links.Take(game, unit, At<uint32_t>(unit, UnitIdField));
+		due = g_links.Take(number, unit, At<uint32_t>(unit, UnitIdField));
 	}
 	// the burst runs before the marker goes, so the unit can't link to itself.
 	// shortcut: the marker lasts Param5 frames, PD2's Param5 + 1 (its timer fires at Param5); upgrade if a unit marked
@@ -289,11 +262,11 @@ auto VengeanceOne(d2r::AreaContext* area, Unit* victim) noexcept -> int32_t {
 	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(victim, JustHit, 1);
 	uint32_t* seed = d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(victim);
 	if (victim != b->origin && static_cast<int32_t>(d2r::RandomBelow(seed, 100)) < b->chance && b->link < MaxLinks) {
+		const int32_t number = d2r::GameNumber(game);
 		const std::lock_guard<std::mutex> lock(g_linksLock);
-		if (g_links.Add({victim, At<uint32_t>(victim, UnitIdField), game, At<int32_t>(caster, UnitType),
-		                 At<uint32_t>(caster, UnitIdField), b->skillId, b->level, b->link + 1})) {
-			++b->linked;
-		}
+		g_links.Add({victim, At<uint32_t>(victim, UnitIdField), number, At<int32_t>(caster, UnitType),
+		             At<uint32_t>(caster, UnitIdField), b->skillId, b->level, b->link + 1});
+		++b->linked;
 	}
 	return 1;
 }
@@ -414,4 +387,3 @@ auto SrvDoJoust(Game* game, Unit* unit, int32_t skillId, int32_t level) noexcept
 
 PD2R_SLOT(29, SrvDo, 174, static_cast<SrvDoFn>(SrvDoVengeance), "vengeance")
 PD2R_ROUTE(10, Joust, SrvDoJoust)
-PD2R_RULE(InstallVengeanceSession, 560)
