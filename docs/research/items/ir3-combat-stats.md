@@ -66,7 +66,8 @@ core-rules (`item_rules.cpp`):
   to `WeaponStrike (attacker, damage, a5)` and a jump to `0x44c3d9`: PD2's roll and multiplier. The volatile
   registers the block left are set again after `0x44c3d9`; R15D (0) is callee-saved.
 - Hooks `0x3ba820` with PD2's roll. A missile's hit doubles (D2R's), as PD2's live code does.
-- `HandStatSum` ports the per-hand sum (D2R's `UnitWeapon`, `ItemIsType` on each layer, bodylocs 4 and 5); the
+- `HandStatSum` ports the per-hand sum (D2R's `UnitWeapon`, `UnitStatEntries` for the layers the unit has, as
+  D2Common #10702 and D2R's own mastery bonus `0x33d4f0` read them, `ItemIsType` on each, bodylocs 4 and 5); the
   multipliers add it. The melee splash radius uses it too (`inc_splash_radius`), with the dual-wield 2han case of the
   1han layer (`plugin/common/hand_layers.h`).
 
