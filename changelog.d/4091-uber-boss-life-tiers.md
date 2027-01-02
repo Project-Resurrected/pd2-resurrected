@@ -1,0 +1,1 @@
+- Lucion and other uber bosses no longer have less life on tier 2 than on tier 1 (#4091, thanks @x49QK2S25Jv)
