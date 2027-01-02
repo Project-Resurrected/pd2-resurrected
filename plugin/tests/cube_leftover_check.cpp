@@ -20,11 +20,22 @@ struct World {
 	uint32_t eld = 0;
 };
 
+// Who presses, and when: the game's number, the player's unit id, the time in ms
+struct Who {
+	int32_t game = 1;
+	uint32_t player = 2;
+	int64_t now = 0;
+};
+using PressGate = Gate<Who>;
+
 // The executor hook: Run, Defer (a ticket queued), or Refuse
-auto PressOnce(World& world, Gate& gate, Owner owner, bool localHandle, bool inJob, uint32_t& ticket) -> Press {
+auto PressOnce(World& world, PressGate& gate, Owner owner, bool localHandle, bool inJob, uint32_t& ticket, Who who = {}) -> Press {
 	const Press press = OnPress(world.el != Need, inJob, owner, localHandle);
-	if (press == Press::Defer && !gate.Begin(ticket)) {
-		return Press::Refuse;
+	if (press == Press::Defer) {
+		ticket = gate.Begin(who.game, who.player, who.now, who);
+		if (ticket == 0) {
+			return Press::Refuse;
+		}
 	}
 	if (press == Press::Run) {
 		const uint32_t rest = world.el - Need;
@@ -55,15 +66,14 @@ auto HandleHolds(bool sameCube) -> bool {
 }
 
 // The queued job, one update later
-void RunJob(World& world, Gate& gate, uint32_t ticket, Owner owner, Job job) {
-	if (!gate.Live(ticket)) {
+void RunJob(World& world, PressGate& gate, uint32_t ticket, Owner owner, Job job) {
+	if (!gate.Take(ticket)) {
 		return;
 	}
 	if (JobRuns(job.game, job.player, job.handle) && HandleHolds(job.sameCube) && job.sameRow) {
 		uint32_t unused = 0;
 		PressOnce(world, gate, owner, true, true, unused);
 	}
-	gate.Finish(ticket);
 }
 
 auto Conserved(const World& w) -> bool {
@@ -97,54 +107,53 @@ int main() {
 		char name[160];
 		{
 			World w;
-			Gate gate;
+			PressGate gate;
 			uint32_t ticket = 0;
 			const Press p = PressOnce(w, gate, owner, true, false, ticket);
 			const bool untouched = w.el == Stack && w.eld == 0;
 			RunJob(w, gate, ticket, owner, {});
 			std::snprintf(name, sizeof(name), "%s: the press consumes nothing, the job makes Eld and 47 El back", who);
-			check(name, p == Press::Defer && untouched && w.el == Stack - Need && w.eld == 1 && Conserved(w) && !gate.Busy());
+			check(name, p == Press::Defer && untouched && w.el == Stack - Need && w.eld == 1 && Conserved(w) && !gate.Take(ticket));
 		}
 		{
 			World w;
-			Gate gate;
+			PressGate gate;
 			uint32_t ticket = 0;
 			PressOnce(w, gate, owner, true, false, ticket);
-			gate.Reset();  // the player left or the session changed: the SDK drops the job
 			std::snprintf(name, sizeof(name), "%s: a dropped job leaves the stack whole", who);
-			check(name, w.el == Stack && w.eld == 0 && !gate.Busy());
-			RunJob(w, gate, ticket, owner, {});  // were it to run anyway
+			check(name, w.el == Stack && w.eld == 0);
+			RunJob(w, gate, ticket, owner, {.game = false});  // were it to run anyway, in a new game
 			std::snprintf(name, sizeof(name), "%s: a stale job runs nothing", who);
 			check(name, w.el == Stack && w.eld == 0);
 		}
 		for (const Job job : {Job {.game = false}, Job {.player = false}, Job {.handle = false}, Job {.sameRow = false},
 		                      Job {.sameCube = false}}) {
 			World w;
-			Gate gate;
+			PressGate gate;
 			uint32_t ticket = 0;
 			PressOnce(w, gate, owner, true, false, ticket);
 			RunJob(w, gate, ticket, owner, job);
 			std::snprintf(name, sizeof(name), "%s: job with game %d unit %d handle %d row %d its cube %d leaves the stack whole", who,
 			              job.game, job.player, job.handle, job.sameRow, job.sameCube);
-			check(name, w.el == Stack && w.eld == 0 && !gate.Busy());
+			check(name, w.el == Stack && w.eld == 0 && !gate.Take(ticket));
 		}
 		{
 			World w;
-			Gate gate;
+			PressGate gate;
 			uint32_t first = 0, second = 0;
 			PressOnce(w, gate, owner, true, false, first);
-			gate.Reset();
-			PressOnce(w, gate, owner, true, false, second);  // pressed again in the new session
-			RunJob(w, gate, first, owner, {});               // the old job, if it ever ran
+			const Press again = PressOnce(w, gate, owner, true, false, second, {.now = PressGate::WaitMs + 1});  // the first was dropped
+			RunJob(w, gate, first, owner, {});   // the old job, if it ever ran
+			const bool stale = w.eld == 0;
 			RunJob(w, gate, second, owner, {});
-			RunJob(w, gate, second, owner, {});              // and no job runs twice
+			RunJob(w, gate, second, owner, {});  // and no job runs twice
 			std::snprintf(name, sizeof(name), "%s: stale and repeated jobs make one Eld, no duplicate", who);
-			check(name, w.eld == 1 && Conserved(w) && !gate.Busy());
+			check(name, again == Press::Defer && stale && w.eld == 1 && Conserved(w));
 		}
 	}
 	{
 		World w;
-		Gate gate;
+		PressGate gate;
 		uint32_t ticket = 0, other = 0;
 		PressOnce(w, gate, Owner::Named, true, false, ticket);
 		check("a second press before the job runs is refused", PressOnce(w, gate, Owner::Named, true, false, other) == Press::Refuse);
@@ -166,22 +175,44 @@ int main() {
 		check("items past the capacity are ignored", cube.Holds());
 	}
 	{
-		Gate gate;
-		uint32_t a = 0, b = 0;
-		check("one batch at a time", gate.Begin(a) && !gate.Begin(b));
-		check("a batch that could not be queued frees the gate", gate.Finish(a) && !gate.Busy() && gate.Begin(b));
+		PressGate gate;
+		const uint32_t a = gate.Begin(1, 2, 0, {});
+		check("one press at a time for a player", a != 0 && gate.Begin(1, 2, PressGate::WaitMs, {}) == 0);
+		check("a press that could not be queued waits no more", gate.Take(a) && !gate.Take(a) && gate.Begin(1, 2, 0, {}) != 0);
+		check("no ticket, no press", !gate.Take(0));
 	}
 	{
-		Gate gate;
-		uint32_t old = 0, fresh = 0;
-		gate.Begin(old);
-		gate.Reset();
-		check("a session change frees the gate", !gate.Busy() && gate.Begin(fresh));
-		check("the earlier session's job is not live", !gate.Live(old) && gate.Live(fresh));
-		check("its Finish leaves the new batch's gate shut", !gate.Finish(old) && gate.Busy());
-		check("the new batch's job frees it", gate.Finish(fresh) && !gate.Busy());
-		gate.Reset();
-		check("a Reset with nothing in flight keeps the gate open", !gate.Busy() && gate.Begin(fresh));
+		// #2141: two games with the same unit ids, and two players of one game, press in the same update
+		const Who who[] = {{.game = 1, .player = 2}, {.game = 2, .player = 2}, {.game = 1, .player = 3}};
+		World w[3];
+		PressGate gate;
+		uint32_t ticket[3] = {};
+		bool deferred = true;
+		for (int i = 0; i < 3; ++i) deferred = PressOnce(w[i], gate, Owner::Named, true, false, ticket[i], who[i]) == Press::Defer && deferred;
+		check("a press in another game or by another player waits beside the first", deferred);
+		uint32_t other = 0;
+		check("each still has one at a time", PressOnce(w[1], gate, Owner::Named, true, false, other, who[1]) == Press::Refuse);
+		for (int i = 2; i >= 0; --i) RunJob(w[i], gate, ticket[i], Owner::Named, {});
+		check("every job runs once", w[0].eld == 1 && w[1].eld == 1 && w[2].eld == 1 && Conserved(w[0]) && Conserved(w[1]) && Conserved(w[2]));
+	}
+	{
+		// a job that never runs holds its player up for a second, and nobody else
+		PressGate gate;
+		const uint32_t dropped = gate.Begin(1, 2, 0, {});
+		check("another game goes on", gate.Begin(2, 2, 1, {}) != 0);
+		check("its player waits a second", gate.Begin(1, 2, PressGate::WaitMs, {}) == 0);
+		const uint32_t fresh = gate.Begin(1, 2, PressGate::WaitMs + 1, {});
+		check("then the next press takes its place", fresh != 0 && fresh != dropped && !gate.Take(dropped));
+		const auto press = gate.Take(fresh);
+		check("with a job of its own", press.has_value());
+	}
+	{
+		// every place taken: refused, until the oldest have waited too long
+		PressGate gate;
+		bool all = true;
+		for (int i = 0; i < PressGate::Slots; ++i) all = gate.Begin(i + 1, 2, 0, {}) != 0 && all;
+		check("a full gate refuses", all && gate.Begin(1000, 2, 0, {}) == 0);
+		check("and dropped jobs do not keep it full", gate.Begin(1000, 2, PressGate::WaitMs + 1, {}) != 0);
 	}
 	{
 		// Corruption with wss x5: step 1 keeps wss x4, step 2 (the outcome row) keeps nothing; both stay in the batch

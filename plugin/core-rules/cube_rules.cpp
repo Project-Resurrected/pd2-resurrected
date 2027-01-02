@@ -23,6 +23,7 @@
 #include "part_registry.h"
 #include "cube_stacks.h"
 #include "cube_leftover.h"
+#include "game_number.h"
 #include "cube_reroll.h"
 
 #include "pd2_engine.h"
@@ -362,14 +363,15 @@ void RerollSocketed(Recipient to, D2RL::PlayerHandle player, const items::ItemIn
 namespace cl = pd2::cubeleftover;
 
 struct Press {
-	uint32_t gameId, playerId;
+	uint32_t gameId;
+	int32_t number;  // d2r::GameNumber
+	uint32_t playerId;
 	const uint8_t* record;
 	cl::Owner owner;
 	pd2::reroll::Inputs inputs;
 };
 
-Press g_press {};  // executor and job on the same game thread, never retain native units
-cl::Gate g_gate;
+cl::Gate<Press> g_gate;  // executor and job on the same game thread, never retain native units
 std::atomic<D2RL::PlayerHandle> g_local {D2RL::InvalidPlayerHandle};
 
 void OnSession(const D2RL::PluginContext* context, const D2RL::Lifecycle::GameplayEvent* event, void*) noexcept {
@@ -377,7 +379,6 @@ void OnSession(const D2RL::PluginContext* context, const D2RL::Lifecycle::Gamepl
 	const bool ready = event && event->kind == D2RL::Lifecycle::GameplayEventKind::LocalPlayerReady &&
 	                   g_inventory->getLocalPlayer(context, &player) == D2RL::Inventory::Result::Success;
 	g_local = ready ? player : D2RL::InvalidPlayerHandle;
-	g_gate.Reset();
 }
 
 auto NativeInputs(Unit* player) noexcept -> pd2::reroll::Inputs {
@@ -399,9 +400,9 @@ auto StillMatches(Game* game, Unit* player, const uint8_t* record, MatchOut& out
 	       d2r::Engine<const uint8_t* (*)(uint32_t, int32_t) noexcept>(d2r::sig::CubeRecipe)(d2r::DataFlag(game), result.row) == record;
 }
 
-void ApplyReroll(const Press& press, uint32_t ticket) noexcept {
+void ApplyReroll(const Press& press) noexcept {
 	Game* game = nullptr;
-	Unit* unit = CubePresser(press.gameId, press.playerId, game);
+	Unit* unit = CubePresser(press.gameId, press.number, press.playerId, game);
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 	if (press.owner == cl::Owner::Local) {
 		player = g_local.load();
@@ -423,9 +424,9 @@ void ApplyReroll(const Press& press, uint32_t ticket) noexcept {
 	}
 	const items::ItemInfo& old = scan.target;
 	// A client-reported id alone cannot authorize a debit. Both SDK handles must
-	// belong to the exact two items in the server presser's cube, even after a reconnect.
+	// belong to the exact two items in the server presser's cube, even after a reconnect. The local player may leave meanwhile.
 	if (!press.inputs.Matches(scan.inputs) || old.handle == D2RL::InvalidItemHandle ||
-	    scan.cubes.handle == D2RL::InvalidItemHandle || !g_gate.Live(ticket)) {
+	    scan.cubes.handle == D2RL::InvalidItemHandle || (press.owner == cl::Owner::Local && g_local != player)) {
 		return;
 	}
 	int socketed = 0;
@@ -452,10 +453,8 @@ void ApplyReroll(const Press& press, uint32_t ticket) noexcept {
 }
 
 void RerollNow(const D2RL::PluginContext*, void* user) noexcept {
-	const auto ticket = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(user));
-	if (g_gate.Live(ticket)) {
-		ApplyReroll(g_press, ticket);
-		g_gate.Finish(ticket);
+	if (const auto press = g_gate.Take(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(user)))) {
+		ApplyReroll(*press);
 	}
 }
 
@@ -467,15 +466,18 @@ auto Reroll(Game* game, Unit* player, const uint8_t* record) noexcept -> uint64_
 	const uint32_t id = At<uint32_t>(player, d2r::rva::UnitIdField);
 	const auto owner = cl::OwnerOf(id, CubeLocalPlayerId(), RemotePlayerNamed(id));
 	const auto inputs = NativeInputs(player);
-	uint32_t ticket = 0;
-	if (owner == cl::Owner::Unknown || (owner == cl::Owner::Local && g_local == D2RL::InvalidPlayerHandle) ||
-	    !inputs.Valid() || !g_gate.Begin(ticket)) {
+	if (owner == cl::Owner::Unknown || (owner == cl::Owner::Local && g_local == D2RL::InvalidPlayerHandle) || !inputs.Valid()) {
 		return 0;
 	}
-	g_press = {At<uint16_t>(game, d2r::rva::GameIdField), id, record, owner, inputs};
+	const int32_t number = d2r::GameNumber(game);
+	const uint32_t ticket = g_gate.Begin(number, id, cl::Now(),
+	                                     {At<uint16_t>(game, d2r::rva::GameIdField), number, id, record, owner, inputs});
+	if (ticket == 0) {
+		return 0;
+	}
 	if (g_threads->runOnGameThread(g_context, RerollNow, reinterpret_cast<void*>(static_cast<uintptr_t>(ticket))) !=
 	    D2RL::Threads::Result::Success) {
-		g_gate.Finish(ticket);
+		g_gate.Take(ticket);
 	}
 	return 0;
 }

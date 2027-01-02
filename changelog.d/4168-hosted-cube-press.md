@@ -1,0 +1,1 @@
+- Two players can transmute part of a stack or reroll in the Cube at once (#4168, thanks @x49QK2S25Jv)

@@ -24,6 +24,7 @@
 
 #include "buy_stacks.h"
 #include "cube_leftover.h"
+#include "game_number.h"
 #include "host_game.h"
 #include "log.h"
 #include "map_stack.h"
@@ -209,12 +210,12 @@ constexpr Peers g_peers {RemotePlayerNamed, RemotePlayerHandle};  // socket_rule
 // The pressed row, kept by the executor hook for its job; both on the game thread
 struct Request {
 	uint32_t gameId;
+	int32_t number;  // d2r::GameNumber
 	uint32_t playerId;
 	const uint8_t* record;
 	bool local;
 };
-Request g_request {};
-cl::Gate g_gate;
+cl::Gate<Request> g_gate;
 // Inside the job: the presser's handle, so the hook runs the row and makes its leftovers right after the executor
 bool g_inJob = false;
 D2RL::PlayerHandle g_jobPlayer = D2RL::InvalidPlayerHandle;
@@ -223,16 +224,12 @@ int g_pendingCount = 0;
 // kept from LocalPlayerReady: the SDK names the local player only on the UI thread
 std::atomic<D2RL::PlayerHandle> g_localPlayer {D2RL::InvalidPlayerHandle};
 
-// UI thread, a new game or a left one: the SDK dropped any queued job, so the gate opens and the old batch is stale
+// UI thread, a new game or a left one
 void OnSession(const D2RL::PluginContext* context, const D2RL::Lifecycle::GameplayEvent* event, void*) noexcept {
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 	const bool ready = event != nullptr && event->kind == D2RL::Lifecycle::GameplayEventKind::LocalPlayerReady &&
 	                   g_inventory->getLocalPlayer(context, &player) == D2RL::Inventory::Result::Success;
 	g_localPlayer = ready ? player : D2RL::InvalidPlayerHandle;
-	if (g_gate.Busy()) {
-		plog::Info("stacks: the session changed before a deferred transmute ran; its stacks stay whole");
-	}
-	g_gate.Reset();
 }
 
 struct SourceScan {
@@ -310,13 +307,13 @@ auto OwnsCube(const D2RL::PluginContext* context, Unit* player, D2RL::PlayerHand
 
 // Game thread, one update after the press: the whole transmute, or nothing when anything is gone (#2658)
 void RunDeferred(const D2RL::PluginContext* context, void* user) noexcept {
-	const auto ticket = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(user));
-	if (!g_gate.Live(ticket)) {
-		return;  // an earlier session's press (OnSession logged it)
+	const auto press = g_gate.Take(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(user)));
+	if (!press) {
+		return;  // it waited too long and the player pressed again
 	}
-	const Request request = g_request;
+	const Request& request = *press;
 	Game* game = nullptr;
-	Unit* player = CubePresser(request.gameId, request.playerId, game);
+	Unit* player = CubePresser(request.gameId, request.number, request.playerId, game);
 	D2RL::PlayerHandle handle = request.local ? g_localPlayer.load() : D2RL::InvalidPlayerHandle;
 	if (!request.local && !g_peers.handle(context, request.playerId, &handle)) {
 		handle = D2RL::InvalidPlayerHandle;
@@ -336,7 +333,6 @@ void RunDeferred(const D2RL::PluginContext* context, void* user) noexcept {
 		plog::Info("stacks: player %u's transmute did not run (game %d, unit %d, handle %d, its cube %d); the stacks stay whole",
 		           request.playerId, game != nullptr, player != nullptr, handle != D2RL::InvalidPlayerHandle, owns);
 	}
-	g_gate.Finish(ticket);
 }
 
 template <class Service>
@@ -388,11 +384,14 @@ auto CubeLocalPlayerId() noexcept -> uint32_t {
 // The job's lookups; a press that leaves units is refused without them, so no job runs
 auto CubeJobLookups() noexcept -> bool {
 	return d2r::sig::GameKey.state == sigscan::State::Ok && d2r::sig::GameById.state == sigscan::State::Ok &&
-	       d2r::sig::FindUnit.state == sigscan::State::Ok;
+	       d2r::sig::FindUnit.state == sigscan::State::Ok && d2r::sig::GameCounter.state == sigscan::State::Ok;
 }
 
-auto CubePresser(uint32_t gameId, uint32_t playerId, Game*& game) noexcept -> Unit* {
+auto CubePresser(uint32_t gameId, int32_t number, uint32_t playerId, Game*& game) noexcept -> Unit* {
 	game = GameOf(gameId);
+	if (game != nullptr && d2r::GameNumber(game) != number) {
+		game = nullptr;  // the press's game ended, and this one has its id
+	}
 	return game != nullptr ? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 0, playerId)
 	                       : nullptr;
 }
@@ -475,15 +474,16 @@ auto KeepCubeLeftovers(Game* game, Unit* player, const uint8_t* record) noexcept
 		plog::Info("stacks: refused, no handle to make player %u's leftovers", id);
 		return false;
 	}
-	uint32_t ticket = 0;
-	if (!g_gate.Begin(ticket)) {
+	const int32_t number = d2r::GameNumber(game);
+	const uint32_t ticket = g_gate.Begin(number, id, cl::Now(),
+	                                     {static_cast<uint32_t>(At<uint16_t>(game, GameIdField)), number, id, record, owner == cl::Owner::Local});
+	if (ticket == 0) {
 		plog::Info("stacks: refused, the last press has not run yet");
 		return false;
 	}
-	g_request = {static_cast<uint32_t>(At<uint16_t>(game, GameIdField)), id, record, owner == cl::Owner::Local};
 	if (g_threads->runOnGameThread(g_context, RunDeferred, reinterpret_cast<void*>(static_cast<uintptr_t>(ticket))) !=
 	    D2RL::Threads::Result::Success) {
-		g_gate.Finish(ticket);
+		g_gate.Take(ticket);
 		plog::Info("stacks: refused, the transmute could not be queued");
 		return false;
 	}

@@ -53,7 +53,6 @@ From the #2143 audit or the comments on #2141.
 | Treasure Fallen counts (`core-events/treasure_fallen.cpp:101`) | Two games thinking in turn clear each other's counts, so the drop limit can be exceeded. |
 | Wanderer spots and queue (`core-events/maps/wanderer.cpp:128,129`) | Spots are keyed by unit id only. Eight queue slots are shared by all games. |
 | Guest tables (`core-events/maps/event_players.cpp`, `core-ui/binds/transfer.cpp`, `core-ui/inventory_lock.cpp`) | One local session each. Any leave forgets every guest, so altar, stacked map and transfer requests from other games are refused. Ownership is checked again before items move, so no wrong-player path was found here. |
-| Cube reroll and leftover gates (`cube_rules.cpp:371`, `cube_stacks.cpp`) | One job at a time for the whole process. A press in a second game is refused, and any leave cancels the job. |
 
 ## State that is safe as it is
 
