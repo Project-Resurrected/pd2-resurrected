@@ -1,0 +1,1 @@
+- The character screen counts Javelin and Spear Mastery for thrown javelins (#4119, thanks @x49QK2S25Jv)
