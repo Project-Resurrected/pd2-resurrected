@@ -6,6 +6,7 @@ Status is from the [controller audit](research/controller/controller-audit.md) a
 Controller QoL ships with `[aim] cast_observer_enabled = false` (`companions/config/controller-qol-updates.toml`) so Cast Triggers can hook the cast input (#1517); aim, snapping and reticles are unaffected.
 Its rows in Options > Gameplay (#3861): the release manages that file, so a launcher Repair puts the shipped one back. The settings host keeps the player's choices in `d2rloader/config/aa-settings-host-choices.txt` and sets them again at the next start. Reticle Overlay is not kept, as it ships off for loader 1.4 (#2726), and nothing is kept in League, which needs the release's own files.
 Decoy (#2068): QoL's reticle aim is on for Decoy in a new skill profile (`[aim.amazon]` in the same file; an existing profile keeps its own setting, R3 in the skill tree). Without the reticle, core-rules sends a Decoy cast beside the character to the nearest enemy within 20 subtiles.
+Native aim per skill (#4126): `files/data/hd/global/excel/controllerskillsettings.json` is D2R's own file, one skill per line, keyed by skill id. A new class skill needs an entry there: without one D2R aims it at no unit and puts it 2 tiles in front of the character. Copy the entry of the closest D2R skill (`targetGroup` 0 enemies, 1 corpses, 8 enemies and allies).
 To drive the pad in a game slot, see [Driving the pad](agents/game-check.md#driving-the-pad).
 
 
