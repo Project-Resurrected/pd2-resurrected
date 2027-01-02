@@ -1,0 +1,1 @@
+- Handheld PCs: the mercenary panel shows its gear, skills and stats again (#4066, thanks @x49QK2S25Jv)

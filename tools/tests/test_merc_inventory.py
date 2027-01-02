@@ -137,6 +137,16 @@ class MercInventory(unittest.TestCase):
         self.assertIn('"basedOn": "Controller/HirelingInventoryPanelHD.json"', text)
         self.assertNotIn('"rect"', text)  # every position comes from the controller panel
 
+    def test_handheld_panel_lists_every_widget(self):
+        # a basedOn file only gives its fields to the widgets listed here: D2R makes no widget the file does not list (#4066)
+        def tree(widget):
+            return [(w["type"], w.get("name"), tree(w)) for w in widget.get("children", ())
+                    if w.get("name") not in ("LeftHinge", "AdvancedStats")]  # D2R's controller panels have neither
+
+        controller = tree(load(LAYOUTS / "controller/hirelinginventorypanelhd.json"))
+        self.assertGreater(len(controller), 30)
+        self.assertEqual(tree(load(LAYOUTS / "controller/pc/handheld/hirelinginventorypanelhd.json")), controller)
+
 
 if __name__ == "__main__":
     unittest.main()
