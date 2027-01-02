@@ -68,6 +68,8 @@ No control is a PD2 mirror yet; see [PD2 binds](#pd2-binds) for each PD2 bind's 
 | Automap | Opens the Automap, used in place of PD2's LT minimap | world | D2R native | from strings (`ControllerHelpAutoMap`), not tested |
 | Interact, Loot, Show Items | Pseudo-skills in the skill bar: interact with the world, pick up items, show item labels | world | D2R native | from strings (`SkillNameInteract`, `SkillNameLoot`, `ControllerHelpHighItems`), not tested |
 
+The controller's mercenary panel has no Advanced Stats button, as in D2R's own controller panel (#4072).
+
 Leaving a game cancels any queued LB + RB + A stash transfer. The next game can accept a new transfer immediately (#2131).
 
 On a TCP/IP guest, LB + RB + A on a stash stack runs D2R's own withdrawal into the backpack and then sends the new backpack

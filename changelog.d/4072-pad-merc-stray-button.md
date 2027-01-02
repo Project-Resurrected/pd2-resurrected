@@ -1,0 +1,1 @@
+- Controller: no stray Advanced Stats button behind the mercenary's skill icons (#4072, thanks @x49QK2S25Jv)

@@ -123,6 +123,12 @@ class MercInventory(unittest.TestCase):
                 row.append(link["name"])
             self.assertEqual(link, {"panelBoundary": True}, " > ".join(row) + " does not reach the inventory")
 
+    def test_controller_panel_has_no_mouse_only_widgets(self):
+        # D2R makes a widget as soon as this file lists it: its own controller panel has no docking bar hinge and no Advanced Stats button (#4072)
+        names = {w.get("name") for w in widgets(load(LAYOUTS / "controller/hirelinginventorypanelhd.json"))}
+        self.assertIn("Background", names)
+        self.assertFalse(names & {"LeftHinge", "AdvancedStats"})
+
     def test_panels_have_the_new_slots(self):
         for name in ("hirelinginventorypanelhd.json", "hirelinginventorypanel.json", "controller/hirelinginventorypanelhd.json"):
             text = (LAYOUTS / name).read_text(encoding="utf-8")

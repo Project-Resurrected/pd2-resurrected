@@ -13,24 +13,12 @@
                 "filename": "PANEL/pd2r/hireling_controller_background",
             },
         },
-        // PD2R #1651: the PC panel grew; pin stock values here. PD2R #1657: the controller panel grows its own way
+        // PD2R #1651: the PC panel grew; pin stock values here. PD2R #1657: the controller panel grows its own way. LeftHinge and AdvancedStats are not listed, so D2R makes neither on a controller, as in its own file (#4072)
         {
             "type": "ClickCatcherWidget",
             "fields": {
                 "rect": { "x": 0, "y": 0, "width": 1305, "height": 1641 }
             }
-        },
-        {
-            "type": "ImageWidget", "name": "LeftHinge",
-            "fields": {
-                "rect": "$LeftHingeRect",
-            },
-        },
-        {
-            "type": "ButtonWidget", "name": "AdvancedStats",
-            "fields": {
-                "rect": { "x": 1108, "y": 931 },
-            },
         },
         // Background images for inventory slots
         {
