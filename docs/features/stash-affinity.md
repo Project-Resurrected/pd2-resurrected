@@ -177,7 +177,7 @@ Guest tidy runs on a confirmed reserved tab with an empty cursor and uses that g
 without an affinity home stays in storage if its native count is unreadable or exceeds 50. The backpack watch
 cannot split it later because it only tracks items with homes.
 
-Guests still lack inventory top-ups from Gems, Materials and Runes (`TopUpNow`). The guest backpack watch
-also cannot track native `0x55` quick deposits from the Cube or belt into Maps or Bossing. The host refuses
+Guest top-ups from Gems, Materials and Runes cover one native withdrawal per click ([#2191](https://github.com/synpoox/pd2-resurrected/issues/2191)). The guest backpack watch
+cannot track native `0x55` quick deposits from the Cube or belt into Maps or Bossing. The host refuses
 those moves and refreshes the source in place. Future support needs source-container and cell validation,
 plus LAN checks for full destinations and unchanged counts after a refusal. Full pages still have no chat notice.
