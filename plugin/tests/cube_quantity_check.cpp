@@ -6,7 +6,7 @@
 #include <vector>
 
 auto RemotePlayerNamed(uint32_t) noexcept -> bool { return false; }
-auto RemotePlayerHandle(const D2RL::PluginContext*, uint32_t, D2RL::PlayerHandle*) noexcept -> bool { return false; }
+auto RemotePlayerHandle(const D2RL::PluginContext*, Game*, uint32_t, D2RL::PlayerHandle*) noexcept -> bool { return false; }
 auto InstallBuyStacks(const D2RL::PluginContext*, char*, size_t) noexcept -> bool { return false; }
 auto InstallStashStacks(const D2RL::PluginContext*, char*, size_t) noexcept -> bool { return false; }
 auto ItemMaxStack(Unit*) noexcept -> int32_t { return 500; }

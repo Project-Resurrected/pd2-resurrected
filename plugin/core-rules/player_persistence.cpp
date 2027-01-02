@@ -281,9 +281,11 @@ void RunWriter() noexcept {
 		bool publish = false;
 		uint64_t hintGeneration = 0;
 		bool hintInGame = false;
+		bool earned = false;
 		if (!haveWrite && !batchCount) {
 			std::lock_guard lock(g_lock);
 			publish = g_hint.Take(&hintGeneration, &hintInGame);
+			earned = !g_earned[0].empty() || !g_earned[1].empty();
 		}
 		if (overflow && !warned) {
 			plog::Warn("LAN progress: writer queue full; some events were lost");
@@ -325,7 +327,8 @@ void RunWriter() noexcept {
 		} else {
 			changed = changed && !Backup();
 			// After the writes queued before it and the backup, so "left" follows this session's SQLite data.
-			if ((publish && !hintInGame) || (stopping && !g_hintPath.empty())) WriteChallengeFacts();  // before "left"
+			// Before "left". Recreate Game sends no "left": the new game's "in-game" writes what the old one earned (#4147).
+			if ((publish && (!hintInGame || earned)) || (stopping && !g_hintPath.empty())) WriteChallengeFacts();
 			if (publish) PublishHint(hintGeneration, hintInGame);
 			if (stopping) {
 				break;
@@ -404,8 +407,8 @@ void RecordChallengeFact(ProgressMode mode, const char* key, uint64_t value) noe
 	if (g_hintPath.empty() || g_stopping || g_worker == nullptr) return;
 	try {
 		alpha::Earn(g_earned[mode == ProgressMode::Hardcore], key, value);
-		alpha::Earn(g_session[mode == ProgressMode::Hardcore], key, value);
-		++g_factsVersion;
+		// Every kill records the character's level again: a level that did not rise is nothing new to ChallengeTotals
+		if (alpha::Earn(g_session[mode == ProgressMode::Hardcore], key, value)) ++g_factsVersion;
 	} catch (...) {
 	}
 }

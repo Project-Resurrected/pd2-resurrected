@@ -35,6 +35,7 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | Megademon Armageddon boss synergy names Eruption, not Fissure | `skills.MegademonArmaBoss.DmgSymPerCalc` `skills.MegademonArmaBoss.EDmgSymPerCalc` |
 | IskatuMagicOrb and SharptoothUnholyOrb deal magic damage | `skills.IskatuMagicOrb.EType` `skills.SharptoothUnholyOrb.EType` |
 | Monster charges take their speed from calc2 | `skills.MonCharge.calc2` `skills.BaalMinionBossCharge.calc2` `skills.LucionCharge.calc2` |
+| Combustion cast by an item on attack is drawn where it burns | `skills.Combustion.ItemCltEffect` |
 | Boolean flag cells PD2 writes as 10, 2 and 6 hold 1 | `skills.FingermageBossNova.ItemTgtDo` `skills.RathmaTeethNova.ItemTgtDo` `skills.LeoricSummonNova.ItemTgtDo` |
 | Bone Wall `calc2` reads `par3`, monpreset Act 3 `rathma` reads `place_nothing`, state `black` colorshift reads 74 | `skills.Bone Wall.calc2` |
 | Ruins of Viz'jun boss minions' buff: no client function | `skills.UnravelerMinionBuff.cltdofunc` |

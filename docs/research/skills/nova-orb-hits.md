@@ -41,11 +41,13 @@ are renumbered). Ring size per hit, from PD2's data:
 | powerstrikenova1 | powerstrikenova2 | | 64 | | 64 |
 | powerstrikenova1valk | powerstrikenova2valk | | 64 | | 64 |
 | shatteringarrow | shatteringarrowexp | 20 | 4 | 20 | 4 |
-| voidbolt | voidbolthitmissile | 4 | 16 | 8 | 8 |
+| voidbolt | voidbolthitmissile | 4 | 16 | 4 (PD2: 8) | 16 (PD2: 8) |
 | rathmapoisonorb | rathmapoisonorbhitmissile | 4 | 16 | 4 | 16 |
 | leoricsummonnova | leoricsummonorb | 90 | 1 | 90 | 1 |
 | ZharNovaOrb | ZharNovaOrbHitMissile | | 64 | | 64 |
-| IskatuMagicOrb | IskatuNovaOrbHitMissile | 4 | 16 | 8 | 8 |
+| IskatuMagicOrb | IskatuNovaOrbHitMissile | 4 | 16 | 4 (PD2: 8) | 16 (PD2: 8) |
+
+PD2 draws only half of the voidbolt and IskatuMagicOrb rings; here the client draws all of them (#4151).
 
 D2R's own `thunderstorm1` has no hit functions, so on vanilla D2R data a Thunder Storm bolt makes no nova.
 

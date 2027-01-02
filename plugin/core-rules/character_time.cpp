@@ -155,58 +155,68 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 	}
 	if (d2r::sig::ClientUnit.state != sigscan::State::Ok || d2r::sig::GameKey.state != sigscan::State::Ok ||
 	    d2r::sig::GameById.state != sigscan::State::Ok) return;
-	auto* game = d2r::FindHostGame().game;
-	if (!game) return;
-	// shortcut: a visit shorter than this 250 ms sample can go unseen; a server level-change hook would close it.
-	lan::SeeUberArenas(game);
 	const auto getUnit = d2r::Engine<d2r::Unit* (*)(void*, int32_t) noexcept>(d2r::sig::ClientUnit);
 	const auto now = Clock::now();
+	d2r::Game* localGame;
+	{
+		std::lock_guard lock(g_lock);
+		localGame = g_local.game;
+	}
+	bool localLive = false;
 	std::array<store::LanWrite, 16> live {};
+	std::array<d2r::Game*, 16> games {};
 	std::array<void*, 16> nativeClients {};
 	std::array<d2r::Unit*, 16> portalOwners {};
 	std::array<int, 16> portalChoices {};
 	size_t count = 0;
-	auto* client = d2r::At<void*>(game, d2r::rva::GameClients);
-	for (unsigned i = 0; client && i < live.size(); ++i, client = d2r::At<void*>(client, d2r::rva::ClientNext)) {
-		auto* unit = getUnit(client, 0);
-		if (!unit || d2r::At<uint32_t>(unit, 0) != 0) continue;
-		const auto unitId = d2r::At<uint32_t>(unit, d2r::rva::UnitIdField);
-		auto& write = live[count];
-		if (d2r::At<uint32_t>(client, 0) == 0) {
-			if (!ResolveLocalProgress(game, unitId, write)) continue;
-		} else if (!lan::ResolveProgressActor(game, unitId, write)) {
-			continue;
-		}
-		int selected = -1;
-		bool genesis = false, angelic = false, wings = false;
-		int portalChoice = -1;
-		if (write.guest) {
-			const auto clientId = d2r::At<uint32_t>(client, 0);
-			selected = lan::GuestAura(game, unit, clientId, genesis, angelic, wings);
-			portalChoice = lan::GuestPortal(game, unit, clientId);
-		} else {
-			std::lock_guard lock(g_lock);
-			if (g_local.session == write.session) {
-				// The cached choice stays; whether an account look shows follows the account's rights now (#3540).
-				const auto sampleTime = std::time(nullptr);
-				selected = g_choices.aura;
-				genesis = g_choices.footsteps == store::FootstepsChoice::Genesis &&
-				          pd2::appearance::Owns(pd2::appearance::GenesisFootsteps, sampleTime);
-				angelic = g_choices.footsteps == store::FootstepsChoice::Angelic &&
-				          pd2::appearance::Owns(pd2::appearance::AngelicFootprints, sampleTime);
-				wings = g_choices.Wings(sampleTime);
-				portalChoice = g_choices.LocalPortal(sampleTime);
+	d2r::ForEachHostGame([&](const d2r::HostGame& host) noexcept {
+		auto* const game = host.game;
+		localLive |= game == localGame;
+		// shortcut: a visit shorter than this 250 ms sample can go unseen; a server level-change hook would close it.
+		lan::SeeUberArenas(game);
+		auto* client = d2r::At<void*>(game, d2r::rva::GameClients);
+		for (unsigned i = 0; client && i < 16 && count < live.size(); ++i, client = d2r::At<void*>(client, d2r::rva::ClientNext)) {
+			auto* unit = getUnit(client, 0);
+			if (!unit || d2r::At<uint32_t>(unit, 0) != 0) continue;
+			const auto unitId = d2r::At<uint32_t>(unit, d2r::rva::UnitIdField);
+			auto& write = live[count];
+			if (d2r::At<uint32_t>(client, 0) == 0) {
+				if (!ResolveLocalProgress(game, unitId, write)) continue;
+			} else if (!lan::ResolveProgressActor(game, unitId, write)) {
+				continue;
 			}
+			int selected = -1;
+			bool genesis = false, angelic = false, wings = false;
+			int portalChoice = -1;
+			if (write.guest) {
+				const auto clientId = d2r::At<uint32_t>(client, 0);
+				selected = lan::GuestAura(game, unit, clientId, genesis, angelic, wings);
+				portalChoice = lan::GuestPortal(game, unit, clientId);
+			} else {
+				std::lock_guard lock(g_lock);
+				if (g_local.session == write.session) {
+					// The cached choice stays; whether an account look shows follows the account's rights now (#3540).
+					const auto sampleTime = std::time(nullptr);
+					selected = g_choices.aura;
+					genesis = g_choices.footsteps == store::FootstepsChoice::Genesis &&
+					          pd2::appearance::Owns(pd2::appearance::GenesisFootsteps, sampleTime);
+					angelic = g_choices.footsteps == store::FootstepsChoice::Angelic &&
+					          pd2::appearance::Owns(pd2::appearance::AngelicFootprints, sampleTime);
+					wings = g_choices.Wings(sampleTime);
+					portalChoice = g_choices.LocalPortal(sampleTime);
+				}
+			}
+			if (d2r::At<int>(client, d2r::rva::ClientState) == d2r::rva::ClientInGame) {
+				if (selected >= 0) aura::Apply(game, unit, selected, genesis, angelic, wings);
+				portalOwners[count] = unit;
+				portalChoices[count] = portalChoice;
+			}
+			games[count] = game;
+			nativeClients[count++] = client;
 		}
-		if (d2r::At<int>(client, d2r::rva::ClientState) == d2r::rva::ClientInGame) {
-			if (selected >= 0) aura::Apply(game, unit, selected, genesis, angelic, wings);
-			portalOwners[count] = unit;
-			portalChoices[count] = portalChoice;
-		}
-		nativeClients[count++] = client;
-	}
+	});
 	std::lock_guard lock(g_lock);
-	if (!g_enabled || !g_ready || g_local.game != game) return;
+	if (!g_enabled || !g_ready || !localLive || g_local.game != localGame) return;
 	for (auto& actor : g_actors) {
 		if (actor.write.session == store::ProgressSession{}) continue;
 		const auto end = live.begin() + count;
@@ -215,7 +225,7 @@ void Sample(const D2RL::PluginContext*, void*) noexcept {
 			if (Save(actor, actor.lastSeen, true)) actor = {};
 		} else {
 			const auto index = static_cast<size_t>(current - live.begin());
-			if (portalOwners[index]) portal::Apply(game, portalOwners[index], portalChoices[index]);
+			if (portalOwners[index]) portal::Apply(games[index], portalOwners[index], portalChoices[index]);
 			actor.lastSeen = now;
 			Save(actor, now);
 			*current = {};
@@ -429,6 +439,11 @@ void GameLeft() noexcept {
 	g_replicaNonce[0] = '\0';
 	g_replicaBinding = {};
 	g_local = {};
+}
+
+auto IsLocalGame(d2r::Game* game) noexcept -> bool {
+	std::lock_guard lock(g_lock);
+	return game && g_local.game == game;
 }
 
 void Stop() noexcept {

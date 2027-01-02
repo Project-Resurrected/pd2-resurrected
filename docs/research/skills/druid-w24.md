@@ -65,7 +65,9 @@ first pet; `0x4ffd30 (game, owner, pet id, 1)` takes it off the list and kills i
 pettype at skill +0x112 and petmax at +0x114 and summons at least one.
 
 core-rules builds the rule with D2R's pet table, taking petmax from the cast skill at the cast level (the only rows
-with these pet types are the types' own skills). Approximated (`docs/deviations.md`): a refusal is silent.
+with these pet types are the types' own skills). On a refusal the player says "I can't" through D2R's `ClientMessage`
+(`0x491960`) with id 0x14: D2R's client has the class's `impossible` line there (`0x106b70`), 1.13c and PD2 at 0x13. Like PD2
+(`0x103b6d33`) it names no target, so the other players near the Druid hear it too.
 
 ## Game check
 

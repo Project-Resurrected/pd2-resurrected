@@ -1,0 +1,1 @@
+- On a server without a local player, guests can use the Sacrifice Altar and stacked maps (#4173, thanks @x49QK2S25Jv)

@@ -1,0 +1,1 @@
+- Vengeance's chain hits, Torajan nests and Holy Sword's parry count per game (#4165, thanks @x49QK2S25Jv)

@@ -1,0 +1,1 @@
+- With several games on one server, guests see the map rolls and portal looks of their own game (#4172, thanks @x49QK2S25Jv)

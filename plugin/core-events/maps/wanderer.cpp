@@ -69,7 +69,6 @@ constexpr int32_t AtSpot = 2;           // he has reached the spot when closer t
 constexpr int32_t MaxTrips = 2;         // walks back to the spot before he leaves anyway
 constexpr int32_t IdleNoTarget = 10;    // frames to idle with no target
 constexpr int32_t IdleTarget = 40;      // frames to idle with a target 20+ away
-constexpr size_t SpotSlots = 8;
 // D2R's walk, distance and step helpers are signature entries (d2r::sig::WalkToSpot, SpotDistance, AiStepBeforeWalk and
 // AiSetModeXY, which the leave calls with mode 0: death, no kill). Argument order as the owner's disassembly notes give.
 
@@ -107,27 +106,26 @@ static_assert(std::size(PoolA) == 5 && Ascending(PoolA));
 static_assert(PoolBSize == 19 && Ascending(PoolBSuperuniques) && Ascending(PoolBMonsters));
 static_assert(MasteryCount == 4 && StatMasteryFirst + MasteryCount - 1 == 332);
 
+// A spot in one int32: D2R's own coordinates are 16 bits each (its packed XY)
+constexpr auto PackSpot(int32_t x, int32_t y) noexcept -> int32_t {
+	return static_cast<int32_t>(static_cast<uint32_t>(y) << 16 | (static_cast<uint32_t>(x) & 0xffff));
+}
+constexpr auto SpotX(int32_t spot) noexcept -> int32_t { return spot & 0xffff; }
+constexpr auto SpotY(int32_t spot) noexcept -> int32_t { return static_cast<int32_t>(static_cast<uint32_t>(spot) >> 16); }
+static_assert(SpotX(PackSpot(40000, 50000)) == 40000 && SpotY(PackSpot(40000, 50000)) == 50000);
+
+// The boss a Wanderer leaves behind. It waits in the game's own counters, as wanderer_boss.h's ids do: no other game
+// takes its slot, and a game made again with the same id starts without it.
 struct Pending {
-	bool used;
-	uint32_t gameId;     // the game's id (game +0x08)
+	int32_t due;         // the game frame of the boss, 0: a free slot
 	uint32_t unitId;     // the Wanderer's unit id
-	int32_t due;         // the game frame of the boss
-	uint32_t runs;       // game-thread runs without the due frame
-	int32_t x, y;        // the spot he left from
+	int32_t spot;        // the spot he left from, packed
 	int32_t targetType;  // the target he had at the think's start (-1 none)
 	uint32_t targetId;   // its unit id
 };
-constexpr size_t PendingSlots = 8;
+constexpr uint32_t PendingSlots = 8;
+constexpr uint32_t PendingKey = 0x44575000;  // 'DWP' + (slot << 3 | field)
 
-// Where he walks to: the spot is kept per unit, as his think's state is kept in the AI control's params
-struct SpotRecord {
-	uint32_t unitId;  // 0: free
-	int32_t x, y;
-};
-
-Pending g_pending[PendingSlots] {};
-SpotRecord g_spots[SpotSlots] {};
-size_t g_nextSpot = 0;
 const D2RL::PluginContext* g_context = nullptr;
 const D2RL::ThreadService* g_threads = nullptr;
 std::atomic<uint32_t> g_leaves {0};
@@ -136,10 +134,36 @@ std::atomic<uint32_t> g_shards {0};
 
 auto GameOf(uint32_t gameId) noexcept -> Game* { return d2r::HostGameById(static_cast<uint16_t>(gameId)).game; }
 
+// One field of a slot. A lookup may insert and move the others, so no reference is kept across another one.
+auto PendingField(Game* game, uint32_t slot, uint32_t field) noexcept -> int32_t& {
+	uint32_t key = PendingKey | slot << 3 | field;
+	return *d2r::Engine<int32_t* (*)(uint8_t*, uint32_t*) noexcept>(d2r::sig::GameCounter)(
+		reinterpret_cast<uint8_t*>(game) + d2r::rva::GameCounters, &key);
+}
+
+auto PendingDue(Game* game, uint32_t slot) noexcept -> int32_t& { return PendingField(game, slot, 0); }
+
+void SetPending(Game* game, uint32_t slot, const Pending& p) noexcept {
+	PendingField(game, slot, 1) = static_cast<int32_t>(p.unitId);
+	PendingField(game, slot, 2) = p.spot;
+	PendingField(game, slot, 3) = p.targetType;
+	PendingField(game, slot, 4) = static_cast<int32_t>(p.targetId);
+	PendingDue(game, slot) = p.due;
+}
+
+// The slot's boss; the slot is free again
+auto TakePending(Game* game, uint32_t slot) noexcept -> Pending {
+	const Pending p {PendingDue(game, slot), static_cast<uint32_t>(PendingField(game, slot, 1)), PendingField(game, slot, 2),
+	                 PendingField(game, slot, 3), static_cast<uint32_t>(PendingField(game, slot, 4))};
+	PendingDue(game, slot) = 0;
+	return p;
+}
+
 void RunPending(const D2RL::PluginContext* context, void* user) noexcept;
 
-auto QueueRun(size_t slot) noexcept -> bool {
-	return g_threads->runOnGameThread(g_context, RunPending, reinterpret_cast<void*>(slot)) ==
+// user = runs without the due frame << 32 | slot << 16 | game id
+auto QueueRun(uint64_t job) noexcept -> bool {
+	return g_threads->runOnGameThread(g_context, RunPending, reinterpret_cast<void*>(job)) ==
 	       D2RL::Threads::Result::Success;
 }
 
@@ -188,7 +212,7 @@ void SpawnBoss(Game* game, const Pending& p) noexcept {
 	using namespace d2r::rva;
 	Unit* corpse = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 1, p.unitId);
 	void* room = nullptr;
-	int32_t xy[2] = {p.x, p.y};
+	int32_t xy[2] = {SpotX(p.spot), SpotY(p.spot)};
 	if (corpse != nullptr) {
 		room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(corpse);
 		d2r::UnitXY(corpse, &xy[0], &xy[1]);
@@ -197,10 +221,10 @@ void SpawnBoss(Game* game, const Pending& p) noexcept {
 			? d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, p.targetType, p.targetId)
 			: nullptr;
 		void* near = target != nullptr ? d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(target) : nullptr;
-		room = near != nullptr ? d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(near, p.x, p.y)
+		room = near != nullptr ? d2r::Engine<void* (*)(void*, int32_t, int32_t) noexcept>(d2r::sig::RoomAtXY)(near, xy[0], xy[1])
 		                       : nullptr;
 		if (room == nullptr) {
-			plog::Info("wanderer: no corpse and no room near %d,%d, no boss", p.x, p.y);
+			plog::Info("wanderer: no corpse and no room near %d,%d, no boss", xy[0], xy[1]);
 			return;
 		}
 	}
@@ -247,27 +271,26 @@ void SpawnBoss(Game* game, const Pending& p) noexcept {
 // Game thread: the boss at the spot once the due frame is reached; before it, queues the next run
 void RunPending(const D2RL::PluginContext* context, void* user) noexcept {
 	(void)context;
-	const auto slot = reinterpret_cast<size_t>(user);
-	if (slot >= PendingSlots || !g_pending[slot].used) {
-		return;
-	}
-	Pending& p = g_pending[slot];
-	Game* game = GameOf(p.gameId);
+	const auto job = reinterpret_cast<uint64_t>(user);
+	const auto slot = static_cast<uint32_t>(job >> 16) & 0xffff;
+	Game* game = GameOf(static_cast<uint32_t>(job) & 0xffff);
 	if (game == nullptr) {
-		p.used = false;
 		plog::Info("wanderer: the game is gone, no boss");
 		return;
 	}
-	if (At<int32_t>(game, d2r::rva::GameFrame) < p.due) {
-		if (++p.runs > MaxRuns || !QueueRun(slot)) {
-			p.used = false;
-			plog::Warn("wanderer: no boss, the frame never reached %d (%u runs)", p.due, p.runs);
+	const int32_t due = PendingDue(game, slot);
+	if (due == 0) {
+		return;  // made again since: this boss went with the old game
+	}
+	if (At<int32_t>(game, d2r::rva::GameFrame) < due) {
+		const uint64_t runs = (job >> 32) + 1;
+		if (runs > MaxRuns || !QueueRun(runs << 32 | (job & 0xffffffff))) {
+			PendingDue(game, slot) = 0;
+			plog::Warn("wanderer: no boss, the frame never reached %d (%llu runs)", due, runs);
 		}
 		return;
 	}
-	const Pending due = p;
-	p.used = false;
-	SpawnBoss(game, due);
+	SpawnBoss(game, TakePending(game, slot));
 }
 
 // The leave: D2R's unit flag and death mode (the think's own leave, as D2R's own leave does), then the sound and the boss 85
@@ -276,16 +299,12 @@ void Leave(Game* game, Unit* unit, Unit* target) noexcept {
 	using namespace d2r::rva;
 	d2r::Engine<void (*)(Unit*, uint32_t, int32_t) noexcept>(d2r::sig::SetUnitFlags)(unit, UnitNoTreasure, 1);
 	d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::AiSetModeXY)(game, unit, 0, 0, 0);
-	const auto gameId = static_cast<uint32_t>(At<uint16_t>(game, GameIdField));
 	const auto unitId = At<uint32_t>(unit, UnitIdField);
 	int32_t x = 0, y = 0;
 	d2r::UnitXY(unit, &x, &y);
-	size_t slot = PendingSlots;
-	for (size_t i = 0; i < PendingSlots && slot == PendingSlots; ++i) {
-		// a slot whose game ended is free too: the SDK drops its queued work, so it would stay used
-		if (!g_pending[i].used || GameOf(g_pending[i].gameId) == nullptr) {
-			slot = i;
-		}
+	uint32_t slot = 0;
+	while (slot < PendingSlots && PendingDue(game, slot) != 0) {
+		++slot;
 	}
 	if (slot == PendingSlots) {
 		plog::Warn("wanderer: no free slot, no boss for unit %u", unitId);
@@ -293,32 +312,20 @@ void Leave(Game* game, Unit* unit, Unit* target) noexcept {
 	}
 	PlayLevelSound(game, 0, DeathSound);
 	const int32_t due = At<int32_t>(game, GameFrame) + DeathDelay;
-	g_pending[slot] = {true, gameId, unitId, due, 0, x, y, target != nullptr ? At<int32_t>(target, UnitType) : -1,
-	                   target != nullptr ? At<uint32_t>(target, UnitIdField) : 0u};
+	SetPending(game, slot, {due, unitId, PackSpot(x, y), target != nullptr ? At<int32_t>(target, UnitType) : -1,
+	                        target != nullptr ? At<uint32_t>(target, UnitIdField) : 0u});
 	++g_leaves;
-	if (!QueueRun(slot)) {
-		g_pending[slot].used = false;
+	if (!QueueRun(static_cast<uint64_t>(slot) << 16 | At<uint16_t>(game, GameIdField))) {
+		PendingDue(game, slot) = 0;
 		plog::Warn("wanderer: could not queue the boss for unit %u", unitId);
 		return;
 	}
 }
 
-// The spot record of a unit: its own if it has one, else a free or the oldest slot
-SpotRecord& SpotOf(uint32_t unitId) noexcept {
-	for (auto& s : g_spots) {
-		if (s.unitId == unitId) {
-			return s;
-		}
-	}
-	auto& s = g_spots[g_nextSpot++ % SpotSlots];
-	s.unitId = unitId;
-	return s;
-}
-
 // D2R's think for the Wanderer minus the a3q7 quest gate (see the top of this file). Vanilla: no target or one 20 or
 // more away idles; a near target sends him to a spot 20 north of where he is, walks there, and once within 2 of it
-// (or after 2 walks back) he leaves. The first `ai control` params (state, walks) live at +0x44 and +0x48, as the
-// Regurgitator's do.
+// (or after 2 walks back) he leaves. The `ai control` params (state, walks, spot) live at +0x44, +0x48 and +0x4c,
+// as the Regurgitator's do; D2R's own think leaves the third at 0.
 void ThinkWanderer(Game* game, Unit* unit, uint8_t* tick) noexcept {
 	using namespace d2r::rva;
 	auto* control = tick != nullptr ? At<uint8_t*>(tick, AiTickControl) : nullptr;
@@ -331,29 +338,28 @@ void ThinkWanderer(Game* game, Unit* unit, uint8_t* tick) noexcept {
 	auto* params = reinterpret_cast<int32_t*>(control + AiControlParams);
 	int32_t& state = params[0];
 	int32_t& trips = params[1];
-	const auto unitId = At<uint32_t>(unit, UnitIdField);
-	SpotRecord& spot = SpotOf(unitId);
+	int32_t& spot = params[2];
 	const auto walk = d2r::Engine<void (*)(Game*, Unit*, int32_t, int32_t) noexcept>(d2r::sig::WalkToSpot);
 	if (state == 0) {
 		int32_t x = 0, y = 0;
 		d2r::UnitXY(unit, &x, &y);
-		spot = {unitId, x, y - SpotUp};
+		spot = PackSpot(x, y - SpotUp);
 		state = 1;
 		trips = 0;
 	}
 	if (state == 1) {
-		walk(game, unit, spot.x, spot.y);
+		walk(game, unit, SpotX(spot), SpotY(spot));
 		state = 2;
 		return;
 	}
-	const auto dist = d2r::Engine<uint32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SpotDistance)(unit, spot.x, spot.y);
+	const auto dist = d2r::Engine<uint32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SpotDistance)(unit, SpotX(spot), SpotY(spot));
 	if (dist < static_cast<uint32_t>(AtSpot) || trips > MaxTrips) {
 		Leave(game, unit, target);
 		return;
 	}
 	++trips;
 	d2r::Engine<void (*)(Unit*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::AiStepBeforeWalk)(unit, 1, 0, 0);
-	walk(game, unit, spot.x, spot.y);
+	walk(game, unit, SpotX(spot), SpotY(spot));
 }
 
 // A dead boss of the event: 4-6 Worldstone Shards (PD2's quality 7 turns into normal on a corrupted item, so normal is asked)

@@ -111,7 +111,7 @@ uses it.
   and repeat counts; Zhar counts once per map run (`SCZH`); a monster with the `mapevent` state (259) counts only in the Outer Void, whose bosses carry it, and
   map-event bosses and the Tomb Event boss have no key. The existing kill counters and their reports are unchanged.
 - Facts gather in memory and are written on the player database's writer thread just before the session hint reports
-  `left`, and when the game closes. The writer keeps the larger of its own total and the file's for every key, so a
+  `left`, when a recreated game starts (Recreate Game sends no `left`, #4147), and when the game closes. The writer keeps the larger of its own total and the file's for every key, so a
   restart, a crash or a deleted file never lowers a count. If the track or facts file cannot be read, the facts wait in
   memory for the next write. A file of an earlier season is kept as
   `<name>.<season>.txt`; an unreadable one as `<name>.txt.bad`.

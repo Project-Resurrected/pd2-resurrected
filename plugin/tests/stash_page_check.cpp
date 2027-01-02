@@ -74,6 +74,25 @@ auto FrameCalls() -> int {
 	return g_calls;
 }
 
+// D2R's stash: it notes its tab and shared page as it closes (0x23c2e0) and takes them back as it opens (0x23cc40)
+struct Noted {
+	bool on;
+	int32_t tab;
+	uint32_t page;
+};
+Noted g_noted {};
+void Forget() noexcept { g_noted.on = false; }
+void RememberingStash(bool open) {
+	if (!open) {
+		g_noted = {true, 1, g_shown};
+		SetOpen(false);
+		return;
+	}
+	g_shown = g_noted.on ? g_noted.page : 0;
+	g_noted = {false, g_noted.on ? g_noted.tab : 0, 0};
+	SetOpen(true);
+}
+
 void Message(uint64_t kind, const void* data) {
 	uint64_t message[0x23] {InputMessageHash};
 	message[0x11] = kind;
@@ -133,6 +152,8 @@ int main() {
 	MarkHandled.address = reinterpret_cast<uint64_t>(&Mark);
 	BankIndex.address = reinterpret_cast<uint64_t>(&SharedTab);
 	BankIndex.state = sigscan::State::Ok;
+	ForgetTab.address = reinterpret_cast<uint64_t>(&Forget);
+	ForgetTab.state = sigscan::State::Ok;
 
 	for (const uint32_t pages : {22u, 24u}) {  // a Classic or LoD character's, RotW's
 		for (const bool label : {true, false}) {
@@ -233,6 +254,25 @@ int main() {
 	Check(FrameCalls() == shown, "a new game sets them once");
 	g_hasWidgetState = false;
 	Check(FrameCalls() == shown && FrameCalls() == shown, "a loader that cannot tell keeps setting them");
+
+	// #4145: D2R notes the tab and page as the stash closes and opens on them again; Recreate Game skips the menu, where it
+	// forgets them, so a new game has to
+	g_reset = true;
+	FrameCalls();  // the first game
+	RememberingStash(true);
+	g_page = aff::MapsPage;
+	g_shown = aff::MapsPage;  // the Maps tab was up
+	g_view = View::Maps;
+	RememberingStash(false);
+	g_reset = true;
+	FrameCalls();  // Recreate Game
+	RememberingStash(true);
+	Check(g_noted.tab == 0 && g_view == View::None, "after Recreate Game the stash opens on Personal");
+	Check(g_shown == 0 && g_page == 0, "and on the first shared page, not on the reserved one left open in the last game");
+	g_page = g_shown = 3;
+	RememberingStash(false);
+	RememberingStash(true);
+	Check(g_noted.tab == 1 && g_shown == 3 && g_page == 3, "in the same game it opens where it was closed");
 	std::printf(g_failures == 0 ? "all passed\n" : "%d failed\n", g_failures);
 	return g_failures == 0 ? 0 : 1;
 }

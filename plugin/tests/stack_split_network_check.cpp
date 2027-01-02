@@ -82,6 +82,16 @@ int main() {
 	});
 	Intent click {.seen = {7, 11, 50, 0}, .grid = D2RL::Items::ItemContainer::Inventory};
 	CHECK(reg.localChannelId == 2 && reg.compatibilityToken == SplitV1 && !SendSplit(click));
+	// #4166: the host answers a guest before, or without, a local player
+	static uint64_t early;
+	const auto usual = network.sendToClient;
+	network.sendToClient = [](Context, uint64_t, uint64_t, uint16_t, const void* data, uint32_t size) noexcept {
+		std::memcpy(&early, data, size);
+		return net::Result::Success;
+	};
+	reg.hostMessage(&ctx, channel, peer, 1, &SplitV1, sizeof(SplitV1), nullptr);
+	CHECK(early);
+	network.sendToClient = usual;
 	ready.callback(&ctx, nullptr, nullptr);
 	connected = false;
 	CHECK(!SendSplit(click) && !queued);
@@ -129,6 +139,16 @@ int main() {
 	CHECK(stays);
 	for (uint64_t from = 100; from < 120; ++from) CHECK(hello(from));
 	CHECK(hello(peer) == stays);
+
+	// #4166: the local player's game starts, or ends without naming a peer. The guest of another game is still connected, so
+	// it keeps its token. The one that left gets a new slot.
+	const auto other = hello(200);
+	ready.callback(&ctx, nullptr, nullptr);
+	CHECK(hello(200) == other);
+	end.peer = net::InvalidPeerHandle;
+	reg.connectionState(&ctx, &end, nullptr);
+	CHECK(hello(200) == other);
+	CHECK(hello(119) != 0 && hello(200) != other);
 
 	// #4068: a guest whose link takes more frames than a fast screen draws in a few seconds still says hello.
 	static th::Callback frame;

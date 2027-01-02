@@ -36,6 +36,15 @@ class SkilldescUnits(unittest.TestCase):
         for row, column in [(r, c) for r, (c, _) in FLAT.items()] + MORE_FLAT:
             self.assertNotIn("%%", self.label(row, column), (row, column))
 
+    def test_a_number_says_what_it_is(self):
+        """#4152: line functions 6 and 7 print the number and text a, so text a has to be more than the unit."""
+        bare = [(r["skilldesc"], i) for r in dt.committed_rows("skilldesc") for i in range(1, 7)
+                if r[f"descline{i}"] in ("6", "7") and self.texts["strings"][r[f"desctexta{i}"]]["enUS"].strip() == "percent"]
+        self.assertEqual(bare, [])
+        for row, line, text in (("warmth", 2, "Mana Recovery Rate: %+d%%"), ("iron skin", 1, "Defense: %+d%%")):
+            self.assertEqual((self.desc[row][f"descline{line}"], self.label(row, f"desctexta{line}")), ("74", text))
+            self.assertEqual(self.desc[row][f"desccalca{line}"], "ln12", row)
+
     def test_percents_have_their_sign(self):
         for row, column in PERCENT:
             self.assertIn("%%", self.label(row, column), (row, column))

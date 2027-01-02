@@ -37,4 +37,14 @@ inline auto FindHostGame() noexcept -> HostGame {
 	return {};
 }
 
+// Game thread: every live game, for work that is done per game (#2141).
+template <class Fn>
+void ForEachHostGame(Fn fn) noexcept {
+	for (uint16_t id = 1; id <= 0x400; ++id) {
+		if (const auto current = HostGameById(id); current.game != nullptr) {
+			fn(current);
+		}
+	}
+}
+
 }  // namespace d2r

@@ -22,6 +22,8 @@ The manifest takes only the unchanged stock MPQ from the pinned archive. PluginS
 version resource and incompatible channel token. The installer writes the DLL after the old companion record
 has been pruned. The release puts the built DLL in the plugins pack and leaves the MPQ in core.
 Its SHA-256 is `b2fcaebfc0840e421bc9901d10442ed2eea2e1ca817eae912b7707a0f9037950`.
+The mod's own `files/data/global/ui/layouts/buffhud/BuffHudhd.json` wins over the MPQ's: the stock layout with
+`priority` -1 instead of 101, so panels, the popped belt and the skill picker are drawn over the buffs (#4157).
 Without `-Data`, a plugin-only install upgrades the mod's existing DLL and notices only when the mod already
 has this exact MPQ. A missing or different MPQ skips the HUD upgrade and leaves the mod's copy alone.
 That mode does not refresh the companion record. The next full install prunes it before copying the DLL.

@@ -79,8 +79,14 @@ public:
 
 	// A new hosted game: earlier guests and their unacknowledged credits belong to the old one.
 	void Reset(uint64_t game) {
+		Reset(game, [](uint64_t) { return false; });
+	}
+
+	// The same, but the guests whose peer is still `here` play in another game of this process and go on as they were.
+	template <class Here>
+	void Reset(uint64_t game, Here&& here) {
 		game_ = game;
-		guests_.clear();
+		std::erase_if(guests_, [&](const Guest& guest) { return !guest.peer || !here(guest.peer); });
 	}
 
 	// A guest's hello. A rejoin binds its new peer to the same token, and every credit it missed is due at once.
@@ -97,7 +103,7 @@ public:
 		}
 		if (!found) {
 			if (guests_.size() >= MaxGuests) return;
-			found = &guests_.emplace_back(Guest {token, 0, 0, {}});
+			found = &guests_.emplace_back(Guest {token, game_, 0, 0, {}});
 		}
 		found->peer = peer;
 		for (auto& pending : found->pending) pending.due = 0;
@@ -124,9 +130,9 @@ public:
 
 	// Only the peer bound to the credit's guest can acknowledge it.
 	void Acked(uint64_t peer, const Ack& ack) {
-		if (!peer || ack.game != game_) return;
+		if (!peer) return;
 		for (auto& guest : guests_) {
-			if (guest.peer != peer) continue;
+			if (guest.peer != peer || ack.game != guest.game) continue;
 			std::erase_if(guest.pending, [&](const Pending& pending) { return pending.seq == ack.seq; });
 		}
 	}
@@ -138,7 +144,7 @@ public:
 			if (!guest.peer) continue;
 			for (auto& pending : guest.pending) {
 				if (pending.due > now) continue;
-				Credit credit {game_, pending.seq, pending.mode, {}, {}};
+				Credit credit {guest.game, pending.seq, pending.mode, {}, {}};
 				std::memcpy(credit.key, pending.key.c_str(), pending.key.size() + 1);
 				send(guest.peer, credit);
 				pending.due = now + ResendMs;
@@ -161,6 +167,7 @@ private:
 	};
 	struct Guest {
 		Token token;
+		uint64_t game;  // game_ when it said hello first: its credits keep that id
 		uint64_t peer;
 		uint32_t seq;
 		std::vector<Pending> pending;

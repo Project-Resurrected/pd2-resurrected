@@ -77,7 +77,7 @@ inline Pass g_pass;
 namespace net = D2RL::Network;
 constexpr uint16_t ChannelId = 1, MessageTabOpen = 1, MessageGlow = 2, MessageDeposit = 3;
 constexpr uint64_t ChannelToken = 0x5044325232313932ull;  // channel 1 revision with confirmed pages and Ctrl deposits
-constexpr int MaxPeers = 16;
+constexpr int MaxPeers = 64;  // eight full games
 struct DepositRequest {
 	uint32_t id, code, page, base;
 	int32_t x, y;
@@ -112,6 +112,8 @@ inline std::atomic<uint32_t> g_sent {0}, g_received {0}, g_deposited {0};
 inline std::atomic<bool> g_tabDirty {false}, g_sendLogged {false};  // the last tab state did not reach the host
 inline pd2::ConnectTime g_connectTime;
 
+inline std::atomic<bool> g_localSeen {false};    // a local player has been in a game of this process
+inline std::atomic<uint64_t> g_lastUpdate {0};  // the guests' watch on a server without one (#4174)
 inline std::atomic<uintptr_t> g_generation {0};
 inline uintptr_t g_seen = 0;  // the watch generation g_noted belongs to (game thread only)
 inline uint32_t g_shown = 0;  // the base whose maps are on the Maps page (game thread only)

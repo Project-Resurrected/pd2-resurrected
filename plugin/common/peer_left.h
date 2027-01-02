@@ -36,4 +36,13 @@ void ForgetLeft(const D2RL::NetworkService& network, const D2RL::PluginContext* 
 	}
 }
 
+// True only for a peer that is still connected: what a table keeps when the local player's session starts or ends, for the
+// guests of other games in this process (#2141).
+inline auto Here(const D2RL::NetworkService& network, const D2RL::PluginContext* context, net::ChannelHandle channel,
+                 net::PeerHandle peer) noexcept -> bool {
+	const uint8_t probe = 0;
+	return peer != net::InvalidPeerHandle &&
+	       network.sendToClient(context, channel, peer, Probe, &probe, sizeof(probe)) == net::Result::Success;
+}
+
 }  // namespace pd2::peers

@@ -5,6 +5,7 @@
 struct Receipt {
 	uint64_t session, gameKey, peer;
 	uint32_t client, unit, proxy;
+	uint16_t gameId;
 	Bag before, after;
 	Arrivals added;
 };
@@ -18,7 +19,7 @@ void* InventoryOf(void* unit) noexcept {
 	return inv && d2r::At<uint32_t>(inv, 0) == 0x1020304 ? inv : nullptr;
 }
 void* Resolve(const Receipt& r, const d2r::HostGame& game, uint64_t version) noexcept {
-	if (!game.game || !r.gameKey || game.key != r.gameKey || !r.session || r.session != g_session.load() ||
+	if (!game.game || !r.gameKey || game.key != r.gameKey || !r.session || r.session != HostSession() ||
 	    r.session != g_guestSession || g_guests.Version(r.peer) != version || g_localId.load() == r.unit) return nullptr;
 	auto* sender = Sender(game.game, r.client);
 	if (!sender || d2r::At<uint32_t>(sender, d2r::rva::UnitIdField) != r.unit ||

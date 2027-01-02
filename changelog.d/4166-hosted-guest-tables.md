@@ -1,0 +1,1 @@
+- Challenge credit, stack splits and Lucion's waves reach the right guest when two games run at once (#4166, thanks @x49QK2S25Jv)

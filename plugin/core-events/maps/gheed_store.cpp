@@ -3,8 +3,8 @@
 // Stock: PD2 0x103846d0 replaces 1.13c's gamble fill (D2Game +0xbe2a0) for NPC 147 in a map level whose event is Gheed.
 // Once per game (game +0x2628, the event's state, set to 2) it makes a store of its own (act index -1, so not the act's
 // store) holding: 1 in 200 Kadala's Heirloom (0x10388cd0, below), then random unique items (below), 5 items in all at
-// most, item level 99, unidentified, and none of the plain stock. Here the stock goes in his trade store: D2R's
-// trade fill (0x53c9f0 in build 93847) is wrapped, and for the map's Gheed its plain stock is not made; each unique is
+// most, item level 99, unidentified, and none of the plain stock. Here the stock goes in a trade store of his own (next
+// paragraph): D2R's trade fill (0x53c9f0 in build 93847) is wrapped, and there its plain stock is not made; each unique is
 // made through D2R's own store item maker (0x540ea0: makes, checks and places an item in the NPC's store), whose item
 // creation (0x43d530) is wrapped so that, during this call only, the drop request also names the unique row.
 //
@@ -14,6 +14,11 @@
 // Bought once (#1923): D2R's restock-on-buy check (0x38c7d0, called five times by the buy handler) says "keep a copy in
 // stock" for an item whose base has PermStoreItem 1 and a vendor Min, so a unique quiver would be sold without limit.
 // During a buy of the map Gheed's stock it is hooked to say no, and the buy takes the store's own unit as for any item.
+//
+// A store of his own (#4094), as in PD2: D2R keeps one store record per NPC class, so the Act I Gheed's would be his too.
+// It also makes one for monstats `unused`, PD2's second Gheed, which nothing spawns and npc.txt does not name: D2R never
+// restocks that record and frees it with the game. It holds the event's stock. While D2R opens a trade with the map's
+// Gheed, runs a buy from him or asks whether a player sees an item of his, the two records change places (EventStore).
 //
 // Bought identified (#1962): D2R's server buy handler (0x53d850) is wrapped; once it returns, a buy of his stock whose
 // item now sits in the buyer's inventory is identified by D2R's own identify (0x46e8c0, the one its gamble buy calls).
@@ -122,6 +127,7 @@ constexpr CallSite FillRecord {0x43, {0x49, 0x8b, 0xd6, 0x49, 0x8b, 0xcc}, {0x48
 constexpr CallSite FillNow {0x50, {0xf8, 0x48, 0x89, 0x44, 0x24, 0x58}, {0x33, 0xf6, 0x48, 0x89, 0x47, 0x38}};
 constexpr CallSite MakerFree {0x2f4, {0x48, 0x8b, 0xd7, 0x49, 0x8b, 0xcf}, {0x41, 0xff, 0xc6, 0x33, 0xc0, 0x41}};
 constexpr int StoreStamp = 0x38;
+constexpr int StoreFilled = 0x34;  // u8: the record holds a stock
 
 // The drop request 0x43d530 fills for ItemSpawn (d2r::rva Drop* offsets: +0x00 unit, +0x18 item level, +0xc0 flags)
 constexpr int ReqGame = 0x10, ReqItemLevel = 0x18, ReqRow = 0x20, ReqMode = 0x24, ReqOne = 0x38, ReqGameWord = 0x3a,
@@ -165,6 +171,61 @@ auto LevelOf(Unit* unit) noexcept -> int32_t {
 auto IsMapGheed(Unit* npc) noexcept -> bool {
 	return npc != nullptr && At<int32_t>(npc, d2r::rva::UnitClassId) == GheedClass && IsMapLevel(LevelOf(npc));
 }
+
+// The event's store (#4094). D2R's records (game +0x3838, 0x78 bytes each) start with the NPC class; behind it stand the
+// unit last traded with (+0x04), the inventory and its reference block (+0x08, +0x10) and the flags. D2R makes one for every
+// monstats row with `interact` (0x502780); monstats `unused` is a copy of Gheed that nothing spawns. D2R's check of a town's
+// stores (0x503290) skips it, as npc.txt has no such row, and the end of the game (0x5026f0) frees it with the others.
+constexpr int32_t EventStoreClass = 1076;  // monstats `unused` (tools/tests/test_gheed_event_store.py)
+constexpr size_t StoreSize = 0x78, StoreBody = 0x04;
+// D2R's record of an NPC class 0x502bb0 (game, class, out), null when it has none; g_record ends in it
+constexpr char ClassRecordPattern[] = "48 83 ec 28 4c 8b 99 38 38 00 00 33 c0 41 89 00 44 0f b7 ca";
+using ClassRecordFn = uint8_t* (*)(Game* game, int32_t npcClass, uint64_t* out) noexcept;
+ClassRecordFn g_classRecord = nullptr;
+bool g_ownStore = false;                // all the hooks are in
+thread_local bool t_eventStore = false;  // the records have changed places
+
+// From here to its end, D2R's record of NPC class 147 is the event's store, for what D2R does with the map's Gheed `npc`.
+// D2R runs a game on one thread, and nothing that runs meanwhile asks for the Act I Gheed's. Every other NPC, and a map's
+// Gheed without the event, keeps D2R's record. His store stays his when another event follows in the same game.
+class EventStore {
+public:
+	EventStore(Game* game, Unit* npc) noexcept {
+		if (!g_ownStore || t_eventStore || game == nullptr || !IsMapGheed(npc)) {
+			return;
+		}
+		uint64_t index = 0;
+		uint8_t* const own = g_classRecord(game, EventStoreClass, &index);
+		uint8_t* const gheed = g_classRecord(game, GheedClass, &index);
+		if (own == nullptr || gheed == nullptr || (MapEvent(game) != GheedEvent && own[StoreFilled] == 0)) {
+			return;
+		}
+		m_own = own;
+		m_gheed = gheed;
+		Swap();
+		t_eventStore = true;
+	}
+	~EventStore() {
+		if (m_own != nullptr) {
+			Swap();
+			t_eventStore = false;
+		}
+	}
+	EventStore(const EventStore&) = delete;
+	auto operator=(const EventStore&) -> EventStore& = delete;
+	// the record D2R finds for him, or null when it is D2R's own
+	auto Record() const noexcept -> uint8_t* { return m_gheed; }
+
+private:
+	void Swap() const noexcept {
+		uint8_t body[StoreSize - StoreBody];
+		std::memcpy(body, m_gheed + StoreBody, sizeof(body));
+		std::memcpy(m_gheed + StoreBody, m_own + StoreBody, sizeof(body));
+		std::memcpy(m_own + StoreBody, body, sizeof(body));
+	}
+	uint8_t* m_own = nullptr;
+	uint8_t* m_gheed = nullptr;
+};
 
 auto CreateItem(Unit* unit, int32_t row, Game* game, int32_t mode, int32_t quality, int32_t f6, int32_t f7, int32_t ilvl,
                 int32_t a9, int32_t a10, int32_t a11) noexcept -> Unit* {
@@ -334,6 +395,7 @@ constexpr uint8_t BuyEntry[] = {0x4c, 0x8b, 0xdc, 0x55, 0x53, 0x56, 0x57, 0x48, 
 using BuyFn = uint64_t (*)(Game* game, Unit* player, Unit* npc, uint32_t itemId, uint32_t x, uint32_t y, uint64_t slot,
                            uint32_t price, uint8_t gamble, uint8_t a10, uint8_t a11) noexcept;
 BuyFn g_buy = nullptr;
+bool g_identify = false;  // the entries the identify below needs are found
 
 // D2R 0x38c7d0 (difficulty, game flag, npc class, item): 1 = the vendor keeps a copy of the bought item. No SDK service
 // reaches it, so it is a hook (by signature); it only differs from D2R while Buy below runs a buy of the map Gheed's stock.
@@ -356,10 +418,12 @@ constexpr int ItemOwnerInventory = 0xa0;  // the inventory holding the item, in 
 // server has none for a remote buyer (getPeerPlayer needs a message from that client).
 auto Buy(Game* game, Unit* player, Unit* npc, uint32_t itemId, uint32_t x, uint32_t y, uint64_t slot, uint32_t price,
          uint8_t gamble, uint8_t a10, uint8_t a11) noexcept -> uint64_t {
+	const EventStore store {game, npc};
 	t_mapGheedBuy = gamble == 0 && IsMapGheed(npc);
 	const uint64_t result = g_buy(game, player, npc, itemId, x, y, slot, price, gamble, a10, a11);
 	t_mapGheedBuy = false;
-	if (gamble != 0 || game == nullptr || player == nullptr || npc == nullptr || At<int32_t>(npc, d2r::rva::UnitClassId) != GheedClass) {
+	if (!g_identify || gamble != 0 || game == nullptr || player == nullptr || npc == nullptr ||
+	    At<int32_t>(npc, d2r::rva::UnitClassId) != GheedClass) {
 		return result;
 	}
 	Unit* item = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, UnitItem, itemId);
@@ -511,8 +575,7 @@ auto BuildStock(Game* game, Unit* npc) noexcept -> bool {
 }
 
 auto Fill(Game* game, Unit* player, Unit* npc) noexcept -> void {
-	// shortcut: a later restock of the map's Gheed (D2R's refresh) gets D2R's plain stock; PD2 keeps its one store all game
-	if (game == nullptr || MapEvent(game) != GheedEvent || MapEventSpawns(game) >= StockBuilt || !IsMapGheed(npc)) {
+	if (!t_eventStore || MapEvent(game) != GheedEvent || MapEventSpawns(game) >= StockBuilt) {
 		g_fill(game, player, npc);
 		return;
 	}
@@ -525,6 +588,50 @@ auto Fill(Game* game, Unit* player, Unit* npc) noexcept -> void {
 	if (uint8_t* record = g_record(game, npc, &created); record != nullptr) {
 		*reinterpret_cast<uint64_t*>(record + StoreStamp) = g_now();
 	}
+}
+
+// The three places where D2R looks his store up by NPC class. The SDK has no service for an NPC's store or for a trade, so
+// these are hooks; the buy (0x53d850) is wrapped above. A sale to him goes to the inventory his unit holds (0x53f1a0).
+//
+// D2R's trade open 0x540850 (game, player, npc), a gamble too: fills a record that holds no stock (0x53c9f0, Fill above)
+// and sends the store's items to the player.
+constexpr char TradePattern[] =
+	"48 89 5c 24 20 55 56 57 41 54 41 56 48 83 ec 50 4d 8b e0 48 8b f2 49 8b d4 4c 8d 84 24 80 00 00 00";
+constexpr uint8_t TradeEntry[] = {0x48, 0x89, 0x5c, 0x24, 0x20, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x56, 0x48, 0x83, 0xec, 0x50};
+// its call to 0x502f00 (game, record, npc), which frees a record's stock and ends in 0x540aa0 (npc, record): the unit holds
+// that record's inventory from then on (+0x98, a weak reference), as D2R sets it when it spawns an NPC
+constexpr CallSite TradeEmpty {0x102, {0x48, 0x8b, 0xd3, 0x48, 0x8b, 0xcf}, {0x4d, 0x8b, 0xc4, 0x48, 0x8b, 0xd6}};
+constexpr CallSite EmptyAttach {0x4a, {0x48, 0x8b, 0xd7, 0x48, 0x8b, 0xce}, {0x48, 0x8b, 0x5c, 0x24, 0x30, 0x48}};
+// D2R 0x540490 (game, player, npc, item, gone): 1 when the player trades with this NPC and the item is in the store. Each
+// send of a store's item to a player asks it (0x536410): a trade open, a sale, and what another player buys.
+constexpr char SeesPattern[] = "48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 48 89 7c 24 20 41 56 48 83 ec 20 49 8b e8 48 8b f2 4c 8b f1 "
+                               "48 8d 15 ?? ?? ?? ?? 48 8b cd 41 b8 de 07 00 00";
+constexpr uint8_t SeesEntry[] = {0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x6c, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18};
+using TradeFn = void (*)(Game* game, Unit* player, Unit* npc) noexcept;
+using EmptyFn = void (*)(Game* game, uint8_t* record, Unit* npc) noexcept;
+using AttachFn = void (*)(Unit* npc, uint8_t* record) noexcept;
+using SeesFn = int32_t (*)(Game* game, Unit* player, Unit* npc, Unit* item, int32_t gone) noexcept;
+TradeFn g_trade = nullptr;
+EmptyFn g_empty = nullptr;
+AttachFn g_attach = nullptr;
+SeesFn g_sees = nullptr;
+
+// D2R gave his unit the Act I Gheed's inventory when it spawned him, so it gets the event's at every trade. A stock from an
+// earlier Gheed event of the same game goes first.
+auto Trade(Game* game, Unit* player, Unit* npc) noexcept -> void {
+	const EventStore store {game, npc};
+	if (uint8_t* record = store.Record(); record != nullptr) {
+		if (record[StoreFilled] != 0 && MapEvent(game) == GheedEvent && MapEventSpawns(game) < StockBuilt) {
+			g_empty(game, record, npc);
+		}
+		g_attach(npc, record);
+	}
+	g_trade(game, player, npc);
+}
+
+auto Sees(Game* game, Unit* player, Unit* npc, Unit* item, int32_t gone) noexcept -> int32_t {
+	const EventStore store {game, npc};
+	return g_sees(game, player, npc, item, gone);
 }
 
 auto ThinkNpc(Game* game, Unit* unit, uint8_t* tick) noexcept -> void {
@@ -546,6 +653,26 @@ auto CallTarget(uint64_t base, const CallSite& site) noexcept -> uint64_t {
 	int32_t rel = 0;
 	std::memcpy(&rel, at + 1, sizeof(rel));
 	return base + site.offset + 5 + static_cast<int64_t>(rel);
+}
+
+// The event's own store: all of its hooks or none of its work (g_ownStore)
+auto InstallOwnStore(const D2RL::PluginContext* context) noexcept -> bool {
+	uint64_t trade = 0, classRecord = 0;
+	if (sigscan::ScanUnique(context->exeBase, TradePattern, 0, &trade) != 1 ||
+	    sigscan::ScanUnique(context->exeBase, ClassRecordPattern, 0, &classRecord) != 1) {
+		return false;
+	}
+	const uint64_t empty = CallTarget(context->exeBase + trade, TradeEmpty);
+	const uint64_t attach = empty != 0 ? CallTarget(empty, EmptyAttach) : 0;
+	if (attach == 0) {
+		return false;
+	}
+	g_empty = reinterpret_cast<EmptyFn>(empty);
+	g_attach = reinterpret_cast<AttachFn>(attach);
+	g_classRecord = reinterpret_cast<ClassRecordFn>(context->exeBase + classRecord);
+	return sigscan::HookBySignature(context, "StoreSees", SeesPattern, 0, SeesEntry, sizeof(SeesEntry), &Sees, &g_sees) &&
+	       sigscan::HookBySignature(context, "StoreBuy", BuyPattern, 0, BuyEntry, sizeof(BuyEntry), &Buy, &g_buy) &&
+	       sigscan::HookBySignature(context, "TradeOpen", TradePattern, 0, TradeEntry, sizeof(TradeEntry), &Trade, &g_trade);
 }
 
 }  // namespace
@@ -572,21 +699,25 @@ auto InstallGheedStore(const D2RL::PluginContext* context, char* report, size_t 
 	g_record = reinterpret_cast<RecordFn>(record);
 	g_now = reinterpret_cast<NowFn>(now);
 	g_free = reinterpret_cast<FreeFn>(free);
+	// off on a miss: he then sells D2R's plain stock, as the Act I Gheed
+	const bool own = InstallOwnStore(context);
 	// the item creation hook first: the fill hook is what calls into it
-	const bool store = sigscan::HookBySignature(context, "StoreItemCreate", CreatePattern, 0, CreateEntry, sizeof(CreateEntry),
+	const bool store = own &&
+	                   sigscan::HookBySignature(context, "StoreItemCreate", CreatePattern, 0, CreateEntry, sizeof(CreateEntry),
 	                                            &CreateItem, &g_create) &&
 	                   RedirectPrices(context) &&
 	                   sigscan::HookBySignature(context, "TradeFill", FillPattern, 0, FillEntry, sizeof(FillEntry), &Fill, &g_fill);
+	g_ownStore = store;
 	const bool still = ai_registry::RegisterAt(context, NpcAiRow, context->exeBase + think, GheedClass, &ThinkNpc);
 	// off on a miss: his stock is then bought unidentified, as before #1962
-	const bool identify = store && d2r::sig::FindUnit.state == sigscan::State::Ok && d2r::sig::UnitInventory.state == sigscan::State::Ok &&
-	                      d2r::sig::IdentifyItem.state == sigscan::State::Ok &&
-	                      sigscan::HookBySignature(context, "StoreBuy", BuyPattern, 0, BuyEntry, sizeof(BuyEntry), &Buy, &g_buy);
-	// needs the buy hook (it sets the flag); a miss leaves a bought unique quiver duplicable
-	const bool once = identify && sigscan::HookBySignature(context, "StoreKeep", KeepPattern, 0, KeepEntry, sizeof(KeepEntry), &Keep, &g_keep);
-	std::snprintf(report, reportSize, "map Gheed: unique stock%s, bought identified%s, bought once%s, stands still%s",
-	              store ? "" : " FAILED", identify ? "" : " FAILED", once ? "" : " FAILED", still ? "" : " FAILED");
-	return store && identify && once && still ? 1 : 0;
+	g_identify = store && d2r::sig::FindUnit.state == sigscan::State::Ok && d2r::sig::UnitInventory.state == sigscan::State::Ok &&
+	             d2r::sig::IdentifyItem.state == sigscan::State::Ok;
+	// a miss leaves a bought unique quiver duplicable
+	const bool once = store && sigscan::HookBySignature(context, "StoreKeep", KeepPattern, 0, KeepEntry, sizeof(KeepEntry), &Keep, &g_keep);
+	std::snprintf(report, reportSize, "map Gheed: own store%s, unique stock%s, bought identified%s, bought once%s, stands still%s",
+	              own ? "" : " FAILED", store ? "" : " FAILED", g_identify ? "" : " FAILED", once ? "" : " FAILED",
+	              still ? "" : " FAILED");
+	return store && g_identify && once && still ? 1 : 0;
 }
 
 auto GheedStoreCounters(char* out, size_t size) noexcept -> void {

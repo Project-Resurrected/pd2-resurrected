@@ -52,6 +52,7 @@
 #include <intrin.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -545,7 +546,7 @@ auto UseOneOfStack(Game* game, Unit* player, Unit* stack, const uint8_t* packet,
 	    [&](D2RL::PlayerHandle candidate) noexcept {
 		    source.handle = D2RL::InvalidItemHandle;
 		    return g_inventory->forEachInventoryItem(g_context, candidate, &filter, FindById, &source) == D2RL::Inventory::Result::Success &&
-		           source.handle != D2RL::InvalidItemHandle;
+		           source.handle != D2RL::InvalidItemHandle && event_players::IsUnit(g_context, *g_items, source.handle, stack);
 	    });
 	if (!owner) return false;
 	// One map off the stack into a free cell, then the stack's own stats (affixes, the forcing marker; not the map level) onto it
@@ -610,9 +611,10 @@ auto UseOneOfStack(Game* game, Unit* player, Unit* stack, const uint8_t* packet,
 	return true;
 }
 
-// One use in flight on the game thread. A callback retained across games cannot take a newer request.
+// One use per game in flight on the game thread. A callback retained across games cannot take a newer request.
 struct StackUse {
 	uintptr_t ticket;
+	int32_t frame;
 	event_players::Session session;
 	Unit* actor;
 	Unit* item;
@@ -622,15 +624,30 @@ struct StackUse {
 	char flag;
 	uint8_t packet[UsePacketSize];
 };
-StackUse g_stackUse {};
+std::array<StackUse, 8> g_waiting {};
 uintptr_t g_nextTicket {};
+
+// A free place, null while a use of this game waits. The loader can discard a waiting use without a word, and a server
+// without a local player has no new session to forget it: after a second of its game, or in a game made again, it is over.
+auto StackUseSlot(const event_players::Session& session, Game* game) noexcept -> StackUse* {
+	StackUse* free = nullptr;
+	for (StackUse& use : g_waiting) {
+		const bool waits = use.ticket != 0 && use.session.generation == session.generation && d2r::HostGameById(use.gameId).game == use.game &&
+		                   static_cast<uint32_t>(At<int32_t>(use.game, d2r::rva::GameFrame) - use.frame) <= 25;
+		if (waits && use.game == game) return nullptr;
+		if (!waits && free == nullptr) free = &use;
+	}
+	return free;
+}
 
 // Game thread, the next update: the game, player and stack are looked up again, as any may be gone by now
 void StackUseJob(const D2RL::PluginContext*, void* token) noexcept {
 	using namespace d2r::rva;
-	if (g_stackUse.ticket != reinterpret_cast<uintptr_t>(token)) return;
-	const StackUse use = g_stackUse;
-	g_stackUse = {};
+	const auto waiting = std::find_if(g_waiting.begin(), g_waiting.end(),
+	    [&](const StackUse& u) { return u.ticket != 0 && u.ticket == reinterpret_cast<uintptr_t>(token); });
+	if (waiting == g_waiting.end()) return;
+	const StackUse use = *waiting;
+	*waiting = {};
 	if (use.session.generation != event_players::Current().generation) return;
 	Game* game = d2r::HostGameById(use.gameId).game;
 	if (!game || game != use.game) return;
@@ -655,14 +672,17 @@ auto OnUseItem(Game* game, Unit* player, uint8_t* packet, char flag) noexcept ->
 		const int32_t quantity = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(item, StatQuantity, 0);
 		if (quantity > 1) {
 			const auto session = event_players::Current();
-			if (g_threads && player && packet[0xe] == PacketInventory && session.generation &&
-			    g_stackUse.session.generation != session.generation && Holds(player, item)) {
-				g_stackUse = {++g_nextTicket, session, player, item, game, At<uint16_t>(game, GameIdField), At<uint32_t>(player, UnitIdField), flag, {}};
-				std::memcpy(g_stackUse.packet, packet, UsePacketSize);
-				if (g_threads->runOnGameThread(g_context, StackUseJob, reinterpret_cast<void*>(g_stackUse.ticket)) == D2RL::Threads::Result::Success) {
+			StackUse* slot = g_threads && player && packet[0xe] == PacketInventory && session.generation && Holds(player, item)
+			                     ? StackUseSlot(session, game)
+			                     : nullptr;
+			if (slot != nullptr) {
+				*slot = {++g_nextTicket, At<int32_t>(game, GameFrame), session, player, item, game, At<uint16_t>(game, GameIdField),
+				         At<uint32_t>(player, UnitIdField), flag, {}};
+				std::memcpy(slot->packet, packet, UsePacketSize);
+				if (g_threads->runOnGameThread(g_context, StackUseJob, reinterpret_cast<void*>(slot->ticket)) == D2RL::Threads::Result::Success) {
 					return;
 				}
-				g_stackUse = {};
+				*slot = {};
 			}
 			++g_stackRefused;  // no map is lost: the stack stays as it was
 			return;

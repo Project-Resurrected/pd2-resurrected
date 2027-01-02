@@ -81,7 +81,7 @@ void ForgetLeft(const D2RL::PluginContext* ctx, net::PeerHandle peer) noexcept {
 
 void Host(const D2RL::PluginContext* ctx, net::ChannelHandle ch, net::PeerHandle peer, uint16_t id,
           const void* data, uint32_t size, void*) noexcept {
-	if (!active || ch != channel || !peer || !data) return;
+	if (ch != channel || !peer || !data) return;
 	if (id == Hello && size == sizeof(SplitV1) && !std::memcmp(data, &SplitV1, size)) {
 		uint64_t token;
 		ForgetLeft(ctx, peer);
@@ -145,19 +145,34 @@ void Connect(const D2RL::PluginContext* ctx, void*) noexcept {
 	queue->runOnUiThread(ctx, Connect, nullptr);
 }
 
-void Connection(const D2RL::PluginContext*, const net::ConnectionEvent* event, void*) noexcept {
+// The local player's session starts or ends: free the slots, but not those of guests who play in another game of this
+// process. They asked once and keep their token. A click that waits is dropped, as its job may be.
+void KeepOthers(const D2RL::PluginContext* ctx) noexcept {
+	std::array<net::PeerHandle, std::size(slots)> listed {};
+	{
+		std::lock_guard guard(lock);
+		for (size_t i = 0; i < listed.size(); ++i) listed[i] = slots[i].session.peer;
+	}
+	for (const auto peer : listed) {
+		if (!peer) continue;
+		const bool here = pd2::peers::Here(*network, ctx, channel, peer);
+		std::lock_guard guard(lock);
+		if (auto* slot = Find(peer); slot && here) slot->ticket = 0;
+		else if (slot) *slot = {};
+	}
+}
+
+void Connection(const D2RL::PluginContext* ctx, const net::ConnectionEvent* event, void*) noexcept {
 	if (!event || event->channel != channel ||
 	    (event->state != net::ConnectionState::Disconnected && event->state != net::ConnectionState::Rejected)) return;
 	clientToken = 0;
+	if (!event->peer) return KeepOthers(ctx);
 	std::lock_guard guard(lock);
-	for (auto& slot : slots) if (!event->peer || slot.session.peer == event->peer) slot = {};
+	for (auto& slot : slots) if (slot.session.peer == event->peer) slot = {};
 }
 
 void Ready(const D2RL::PluginContext* ctx, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
-	{
-		std::lock_guard guard(lock);
-		for (auto& slot : slots) slot = {};
-	}
+	KeepOthers(ctx);
 	clientToken = 0;
 	attempts = 0;
 	connectTime.Start();

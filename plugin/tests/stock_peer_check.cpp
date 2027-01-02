@@ -29,8 +29,9 @@ struct Work {
 	void Run() const { fn(nullptr, token); }
 };
 Work queued;
-std::array<Player, 32> players {};
-std::array<Result, 32> errors {};
+constexpr Peer Full = MaxGuests, Extra = Full + 1;
+std::array<Player, Full + 20> players {};
+std::array<Result, Full + 20> errors {};
 Peer unresolved {};
 std::array<bool, 512> gone {}; // player handles whose unit has left the host game
 Peer acknowledged {};
@@ -117,24 +118,24 @@ Work ConfirmPeer(Peer peer, const Reply& reply) {
 bool Concurrent() {
 	Start();
 	// Unverified messages must never reserve a slot.
-	for (Peer peer = 10; peer <= 20; ++peer)
+	for (Peer peer = 10; peer <= Full + 10; ++peer)
 		if (ArmPeer(peer, 1) || Find(peer)) return false;
-	for (Peer peer = 1; peer <= 8; ++peer)
+	for (Peer peer = 1; peer <= Full; ++peer)
 		if (!Sync(peer, 100 + peer) || !ArmPeer(peer, 1)) return false;
 	const auto live = OfferPeer(2);
-	if (!live.challenge.ticket || Sync(9, 109) || ArmPeer(9, 1)) return false;
+	if (!live.challenge.ticket || Sync(Extra, 100 + Extra) || ArmPeer(Extra, 1)) return false;
 	// Busy does not establish departure. A later definitive stale result does.
 	errors[1] = Result::Busy;
-	if (Sync(9, 109) || !Find(1) || Find(1)->gate.phase != Phase::Armed) return false;
+	if (Sync(Extra, 100 + Extra) || !Find(1) || Find(1)->gate.phase != Phase::Armed) return false;
 	errors[1] = Result::Success;
 	unresolved = 1;
-	if (Sync(9, 109) || !Find(1) || Find(1)->gate.phase != Phase::Armed) return false;
+	if (Sync(Extra, 100 + Extra) || !Find(1) || Find(1)->gate.phase != Phase::Armed) return false;
 	unresolved = 0;
 	errors[1] = Result::StaleHandle;
-	if (!Sync(9, 109) || Find(1) || !ArmPeer(9, 1) || !Sync(2, 102)) return false;
-	for (Peer peer = 3; peer <= 8; ++peer)
+	if (!Sync(Extra, 100 + Extra) || Find(1) || !ArmPeer(Extra, 1) || !Sync(2, 102)) return false;
+	for (Peer peer = 3; peer <= Full; ++peer)
 		if (!Find(peer) || Find(peer)->gate.phase != Phase::Armed) return false;
-	if (ConfirmPeer(9, live).fn || ConfirmPeer(2, live).fn != impl::Apply) return false;
+	if (ConfirmPeer(Extra, live).fn || ConfirmPeer(2, live).fn != impl::Apply) return false;
 	return !ConfirmPeer(2, live).fn && !ArmPeer(1, 2);
 }
 

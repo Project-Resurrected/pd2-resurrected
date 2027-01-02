@@ -1,0 +1,1 @@
+- Gheed in a map has a shop of his own: his uniques stay, and the Act I Gheed keeps his normal stock (#4094, thanks @x49QK2S25Jv)

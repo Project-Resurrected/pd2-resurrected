@@ -6,7 +6,7 @@
 // (config/inventory-lock-<name>.locked exists while locked; inventory-lock.locked holds the last lock, which the
 // padlock shows on entry until the character is read), as PD2 keeps it in its settings and sends it
 // to the server (ProjectDiablo.dll 0x102d15c0, packet 0x5c), whose wrappers of the body-slot handlers refuse while it is
-// on (0x10394bd0 and others) and play the "I can't" sound.
+// on (0x10394bd0 and others) and send the player their class's "it's locked" line (0x1037f3b0).
 //
 // Native: no SDK service sees a body-slot change. ItemInteractionService skips equipment and cursor paths, the
 // inventory item policies apply to custom pages only, and InputService sees bindings, not slot clicks. So wrappers of the
@@ -15,7 +15,7 @@
 // client marks the item pending and its timer clears it, as for any refused move.
 //
 // A TCP/IP guest sends its lock preference to the host over a private SDK channel.
-// shortcut: no "I can't" sound on a refused move. The charm rows (#1727) are locked by the 0x19 take and 0x18 put messages.
+// The charm rows (#1727) are locked by the 0x19 take and 0x18 put messages.
 #include "inventory_lock.h"
 #include "binds/stock_exchange.h"
 #include "stash_tabs.h"
@@ -28,6 +28,7 @@
 #include "stash_affinity.h"
 #include "stash_home.h"
 #include "sig_hook.h"
+#include "unit_message.h"
 
 #include <D2RLPlugin/lifecycle.h>
 #include <D2RLPlugin/lifecycle_events.h>
@@ -252,6 +253,7 @@ uint32_t g_frames = 0;
 // The UI thread owns the preference file and sync retry timer.
 std::string g_name;
 std::atomic<uint64_t> g_session {0};
+std::atomic<bool> g_localSeen {false};  // a local player has been in a game of this process
 const D2RL::NetworkService* g_network = nullptr;
 const D2RL::ThreadService* g_threads = nullptr;
 net::ChannelHandle g_channel = net::InvalidChannelHandle;
@@ -262,12 +264,22 @@ ULONGLONG g_retryAt = 0;
 bool g_remote = false;
 bool g_toggledBeforeName = false;
 
+// The guests' session. A server without a local player gets no LocalPlayerReady: one session serves all its games (#4174).
+auto HostSession() noexcept -> uint64_t {
+	const uint64_t session = g_session.load();
+	return session || g_localSeen.load() ? session : UINT64_MAX;
+}
+
+// Queued work older than this was discarded. The loader tells nobody, and only a local player's next game clears the lists.
+constexpr uint64_t LostAfter = 10'000;
+
 // At most one queued update per peer. Queue tokens are values because the SDK can discard scheduled work.
 struct PendingUpdate {
 	net::PeerHandle peer = net::InvalidPeerHandle;
 	uint64_t value = 0;
+	uint64_t queued = 0;
 };
-std::array<PendingUpdate, 8> g_pending {};
+std::array<PendingUpdate, MaxGuests> g_pending {};
 std::mutex g_pendingMutex;
 
 // The game thread owns the authoritative guest state.
@@ -281,9 +293,10 @@ struct PendingTake {
 	net::PeerHandle peer;
 	uint32_t client, unit, owner;
 	stash_affinity::GuestWithdrawal take;
+	uint64_t queued = 0;
 };
 struct TakeQueue {
-	std::array<PendingTake, 8> slots {};
+	std::array<PendingTake, MaxGuests> slots {};
 	uintptr_t ticket = 0;
 
 	template <class Schedule>
@@ -291,8 +304,9 @@ struct TakeQueue {
 		if (job.peer == net::InvalidPeerHandle || job.client == net::InvalidClientCommandClientId) return false;
 		PendingTake* free = nullptr;
 		for (auto& slot : slots) {
-			if (slot.peer == job.peer) return false;
-			if (!slot.ticket) free = &slot;
+			const bool lost = job.queued - slot.queued > LostAfter;
+			if (slot.ticket && slot.peer == job.peer && !lost) return false;
+			if (!slot.ticket || lost) free = &slot;
 		}
 		if (!free) return false;
 		job.ticket = ++ticket;
@@ -409,7 +423,7 @@ void Save(const std::string& name, bool locked) noexcept {
 sigscan::Entry* const Sigs[] = {&d2r::sig::FindUnit, &d2r::sig::ItemPage, &d2r::sig::UnitPackedXY, &d2r::sig::UnitClassOf,
                                 &d2r::sig::ItemRecord, &d2r::sig::UnitDataFlag, &d2r::sig::UnitInventory, &d2r::sig::UnitStat, &d2r::sig::ItemIsType,
                                 &d2r::sig::GameKey, &d2r::sig::GameById, &d2r::sig::ClientUnit,
-                                &d2r::sig::ClientFindUnit};
+                                &d2r::sig::ClientFindUnit, &d2r::sig::PlayerClient, &d2r::sig::SoundPacket};
 
 // Every opcode Refuses reads: body slots, charm rows and the stash tabs' moves
 constexpr uint8_t Opcodes[] = {0x14, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x21, 0x22, 0x45,
@@ -574,12 +588,26 @@ auto OnSwapTarget(void* inventory, Unit* item, int32_t x, int32_t y, uint32_t pa
 
 auto QuickMove(const uint8_t* message) noexcept -> bool { return message[0] == 0x54 || message[0] == 0x55; }
 
+// "It's locked", to the player's own client alone (packet 0x2c; core-events' sound rows play it there, a TCP/IP guest's too). One
+// packet for each refused move, as PD2 (0x10394d50 -> 0x1037f3b0 -> 0x1037f330): what already sounds is the sound engine's matter.
+void SayLocked(Unit* player) noexcept {
+	const int32_t line = LockedLine(d2r::At<int32_t>(player, d2r::rva::UnitClassId));
+	void* client = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::PlayerClient)(player);
+	if (line == 0 || client == nullptr) {
+		return;
+	}
+	pd2::WithMessage(player, line, [&] {
+		d2r::Engine<void (*)(Unit*, void*) noexcept>(d2r::sig::SoundPacket)(player, client);
+	});
+}
+
 // true: the message is dropped (the old dispatch hook returned 0 for it, as a handled message)
 auto Refuses(void* game, void* player, bool local, bool locked, const uint8_t* message, size_t size) noexcept -> bool {
 	if (locked && (ChangesEquipment(message, size) ||
 	               TouchesCharmRows(message, size, [game](uint32_t id) noexcept { return RowOf(game, id); },
 	                                [game](uint32_t id) noexcept { return IsCharm(UnitOf(game, id)); }))) {
 		++g_refused;
+		SayLocked(static_cast<Unit*>(player));
 		if (local && QuickMove(message)) {  // the client keeps its item pending until it is sent again (#1766)
 			stash_affinity::Resend(ReadU32(message + 1));
 		}
@@ -649,7 +677,7 @@ static_assert([] {
 }());
 
 void RefreshGuestSession() noexcept {
-	const uint64_t session = g_session.load();
+	const uint64_t session = HostSession();
 	if (g_guestSession != session) {
 		g_guests = {};
 		g_takes.slots = {};  // never reuse a dropped callback's ticket in a new game
@@ -729,22 +757,26 @@ void OnHostMessage(const D2RL::PluginContext* context, net::ChannelHandle, net::
 		return;
 	}
 	const std::lock_guard lock(g_pendingMutex);
+	const uint64_t now = GetTickCount64();
 	PendingUpdate* free = nullptr;
 	for (auto& pending : g_pending) {
+		const bool lost = now - pending.queued > LostAfter;
 		if (pending.peer == peer) {
-			if (update > pending.value) {
-				pending.value = update;
+			if (!lost) {
+				pending.value = std::max(pending.value, update);
+				return;
 			}
-			return;
+			free = &pending;
+			break;
 		}
-		if (pending.peer == net::InvalidPeerHandle && free == nullptr) {
+		if ((pending.peer == net::InvalidPeerHandle || lost) && free == nullptr) {
 			free = &pending;
 		}
 	}
 	if (free != nullptr &&
 	    g_threads->runOnGameThread(context, ApplyGuestState, reinterpret_cast<void*>(static_cast<uintptr_t>(peer))) ==
 	        D2RL::Threads::Result::Success) {
-		*free = {peer, update};
+		*free = {peer, update, now};
 	}
 }
 
@@ -832,14 +864,36 @@ auto Sender(void* game, uint32_t id) noexcept -> void* {
 	return nullptr;
 }
 
+struct Origin {
+	d2r::HostGame game;
+	void* unit;
+};
+
+// The game and the player unit a command comes from (#4174). An id found in two games names nobody. Only the local client's
+// commands can come without an id.
+auto OriginOf(uint32_t client) noexcept -> Origin {
+	if (client == net::InvalidClientCommandClientId) {
+		const auto game = d2r::FindHostGame();
+		return {game, game.game != nullptr ? Sender(game.game, client) : nullptr};
+	}
+	Origin found {};
+	for (uint16_t id = 1; id <= 0x400; ++id) {
+		const auto game = d2r::HostGameById(id);
+		void* unit = game.game != nullptr ? Sender(game.game, client) : nullptr;
+		if (unit == nullptr) continue;
+		if (found.unit != nullptr) return {};
+		found = {game, unit};
+	}
+	return found;
+}
+
 #include "binds/stock_channel.inl"
 
 void RunTake(const D2RL::PluginContext* context, void* token) noexcept {
 	RefreshGuestSession();
 	const auto job = g_takes.Pop(reinterpret_cast<uintptr_t>(token));
 	if (!job.ticket) return;
-	void* game = HostGame();
-	void* sender = game ? Sender(game, job.client) : nullptr;
+	void* sender = OriginOf(job.client).unit;
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 	if (sender && d2r::At<uint32_t>(sender, d2r::rva::UnitIdField) == job.unit &&
 	    SharedPageOf(sender, job.owner) == job.take.page &&
@@ -863,7 +917,7 @@ auto QueueTake(void* game, void* sender, const net::ClientCommandRequest& reques
 	stash_affinity::RefreshGuest(request.player, take);
 	if (move.swap) return true;  // no room on the occupied cursor for a split
 	const auto peer = g_guests.PeerFor(request.player);
-	g_takes.Push({0, peer, request.clientId, d2r::At<uint32_t>(sender, d2r::rva::UnitIdField), move.owner, take},
+	g_takes.Push({0, peer, request.clientId, d2r::At<uint32_t>(sender, d2r::rva::UnitIdField), move.owner, take, GetTickCount64()},
 	             [](uintptr_t ticket) noexcept {
 		             return g_threads->runOnGameThread(g_context, RunTake, reinterpret_cast<void*>(ticket)) ==
 		                    D2RL::Threads::Result::Success;
@@ -907,8 +961,8 @@ void ResendGuestMove(const net::ClientCommandRequest& request) noexcept {
 
 auto OnCommand(const D2RL::PluginContext*, const net::ClientCommandRequest* request, void*) noexcept
 	-> net::ClientCommandOutcome {
-	void* game = HostGame();
-	void* player = game != nullptr ? Sender(game, request->clientId) : nullptr;
+	const auto [from, player] = OriginOf(request->clientId);
+	void* game = from.game;
 	if (player != nullptr) {
 		const bool local = d2r::At<uint32_t>(player, d2r::rva::UnitIdField) == g_localId.load();
 		RefreshGuestSession();
@@ -974,6 +1028,7 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame*, void*) noe
 }
 
 void OnPlayerReady(const D2RL::PluginContext* context, const D2RL::Lifecycle::GameplayEvent* event, void*) noexcept {
+	g_localSeen.store(true);
 	g_session.store(event->sessionGeneration);
 	g_acknowledged.store(0);
 	g_name.clear();
@@ -1124,6 +1179,19 @@ auto HostItem(uint32_t id) noexcept -> Unit* {
 	return game != nullptr ? UnitOf(game, id) : nullptr;
 }
 
+// A guest's item, whose game the caller cannot name: no charm in any game that has an item with this id
+auto KnownOtherInAnyGame(uint32_t id) noexcept -> bool {
+	bool known = false;
+	for (uint16_t gameId = 1; d2r::sig::FindUnit.state == sigscan::State::Ok && gameId <= 0x400; ++gameId) {
+		void* game = d2r::HostGameById(gameId).game;
+		Unit* item = game != nullptr ? UnitOf(game, id) : nullptr;
+		if (item == nullptr) continue;
+		if (!KnownOther(item)) return false;
+		known = true;
+	}
+	return known;
+}
+
 }  // namespace
 
 auto Holds(void* unit, int32_t row) noexcept -> bool {
@@ -1136,7 +1204,7 @@ auto HoldsHostItem(uint32_t id, int32_t row) noexcept -> bool {
 
 auto GuestMoveAllowed(D2RL::PlayerHandle player, uint32_t id, int32_t row) noexcept -> bool {
 	RefreshGuestSession();
-	return row < d2r::CharmFirstRow || (g_guests.PeerFor(player) && !g_guests.Contains(player)) || KnownOther(HostItem(id));
+	return row < d2r::CharmFirstRow || (g_guests.PeerFor(player) && !g_guests.Contains(player)) || KnownOtherInAnyGame(id);
 }
 
 void Counters(char* out, size_t size) noexcept {

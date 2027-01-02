@@ -2,6 +2,7 @@
 #include "connect_time.h"
 #include "entrance_look.h"
 #include "peer_left.h"
+#include "player_game.h"
 #include "ubers/altar_session.h"
 
 #include <D2RLPlugin/inventory.h>
@@ -37,6 +38,10 @@ void OnHello(const D2RL::PluginContext* context, net::ChannelHandle channel, net
 	}
 	{
 		const std::lock_guard lock(g_lock);
+		if (!g_session.generation) {
+			g_session.generation = HostedGeneration;
+			g_session.localId = life::InvalidUnitId;
+		}
 		g_session.Join(peer);
 	}
 	entrance_look::Joined(peer);
@@ -102,6 +107,28 @@ auto Resolve(net::PeerHandle peer) noexcept -> D2RL::PlayerHandle {
 	D2RL::PlayerHandle player {};
 	return g_network && g_network->getPeerPlayer(g_context, g_channel, peer, &player) == net::Result::Success
 	           ? player : D2RL::InvalidPlayerHandle;
+}
+
+auto GameOf(net::PeerHandle peer) noexcept -> d2r::Game* {
+	const auto player = Resolve(peer);
+	return d2r::PlayerGame(g_context, g_inventory, player,
+	                       [known = player != D2RL::InvalidPlayerHandle](d2r::Unit*) noexcept { return known; });
+}
+
+auto LocalGame() noexcept -> d2r::Game* {
+	const auto now = Current();
+	const auto fits = [&now](d2r::Unit* unit) noexcept {
+		return now.local != D2RL::InvalidPlayerHandle && d2r::At<uint32_t>(unit, d2r::rva::UnitIdField) == now.localId;
+	};
+	// the id is enough unless another game has a player with the same one
+	auto* game = d2r::PlayerGame(g_context, g_inventory, D2RL::InvalidPlayerHandle, fits);
+	return game != nullptr ? game : d2r::PlayerGame(g_context, g_inventory, now.local, fits);
+}
+
+auto Left(net::PeerHandle peer) noexcept -> bool { return !g_network || pd2::peers::Left(*g_network, g_context, g_channel, peer); }
+
+auto OnGameThread(D2RL::Threads::Callback callback, void* user) noexcept -> void {
+	g_threads->runOnGameThread(g_context, callback, user);
 }
 
 auto Install(const D2RL::PluginContext* context, const D2RL::InventoryService* inventory,

@@ -3,7 +3,7 @@
 // portal and an opener without a portal cosmetic (stock blue, explicit or not) keep index 0, the stock red.
 //
 // The host records the look and its opener's name keyed by the map level before D2R creates the entrance, and sends the
-// game's records to each guest at its join and at every opening. D2R's HD unit setup reads the look when it builds the
+// game's records to each guest of that game at its join and at every opening (#4172). D2R's HD unit setup reads the look when it builds the
 // portal on a client, 7 ms after the opening and again at each re-entry, with the destination already set (#3523 trace
 // on 95032).
 //
@@ -15,6 +15,10 @@
 #include <array>
 #include <cstdint>
 #include <string_view>
+
+namespace d2r {
+struct Game;
+}
 
 namespace entrance_look {
 
@@ -199,15 +203,16 @@ constexpr int WaitCall = 5, RegistryCall = 10;
 // The calls here the pinned loot filter checks before its light beams go on (SceneMutation::Install); never patch one (#3633).
 constexpr int FilterCalls[] = {0, RegistryCall, 20};
 
-// event_players' session events: GameLeft clears the records and late entrances. LocalPlayerReady keeps them:
+// event_players' session events: GameLeft clears this client's looks and late entrances (the host's records for its guests
+// go with their own game, game_records.h). LocalPlayerReady keeps them:
 // D2R sets up the town's units, the entrances among them, before it reports the local player ready.
 constexpr auto ClearsOn(bool localPlayerReady) noexcept -> bool { return !localPlayerReady; }
 
 constexpr uint16_t Message = 6;  // event_players' channel: 1 Hello, 2-5 the altar
 
 // Host game thread: before D2R opens the entrance to `level` for `player`, and after a failed opening.
-void Opening(void* game, void* player, int32_t level) noexcept;
-void Failed(int32_t level) noexcept;
+void Opening(d2r::Game* game, void* player, int32_t level) noexcept;
+void Failed(d2r::Game* game, int32_t level) noexcept;
 // event_players: a guest joined (host), the host's records arrived (guest), the local game changed (both).
 void Joined(uint64_t peer) noexcept;
 void Received(const void* data, uint32_t size) noexcept;

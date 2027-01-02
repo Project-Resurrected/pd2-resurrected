@@ -79,7 +79,7 @@ auto SrvStSmite(Game* game, Unit* unit, int32_t, int32_t) noexcept -> int64_t {
 // answers 0x10, the result a block gives. D2R's avoid (0x44ef70, (attacker, defender, ranged flag)) only blocks for 13, so
 // this wraps it: a player in class 5 rolls PD2's parry first (PD2 rolls the block before the evade, dodge and avoid
 // rolls), and class 13 (claws) rolls it too in the modes D2R skips (walk, run: #1483); everything else is D2R's own code. PD2's 4-frame no-avoid window after any
-// avoid is kept per player id (AvoidWindow, parry_roll.h). Not ported: its half chance in the PvP arenas (levels 157, 159, 166: cut). Sound 4713: holy_sword_parry.cpp.
+// avoid is kept per game and player (AvoidFrom, holy_sword_parry.cpp). Not ported: its half chance in the PvP arenas (levels 157, 159, 166: cut). Sound 4713: there too.
 // Block chance (0x450070 (unit)), composit weapon class (0x3b6e00 (unit, unit data, int* out, -1, 1)) and the unit
 // data (UnitInventory) are what 0x44ef70 itself calls. Found by signature: the prologue and the first calls, calls masked.
 

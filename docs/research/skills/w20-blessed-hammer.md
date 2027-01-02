@@ -48,6 +48,8 @@ server 2 -> 1 while `MissileSrvFrames` is above 0. No deviation from PD2.
 
 For the log, the server half compares the missile's last unit hit (missile data `+0x10`, type `+0x20`, id `+0x24`,
 written by `0x3bd580` in the collision for LastCollide rows, which blessedhammer is) before and after the frame.
+That unit was all D2R remembered, so a hammer could hit A, B, A. Since [#3406](https://github.com/synpoox/pd2-resurrected/issues/3406)
+it leaves each unit alone for the 90 frames of its range, as in PD2 (`plugin/core-rules/missile/target_history.cpp`).
 
 ## Checks
 

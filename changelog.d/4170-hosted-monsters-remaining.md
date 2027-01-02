@@ -1,0 +1,1 @@
+- With several games on one server, Monsters Remaining counts your own game (#4170, thanks @x49QK2S25Jv)

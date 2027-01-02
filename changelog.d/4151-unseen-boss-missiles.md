@@ -1,0 +1,1 @@
+- All 16 bolts of Iskatu's orb and of the Dream Eaters' bolt are drawn, not 8 (#4151, thanks @x49QK2S25Jv)

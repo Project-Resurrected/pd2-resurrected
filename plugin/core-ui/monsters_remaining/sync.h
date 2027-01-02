@@ -75,7 +75,7 @@ struct Pending {
 	Request request {};
 };
 struct Host {
-	std::array<Pending, 8> slots {};
+	std::array<Pending, 64> slots {};  // a polling guest keeps its slot: eight full games
 	uint64_t serial = 0;
 
 	uint64_t Reserve(uint64_t peer, Request request, uint64_t now) noexcept {

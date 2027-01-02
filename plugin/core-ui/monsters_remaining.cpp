@@ -13,12 +13,11 @@
 // mc::WalkableRooms, #3504): its region counts every room of the DS1 grid, mostly lava or void. A town (mc::IsTown, PD2's
 // own five ids) or a level whose ledger counted no monster shows no line.
 //
-// Native, once: no SDK service gives a plugin the game region array (LifecycleService has the death event but no
-// counts), so one hook on the ledger "spawned" call (build 93847 0x509520 (regions, room, unit, skip), found by
-// signature) copies `regions`. The hook calls the original untouched. The ledger is server
-// data: it is read on the game thread (ThreadService::runOnGameThread, about every 250 ms) and published in one atomic
-// the text box hook reads. A TCP/IP guest polls the host for that word (#2132). GameLeft and GameJoined forget the
-// region pointer (a new game has a new array).
+// Native, once: no SDK service gives a plugin the counts (LifecycleService has the death event only), so one hook on
+// the ledger "spawned" call (build 93847 0x509520 (regions, room, unit, skip), found by signature) asks for a refresh
+// when a monster is made. The hook calls the original untouched. The ledger is server data: it is read from the
+// player's own game on the game thread (ThreadService::runOnGameThread, about every 250 ms) and published in one atomic
+// the text box hook reads. A TCP/IP guest polls the host for that word (#2132) and is answered from its own game (#4170).
 // Drawing: no SDK service adds a zone info row, so two more hooks, by signature. D2R's zone info builder (93847
 // 0x14751e0 (panel)) rebuilds the panel's newline-separated text (area / difficulty / game type ... at panel +0x198,
 // the terror-zone lines at +0x1e8); its hook only learns the panel. The panel update (0x1476290) then hands that text,
@@ -28,18 +27,17 @@
 // lines below it.
 //
 // Area level (#2194): the same refresh reads the level's effective area level, D2R's own area monster level function
-// (AreaMonsterLevelFn, 93847 0x508f80 (game, level, difficulty, expansion)) on the host's game, so a native map level's
+// (AreaMonsterLevelFn, 93847 0x508f80 (game, level, difficulty, expansion)) on the same game, so a native map level's
 // area level (core-events native_area.cpp hooks that function) and a terror zone's are in it. Its row, "Area Level: N",
 // goes on in the same text box hook, before the monsters row; a level change drops it until the next refresh.
 #include "monsters_remaining.h"
 #include "monsters_remaining/sync.h"
 #include "part_registry.h"
 
-#include "inventory_lock.h"  // HostGame
-
 #include "log.h"
 #include "monster_count.h"  // common/: the ledger read and its text
 #include "pd2_engine.h"
+#include "player_game.h"
 #include "sig.h"
 #include "sig_hook.h"
 
@@ -69,7 +67,6 @@ namespace net = D2RL::Network;
 const D2RL::PluginContext* g_context = nullptr;
 const D2RL::ThreadService* g_threads = nullptr;
 const D2RL::DataTableService* g_tables = nullptr;
-std::atomic<const uint8_t* const*> g_regions {nullptr};  // *(game + 0x1d0): MonsterRegion*[level id]
 std::atomic<int32_t> g_level {-1};
 std::atomic<uint32_t> g_spawns {0}, g_builds {0}, g_appended {0};
 std::atomic<uint64_t> g_text {0};  // published: see Pack
@@ -95,7 +92,6 @@ auto Field(const void* base, size_t offset) noexcept -> T {
 void QueueRefresh() noexcept;
 
 void OnSpawned(const uint8_t* const* regions, void* room, void* unit, int skip) noexcept {
-	g_regions.store(regions, std::memory_order_relaxed);
 	++g_spawns;
 	g_spawned(regions, room, unit, skip);
 	QueueRefresh();
@@ -111,13 +107,12 @@ auto LevelCount(const D2RL::PluginContext* context) noexcept -> int32_t {
 	return static_cast<int32_t>(view.rowCount);
 }
 
-// The level's area level on the host's game, 0 when there is none to read
-auto AreaLevel(int32_t level, int32_t levels) noexcept -> int32_t {
+// The level's area level in this game, 0 when there is none to read
+auto AreaLevel(d2r::Game* game, int32_t level, int32_t levels) noexcept -> int32_t {
 	if (!g_areaOn || level < 0 || level >= levels) {
 		return 0;
 	}
 	__try {
-		void* game = inventory_lock::HostGame();
 		return game == nullptr ? 0
 		                       : static_cast<int32_t>(d2r::Engine<uint64_t (*)(void*, int32_t, uint8_t, bool) noexcept>(
 		                             d2r::sig::AreaMonsterLevelFn)(game, level, d2r::At<uint8_t>(game, d2r::rva::GameDifficulty),
@@ -127,8 +122,8 @@ auto AreaLevel(int32_t level, int32_t levels) noexcept -> int32_t {
 	}
 }
 
-uint64_t Area(const D2RL::PluginContext* context, int32_t level) noexcept {
-	return sync::PackArea(level, mc::IsTown(level) ? 0 : AreaLevel(level, LevelCount(context)));
+uint64_t Area(const D2RL::PluginContext* context, d2r::Game* game, int32_t level) noexcept {
+	return sync::PackArea(level, mc::IsTown(level) ? 0 : AreaLevel(game, level, LevelCount(context)));
 }
 
 // A native map's drlg rooms (#3504), D2R 93847 (the same in 95032 / loader 1.4.0, which keeps these functions):
@@ -141,10 +136,9 @@ constexpr int LevelPreset = 0x18, PresetFile = 0x08, DrlgRoomRect = 0x60, DrlgRo
 constexpr int32_t MaxLevelRooms = 4096;
 
 // False when the level is no native map, is not built yet or its pick is not in the table: the region's own count holds
-auto NativeRooms(int32_t level, mc::Rooms* out) noexcept -> bool {
+auto NativeRooms(d2r::Game* game, int32_t level, mc::Rooms* out) noexcept -> bool {
 	const auto* any = pd2::nativemaprooms::Any(level);
-	void* game = any != nullptr && g_nativeOn ? inventory_lock::HostGame() : nullptr;
-	if (game == nullptr || d2r::At<uint64_t>(game, d2r::rva::GameActCount) <= static_cast<uint64_t>(any->act)) return false;
+	if (any == nullptr || !g_nativeOn || d2r::At<uint64_t>(game, d2r::rva::GameActCount) <= static_cast<uint64_t>(any->act)) return false;
 	void* act = d2r::At<void**>(game, d2r::rva::GameActs)[any->act];
 	auto* drlg = act == nullptr ? nullptr
 	                            : d2r::Engine<uint8_t* (*)(uint8_t, void*, int32_t) noexcept>(d2r::sig::LevelGet)(
@@ -165,16 +159,16 @@ auto NativeRooms(int32_t level, mc::Rooms* out) noexcept -> bool {
 	return out->total > 0;
 }
 
-// Local refreshes and guest replies both read the same ledger on the host game thread.
-uint64_t Count(const D2RL::PluginContext* context, int32_t level) noexcept {
-	const auto* regions = g_regions.load(std::memory_order_relaxed);
+// Local refreshes and guest replies both read the ledger of their own game, on the host game thread.
+uint64_t Count(const D2RL::PluginContext* context, d2r::Game* game, int32_t level) noexcept {
 	if (level == g_level.load()) g_rooms.store(0);
 	mc::Ledger ledger;
 	mc::Rooms rooms;
 	__try {
+		const auto* regions = game != nullptr ? d2r::At<const uint8_t* const*>(game, d2r::rva::GameMonRegions) : nullptr;
 		if (!sync::Eligible(level) || !mc::Read(regions, level, LevelCount(context), RegionSpawned, RegionKilled, &ledger) ||
 		    !mc::Shown(ledger)) return 0;
-		if (!NativeRooms(level, &rooms)) rooms = mc::ReadRooms(regions[level], RegionRoomsMade, RegionRooms);
+		if (!NativeRooms(game, level, &rooms)) rooms = mc::ReadRooms(regions[level], RegionRoomsMade, RegionRooms);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		return 0;
 	}
@@ -182,17 +176,12 @@ uint64_t Count(const D2RL::PluginContext* context, int32_t level) noexcept {
 	return sync::Pack(level, mc::Remaining(ledger), mc::Explored(rooms));
 }
 
-void __cdecl Refresh(const D2RL::PluginContext* context, void*) noexcept {
-	const int32_t level = g_level.load();
-	g_area.store(Area(context, level));
-	g_text.store(Count(context, level));
-}
-
 // Polls name a player and level as lookup hints only. The SDK exposes an opaque PlayerHandle,
 // with no level query. Check the live peer, then use the existing server FindUnit signature
 // and the SDK level export to require a player in that area. No client supplies ledger values.
 D2RL::Reimplementations::GetLevelIdFromUnitFn g_levelOf = nullptr;
 const D2RL::NetworkService* g_network = nullptr;
+const D2RL::InventoryService* g_inventory = nullptr;  // tells a guest's game when several are live
 net::ChannelHandle g_channel = net::InvalidChannelHandle;
 std::mutex g_lock;
 sync::Host g_host;
@@ -200,9 +189,32 @@ sync::Guest g_guest;
 bool g_remote = false;
 uint32_t g_player = D2RL::Lifecycle::InvalidUnitId;
 
-bool InArea(sync::Request request) noexcept {
+// The game a player is in, by unit id and level (-1: any). With several live (on a server, or while the one just left is
+// still there) a guest's handle must fit too, and null means that none fits or more than one.
+d2r::Game* GameOf(const D2RL::PluginContext* context, D2RL::PlayerHandle handle, uint32_t player, int32_t level) noexcept {
 	__try {
-		void* game = inventory_lock::HostGame();
+		return d2r::PlayerGame(context, g_inventory, handle, [player, level](d2r::Unit* unit) noexcept {
+			return d2r::At<uint32_t>(unit, d2r::rva::UnitIdField) == player && (level < 0 || g_levelOf(unit) == level);
+		});
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return nullptr;
+	}
+}
+
+void __cdecl Refresh(const D2RL::PluginContext* context, void*) noexcept {
+	uint32_t player;
+	{
+		const std::lock_guard lock(g_lock);
+		player = g_player;
+	}
+	const int32_t level = g_level.load();
+	d2r::Game* game = GameOf(context, D2RL::InvalidPlayerHandle, player, -1);
+	g_area.store(Area(context, game, level));
+	g_text.store(Count(context, game, level));
+}
+
+bool InArea(d2r::Game* game, sync::Request request) noexcept {
+	__try {
 		if (!game) return false;
 		auto* unit = d2r::Engine<void* (*)(void*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 0, request.player);
 		return unit && g_levelOf(unit) == request.level;
@@ -219,9 +231,11 @@ void Answer(const D2RL::PluginContext* context, void* token) noexcept {
 	}
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 	if (!pending.peer || g_network->getPeerPlayer(context, g_channel, pending.peer, &player) != net::Result::Success ||
-	    player == D2RL::InvalidPlayerHandle || !InArea(pending.request)) return;
+	    player == D2RL::InvalidPlayerHandle) return;
+	d2r::Game* game = GameOf(context, player, pending.request.player, pending.request.level);
+	if (!InArea(game, pending.request)) return;
 	const int32_t level = pending.request.level;
-	const sync::Reply reply {pending.request.serial, Count(context, level), Area(context, level)};
+	const sync::Reply reply {pending.request.serial, Count(context, game, level), Area(context, game, level)};
 	g_network->sendToClient(context, g_channel, pending.peer, sync::Snapshot, &reply, sizeof(reply));
 }
 
@@ -296,6 +310,8 @@ bool RegisterChannel(const D2RL::PluginContext* context) noexcept {
 	                                        .hostMessage = OnHostMessage,
 	                                        .clientMessage = OnClientMessage,
 	                                        .connectionState = OnConnection};
+	if (context->QueryService(&g_inventory) != D2RL::ServiceQueryResult::Success ||
+	    !D2RL::HasInventoryServiceField(g_inventory, D2RL::InventoryServiceRequiredSize)) g_inventory = nullptr;
 	return g_levelOf && d2r::sig::FindUnit.state == sigscan::State::Ok && d2r::sig::GameKey.state == sigscan::State::Ok &&
 	       d2r::sig::GameById.state == sigscan::State::Ok && context->QueryService(&g_network) == D2RL::ServiceQueryResult::Success &&
 	       D2RL::HasNetworkServiceField(g_network, D2RL::NetworkServiceRequiredSize) &&
@@ -315,7 +331,6 @@ void Forget(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*, v
 	g_player = D2RL::Lifecycle::InvalidUnitId;
 	g_level.store(-1);
 	g_lastQueued.store(0);
-	g_regions.store(nullptr);
 	g_text.store(0);
 	g_area.store(0);
 }

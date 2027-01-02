@@ -25,6 +25,8 @@ using RunReads = void (*)(const D2RL::PluginContext*) noexcept;
 auto Start(const D2RL::PluginContext* context, const D2RL::ThreadService* threads, RunReads read) noexcept -> bool;
 void Stop() noexcept;
 void GameLeft() noexcept;
+// Whether the local player is in this game
+auto IsLocalGame(d2r::Game* game) noexcept -> bool;
 void LocalReady(uint32_t unitId) noexcept;
 auto CosmeticIdentity() noexcept -> persistence::HomeIdentity;
 // The bound character and its read choices; nothing while unbound or while a saved change is read back.

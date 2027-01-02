@@ -26,6 +26,12 @@ class SkilldescMatchesSkill(unittest.TestCase):
         for row, cell, skill, source, written in SAME:
             self.assertEqual(self.desc[row][cell], written.format(self.skills[skill][source]), (row, cell))
 
+    def test_frenzy_starts_at_what_one_charge_gives(self):  # PD2's rule: each charge adds the full value / calc4
+        skill, row = self.skills["Frenzy"], self.desc["frenzy"]
+        self.assertEqual((skill["aurastat1"], skill["aurastat2"], skill["calc4"]), ("velocitypercent", "attackrate", "5"))
+        for line, full in ((1, skill["calc2"]), (2, skill["aurastatcalc1"]), (3, skill["aurastatcalc2"])):
+            self.assertEqual((row[f"desccalca{line}"], row[f"desccalcb{line}"]), (f"{full}/clc4", full), line)
+
     def test_mind_blast_has_the_skills_radius_cap(self):
         cap = re.search(r", (\d+)\)$", self.skills["Mind Blast"]["aurarangecalc"])[1]
         self.assertIn(f", {cap})", self.desc["mind blast"]["dsc2calca1"])
@@ -38,6 +44,22 @@ class SkilldescMatchesSkill(unittest.TestCase):
         for row, skill in (("summon spirit wolf", "Summon Spirit Wolf"), ("summon fenris", "Summon Fenris")):
             self.assertEqual(self.skills[skill]["passivestat3"], "damagepercent")
             self.assertEqual([self.desc[row][f"desccalc{x}4"] for x in "ab"], ["pnma*(100+pst3)/100", "pxma*(100+pst3)/100"], row)
+
+    def test_skeleton_archers_show_the_damage_bonus_they_get(self):  # #4152: their arrows take the archer's damagepercent
+        skill = self.skills["Summon Resist"]
+        row = self.desc[skill["skilldesc"].lower()]
+        self.assertEqual((skill["passivestat4"], skill["DmgSymPerCalc"]), ("damagepercent", ""))
+        for name in ("Skeleton Mastery", "Raise Skeleton"):  # the two bonuses the tooltip lists
+            self.assertIn(f"skill('{name}'.blvl)", skill["passivecalc4"])
+            self.assertIn(self.desc[self.skills[name]["skilldesc"].lower()]["str name"], [row[f"dsc3textb{i}"] for i in (2, 3)])
+        self.assertEqual([row[f"desccalc{x}5"] for x in "ab"], ["pnma*(100+pst4)/100", "pxma*(100+pst4)/100"])
+
+    def test_sanctuary_counts_the_bonus_to_magic_damage(self):  # #4152: as the other damage auras count theirs
+        skill, row = self.skills["Sanctuary"], self.desc["sanctuary"]
+        self.assertEqual([(skill[f"passivestat{i}"], skill[f"passivecalc{i}"]) for i in (1, 2)],
+                         [("magicmindam", "edns*par7/256"), ("magicmaxdam", "edxs*par7/256")])
+        self.assertEqual((row["desccalca3"], row["desccalcb3"]), ("enms*par7/256", "exms*par7/256"))
+        self.assertEqual((self.desc["holy fire"]["desccalca3"], self.desc["holy fire"]["desccalcb3"]), ("enms*par5/256", "exms*par5/256"))
 
     def test_decoy_shows_the_attack_rating_it_gets(self):
         self.assertEqual(self.skills["Dopplezon"]["passivestat1"], "tohit")
@@ -55,6 +77,28 @@ class SkilldescMatchesSkill(unittest.TestCase):
             names = {"clc2": level // int(skill["Param7"]) + int(skill["Param8"]), "par3": low, "par4": high}
             shown = [eval(row[c].replace("/", "//"), {}, names) for c in ("desccalca4", "desccalcb4")]
             self.assertEqual(shown, [speed(1), speed(charges)], level)
+
+    def test_charged_bolt_sentry_counts_the_bolts_its_trap_fires(self):
+        """#4152: the trap gets BoltSentry at the level with items, so its own base level is that level."""
+        skill, trap = self.skills["Charged Bolt Sentry"], self.skills["BoltSentry"]
+        self.assertEqual((skill["sumskill1"], skill["sumsk1calc"], trap["srvdofunc"]), ("BoltSentry", "lvl", "17"))
+        self.assertEqual(trap["calc1"], "min((4 + blvl/4), 10)")
+        row = self.desc["charged bolt sentry"]
+        self.assertEqual((row["dsc2texta2"], row["dsc2calca2"]), ("StrBolts", "min((4 + lvl/4), 10)"))
+        for folder, texts in self.texts.items():
+            for lang in ("enUS", "deDE", "koKR"):
+                self.assertTrue(texts[row["dsc2texta3"]][lang].endswith("Every 4 Levels"), (folder, lang))
+
+    def test_the_minimum_mana_is_the_mana_the_skill_asks_for(self):
+        """#4152: startmana is the mana a held skill needs to start; Param3 is only read by tooltips."""
+        shown = {}
+        for name, skill in self.skills.items():
+            row = self.desc.get(skill["skilldesc"].lower())
+            for i in range(1, 6) if row else ():
+                if row[f"dsc2line{i}"] and row[f"dsc2texta{i}"] == "StrSkill115":
+                    cell = row[f"dsc2calca{i}"]
+                    shown[name] = (skill["Param3"] if cell == "par3" else cell, skill["startmana"])
+        self.assertEqual(shown, {"Inferno": ("4", "4"), "Arctic Blast": ("4", "4"), "Blade Fury": ("6", "6")})
 
     def test_every_skill_with_a_delay_shows_it(self):  # the Warlock's rows are D2R's own
         for name, skill in self.skills.items():
@@ -84,6 +128,12 @@ class SkilldescMatchesSkill(unittest.TestCase):
             for lang in ("enUS", "deDE", "koKR"):
                 self.assertIn("every 4 Levels", texts["StrExtraShockWave"][lang], (folder, lang))
                 self.assertIn("per level", texts["StrJoustReducedCd"][lang], (folder, lang))
+
+    def test_joust_says_what_its_chance_is_for(self):  # #4152: PD2's line is "Critical Strike: " and "percent chance"
+        row = self.desc["joust"]
+        self.assertEqual((row["descline2"], row["desccalca2"]), ("74", "clc2"))
+        for folder, texts in self.texts.items():
+            self.assertEqual(texts[row["desctexta2"]]["enUS"], "%d%% Chance of Critical Strike", folder)
 
     def test_firestorm_text_names_only_what_grows(self):  # #4052: the fire crawls at one speed, only its range has a level in it
         maker = {r["Missile"]: r for r in dt.committed_rows("missiles")}[self.skills["Firestorm"]["srvmissilea"]]

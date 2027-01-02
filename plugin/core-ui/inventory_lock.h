@@ -12,6 +12,8 @@
 
 namespace inventory_lock {
 
+constexpr size_t MaxGuests = 64;  // eight full games (#4174)
+
 // One locked entry per connection. PlayerHandle values here come from getPeerPlayer.
 class GuestLocks {
 	struct Entry {
@@ -19,7 +21,7 @@ class GuestLocks {
 		D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 		uint64_t update = 0;  // Increasing sequence in the high bits, desired lock state in bit 0.
 	};
-	std::array<Entry, 8> entries {};
+	std::array<Entry, MaxGuests> entries {};
 
 public:
 	constexpr uint64_t Version(uint64_t peer) const noexcept {
@@ -116,6 +118,13 @@ constexpr auto ChangesEquipment(const uint8_t* packet, size_t size) noexcept -> 
 // a grid cell (id +1, x +5, y +9, page +13, 0 the inventory). 0x22 and 0x60, D2R's list forms: 0x22 at +1 and +5,
 // 0x60 at +5 and +0x0d (+1 is a player id; Ghidra, handler 0x4aafa0; neither seen in game). A Ctrl+click's or the pad's quick-move
 // (id +1; #3877) is 0x54 to the player's own stash or Cube and 0x55 to a shared page (both sent by client 0x15f8b0). A swap names the item it takes out, so a tall cursor item dropped above row 5 onto a charm is a 0x1f.
+// The sounds.txt rows `<class>_needkey_2` ("it's locked"), by the player's class: what PD2 sends a player whose padlock refuses a
+// move (0x1037f3b0). The HD rows `<class>_needkey_hd2` are the same file at the same volume (tools/tests/test_locked_line.py).
+inline constexpr int32_t LockedLines[] = {2956, 3268, 3112, 3190, 3034, 3424, 3346, 4770};
+constexpr auto LockedLine(int32_t classId) noexcept -> int32_t {
+	return classId >= 0 && classId < static_cast<int32_t>(sizeof(LockedLines) / sizeof(LockedLines[0])) ? LockedLines[classId] : 0;
+}
+
 constexpr auto ReadU32(const uint8_t* p) noexcept -> uint32_t {
 	return p[0] | p[1] << 8 | p[2] << 16 | uint32_t(p[3]) << 24;
 }
