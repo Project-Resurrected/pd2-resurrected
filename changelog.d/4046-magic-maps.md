@@ -1,0 +1,1 @@
+- Maps can be magic again, and the Arcane and Angelic Orbs make and upgrade them, as in PD2 (#4046, thanks @RuffDood)

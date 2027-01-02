@@ -101,6 +101,12 @@ int main() {
 	Item rare = Map(1), rare2 = Map(1);
 	rare.quality = rare2.quality = QualityRare;
 	Check("rare maps do not stack", rare, rare2, false);
+	Item magic = Map(1), magic2 = Map(1);
+	magic.quality = magic2.quality = MapQualityMagic;
+	Check("magic maps do not stack", magic, magic2, false);
+	Check("a magic map does not go into a plain stack", magic, Map(2), false);
+	magic.type = magic2.type = ItemTypeAllMaps;  // a T4 or T5 map, outside cmap
+	Check("magic T4 and T5 maps do not stack", magic, magic2, false);
 	Check("plain quivers stack, as before", Quiver(150), Quiver(200), true);
 	Check("a corrupted quiver does not go into a plain one", Corrupted(150), Quiver(200), false);
 	Check("two corrupted quivers do not stack", Corrupted(150), Corrupted(200), false);

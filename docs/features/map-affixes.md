@@ -1,6 +1,6 @@
 # Map affixes (#1305, #2374)
 
-Native maps roll PD2's map affixes in PD2's tier bands. Tables only: the rows are in `magicprefix.txt` and `magicsuffix.txt` (maps are never magic, so the magic rows serve rare maps); the rare names are in `rareprefix.txt` and `raresuffix.txt`.
+Native maps roll PD2's map affixes in PD2's tier bands. Tables only: the rows are in `magicprefix.txt` and `magicsuffix.txt` (magic maps roll one prefix and one suffix at every item level; rows without `rare` 1 are theirs alone); the rare names are in `rareprefix.txt` and `raresuffix.txt`.
 
 ## What the rows carry
 

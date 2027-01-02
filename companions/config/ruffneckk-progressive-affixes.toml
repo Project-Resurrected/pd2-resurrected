@@ -5,7 +5,8 @@
 # to 6. Magic items other than charms, rings, amulets and jewels are forced to two
 # affixes at ilvl 65+ (85+ rings, amulets, jewels; 90+ charms): PD2 sets the force flag
 # of the 1.13c D2Game +0x103c0 affix pick at ilvl > 64 / > 84 / > 89. Quivers are
-# included (#1829, #1882). Crafted is D2R's own roll:
+# included (#1829, #1882). A magic map is forced at every ilvl: PD2 tests its map type
+# first (0x103855d0, #4046). Crafted is D2R's own roll:
 # max(rand 0-4, 1/2/3/4 from ilvl 1/31/51/71).
 # The whole file uses the advanced format ([[...]] category tables): the plugin rejects
 # a file that mixes it with simple-format single-bracket tables, and then patches nothing.
@@ -33,6 +34,13 @@ name = "charms"
 item_types = ["char"]
 [[magic.categories.steps]]
 minimum_item_level = 90
+minimum_affixes = 2
+
+[[magic.categories]]
+name = "maps"
+item_types = ["map"]
+[[magic.categories.steps]]
+minimum_item_level = 1
 minimum_affixes = 2
 
 [[magic.categories]]
