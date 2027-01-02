@@ -67,6 +67,7 @@ PD2R_USES("rule", "InstallMeleeReach", &sig::CurrentSkill, &sig::UnitInReach, &s
 PD2R_USES("rule", "InstallMercClassTabSkills", &sig::HirelingClass)
 PD2R_USES("rule", "InstallMindBlast", &sig::EvalSkillCalc, &sig::GetSkillRecord, &sig::ListStatValue, &sig::NewStateList, &sig::SetListStat, &sig::SetStateGfxFlag, &sig::SkillStateExpired, &sig::UnitStateList)
 PD2R_USES("rule", "InstallMissileToHit", &sig::DataTables, &sig::DualWieldClass, &sig::InventoryBodyItem, &sig::ItemIsType, &sig::MissileLevel, &sig::MissileSkill, &sig::MissileStoredToHit, &sig::SkillToHit, &sig::UnitDataFlag, &sig::UnitInventory, &sig::UnitStat, &sig::UnitWeapon)
+PD2R_USES("rule", "InstallMissingOwner", &sig::MissileOwner, &sig::MissileSrvDoDefault, &sig::MissileSrvDoTable, &sig::MissileSrvHitTable)
 PD2R_USES("rule", "InstallMonsterCurse", &sig::DataTables, &sig::EvalSkillCalc, &sig::GetSkillRecord, &sig::TcIndexByName, &sig::UnitSeed)
 PD2R_USES("rule", "InstallNoExp", &sig::UnitDataFlag)
 PD2R_USES("rule", "InstallOblivionKnightCurse", &sig::AiTable, &sig::AiUseSkill, &sig::GetSkillRecord, &sig::UnitHasState, &sig::UnitSeed)
