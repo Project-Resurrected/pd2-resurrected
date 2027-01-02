@@ -1,0 +1,1 @@
+- The Maps and Bossing stash tabs take no more frame time while the stash is closed (#4082, thanks @x49QK2S25Jv)

@@ -2,6 +2,8 @@
 // Moved verbatim from missile_functions.cpp (#2198).
 #include "shared.h"
 
+#include "../skill/common.h"  // HalvedOnImmune, TimedStatList
+
 namespace missiles {
 
 std::atomic<uint32_t> g_stateHits {0};
@@ -20,9 +22,8 @@ namespace {
 // sHitPar3 = cHitPar1 and stat cHitPar2 = cHitPar3 (a stat of -1 or none is left out), from the missile row's Skill at
 // the missile's level. Returns PD2's 2 + CollideKill: D2R's collision (0x4639a0) deals the missile's damage only when
 // the result has bit 2, so a 0 or 1 (no hit unit or owner, a bad row) deals none.
-// shortcut: PD2 also halves a negative resist (stats 36-45) on a unit already over 99 in it, and treats states 16, 87
-// and 188 specially; none of shit 61's rows reach those states, and the halving is an approximated row on
-// docs/deviations.md. Upgrade if a resist-lowering row must match PD2 on immune monsters.
+// As PD2's 0x1036c920, a resist cut on an immune monster is halved (HalvedOnImmune). shortcut: PD2 also treats states 16,
+// 87 and 188 specially; none of shit 61's rows reach those states.
 auto SrvHitState(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
 	using namespace d2r::rva;
 	if (game == nullptr || missile == nullptr) {
@@ -49,24 +50,22 @@ auto SrvHitState(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t {
 	}
 	const int32_t skillId = At<int16_t>(row, MsSkill);
 	const int32_t level = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::MissileLevel)(missile);
-	// No RemoveSkillState: like PD2's timed-state helper (0x1036d7d0), NewStateList extends a same-level list and
-	// refuses a lower level, so a weaker cloud never replaces a stronger one.
-	d2r::StateListRequest request {owner, hit, skillId, level, frames, -1, 0, state,
-	                               d2r::Engine<void (*)()>(d2r::sig::SkillStateExpired)};
-	void* list = d2r::Engine<void* (*)(d2r::StateListRequest*) noexcept>(d2r::sig::NewStateList)(&request);
-	if (list == nullptr) {
-		return damage;
-	}
-	const auto setStat = d2r::Engine<void (*)(uint32_t, void*, int32_t, int32_t, int32_t) noexcept>(d2r::sig::SetListStat);
-	const int32_t stats[2][2] = {{At<int32_t>(row, MsHitPar3), At<int32_t>(row, MsCltHitPar1)},
-	                             {At<int32_t>(row, MsCltHitPar2), At<int32_t>(row, MsCltHitPar3)}};
-	for (const auto& [stat, value] : stats) {
-		if (stat >= 0) {  // the merge gives these the mod's itemstatcost ids (pd2_port.HIT_PARAMS)
-			setStat(dataFlag, list, stat, value, 0);
+	const pd2r::skills::StatValue pairs[] = {{At<int32_t>(row, MsHitPar3), At<int32_t>(row, MsCltHitPar1)},
+	                                         {At<int32_t>(row, MsCltHitPar2), At<int32_t>(row, MsCltHitPar3)}};
+	pd2r::skills::StatValue stats[2];
+	size_t count = 0;
+	for (const auto& s : pairs) {
+		if (s.stat >= 0) {  // the merge gives these the mod's itemstatcost ids (pd2_port.HIT_PARAMS)
+			stats[count++] = pd2r::skills::HalvedOnImmune(hit, s);
 		}
 	}
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(hit, state, 1);
-	++g_stateHits;
+	// No RemoveSkillState: like PD2's (0x1036c990 -> 0x1036d840), a second cloud of the same skill and level only extends
+	// the time, and a lower level is refused. The cut stays the first cloud's: that cloud may have taken the target under
+	// 100, where a new one would count in full. A throwing potion's row has no skill (-1), which matches itself.
+	const char* list = pd2r::skills::TimedStatList(dataFlag, owner, hit, skillId, level, frames, state, stats, stats + count);
+	if (std::strcmp(list, "refused") != 0) {
+		++g_stateHits;
+	}
 	return damage;
 }
 

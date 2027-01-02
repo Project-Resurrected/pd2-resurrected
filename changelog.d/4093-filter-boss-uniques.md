@@ -1,0 +1,1 @@
+- Every loot filter shows the rare uniques of Diablo Clone and Rathma (#4093, thanks @x49QK2S25Jv)

@@ -8,6 +8,8 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
+from data_tables import committed_csv_rows
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import map_objects as maps  # noqa: E402
@@ -15,6 +17,9 @@ import map_objects as maps  # noqa: E402
 DATA = ROOT / "files/data"
 TILES = Path("global/tiles/pd2r25d")
 EXCEL = Path("global/excel")
+# What #4038 left out (#4054)
+LEFT_OUT = {"waypointact2": 3, "waypointdesertvalley": 3, "skeletonspawnhell": 181, "skeletonspawnhell2": 52,
+            "placearcanethingamajig": 74}
 
 
 class MapObjects(unittest.TestCase):
@@ -24,7 +29,7 @@ class MapObjects(unittest.TestCase):
             (out / EXCEL).mkdir(parents=True)
             shutil.copy(DATA / EXCEL / "objpreset.txt", out / EXCEL)
             shutil.copytree(DATA / TILES, out / TILES)
-            self.assertEqual(maps.build(out), 10326)
+            self.assertEqual(maps.build(out), 10639)
             self.assertEqual(maps.build(out), 0)
             self.check_layouts(out)
 
@@ -74,9 +79,9 @@ class MapObjects(unittest.TestCase):
             if changed:
                 counts[path.stem] = changed
         self.assertEqual(added, used & added)
-        self.assertEqual(len(counts), 60)
+        self.assertEqual(len(counts), 61)
         totals = sum(counts.values(), Counter())
-        self.assertEqual(sum(n for k, n in totals.items() if objects[k]["Selectable0"] == "1"), 366)
+        self.assertEqual(sum(n for k, n in totals.items() if objects[k]["Selectable0"] == "1"), 372)
         self.assertEqual(sum(totals[k] for k in markers.values()), 158)
         self.assertEqual((totals["fog"], totals["flies"]), (3155, 1677))
         self.assertEqual((counts["urehcity"]["tombchest1"], counts["urehcity"]["tombchest2"]), (11, 9))
@@ -87,8 +92,26 @@ class MapObjects(unittest.TestCase):
         self.assertEqual(counts["realmoftorment1"]["act1cathedralshrine"], 2)
         self.assertNotIn("consolationchest", counts["lucionvault"])
         self.assertNotIn("voideventmap", counts)
-        self.assertFalse({"waypointact2", "waypointdesertvalley", "goldproxy", "controlobject",
-                          "placearcanethingamajig", "skeletonspawnhell", "skeletonspawnhell2"} & totals.keys())
+        self.assertFalse({"controlobject", "goldproxy"} & totals.keys())
+        self.assertEqual({name: totals[name] for name in LEFT_OUT}, LEFT_OUT)
+        self.check_arrivals(out, presets, objects)
+
+    def check_arrivals(self, out, presets, objects):
+        """A level with Position 0 puts arriving players at its waypoint: no layout may lose it (#4054)."""
+        def waypoints(path, flat):
+            act, units = maps.ds1_objects(path)
+            keys = (divmod(act * 150 + i, 150) if flat else (act, i) for kind, i in units if kind == 2)
+            return sum(objects.get(presets.get(key), {}).get("OperateFn") == "23" for key in keys)
+
+        by_entry = {row["Id"]: row for row in committed_csv_rows("levels", quoting=csv.QUOTE_NONE) if row["Position"] == "0"}
+        checked = {}
+        for row in committed_csv_rows("lvlprest", quoting=csv.QUOTE_NONE):
+            for i in range(1, 7):
+                name = Path((row[f"File{i}"] or "").replace("\\", "/")).name
+                if row["LevelId"] in by_entry and (DATA / TILES / name).suffix == ".ds1":
+                    checked[name.lower()] = waypoints(out / TILES / name, False)
+                    self.assertEqual(checked[name.lower()], waypoints(DATA / TILES / name, True), name)
+        self.assertEqual(checked["djinnsdomain.ds1"], 1)  # was 0: players arrived at the stairs to the red half
 
     def test_install_and_release_translate_after_build(self):
         for path in ("tools/install.ps1", ".github/workflows/release.yml"):

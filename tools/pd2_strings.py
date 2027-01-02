@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import struct
 import sys
 from collections import Counter, defaultdict
@@ -124,7 +125,9 @@ def build(cfg: dict, pd2: dict[str, str], s, out_root: Path) -> list[str]:
                 raise ValueError(f"{key!r}: neither game has key {src!r}")
             # a plain copy drops the format codes; a PD2-only level's area banner reads "Entering " and its name
             make = plain if key in plain_src else lambda t: ENTERING + t
-            texts = {la: make(pd2[src] if src in pd2 else own[src] if src in own else d2r[la]) for la in mk.LANGS}
+            # PD2 is English only: a plain copy keeps D2R's text of the same line in the other languages
+            texts = {la: make(d2r[la] if d2r and key in plain_src and la != "enUS" else
+                              pd2[src] if src in pd2 else own[src] if src in own else d2r[la]) for la in mk.LANGS}
         else:
             own = cfg.get("texts", {}).get(key)
             if own is None and from_key[key] not in pd2:
@@ -140,8 +143,10 @@ def build(cfg: dict, pd2: dict[str, str], s, out_root: Path) -> list[str]:
 
 
 def plain(text: str) -> str:
-    """text without its printf codes and the sign left beside them: "%+d%% Deadly Strike" -> "Deadly Strike"."""
-    return " ".join(w for w in modkit()[1].PLACEHOLDER.sub("", text).split(" ") if w not in ("", "+"))
+    """text without its printf codes and what is left beside them: the sign ("%+d%% Deadly Strike" -> "Deadly Strike"),
+    the brackets, colon or "de" that held the number in another language ("命中率（%+d）" -> "命中率")."""
+    words = " ".join(w for w in modkit()[1].PLACEHOLDER.sub("", text).split(" ") if w not in ("", "+"))
+    return re.sub(r"（[^（）]*）$|\s*[:：]$| del?$", "", words)
 
 
 def pd2_texts(pd2_data: Path) -> dict[str, str]:

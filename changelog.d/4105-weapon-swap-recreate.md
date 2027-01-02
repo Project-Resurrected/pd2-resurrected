@@ -1,0 +1,1 @@
+- The weapon swap works after Recreate Game on weapon set II (#4105, thanks @x49QK2S25Jv)

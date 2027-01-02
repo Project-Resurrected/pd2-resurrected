@@ -166,7 +166,7 @@ Each row lists its record count, then each site. A D2Game call site is the `e8` 
 
 | Records | 1.13c function | Change | Status | Ours / evidence | D2R |
 |---|---|---|---|---|---|
-| 4: D2Game `+0xebf7`..`+0xebfc`: `0f8485000000` -> `909090909090`<br>D2Game `+0xecb5`..`+0xecba`: `0f85fd000000` -> `909090909090`<br>D2Game call `+0x106af`, `+0x10ca8` (to `0xec90`) -> PD2 `0x10374c50` | `+0x10600`, `+0x10a20`, `+0xebb0`, `+0xec90` | the socket roll at item creation (+0xec90, caller +0xebb0) also runs for set items and runs only for non-stackable items or throwing weapons and quivers (types 42 43 44 87 5 6) (10374c50) | ported | `plugin/core-rules/socket_rules.cpp` ([#1828](https://github.com/synpoox/pd2-resurrected/issues/1828)) | D2R's item-creation socket roll |
+| 4: D2Game `+0xebf7`..`+0xebfc`: `0f8485000000` -> `909090909090`<br>D2Game `+0xecb5`..`+0xecba`: `0f85fd000000` -> `909090909090`<br>D2Game call `+0x106af`, `+0x10ca8` (to `0xec90`) -> PD2 `0x10374c50` | `+0x10600`, `+0x10a20`, `+0xebb0`, `+0xec90` | two rolls at item creation. +0xebf7, in the ethereal roll (+0xebb0): the jump that leaves set items out is NOPed, so they can be ethereal. +0xecb5 and the two calls: the socket roll (+0xec90) runs only for non-stackable items or throwing weapons and quivers (types 42 43 44 87 5 6) (10374c50) | ported | ethereal set items: `companions/config/ruffneckk-ethereal-item-rules.toml` (`allow_set_items`); sockets: `plugin/core-rules/socket_rules.cpp` ([#1828](https://github.com/synpoox/pd2-resurrected/issues/1828)) | ethereal roll: the set test at `0x443312` in `0x442d60`; socket roll `0x441fc0` |
 
 ### Rarity-0 uniques
 

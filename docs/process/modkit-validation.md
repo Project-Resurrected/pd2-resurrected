@@ -74,8 +74,9 @@ All three cells are now unreachable or compile to what PD2 ran, so nothing chang
   and no DS1 (all 2,730 PD2 maps) or level places Act III preset 45, so 1.13c never spawned from it. `place_nothing`
   (already used 28 times here) keeps the row; a blank cell might make D2R drop the row and shift every later Act III
   preset index.
-- **states `black` `colorshift` `115` -> `74`.** No table (PD2's or ours) or plugin applies `black` (D2R id 266, PD2
-  220), and no `SetState(…, 220)` stands out in `ProjectDiablo.dll` (its 14 `0xDC` immediates are buffer sizes, UI
-  coordinates and switch tables). D2R stores the byte raw at record `+0x21`, no load check; its guide names 0-114 and
-  130, and 74 is "Color to Black". The engine's handling of 115 was not traced: the state never shows, so any value is
-  behaviour-neutral, and 74 follows the state's name. Owner may veto in [#171](https://github.com/Project-Resurrected/pd2-resurrected/issues/171).
+- **states `black` `colorshift` `115` -> `74`.** Only monprop `shadowmonprop` applies `black` (D2R id 266, PD2 220), in
+  PD2's table and in ours: it is on `shadowofhate`, `shadowofterror` and `shadowofdestruction`, the shadows of the Spire
+  of Darkness event. No plugin applies it, and no `SetState(…, 220)` stands out in `ProjectDiablo.dll` (its 14 `0xDC`
+  immediates are buffer sizes, UI coordinates and switch tables). D2R stores the byte raw at record `+0x21`, no load
+  check; its guide names 0-114 and 130, and 74 is "Color to Black". The engine's handling of 115 was not traced, so
+  whether the shadows look as in PD2 is open; 74 follows the state's name. Owner may veto in [#171](https://github.com/Project-Resurrected/pd2-resurrected/issues/171).

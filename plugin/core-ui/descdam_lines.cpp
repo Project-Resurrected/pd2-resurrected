@@ -20,6 +20,7 @@
 //   25 charge-ups    0x103ade80: weapon at calc1 x (charges + 1) % + the p<charges+1>dm line, coloured by its element
 //   26 arrows        0x103ae000: (weapon + the skill's elemental) x SrcDam / 128, coloured by EType
 // Slots are written with PatchWriteU64, each expecting the pointer it holds at install (D2R's function).
+// D2R's own lines for thrown weapons (3, 4, 21, 22) stay, but count every throwing mastery (#4119, below).
 #include "descdam_lines.h"
 #include "part_registry.h"
 
@@ -329,6 +330,50 @@ void Arrow(uint8_t flag, void* unit, void* skill, const uint8_t* rec, int32_t le
 
 constexpr Handler Ours[std::size(Ids)] = {Vengeance, Throw, Kick, ChargeUp, Arrow, Tail};
 
+// --- Thrown weapons: the mastery's damage (#4119) -----------------------------------------------------------------
+// D2R's two throw fills (95032: 0x28e140 for Throw and the lines on 22, 0x281290 for Lightning Bolt) add the mastery's
+// damage only to a unit in state 78 (throwingmastery, the Barbarian's). PD2's Javelin and Spear Mastery puts
+// passive_mastery_throw_dmg on state javmastery, so the box left it out, though the missile fill (0x3c0075) gives it
+// to the javelin without such a test. The mastery read (0x33d4f0) answers 0 when no mastery fits the weapon, so the
+// test can go: its je becomes two nops. No SDK service covers these lines; found by signature.
+struct Gate {
+	const char* name;
+	const char* pattern;  // mov edx,78 ... call UnitHasState ... test eax,eax / je
+	int jump;             // the je's offset in the pattern
+	uint8_t stock[2];
+};
+constexpr Gate ThrowGates[] = {
+    {"throw fill", "ba 4e 00 00 00 48 8b ce 44 8b e0 e8 ?? ?? ?? ?? 85 c0 74 16", 18, {0x74, 0x16}},
+    {"lightning bolt", "ba 4e 00 00 00 44 03 f5 e8 ?? ?? ?? ?? 48 8b ac 24 b8 00 00 00 85 c0 74 18", 23, {0x74, 0x18}},
+};
+
+// True when the pattern has `gate`'s je where the patch goes ("xx " per byte)
+constexpr auto JumpIsThere(const Gate& gate) noexcept -> bool {
+	const auto digit = [](char c) { return c <= '9' ? c - '0' : c - 'a' + 10; };
+	for (int i = 0; i < 2; ++i) {
+		const char* at = gate.pattern + 3 * static_cast<size_t>(gate.jump + i);
+		if (digit(at[0]) * 16 + digit(at[1]) != gate.stock[i]) {
+			return false;
+		}
+	}
+	return true;
+}
+static_assert(JumpIsThere(ThrowGates[0]) && JumpIsThere(ThrowGates[1]));
+
+auto CountThrowMasteries(const D2RL::PluginContext* context) noexcept -> bool {
+	static constexpr uint8_t Nops[2] = {0x90, 0x90};
+	bool on = true;
+	for (const Gate& gate : ThrowGates) {
+		uint64_t rva = 0;
+		if (sigscan::ScanUnique(context->exeBase, gate.pattern, gate.jump, &rva) != 1 ||
+		    !context->PatchBytes(rva, gate.stock, sizeof gate.stock, Nops, sizeof Nops)) {
+			plog::Warn("descdam: %s keeps D2R's throwing mastery test (signature or bytes differ)", gate.name);
+			on = false;
+		}
+	}
+	return on;
+}
+
 }  // namespace
 
 sigscan::Entry* const Uses[8] = {&d2r::sig::UnitStat,     &d2r::sig::UnitStateList, &d2r::sig::ListStatValue,
@@ -361,7 +406,8 @@ void Install(const D2RL::PluginContext* context, char* report, size_t size) noex
 		}
 	}
 	plog::Info("descdam: table at 0x%llx, ids 11, 13, 15, 16, 25, 26 are ours", static_cast<unsigned long long>(g_tableRva));
-	std::snprintf(report, size, "pd2 lines on");
+	const bool masteries = CountThrowMasteries(context);
+	std::snprintf(report, size, "%s%s", "pd2 lines on", masteries ? "" : "; throwing mastery FAILED");
 }
 
 void Counters(char* out, size_t size) noexcept {

@@ -66,5 +66,14 @@
   "dirs": 8,
   "wclass": "hth"
  },
+ "skills": {
+  "486": {
+   "name": "MonCharge",
+   "clips": [
+    "walk"
+   ],
+   "loop": true
+  }
+ },
  "specular": 1.0
 }

@@ -1,0 +1,1 @@
+- On a controller, new skills aim at enemies, Raise Skeleton Archer and Hunger at corpses (#4126, thanks @x49QK2S25Jv)

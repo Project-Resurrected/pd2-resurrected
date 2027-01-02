@@ -16,6 +16,9 @@ toolkit's name for the master). A re-export from `leoric.blend` at toolkit `dd1f
 shipped files (21 HD, 15 Legacy) (checked in #3137). `author legacy` also writes `data/legacy_<monster>.json`, a build note that is not
 shipped: leave it out of `files/data`.
 
+`skills` in `../monster.json` (#4056) gives the one sequence state of `skeleton1` to MonCharge (486): the walk clip, repeated,
+as D2R's Duriel charges. Only the state machine was written again for it, with the toolkit's `bind_states`.
+
 ## Remake (`remake/`, from the run folder; not replayable from Git alone)
 
 `remake/provenance.md` is the full record. The chain needs the generator outputs (about 1.5 GB of meshes and

@@ -350,7 +350,7 @@ void Connect(const D2RL::PluginContext* context, void*) noexcept {
 		return;
 	}
 	const net::Result result = g_network->connectToHost(context, g_channel);
-	if ((result == net::Result::Busy || result == net::Result::Unavailable) && g_connectTries.fetch_add(1) < 600) {
+	if ((result == net::Result::Busy || result == net::Result::Unavailable) && g_connectTime.Left()) {
 		g_threads->runOnUiThread(context, Connect, nullptr);  // a TCP client gets Busy until the host's transport packet arrives
 	}
 }
@@ -373,7 +373,7 @@ void OnConnection(const D2RL::PluginContext* context, const net::ConnectionEvent
 	}
 	if (!g_connected && (event->state == net::ConnectionState::Disconnected ||
 	                     (event->state == net::ConnectionState::Rejected && event->reason == net::RejectionReason::HostUnavailable))) {
-		if (g_connectTries.fetch_add(1) < 600) {
+		if (g_connectTime.Left()) {
 			g_threads->runOnUiThread(context, Connect, nullptr);
 		}
 	} else if (event->state == net::ConnectionState::Disconnected) {
@@ -392,7 +392,7 @@ void __cdecl StartWatch(const D2RL::PluginContext* context, const D2RL::Lifecycl
 	}
 	g_connected = false;
 	g_remoteGuest = false;
-	g_connectTries = 0;
+	g_connectTime.Start();
 	Connect(context, nullptr);
 	if (const auto queued = g_threads->runOnGameThread(context, Update, reinterpret_cast<void*>(generation));
 	    queued != D2RL::Threads::Result::Success) {

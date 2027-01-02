@@ -83,6 +83,9 @@ auto SrvHitThrowPotion(Game* game, Unit* missile, Unit* hit) noexcept -> int32_t
 		return 1;
 	}
 	Unit* owner = d2r::Engine<Unit* (*)(Game*, Unit*) noexcept>(d2r::sig::MissileOwner)(game, missile);
+	if (owner == nullptr) {
+		return 1;  // the thrower left the game, and createMissile asserts on a missing owner (#4063)
+	}
 	const int32_t skill = PotionSkill(row);
 	const int32_t level = MissileInt(d2r::sig::MissileLevel, missile) + At<int32_t>(row, MsHitPar2);
 	int32_t burst = 0, ring = 0;

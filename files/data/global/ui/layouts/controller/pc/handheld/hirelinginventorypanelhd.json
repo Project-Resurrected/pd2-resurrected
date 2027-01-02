@@ -1,9 +1,25 @@
 {
     // PD2R #3849: D2R loads this file on handheld PCs. Its own builds on the mouse panel, whose six new slots (#1627) would lie over the text here.
-    // Our controller panel, with the smaller text D2R's handheld panel has
+    // Our controller panel, with the smaller text D2R's handheld panel has.
+    // D2R takes the fields of a listed widget from the base file, but makes no widget that is not listed here (#4066), so each one has its line.
+    // LeftHinge and AdvancedStats stay out, as in D2R's own handheld file
     "basedOn": "Controller/HirelingInventoryPanelHD.json",
     "type": "HirelingInventoryPanel", "name": "HirelingInventoryPanel",
     "children": [
+        { "type": "ImageWidget", "name": "Background" },
+        { "type": "ClickCatcherWidget" },
+        { "type": "InventorySlotWidget", "name": "slot_head" },
+        { "type": "InventorySlotWidget", "name": "slot_torso" },
+        { "type": "InventorySlotWidget", "name": "slot_right_arm" },
+        { "type": "InventorySlotWidget", "name": "slot_left_arm" },
+        { "type": "InventorySlotWidget", "name": "slot_gloves" },
+        { "type": "InventorySlotWidget", "name": "slot_belt" },
+        { "type": "InventorySlotWidget", "name": "slot_right_hand" },
+        { "type": "InventorySlotWidget", "name": "slot_feet" },
+        { "type": "InventorySlotWidget", "name": "slot_neck" },
+        { "type": "InventorySlotWidget", "name": "slot_left_hand" },
+        { "type": "TextBoxWidget", "name": "CharacterName" },
+        { "type": "TextBoxWidget", "name": "HPTitle" },
         {
             "type": "TextBoxWidget", "name": "HPStat",
             "fields": {
@@ -17,6 +33,8 @@
                 },
             }
         },
+        { "type": "TextBoxWidget", "name": "HireTypeText" },
+        { "type": "ExpBarWidget", "name": "XpProgress" },
         {
             "type": "TextBoxWidget", "name": "StrengthTitle",
             "fields": {
@@ -28,6 +46,7 @@
                 },
             }
         },
+        { "type": "TextBoxWidget", "name": "StrengthStat" },
         {
             "type": "TextBoxWidget", "name": "DexTitle",
             "fields": {
@@ -39,6 +58,8 @@
                 },
             }
         },
+        { "type": "TextBoxWidget", "name": "DexStat" },
+        { "type": "TextBoxWidget", "name": "DamageTitle" },
         {
             "type": "Widget", "name": "Damage",
             "children": [
@@ -83,6 +104,8 @@
                 },
             ]
         },
+        { "type": "TextBoxWidget", "name": "ArmorClassTitle" },
+        { "type": "TextBoxWidget", "name": "ArmorClass" },
         {
             "type": "TextBoxWidget", "name": "FireResistanceTitle",
             "fields": {
@@ -96,6 +119,7 @@
                 },
             }
         },
+        { "type": "TextBoxWidget", "name": "FireText" },
         {
             "type": "TextBoxWidget", "name": "ColdResistanceTitle",
             "fields": {
@@ -109,6 +133,7 @@
                 },
             }
         },
+        { "type": "TextBoxWidget", "name": "ColdText" },
         {
             "type": "TextBoxWidget", "name": "LightningResistanceTitle",
             "fields": {
@@ -122,6 +147,7 @@
                 },
             }
         },
+        { "type": "TextBoxWidget", "name": "LightningText" },
         {
             "type": "TextBoxWidget", "name": "PoisonResistanceTitle",
             "fields": {
@@ -135,5 +161,9 @@
                 },
             }
         },
+        { "type": "TextBoxWidget", "name": "PoisonText" },
+        { "type": "HirelingSkillIconWidget", "name": "Skill0" },
+        { "type": "HirelingSkillIconWidget", "name": "Skill1" },
+        { "type": "HirelingSkillIconWidget", "name": "Skill2" },
     ]
 }

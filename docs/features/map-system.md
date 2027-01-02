@@ -15,16 +15,23 @@ The source layouts retain PD2's signed object IDs. After the HD build, installs 
 classic flat table at `150 * headerAct + id` (zero-based act). D2R needs a nonnegative index in the
 same act. The appended PD2R rows in `objpreset.txt` are destinations only.
 
-Across 60 layouts this restores 366 usable objects, 9,802 scenery placements and 158 teleport markers.
+Across 61 layouts this restores 372 usable objects, 10,109 scenery placements and 158 teleport markers.
 The HD fog wash reads only the original positive fog IDs. The 3,155 negative fog placements get D2R's
 native particles in HD and classic fog in legacy. The Outer Void effects and Triune chests remain
-plugin-owned. Spawners, control records, gold proxies, waypoints and PD2's event placeholders stay out.
+plugin-owned. Gold proxies and PD2's event placeholders stay out, and so does `ControlObject`, which
+D2R's DS1 reader refuses.
+
+A waypoint placement is also an entry marker. In a level with `Position` 0, D2R (`0x3da650`) puts arriving players in
+the waypoint's room, else in a room with a warp. Djinn's Domain (215) has only a negative-id waypoint
+([#4054](https://github.com/Project-Resurrected/pd2-resurrected/issues/4054)). `SkeletonSpawnHell` and its second row
+are the burning skeletons of the lava, no spawner; `PlaceArcaneThingamajig` becomes one of the Arcane Sanctuary's floor
+runes.
 
 PD2's Teleport 3 levels 189, 194 and 212 keep D2R mode 1. In the shared teleport core, the closest marker
 of each type in the rooms near the caster and adjusted target can trigger a path and landing check.
-PD2 slots 137?139 map to PD2R objects 631?633. An X or Y marker tests crossing its coordinate within 24
+PD2 slots 137-139 map to PD2R objects 631-633. An X or Y marker tests crossing its coordinate within 24
 subtiles on the other axis. An XY marker within 24 tests either axis. A crossing refuses the cast if
-the path or the 3?3 landing area collides under mask `0x80d`. The boss gates are separate objects.
+the path or the 3x3 landing area collides under mask `0x80d`. The boss gates are separate objects.
 
 ## The design now (#1303)
 

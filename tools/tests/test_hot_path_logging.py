@@ -43,5 +43,14 @@ class StashAffinityLogs(unittest.TestCase):
                                  f"{fn}: unguarded log line {lines[i].strip()}")
 
 
+class BuffHudLogs(unittest.TestCase):
+    def test_a_changed_buff_writes_no_line(self):
+        """#4083: Bone Armor and Cyclone Armor change the HUD on every absorbed hit, so no render step may log."""
+        text = (PLUGIN / "buffhud/src/systems/buff_hud/buff_hud.cpp").read_text(encoding="utf-8")
+        for fn in ("RenderSnapshot", "RenderSlot", "HideSlot", "PublishSlotInput"):
+            self.assertNotIn("->Log", bodies(text, fn)[0], fn)
+        self.assertNotIn("LogDisplay", text)
+
+
 if __name__ == "__main__":
     unittest.main()

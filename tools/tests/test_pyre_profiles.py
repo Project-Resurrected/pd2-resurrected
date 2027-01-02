@@ -39,6 +39,19 @@ class PyreProfileTests(unittest.TestCase):
                                  and all(item[k] == v or item[k] in v for k, v in b["conditions"].items()))
                     self.assertEqual(first[0], "show", (path.name, code, rarity, first[1]))
 
+    def test_every_filter_shows_the_uber_boss_uniques(self):
+        # #4093: Diablo Clone and Rathma drop these at 1 in 200, and with rarity 0 nothing else does. Three filters hid six of them.
+        excel = Path(__file__).resolve().parents[2] / "files/data/global/excel"
+        with (excel / "uniqueitems.txt").open(encoding="latin-1") as stream:
+            boss = {r["code"] for r in csv.DictReader(stream, delimiter="\t") if (r["rarity"], r["lvl"]) == ("0", "131")}
+        self.assertEqual(boss, {"7bs", "7qr", "ram", "rar", "rbe", "uh9", "utb", "uth"})
+        for path in PROFILES.glob("pd2r-*.json"):
+            blocks = [(a, b) for r in json.loads(path.read_text(encoding="utf-8"))["rules"] for a, b in r.items()]
+            for code in boss - {"ram"}:  # The Third Eye goes by the rule for unique amulets
+                action, block = next((a, b) for a, b in blocks if b["conditions"].keys() <= {"code", "rarity"}
+                                     and code in b["conditions"].get("code", [code]) and b["conditions"].get("rarity", "unique") == "unique")
+                self.assertEqual((action, block.get("minimapIcon", {}).get("size")), ("show", 24), (path.name, code, block["ruleName"]))
+
     def test_light_beams_follow_icon_tiers(self):
         # Beams ride on the icon tier (24 chase, 18 high, 10 notable); Good tier and hides stay beamless.
         sizes = {24: (63, 610), 18: (51, 455), 10: (39, 330)}

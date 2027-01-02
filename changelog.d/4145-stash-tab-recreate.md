@@ -1,0 +1,1 @@
+- After Recreate Game the stash opens on Personal again, not on the last game's Maps page (#4145, thanks @x49QK2S25Jv)

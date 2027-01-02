@@ -36,7 +36,6 @@ constexpr int32_t Dclone = 806;                         // uberdiablonew (PD2 78
 constexpr int32_t FirstAdd = 903, LastAdd = 909;        // dcloneskele .. dclonebloodlord (PD2 886-892)
 constexpr int32_t StatCooldown1 = 499, StatPhase = 500;  // mon_cooldown1/2 (PD2 446/447): the nova count, the phase
 constexpr int32_t StatColdMastery = 331, StatColdPierce = 305;
-constexpr int32_t StateResistAll = 8;  // PD2 0x10380770 sets it with the resists
 constexpr int32_t ImmuneStats[] = {39, 43, 41, 45, 37, 36};  // fire, cold, lightning, poison, magic, damage resist
 // The arena centre: the `centre` spot of the Dclone level he is in (Cartographer's arenaspots.txt on 145, #958;
 // placements/dclone.cpp on 170, #2328); {0, 0} when none
@@ -88,10 +87,15 @@ auto Rand100(Unit* unit) noexcept -> int32_t {
 		d2r::RandomBelow(d2r::Engine<uint32_t* (*)(Unit*) noexcept>(d2r::sig::UnitSeed)(unit), 100));
 }
 
-// PD2 0x10380770: on sets the six resists to 200 and state 8; off puts back what they were (PD2 reads monstats)
+// PD2 0x10380770: on sets the six resists to 200 and state 8, and strips poison and open wounds on every call while he is
+// immune; off puts the resists back to what they were (PD2 reads monstats)
 auto SetImmune(Game* game, Unit* unit, bool on) noexcept -> void {
 	int32_t& immune = Counter(game, ImmuneKey);
-	if (on == (immune != 0)) {
+	const bool changed = on != (immune != 0);
+	if (on || changed) {
+		ImmunityStates(game, unit, on, changed);
+	}
+	if (!changed) {
 		return;
 	}
 	if (on) {
@@ -103,11 +107,6 @@ auto SetImmune(Game* game, Unit* unit, bool on) noexcept -> void {
 		for (size_t i = 0; i < std::size(ImmuneStats); ++i) {
 			SetStat(unit, ImmuneStats[i], Counter(game, ResistKeys[i]));
 		}
-	}
-	// A bare state, set as D2R's 0x56bfe0: SetStateBit is the bit UnitHasState reads (#623)
-	d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateBit)(unit, StateResistAll, on ? 1 : 0);
-	if (on) {
-		d2r::Engine<void (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::SetStateGfxFlag)(unit, StateResistAll, 1);
 	}
 	immune = on ? 1 : 0;
 }

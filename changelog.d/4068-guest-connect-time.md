@@ -1,0 +1,1 @@
+- Altar, stacked maps, Cube and stash moves no longer stay off for a TCP/IP guest with a fast screen (#4068, thanks @x49QK2S25Jv)

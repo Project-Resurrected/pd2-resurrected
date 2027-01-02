@@ -1,0 +1,1 @@
+- With Bone Armor up, each hit no longer makes the Buff HUD write to the disk (#4083, thanks @x49QK2S25Jv)

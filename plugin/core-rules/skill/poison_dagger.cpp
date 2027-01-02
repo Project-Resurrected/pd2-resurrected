@@ -44,8 +44,7 @@ namespace {
 
 constexpr int32_t PoisonDagger = 73, PoisonDaggerSpiderBoss = 550;
 
-constexpr int32_t ClientRingCount = 6;  // PD2's cltdo 102 passes 6, whatever the skill's Param3
-
+constexpr int32_t ClientRingCount = 6;  // what PD2's cltdo 102 passes, whatever the skill's Param3
 
 // The skill's rolled poison as D2R's fill makes it (poison +0x38 = min + rand(max - min), length ELen).
 
@@ -126,9 +125,11 @@ auto SrvDoPoisonDagger(Game* game, Unit* unit, int32_t skillId, int32_t level) n
 	return 1;
 }
 
-// PD2 cltdo 102 (0x103ab760): the clouds' client copies, cltmissilea in a ring of ClientRingCount around the target.
-
-// PD2 cltdo 102 (0x103ab760): the clouds' client copies, cltmissilea in a ring of ClientRingCount around the target.
+// PD2 cltdo 102 (0x103ab760): the clouds' client copies, cltmissilea in a ring around the target. PD2 passes a fixed 6, so
+// it draws 7 clouds where Poison Strike's server half makes 11, only three of them in a real one's direction. D2R does not
+// send a player's missile to the player who made it (0x538690), so those 7 are all the Necromancer sees. Ours takes the
+// server's count, Param3 (#4150, pd2-origin). The Spider Boss has no Param3 and keeps PD2's 6: no player owns
+// his clouds, so D2R can send the server's own (ClientSend) to every client.
 auto CltDoPoisonDagger(Unit* unit, int32_t skillId, int32_t level) noexcept -> int32_t {
 	using namespace d2r::rva;
 	if (unit == nullptr) {
@@ -146,7 +147,8 @@ auto CltDoPoisonDagger(Unit* unit, int32_t skillId, int32_t level) noexcept -> i
 		return 0;
 	}
 	d2r::MissileParams params = SkillMissileParams(unit, MissileAtXY | MissileAimOffset, missile, tx, ty, skillId, level);
-	const int32_t created = Ring(ClientRingCount, [&](int32_t dx, int32_t dy) {
+	const int32_t clouds = At<int32_t>(skill, SkParam3);
+	const int32_t created = Ring(clouds > 0 ? clouds : ClientRingCount, [&](int32_t dx, int32_t dy) {
 		params.targetX = dx;
 		params.targetY = dy;
 		return d2r::api.clientCreateMissile(&params, 0) != nullptr;

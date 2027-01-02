@@ -1,0 +1,1 @@
+- Poison Strike draws all of its poison clouds, where they hit (#4150, thanks @x49QK2S25Jv)

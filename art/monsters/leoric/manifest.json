@@ -9,7 +9,7 @@
  },
  "blender": "4.5.17 LTS",
  "inputs": {
-  "monster.json": "189d359af1de9ae2022724dcc38ac61c7e0e652631cc9e658322f7c85336b9d7",
+  "monster.json": "c5b4bad7e9feb0ce69852d301bea9371e1380f6a6e5af72eea81424ed284bcc6",
   "master.blend": "4a022eafe131831c97450b1bfff1cf4e893ff1b6a84c8d03da7ce3228b0bc04f",
   "export.json": "9f636c67bd7217c892ac4434e9b432b67cff2aa2b7e5c4a0116a88cbdbe9755b"
  },
@@ -95,8 +95,8 @@
   {
    "path": "hd/character/enemy/pd2r_leoric/leoricMapBoss_state_machine.json",
    "root": "overlay",
-   "bytes": 50654,
-   "sha256": "f83f34edb5867ad2c7eaa857bfedd8460e6aae8d984b5a49a73785ae51652ace"
+   "bytes": 50600,
+   "sha256": "4b3a650ffca28d4f7a8dd121256512727fda4abc465390640b295cc778cc7c5d"
   },
   {
    "path": "hd/character/enemy/pd2r_leoric/skeleton/leoricMapBoss.skeleton",

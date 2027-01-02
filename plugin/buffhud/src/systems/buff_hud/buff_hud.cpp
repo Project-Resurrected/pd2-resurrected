@@ -1158,29 +1158,6 @@ void RenderSlot(
     return true;
 }
 
-// Diagnostics: each change to what the HUD shows, bounded per game.
-constexpr std::uint32_t MaximumDisplayLogLines = 300;
-std::uint32_t DisplayLogLines{};
-
-void LogDisplay(const Core::BuffDisplaySnapshot& snapshot,
-    const std::array<Core::BuffDisplayEntry, Core::MaximumPublishedBuffs>& ordered,
-    std::size_t count, std::uint32_t nowFrame, bool hasClock) noexcept {
-    if (Context == nullptr || DisplayLogLines >= MaximumDisplayLogLines) return;
-    ++DisplayLogLines;
-    char line[1024]{};
-    int used = std::snprintf(line, sizeof(line), "Buff HUD: display revision %llu session %llu frame %u%s: %zu entr%s",
-        static_cast<unsigned long long>(snapshot.revision), static_cast<unsigned long long>(snapshot.sessionGeneration),
-        nowFrame, hasClock ? "" : " (no clock)", count, count == 1 ? "y" : "ies");
-    for (std::size_t i = 0; i < count && used > 0 && used < static_cast<int>(sizeof(line)) - 64; ++i) {
-        const auto& entry = ordered[i];
-        used += std::snprintf(line + used, sizeof(line) - static_cast<std::size_t>(used),
-            "%s skill=%d %s expire=%u value=%d toggle=%u", i == 0 ? ":" : ";", entry.sourceSkillId,
-            entry.displayMode == Core::BuffDisplayMode::Resource ? "resource" : "timer",
-            entry.expireGameFrame, entry.currentValue, static_cast<unsigned>(entry.toggle));
-    }
-    Context->LogInfo(line);
-}
-
 // UI thread. Adds, updates or removes the Blood Golem aura's entry; touches the
 // display bus only when something changed, so an idle HUD stays idle.
 void SyncBloodAuraEntry() noexcept {
@@ -1387,13 +1364,6 @@ void RenderSnapshot() noexcept {
                 if (Core::BuffDisplays().Remove(expired[i])) {
                 }
             }
-            if (DisplayLogLines < MaximumDisplayLogLines) {
-                ++DisplayLogLines;
-                char line[160]{};
-                std::snprintf(line, sizeof(line), "Buff HUD: display dropped %zu expired entr%s at frame %u (first key 0x%llX).",
-                    expiredCount, expiredCount == 1 ? "y" : "ies", nowFrame, static_cast<unsigned long long>(expired[0]));
-                Context->LogInfo(line);
-            }
             snapshot = Core::BuffDisplays().Snapshot();
             if (snapshot.count == 0 && !snapshot.hasGameFrame) {
             }
@@ -1410,8 +1380,6 @@ void RenderSnapshot() noexcept {
             if (lhs.priority != rhs.priority) return lhs.priority > rhs.priority;
             return lhs.sequence < rhs.sequence;
         });
-
-    if (snapshot.revision != LastRenderedRevision) LogDisplay(snapshot, ordered, orderedCount, nowFrame, hasClock);
 
     const auto visibleCount = std::min<std::size_t>(orderedCount, SlotCount);
     for (std::size_t i = 0; i < visibleCount; ++i) {
@@ -1567,7 +1535,6 @@ void __cdecl OnGameplayEvent(
         Core::BuffDisplays().BeginSession(event->sessionGeneration);
         break;
     case D2RL::Lifecycle::GameplayEventKind::LocalPlayerReady:
-        DisplayLogLines = 0;
         if (CurrentSessionGeneration.load(std::memory_order_acquire) != event->sessionGeneration) {
             CurrentSessionGeneration.store(event->sessionGeneration, std::memory_order_release);
             Core::BuffDisplays().BeginSession(event->sessionGeneration);

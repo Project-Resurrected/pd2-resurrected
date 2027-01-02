@@ -17,3 +17,4 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | Split Throw: each client starts the returning weapon itself | `missiles.splitthrow*.pCltDoFunc` `missiles.splitthrow*.pCltHitFunc` `missiles.splitthrow*.CltHitSubMissile1` |
 | Corpse Explosion's gore goes away after 30 seconds | `missiles.corpseexplosion.pCltDoFunc` `missiles.corpseexplosion.CltParam1` |
 | What a dying vine and Sacrifice's explosion leave on the ground goes away | `missiles.vine beast death.pCltDoFunc` `missiles.sacrificecorpseexplosion.pCltDoFunc` |
+| Iskatu's orb and the Dream Eaters' bolt burst into as many missiles on the screen as on the server | `missiles.IskatuMagicOrb.cHitPar1` `missiles.voidbolt.cHitPar1` |

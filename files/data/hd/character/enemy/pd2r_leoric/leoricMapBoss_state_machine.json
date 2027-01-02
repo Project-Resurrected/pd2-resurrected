@@ -494,20 +494,17 @@
   {
    "type": "AnimationState",
    "name": "AnimationState",
-   "_name": "SkeletonRaise_Skill1",
+   "_name": "MonCharge",
    "audioId": "",
-   "loopCount": 1,
+   "loopCount": 0,
    "stateId": 15,
    "enableVfxAttributes": false,
    "modeId": 14,
-   "skillIndex": 158,
+   "skillIndex": 486,
    "stepIndex": 0,
    "animationBindings": {
-    "1hs": [
-     "sequence"
-    ],
     "hth": [
-     "sequence"
+     "walk"
     ]
    },
    "enterEvents": [],

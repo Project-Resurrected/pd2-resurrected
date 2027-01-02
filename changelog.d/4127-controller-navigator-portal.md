@@ -1,0 +1,1 @@
+- On a controller, the Town Portal button also works with only a Horadric Navigator (#4127, thanks @x49QK2S25Jv)

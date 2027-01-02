@@ -56,6 +56,43 @@ auto Dispatch(const D2RL::PluginContext*, const D2RL::Widgets::UiAction* action)
 	return Result::Success;
 }
 
+// The widget calls a frame makes, and whether D2R shows the stash panel
+int g_calls = 0;
+bool g_visible = false, g_exists = true;
+auto SetWidget(const D2RL::PluginContext*, WidgetHandle, bool) noexcept -> Result {
+	++g_calls;
+	return Result::Success;
+}
+auto GetState(const D2RL::PluginContext*, WidgetHandle, D2RL::Widgets::State* state) noexcept -> Result {
+	*state = {.visible = g_visible};
+	return g_exists ? Result::Success : Result::NotFound;
+}
+auto FrameCalls() -> int {
+	static constexpr D2RL::Overlay::Frame Frame {.structSize = sizeof(D2RL::Overlay::Frame), .deltaTimeSeconds = 0.01f};
+	g_calls = 0;
+	OnFrame(nullptr, &Frame, nullptr);
+	return g_calls;
+}
+
+// D2R's stash: it notes its tab and shared page as it closes (0x23c2e0) and takes them back as it opens (0x23cc40)
+struct Noted {
+	bool on;
+	int32_t tab;
+	uint32_t page;
+};
+Noted g_noted {};
+void Forget() noexcept { g_noted.on = false; }
+void RememberingStash(bool open) {
+	if (!open) {
+		g_noted = {true, 1, g_shown};
+		SetOpen(false);
+		return;
+	}
+	g_shown = g_noted.on ? g_noted.page : 0;
+	g_noted = {false, g_noted.on ? g_noted.tab : 0, 0};
+	SetOpen(true);
+}
+
 void Message(uint64_t kind, const void* data) {
 	uint64_t message[0x23] {InputMessageHash};
 	message[0x11] = kind;
@@ -106,7 +143,8 @@ auto Walk(int steps, Press press) -> bool {
 
 int main() {
 	static constexpr D2RL::WidgetService Widgets {.serviceSize = D2RL::WidgetServiceSize, .serviceVersion = D2RL::WidgetService::AbiVersion,
-	                                              .findWidget = FindWidget, .dispatchUiAction = Dispatch, .getText = GetText};
+	                                              .findWidget = FindWidget, .setWidgetVisible = SetWidget, .setWidgetEnabled = SetWidget,
+	                                              .dispatchUiAction = Dispatch, .getWidgetState = GetState, .getText = GetText};
 	g_widgets = &Widgets;
 	g_panel = 1;
 	g_onMessage = Native;
@@ -114,6 +152,8 @@ int main() {
 	MarkHandled.address = reinterpret_cast<uint64_t>(&Mark);
 	BankIndex.address = reinterpret_cast<uint64_t>(&SharedTab);
 	BankIndex.state = sigscan::State::Ok;
+	ForgetTab.address = reinterpret_cast<uint64_t>(&Forget);
+	ForgetTab.state = sigscan::State::Ok;
 
 	for (const uint32_t pages : {22u, 24u}) {  // a Classic or LoD character's, RotW's
 		for (const bool label : {true, false}) {
@@ -181,6 +221,58 @@ int main() {
 	g_view = View::Maps;
 	Key(0x3e);
 	Check(g_shown == aff::MapsPage, "the page keys leave the Maps tab on its page");
+
+	// #4082: the widgets are set every frame while the stash shows, once after it hid, and not at all in between
+	InitNames();
+	g_select = false;  // no native panel here
+	g_hasWidgetState = true;
+	g_view = View::None;
+	SetOpen(true);
+	g_visible = true;
+	FrameCalls();
+	const int shown = FrameCalls();
+	std::printf("%d widget calls a frame\n", shown);
+	Check(shown > 200, "a shown stash gets its widgets set every frame");
+	g_visible = false;
+	SetOpen(false);
+	Check(FrameCalls() == shown, "a stash that hid gets them set once more");
+	g_bases[0][0].fade.left = g_tierFade[1].left = 1.0f;
+	Check(FrameCalls() == 0 && FrameCalls() == 0, "then a closed stash costs no widget call");
+	Check(g_bases[0][0].fade.left == 0.0f && g_tierFade[1].left == 0.0f, "and its map fades are over");
+	g_exists = false;
+	Check(FrameCalls() == 0, "nor does one D2R took down");
+	g_exists = g_visible = true;
+	Check(FrameCalls() == shown, "a stash that shows with no message gets its widgets set");
+	g_visible = false;
+	FrameCalls();
+	FrameCalls();
+	SetOpen(true);
+	Check(FrameCalls() == shown, "an opened stash gets them set before it shows");
+	SetOpen(false);
+	FrameCalls();
+	g_reset = true;
+	Check(FrameCalls() == shown, "a new game sets them once");
+	g_hasWidgetState = false;
+	Check(FrameCalls() == shown && FrameCalls() == shown, "a loader that cannot tell keeps setting them");
+
+	// #4145: D2R notes the tab and page as the stash closes and opens on them again; Recreate Game skips the menu, where it
+	// forgets them, so a new game has to
+	g_reset = true;
+	FrameCalls();  // the first game
+	RememberingStash(true);
+	g_page = aff::MapsPage;
+	g_shown = aff::MapsPage;  // the Maps tab was up
+	g_view = View::Maps;
+	RememberingStash(false);
+	g_reset = true;
+	FrameCalls();  // Recreate Game
+	RememberingStash(true);
+	Check(g_noted.tab == 0 && g_view == View::None, "after Recreate Game the stash opens on Personal");
+	Check(g_shown == 0 && g_page == 0, "and on the first shared page, not on the reserved one left open in the last game");
+	g_page = g_shown = 3;
+	RememberingStash(false);
+	RememberingStash(true);
+	Check(g_noted.tab == 1 && g_shown == 3 && g_page == 3, "in the same game it opens where it was closed");
 	std::printf(g_failures == 0 ? "all passed\n" : "%d failed\n", g_failures);
 	return g_failures == 0 ? 0 : 1;
 }

@@ -1,0 +1,1 @@
+- Firestorm's description no longer says its fire gets faster with each level (#4052, thanks @x49QK2S25Jv)

@@ -1,0 +1,1 @@
+- Other languages: rune and gem stacks and about 50 item, skill and monster texts are translated (#4159, thanks @x49QK2S25Jv)

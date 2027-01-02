@@ -1,0 +1,1 @@
+- A TCP/IP guest who leaves during an Abyss, Miasma or Molten Boulder no longer stops the host's game (#4063, thanks @x49QK2S25Jv)

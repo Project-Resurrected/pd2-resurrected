@@ -116,6 +116,12 @@ bool g_select = false;
 using ReadTab = uint8_t (*)(void*);
 sigscan::Entry BankIndex {"BankIndex", "stash", sigscan::Kind::Rip, 27, 31,
     "48 8b c8 e8 ?? ?? ?? ?? 48 8b 7c 24 30 48 85 c0 74 27 48 85 db 74 22 48 8b cb e8 ?? ?? ?? ?? 0f b6 c8 83 e9 02 74 0a 83 e9 01 74 05 83 f9 01"};
+// 3.4.0: 0x23d270, void (): D2R's own forgetting of the stash's last tab and shared pages. The stash notes them as it closes
+// (0x23d290) and opens on them again; D2R forgets them on the way from the menu into a game (its "ToGame" message), which
+// D2RLoader's Recreate Game skips (#4145). The pattern runs on into the noting function, which starts right behind it.
+sigscan::Entry ForgetTab {"BankForgetTab", "stash", sigscan::Kind::Code, 0, 0,
+    "c6 05 ?? ?? ?? ?? 00 c6 05 ?? ?? ?? ?? 00 c6 05 ?? ?? ?? ?? 00 c6 05 ?? ?? ?? ?? 00 c3 cc cc cc 40 53 48 83 ec 20 48 8b d9 e8 "
+    "?? ?? ?? ?? 80 3d"};
 // #2116: our Maps and Bossing tabs glow with their tab bar's own notification icon (notificationIconTemplate), faded as
 // the stash fades Gems/Materials/Runes (93847 0x23de70: alpha 0 to 1 and back, tabNotificationFadeOccurrences 3 times
 // of 2 x tabNotificationDurationSeconds 0.33), which it does for BankTabs' tabs 2-4 only. No SDK service reaches a tab's icon.
@@ -695,6 +701,7 @@ auto OnPadAction(void* panel, int32_t id) noexcept -> bool {
 }
 
 bool g_shownSeen = false;   // UI thread: getWidgetState read the stash visible since its last OpenPanel
+bool g_hiddenDone = false;  // UI thread: the hidden stash's widgets were set since it hid
 bool g_syncClosed = false;  // UI thread: SyncStashOpen closed it, not a ClosePanel: a show without OpenPanel reopens it
 
 // UI thread: the stash shows or hides; our state follows it
@@ -735,6 +742,13 @@ void SyncStashOpen() noexcept {
 	plog::Info("stash tabs: the stash hid without ClosePanel: its pad input is released");
 	SetOpen(false);
 	g_syncClosed = true;
+}
+
+// UI thread: no stash on screen. Without getWidgetState (loader 1.3.1) a shown stash cannot be ruled out
+auto StashHidden() noexcept -> bool {
+	D2RL::Widgets::State state {};
+	return !g_stashOpen && g_hasWidgetState &&
+	       (g_widgets->getWidgetState(g_context, g_panel, &state) != Result::Success || !state.visible);
 }
 
 void StashOnMessage(void* panel, const uint64_t* message) noexcept {
@@ -966,6 +980,9 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame* frame, void
 		g_wantShared = false;
 		g_activeTabBar = nullptr;
 		g_legacyLayout = false;
+		if (ForgetTab.state == sigscan::State::Ok) {
+			reinterpret_cast<void (*)() noexcept>(ForgetTab.address)();
+		}
 		g_tab = g_padTab = 0;  // a new game opens the stash on Personal
 		for (int i = 0; i < 2; ++i) {
 			if (std::exchange(g_glowLeft[i], 0.0f) > 0.0f) {
@@ -975,6 +992,7 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame* frame, void
 		stash_affinity::TakeGlow();  // drops a glow routed as the last game ended
 		g_stashOpen = false;
 		g_syncClosed = false;
+		g_hiddenDone = false;
 		g_cycleHeld = false;
 		g_refusedCycle = 0;
 		stash_affinity::SetStashOpen(false);
@@ -1030,6 +1048,21 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame* frame, void
 			continue;
 		}
 		Glow(i, true, FadeAlpha(g_glowLeft[i]));
+	}
+	// The calls below, some 240 a frame, are for a stash on screen: a hidden one gets them once, and its map fades end
+	if (!StashHidden()) {
+		g_hiddenDone = false;
+	} else {
+		for (int t = 0; t < aff::Tiers; ++t) {
+			stash_affinity::TakeMapGlow(t);
+			g_tierFade[t].left = 0.0f;
+			for (BaseWidgets& b : g_bases[t]) {
+				b.fade.left = 0.0f;
+			}
+		}
+		if (std::exchange(g_hiddenDone, true)) {
+			return;
+		}
 	}
 	const bool ours = g_view != View::None, maps = g_view == View::Maps;
 	for (int t = 0; t < aff::Tiers; ++t) {
@@ -1111,8 +1144,12 @@ uint64_t OrdinaryView(bool shared, uint32_t page) noexcept {
 
 void Install(const D2RL::PluginContext* context, char* report, size_t size) noexcept {
 	g_context = context;
-	sigscan::Entry* bank[] = {&BankIndex};
-	sigscan::Resolve(bank, 1, context->exeBase, nullptr, 0);
+	sigscan::Entry* bank[] = {&BankIndex, &ForgetTab};
+	sigscan::Resolve(bank, std::size(bank), context->exeBase, nullptr, 0);
+	if (ForgetTab.state != sigscan::State::Ok) {
+		plog::Info("stash tabs: signature %s %s: after Recreate Game the stash opens on the last game's tab", ForgetTab.name,
+		           sigscan::StateText(ForgetTab.state));
+	}
 	sigscan::Resolve(Sigs, std::size(Sigs), context->exeBase, nullptr, 0);
 	g_select = true;
 	for (const sigscan::Entry* e : Sigs) {

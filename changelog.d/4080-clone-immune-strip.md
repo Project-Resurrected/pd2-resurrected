@@ -1,0 +1,1 @@
+- Diablo Clone no longer loses life to poison and open wounds while he is immune (#4080, thanks @x49QK2S25Jv)

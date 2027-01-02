@@ -5,6 +5,7 @@
 // comes back to the inventory. A map's stack still takes only a whole stack that fits (MapRefusal).
 #include "../stash_affinity.h"
 
+#include "connect_time.h"
 #include "log.h"
 #include "log_once.h"
 #include "map_stack.h"
@@ -109,7 +110,7 @@ inline std::atomic<bool> g_connected {false};
 inline std::atomic<bool> g_remoteGuest {false};
 inline std::atomic<uint32_t> g_sent {0}, g_received {0}, g_deposited {0};
 inline std::atomic<bool> g_tabDirty {false}, g_sendLogged {false};  // the last tab state did not reach the host
-inline std::atomic<int> g_connectTries {0};
+inline pd2::ConnectTime g_connectTime;
 
 inline std::atomic<uintptr_t> g_generation {0};
 inline uintptr_t g_seen = 0;  // the watch generation g_noted belongs to (game thread only)

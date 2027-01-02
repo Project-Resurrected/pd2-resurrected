@@ -5,7 +5,10 @@ them, for the case of several live games in one process.
 
 **Static reading only.** No build and no game run. The findings below need two live games in one process, which is not
 supported today, so none is reported as a current player bug.
-Finding 3 is the exception: a refused second map can also trigger it in a single game (#3691, not seen in game).
+Finding 3 was the exception: a refused second map could also trigger it in a single game (#3691). It is fixed (#3692).
+
+Every entry of core-events, core-ui and the other plugins, with its key and cleanup, is in
+[hosted-state-core-events.md](../architecture/hosted-state-core-events.md).
 
 They rest on two facts stated in the code: game ids are reused and unit ids restart in each game
 (`core-events/treasure_fallen.cpp`, above `ClearCounts`), and `FindHostGame` expects one authoritative game per process
@@ -29,7 +32,7 @@ Not named in the #2143 audit.
 | 1b | Challenge credit (`core-rules/lan_progress.cpp:134`, `socket_rules.cpp:823`) | Credit is sent to the peer found by unit id. | Credit can go to a guest in another game |
 | 1c | Stack split, reroll (`socket_rules.cpp:603`, `core-rules/cube_rules.cpp:408`) | Both compare item ids before changing anything, so a wrong handle normally fails the check. | The action is refused |
 | 2 | `FindHostGame` (`common/host_game.h:26`) | Only the first game is served by play time and cosmetics (`core-rules/character_time.cpp:145`), chat commands (`core-rules/chat_commands.cpp:270`), kill progress (`core-rules/lan_progress.cpp:213`) and the LAN buff scan (`buffhud/src/systems/blood_aura/blood_aura.cpp:244`). | Other games get no kill credit, play time or chat replies |
-| 3 | `g_usedQuality`, `g_usedForced` (`core-events/map_events.cpp:499,549,704`) | Written when a map is used and read when the next native map builds its first room, in any game. | A map's event roll uses another game's map quality or forced event |
+| 3 | `g_usedQuality`, `g_usedForced` (`core-events/map_events.cpp:499,549,704`) | Written when a map is used and read when the next native map builds its first room, in any game. | A map's event roll uses another game's map quality or forced event. Fixed by #3692 (`core-events/maps/used_map.h`) |
 | 4 | `g_regions` (`core-ui/monsters_remaining.cpp:72,98,166`) | Holds the region table of whichever game spawned a monster last. The area check uses `FindHostGame` (`:202`). | Wrong monsters-remaining count. The pointer can also outlive its game; the read is inside `__try` |
 | 5 | `g_host` (`core-events/maps/native_map_sync.cpp:23,143`) | One map snapshot per process, matched to a request by level only (`:50`). | Guests see another game's map properties |
 | 6 | `g_looks`, `g_game` (`core-events/maps/entrance_look.cpp:444`) | Opening a portal in one game clears the other game's records, and the result is pushed to every peer. | Wrong or missing portal looks |
@@ -72,7 +75,7 @@ From the #2143 audit or the comments on #2141.
    `CreditRemotePlayer`. Covers 1a to 1c.
 2. Pass the game or its id to `FindHostGame` callers that already have one, such as the monster death event. Loop over live
    games where there is none, such as the play time sample. Covers 2, 9 and part of 4.
-3. Move the used map's quality and forced event into the game's own counters, as the map tier (`MTIR`) already is. Covers 3.
+3. Move the used map's quality and forced event into the game's own counters, as the map tier (`MTIR`) already is. Covers 3: done by #3692.
 4. Replace "clear everything on leave" with clearing one game's entries. This needs a server-side event for a game ending,
    because `GameLeft` describes the local player.
 

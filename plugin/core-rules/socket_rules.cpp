@@ -32,6 +32,7 @@
 
 #include "item_rules.h"
 #include "pd2_engine.h"
+#include "connect_time.h"
 #include "log.h"
 #include "peer_left.h"
 #include "socket_stack.h"
@@ -270,7 +271,7 @@ struct PeerEntry {
 constexpr int MaxPeers = 16;
 PeerEntry g_peers[MaxPeers] {};
 std::mutex g_peerLock;
-std::atomic<int> g_connectTries {0};
+pd2::ConnectTime g_connectTime;
 bool g_tracksLocalPlayer = false;
 
 auto PeerOf(uint32_t unitId) noexcept -> net::PeerHandle {
@@ -543,8 +544,8 @@ void OnConnection(const D2RL::PluginContext* context, const net::ConnectionEvent
 	} else if (!g_connected && (event->state == net::ConnectionState::Disconnected ||
 	                            (event->state == net::ConnectionState::Rejected &&
 	                             event->reason == net::RejectionReason::HostUnavailable))) {
-		// a time-out or HostUnavailable before connecting: connect again (README), within the same try budget
-		if (g_connectTries.fetch_add(1) < 600) {
+		// a time-out or HostUnavailable before connecting: connect again (README), within the same time
+		if (g_connectTime.Left()) {
 			g_threads->runOnUiThread(context, Connect, nullptr);
 		}
 		return;
@@ -567,13 +568,13 @@ void OnConnection(const D2RL::PluginContext* context, const net::ConnectionEvent
 }
 
 // UI thread: connect to the host once the player is ready; a TCP client may get Busy until the host's transport packet
-// arrives, so it retries on the next UI frames (about 10 seconds)
+// arrives, so it retries on the next UI frames (connect_time.h)
 void Connect(const D2RL::PluginContext* context, void*) noexcept {
 	if (g_network == nullptr || g_channel == net::InvalidChannelHandle) {
 		return;
 	}
 	const net::Result result = g_network->connectToHost(context, g_channel);
-	if ((result == net::Result::Busy || result == net::Result::Unavailable) && g_connectTries.fetch_add(1) < 600) {
+	if ((result == net::Result::Busy || result == net::Result::Unavailable) && g_connectTime.Left()) {
 		g_threads->runOnUiThread(context, Connect, nullptr);
 	} else if (result != net::Result::Success && result != net::Result::Conflict) {
 		plog::Warn("sockets: no host channel (result %u); a remote player's stacked sockets are refused", static_cast<uint32_t>(result));
@@ -594,7 +595,7 @@ void Reconnect(const D2RL::PluginContext* context) noexcept {
 		g_acks.clear();
 	}
 	g_connected = false;
-	g_connectTries = 0;
+	g_connectTime.Start();
 	Connect(context, nullptr);
 }
 

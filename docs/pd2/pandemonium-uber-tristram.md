@@ -53,6 +53,9 @@ repo. Table, row and string names below are short identifiers.
 - The keys are misc rows 140-142: type `ubr`, stackable to 50, not spawnable, not usable. D2R's keys do not stack.
 - The drops are plain treasure-class entries. The port's merged tables already carry PD2's weights. D2R's own
   `Pandemonium Key A/B/C` TCs (D2R's Terror Zone and desecrated rows) are not PD2's.
+- In a Terror Zone a boss drops from its `Desecrated` rows. D2R's Countess, Summoner and Nihlathak rows keep their key at
+  weight 1; Blood Raven's and Izual's Hell rows take theirs at the same weight (#4102). Bloodwitch takes D2R's shared
+  `Act 2 (H) Super A Desecrated` there, which holds no key.
 - **Recipe (cubemain row 179, "Pandemonium key - PD2"):** `pk1` + `pk2` + `pk3`, op 28 param 1, min diff 2 (Hell),
   output `useitem`. PD2 turned off the vanilla row 178 (output `Pandemonium Portal`). With output `useitem` and no mods,
   the table alone does nothing useful, so the DLL must open the portal. The wiki says it opens "a portal to one of the

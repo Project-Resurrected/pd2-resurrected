@@ -123,6 +123,12 @@ class MercInventory(unittest.TestCase):
                 row.append(link["name"])
             self.assertEqual(link, {"panelBoundary": True}, " > ".join(row) + " does not reach the inventory")
 
+    def test_controller_panel_has_no_mouse_only_widgets(self):
+        # D2R makes a widget as soon as this file lists it: its own controller panel has no docking bar hinge and no Advanced Stats button (#4072)
+        names = {w.get("name") for w in widgets(load(LAYOUTS / "controller/hirelinginventorypanelhd.json"))}
+        self.assertIn("Background", names)
+        self.assertFalse(names & {"LeftHinge", "AdvancedStats"})
+
     def test_panels_have_the_new_slots(self):
         for name in ("hirelinginventorypanelhd.json", "hirelinginventorypanel.json", "controller/hirelinginventorypanelhd.json"):
             text = (LAYOUTS / name).read_text(encoding="utf-8")
@@ -136,6 +142,16 @@ class MercInventory(unittest.TestCase):
         text = (LAYOUTS / "controller/pc/handheld/hirelinginventorypanelhd.json").read_text(encoding="utf-8")
         self.assertIn('"basedOn": "Controller/HirelingInventoryPanelHD.json"', text)
         self.assertNotIn('"rect"', text)  # every position comes from the controller panel
+
+    def test_handheld_panel_lists_every_widget(self):
+        # a basedOn file only gives its fields to the widgets listed here: D2R makes no widget the file does not list (#4066)
+        def tree(widget):
+            return [(w["type"], w.get("name"), tree(w)) for w in widget.get("children", ())
+                    if w.get("name") not in ("LeftHinge", "AdvancedStats")]  # D2R's controller panels have neither
+
+        controller = tree(load(LAYOUTS / "controller/hirelinginventorypanelhd.json"))
+        self.assertGreater(len(controller), 30)
+        self.assertEqual(tree(load(LAYOUTS / "controller/pc/handheld/hirelinginventorypanelhd.json")), controller)
 
 
 if __name__ == "__main__":

@@ -16,4 +16,5 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | A corruption that makes a new item ("destroyed" -> rare, map -> unique) marks it in the merge: `corrupt` 100 and `corruptnum` 3001 in the row's first free mods | `cubemain.*destroyed (rare)*.mod [12]*` |
 | Demonic cube reroll of unique and set items (16 rows) | `cubemain.demonic cube + * (reroll stats).enabled` `cubemain.demonic cube + * (reroll stats).output` |
 | The Pandemonium keys' recipe takes D2R's portal output, without PD2's game event gate | `cubemain.pandemonium key - pd2.output` |
+| Map corruption: the attack and cast speed penalty stops at -20% | `cubemain.map-play-swing-cast#[234].mod 3 m*` |
 | Retired PD2 Uber Tristram and Uber Ancients items, and Bone Fragment | `cubemain.pandemonium finale key 3.enabled` `cubemain.pandemonium finale key 3.op` `cubemain.pandemonium finale key 3.output` `cubemain.pandemonium finale key 3.output b` `cubemain.fragment -> jawbone.enabled` `cubemain.uber ancients ingredients -> uber ancients.enabled` |

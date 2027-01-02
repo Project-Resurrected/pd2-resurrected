@@ -3,7 +3,8 @@
 // (0x10378d10) drops the rest, 9 - n times, so the stock death drop makes it 10 rolls in all. D2R does neither: one roll.
 //
 // Think: class 962 (treasurefallenMap) on monai row 6 runs the per-10% drop, then walks away from players (#2218).
-// n lives in a small table here, per game and unit. Death: a monster-death listener drops 9 - n more and clears the slot.
+// n lives in the game's own counters, per unit (maps/treasure_fallen_count.h). Death: a monster-death listener drops
+// 9 - n more and clears it.
 // Both drops go through D2R's MonsterTcDrop. PD2 passes no killer; D2R's drop reads one for the quality roll, so the
 // killer is a player (the tick's target or the nearest one) and no player means no drop.
 // D2R's Fallen think is found by a signature of its own (an entry here, not a d2r::sig one); the part is off without it.
@@ -14,6 +15,7 @@
 #include "ai_hooks.h"
 #include "host_game.h"
 #include "log.h"
+#include "maps/treasure_fallen_count.h"
 #include "pd2_engine.h"
 #include "sig.h"
 
@@ -31,7 +33,6 @@ using d2r::Unit;
 constexpr int32_t TreasureFallenMonster = 962;  // monstats `treasurefallenMap` (PD2 945), port id
 constexpr int32_t FallenRow = 6;                // monai.txt `Fallen`
 constexpr int32_t Rolls = 10;                   // PD2: 9 drops while hit or on death, plus the stock death drop
-constexpr size_t Slots = 16;                    // at most 3 fallen a map
 
 // 93847: 0x5ae650, monai row 6's think (reference only), read from the AI table
 sigscan::Entry AiFallen {"AiFallen", "ai", sigscan::Kind::Code, 0, 0,
@@ -44,34 +45,7 @@ sigscan::Entry Wander {"TreasureFallenWander", "ai", sigscan::Kind::Code, -16, 0
                       "41 56 41 57 48 83 ec 40 41 0f b6 e8 48 8b da 4c 8b f1 48 85 d2 75 13"};
 sigscan::Entry* const Own[] = {&AiFallen, &RunAway, &Wander};
 
-struct Count {
-	bool used;
-	uint16_t gameId;
-	uint32_t unitId;
-	int32_t n;  // drops made while it was hit
-	uint32_t seq;  // order of creation, the oldest is overwritten when the table is full
-};
-Count g_counts[Slots];  // the game thread runs both the think and the death listener
-uint32_t g_seq = 0;
-const Game* g_game = nullptr;  // the game the slots belong to
-uint16_t g_gameId = 0;
-int32_t g_frame = 0;
 std::atomic<uint32_t> g_hitDrops {0}, g_deathDrops {0};
-
-auto CountOf(uint16_t gameId, uint32_t unitId, bool add) noexcept -> Count* {
-	Count* slot = &g_counts[0];  // a free slot, else the oldest
-	for (Count& c : g_counts) {
-		if (c.used && c.gameId == gameId && c.unitId == unitId) {
-			return &c;
-		}
-		slot = (slot->used && (!c.used || c.seq < slot->seq)) ? &c : slot;
-	}
-	if (add) {
-		*slot = {true, gameId, unitId, 0, ++g_seq};
-		return slot;
-	}
-	return nullptr;
-}
 
 // One roll of the unit's treasure class (PD2 0x103843d0); false when nothing was rolled
 auto Drop(Game* game, Unit* unit, Unit* killer) noexcept -> bool {
@@ -86,27 +60,6 @@ auto Drop(Game* game, Unit* unit, Unit* killer) noexcept -> bool {
 	} drop {nullptr, unit, killer};
 	d2r::Engine<void (*)(Game*, Unit*, int32_t, void*) noexcept>(d2r::sig::MonsterTcDrop)(game, unit, 0, &drop);
 	return true;
-}
-
-// Game ids are reused and unit ids restart, so a fallen alive when a game ends must not leave its count behind. D2RLoader
-// drops queued game-thread callbacks when the session changes, so the think itself spots a new game: another Game, another
-// id, or a frame counter that went back. shortcut: a new game at the same address and id whose frame is still past the
-// last think's is missed; upgrade when the SDK has a per-game value.
-void ClearCounts() noexcept {
-	for (Count& c : g_counts) {
-		c = {};
-	}
-}
-
-void CheckGame(Game* game) noexcept {
-	const auto id = At<uint16_t>(game, d2r::rva::GameIdField);
-	const auto frame = At<int32_t>(game, d2r::rva::GameFrame);
-	if (game != g_game || id != g_gameId || frame < g_frame) {
-		ClearCounts();
-		g_game = game;
-		g_gameId = id;
-	}
-	g_frame = frame;
 }
 
 // PD2 0x1035a3c0: flee the AI target, wander between attempts, Blink when stationary nearby.
@@ -167,18 +120,18 @@ void Flee(Game* game, Unit* unit, uint8_t* tick) noexcept {
 
 void Think(Game* game, Unit* unit, uint8_t* tick) noexcept {
 	using namespace d2r::rva;
-	CheckGame(game);
 	const auto life = d2r::Engine<int32_t (*)(Unit*, int32_t, int32_t) noexcept>(d2r::sig::UnitStat)(unit, StatLife, 0);
 	const int64_t max = d2r::Engine<int32_t (*)(Unit*) noexcept>(d2r::sig::UnitMaxLife)(unit);
 	if (max > 0) {
 		const auto pct = static_cast<int32_t>(static_cast<int64_t>(life) * 100 / max);
-		Count* c = CountOf(At<uint16_t>(game, GameIdField), At<uint32_t>(unit, UnitIdField), true);
-		if (c != nullptr && c->n < 10 - (pct + 9) / 10) {  // PD2: n < 10 - ceil(pct / 10)
+		const auto id = At<uint32_t>(unit, UnitIdField);
+		const int32_t* n = treasure_fallen::DropCount(game, id);
+		if (n != nullptr && *n < 10 - (pct + 9) / 10) {  // PD2: n < 10 - ceil(pct / 10)
 			Unit* target = tick != nullptr ? At<Unit*>(tick, AiTickTarget) : nullptr;
 			Unit* killer = target != nullptr && At<int32_t>(target, d2r::rva::UnitType) == 0
 			                   ? target : ai_common::NearestPlayer(game, unit, ai_common::LevelOf(unit));
 			if (Drop(game, unit, killer)) {  // no player: nothing is counted, the next tick tries again
-				++c->n;
+				++*treasure_fallen::DropCount(game, id);  // looked up again: the drop may have moved it
 				g_hitDrops.fetch_add(1);
 			}
 		}
@@ -193,18 +146,16 @@ void OnDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterDeathEven
 	    event->monster.classId != TreasureFallenMonster || event->gameId > 0xffff) {
 		return;
 	}
-	const auto id = static_cast<uint16_t>(event->gameId);
-	Game* game = d2r::HostGameById(id).game;
+	Game* game = d2r::HostGameById(static_cast<uint16_t>(event->gameId)).game;
 	if (game == nullptr) {
 		return;
 	}
-	CheckGame(game);  // a death before any think in a new game must not match a leftover slot
 	const auto find = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit);
 	Unit* monster = find(game, 1, event->monster.id);
-	Count* c = CountOf(id, event->monster.id, false);
-	const int32_t n = c != nullptr ? c->n : 0;
-	if (c != nullptr) {
-		*c = {};
+	int32_t* count = treasure_fallen::DropCount(game, event->monster.id);
+	const int32_t n = count != nullptr ? *count : 0;
+	if (count != nullptr) {
+		*count = 0;
 	}
 	if (monster == nullptr) {
 		return;

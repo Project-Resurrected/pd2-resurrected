@@ -14,9 +14,9 @@ STOCK = (113, 135, 116, 66, 154)
 # The only PD2-patched slots we need. Boss gates (135-136) and event placeholders
 # (140-149) are handled by core-events. These three are invisible teleport markers.
 MARKERS = {137: "blocker_teleport_xy", 138: "blocker_teleport_x", 139: "blocker_teleport_y"}
-# These maps have no waypoints. Spawners, gold proxies and engine control records are not scenery.
-SKIP = {"waypointact2", "waypointdesertvalley", "skeletonspawnhell", "skeletonspawnhell2",
-        "goldproxy", "controlobject", "placearcanethingamajig"}
+# D2R's own DS1 reader refuses ControlObject, and the gold piles stay out (#4054). Waypoints are needed: a level with `Position` 0 puts
+# arriving players at its waypoint. SkeletonSpawnHell spawns no monster: it is the burning skeleton of the lava.
+SKIP = {"controlobject", "goldproxy"}
 # Objects placed by map_open.cpp (#2456) and native_unique.cpp (#2479).
 PLUGIN = {"lucionvault": {"consolationchest"},
           "voideventmap": {"ripple4", "waterrock1act3", "waterrockgirl2act3", "bubblesact3"}}
