@@ -701,3 +701,8 @@ Index	Act	ObjectClass	*Notes	*eol
 225	5	TikiTorch1	PD2R	0
 226	5	TombWallTorchLeft	PD2R	0
 227	5	TombWallTorchRight	PD2R	0
+228	5	WaypointAct2	PD2R	0
+229	5	WaypointDesertValley	PD2R	0
+230	5	SkeletonSpawnHell	PD2R	0
+231	5	SkeletonSpawnHell2	PD2R	0
+232	5	PlaceArcaneThingamajig	PD2R	0

@@ -1,0 +1,1 @@
+- Djinn's Domain starts at its waypoint; maps get back floor runes and burning skeletons (#4054, thanks @x49QK2S25Jv)
