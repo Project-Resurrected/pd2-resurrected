@@ -92,7 +92,7 @@ PD2R_USES("rule", "InstallTaunt", &sig::AddUnitEvent, &sig::ApplyCurse, &sig::Ar
 PD2R_USES("rule", "InstallTempBuff", &sig::AddAuraStats, &sig::AttachStatList, &sig::NewStatList, &sig::SetListState, &sig::SetStateBit, &sig::UnitId, &sig::UnitStateList)
 PD2R_USES("rule", "InstallThorns", &sig::AuraEventTable, &sig::DealDamage, &sig::EngineAllocator, &sig::FindUnit, &sig::GameCounter, &sig::HitEvents, &sig::ListStatValue, &sig::MissileOwner, &sig::MissileRecord, &sig::NewStateList, &sig::SetListStat, &sig::SetUnitStateKey, &sig::UnitHasState, &sig::UnitId, &sig::UnitSeed, &sig::UnitStat, &sig::UnitStateKey, &sig::UnitStateList)
 PD2R_USES("rule", "InstallUberCloakRestriction", &sig::SrvDoTable)
-PD2R_USES("rule", "InstallUnlimitedBooks", &sig::ItemCode)
+PD2R_USES("rule", "InstallUnlimitedBooks", &sig::ClientPlayer, &sig::ItemCode, &sig::LocalPlayerSlot)
 PD2R_USES("rule", "InstallUnsummon", &sig::CurrentSkill, &sig::FindUnit, &sig::FirstPet, &sig::InventoryFirstItem, &sig::SrvDoTable, &sig::UnitId, &sig::UnitInventory, &sig::UnitRoom)
 PD2R_USES("rule", "InstallVoidKnightMissile", &sig::SrvDoTable)
 PD2R_USES("rule", "InstallWhirlwind", &sig::CurrentSkill, &sig::GetSkillRecord, &sig::UnitDataFlag, &sig::UnitSkillId)
