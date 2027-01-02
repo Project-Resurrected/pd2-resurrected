@@ -28,6 +28,7 @@
 #include "host_game.h"
 #include "log.h"
 #include "map_stack.h"
+#include "player_proof.h"
 #include "property_ids.h"
 #include "sig.h"
 #include "socket_rules.h"
@@ -374,9 +375,12 @@ bool g_ready = false;  // the hook, the patch and the leftover services are in
 
 }  // namespace
 
-// server and client unit ids match, in a local or a hosted game
-auto CubeLocalPlayerId() noexcept -> uint32_t {
+// server and client unit ids match, in a local or a hosted game. Another game's guest can have the local player's id (#4168).
+auto CubeLocalPlayerId(Game* game) noexcept -> uint32_t {
 	using namespace d2r::rva;
+	if (!d2r::HasLocal(game)) {
+		return 0xffffffffu;
+	}
 	Unit* local = d2r::Engine<Unit* (*)(uint32_t) noexcept>(d2r::sig::ClientPlayer)(d2r::Engine<uint32_t (*)() noexcept>(d2r::sig::LocalPlayerSlot)());
 	return local != nullptr ? At<uint32_t>(local, UnitIdField) : 0xffffffffu;
 }
@@ -468,7 +472,7 @@ auto KeepCubeLeftovers(Game* game, Unit* player, const uint8_t* record) noexcept
 	}
 	// Decided before the executor consumes anything: a leftover nobody can make again refuses the transmute whole
 	const uint32_t id = At<uint32_t>(player, UnitIdField);
-	const cl::Owner owner = cl::OwnerOf(id, CubeLocalPlayerId(), g_peers.named(id));
+	const cl::Owner owner = cl::OwnerOf(id, CubeLocalPlayerId(game), g_peers.named(id));
 	if (cl::OnPress(true, false, owner, g_localPlayer != D2RL::InvalidPlayerHandle) == cl::Press::Refuse) {
 		++g_noHandle;
 		plog::Info("stacks: refused, no handle to make player %u's leftovers", id);

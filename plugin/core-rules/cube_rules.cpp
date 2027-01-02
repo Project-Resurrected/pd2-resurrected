@@ -464,7 +464,7 @@ auto Reroll(Game* game, Unit* player, const uint8_t* record) noexcept -> uint64_
 		return 0;
 	}
 	const uint32_t id = At<uint32_t>(player, d2r::rva::UnitIdField);
-	const auto owner = cl::OwnerOf(id, CubeLocalPlayerId(), RemotePlayerNamed(id));
+	const auto owner = cl::OwnerOf(id, CubeLocalPlayerId(game), RemotePlayerNamed(id));
 	const auto inputs = NativeInputs(player);
 	if (owner == cl::Owner::Unknown || (owner == cl::Owner::Local && g_local == D2RL::InvalidPlayerHandle) || !inputs.Valid()) {
 		return 0;

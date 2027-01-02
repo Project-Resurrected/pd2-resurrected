@@ -317,19 +317,9 @@ auto PlayerUnit(d2r::Game* game, uint32_t unitId) noexcept -> Unit* {
 	return d2r::Engine<Unit* (*)(d2r::Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 0, unitId);
 }
 
-// Whether the local player plays in this game: its connection is client 0
-auto HasLocal(d2r::Game* game) noexcept -> bool {
-	for (auto* client = At<uint8_t*>(game, d2r::rva::GameClients); client != nullptr; client = At<uint8_t*>(client, d2r::rva::ClientNext)) {
-		if (At<uint32_t>(client, 0) == 0) {
-			return true;
-		}
-	}
-	return false;
-}
-
 // This game's guests, without the local player's own connection
 auto GuestsOf(d2r::Game* game, PeerEntry (&out)[MaxPeers]) noexcept -> int {
-	const uint32_t own = HasLocal(game) ? g_localId.load() : 0xffffffffu;
+	const uint32_t own = d2r::HasLocal(game) ? g_localId.load() : 0xffffffffu;
 	const int32_t number = NumberOf(game);
 	const bool several = SeveralGames();
 	int count = 0;
@@ -815,7 +805,7 @@ auto Defer(const Pending& p) noexcept -> bool {
 // The split of this player's stack
 auto SplitOf(d2r::Game* game, Unit* player, uint32_t item, int32_t keep) noexcept -> Pending {
 	const uint32_t owner = At<uint32_t>(player, d2r::rva::UnitIdField);
-	return {At<uint16_t>(game, d2r::rva::GameIdField), NumberOf(game), owner, item, keep, owner == LocalPlayerId() && HasLocal(game)};
+	return {At<uint16_t>(game, d2r::rva::GameIdField), NumberOf(game), owner, item, keep, owner == LocalPlayerId() && d2r::HasLocal(game)};
 }
 
 auto Quantity(Unit* item) noexcept -> int32_t {
@@ -906,7 +896,7 @@ auto InstallHeldStackSplit(const D2RL::PluginContext* context) noexcept -> bool 
 // and send only to this game's guests, without holding the peer lock during SDK calls.
 void pd2::lucion::deliver(d2r::Game* game, const Cast& cast) noexcept {
 	if (!cast.valid()) return;
-	const bool local = HasLocal(game);
+	const bool local = d2r::HasLocal(game);
 	if (local) QueueCast(cast);
 	if (!SocketChatAvailable() || (local && g_localId == 0xffffffffu)) return;
 	PeerEntry guests[MaxPeers];

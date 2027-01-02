@@ -11,16 +11,20 @@ auto InstallStashStacks(const D2RL::PluginContext*, char*, size_t) noexcept -> b
 auto InstallBuyStacks(const D2RL::PluginContext*, char*, size_t) noexcept -> bool { return false; }
 auto ItemMaxStack(d2r::Unit*) noexcept -> int32_t { return 50; }
 auto RemotePlayerNamed(uint32_t) noexcept -> bool { return true; }
-auto RemotePlayerHandle(const D2RL::PluginContext*, uint32_t unitId, D2RL::PlayerHandle* player) noexcept -> bool {
-	*player = static_cast<D2RL::PlayerHandle>(unitId);
-	return true;
+// Each game's guest has unit id 7 and a handle of its own. 0: nothing proves the player (hosted_guests_check has the proof)
+D2RL::PlayerHandle guestOfOne = 71, guestOfTwo = 72;
+auto RemotePlayerHandle(const D2RL::PluginContext*, d2r::Game* game, uint32_t unitId, D2RL::PlayerHandle* player) noexcept -> bool {
+	*player = unitId != 7 ? 0 : game == two_games::first ? guestOfOne : guestOfTwo;
+	return *player != 0;
 }
 
 namespace {
 using namespace d2r::rva;
 constexpr uint32_t ItemId = 501;
 two_games::TestUnit item(nullptr, 4, ItemId);
-std::vector<Game*> ran;  // the games whose job ran the row
+std::vector<Game*> ran;                   // the games whose job ran the row
+std::vector<D2RL::PlayerHandle> made;     // the players its leftovers go to
+std::vector<D2RL::PlayerHandle> listed;   // the players whose cube was read
 std::vector<void*> jobs;
 
 struct Seat {
@@ -34,8 +38,9 @@ auto Queue(const D2RL::PluginContext*, D2RL::Threads::Callback, void* user) noex
 	jobs.push_back(user);
 	return D2RL::Threads::Result::Success;
 }
-auto ListCube(const D2RL::PluginContext* context, D2RL::PlayerHandle, const D2RL::Inventory::ItemFilter*,
+auto ListCube(const D2RL::PluginContext* context, D2RL::PlayerHandle player, const D2RL::Inventory::ItemFilter*,
               D2RL::Inventory::ItemCallback visit, void* user) noexcept -> D2RL::Inventory::Result {
+	listed.push_back(player);
 	items::ItemInfo info {};
 	info.runtimeId = ItemId;
 	visit(context, &info, user);
@@ -63,6 +68,7 @@ void Make(Seat& seat) noexcept {
 
 auto RunCubeRecipe(Game* game, Unit*, const uint8_t*) noexcept -> bool {
 	ran.push_back(game);
+	made.push_back(g_jobPlayer);
 	return true;
 }
 
@@ -105,6 +111,7 @@ int main() {
 	Check(!press(one), "a second one of the same player is refused");
 	RunJobs();
 	Check(ran.size() == 2 && ran[0] == one.game && ran[1] == two.game, "both transmutes run, each in its own game");
+	Check(made == std::vector<D2RL::PlayerHandle>({71, 72}) && listed == made, "each for its own player: equal unit ids, two handles");
 	Check(press(one), "the player can press again at once");
 
 	ran.clear();
@@ -124,4 +131,27 @@ int main() {
 
 	Check(g_gate.Begin(d2r::GameNumber(one.game), 7, cl::Now() - g_gate.WaitMs - 1, {}) != 0, "a job was dropped a second ago");
 	Check(press(one), "its player can press again");
+	RunJobs();
+
+	// Nothing proves which player the second game's unit 7 is: its stacks stay whole
+	ran.clear(), made.clear(), listed.clear();
+	guestOfTwo = 0;
+	Make(two);
+	Check(press(one) && press(two), "a press in each game again");
+	RunJobs();
+	Check(made == std::vector<D2RL::PlayerHandle>({71}) && listed == made, "without a proven handle the job reads and takes nothing");
+	guestOfTwo = 72;
+
+	// The local player has unit id 7 too, in the first game
+	two_games::TestUnit local(nullptr, 0, 7);
+	static Unit* localUnit = local;
+	Bind(d2r::sig::ClientPlayer, +[](uint32_t) noexcept -> Unit* { return localUnit; });
+	static uint8_t client[ClientNext + 8] {};  // client id 0
+	uint8_t* const clients = client;
+	std::memcpy(one.game.bytes.data() + GameClients, &clients, sizeof(clients));
+	g_localPlayer = 70;
+	ran.clear(), made.clear(), listed.clear();
+	Check(press(one) && press(two), "the local player and the other game's guest press");
+	RunJobs();
+	Check(made == std::vector<D2RL::PlayerHandle>({70, 72}) && listed == made, "the guest is not taken for the local player");
 }

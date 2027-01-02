@@ -21,6 +21,6 @@ auto CubeStackCounters(char* out, size_t size) noexcept -> void;
 
 // Shared by deferred stack recipes and Demonic Cube rerolls on the host.
 auto CubeJobLookups() noexcept -> bool;
-auto CubeLocalPlayerId() noexcept -> uint32_t;
+auto CubeLocalPlayerId(d2r::Game* game) noexcept -> uint32_t;  // 0xffffffff in a game without the local player
 // The presser and the game it pressed in, by the game's id and d2r::GameNumber (an id alone comes back in a new game)
 auto CubePresser(uint32_t gameId, int32_t number, uint32_t playerId, d2r::Game*& game) noexcept -> d2r::Unit*;
