@@ -1,6 +1,7 @@
-// The Fallen Shaman think rolls for resurrection when it finds a corpse. Map shaman rows can leave
-// Skill1 empty (-1), which the native cast check asserts on before returning false. Skip that
-// lookup at the resurrection caller so the think can proceed to its normal attack decisions.
+// Three thinks roll for resurrection when they find a corpse: Fallen Shaman and GreaterMummy (unravelers) with Skill1,
+// FetishShaman with Skill3. Map rows leave that slot empty (-1: fallenshamanmap, unraveler3Spider, fetishshamanmap),
+// which the native cast check asserts on before returning false. Answer false for an empty slot without the lookup,
+// whichever think asks (#3053, #4058), so it goes on to its normal attack decisions.
 #include "registry.h"
 
 #include "log.h"
@@ -9,7 +10,6 @@
 
 #include <cstdio>
 #include <cstring>
-#include <intrin.h>
 
 namespace {
 
@@ -23,14 +23,13 @@ constexpr uint8_t CastCheckEntry[] = {
 
 using CastCheck = int32_t (*)(d2r::Game*, d2r::Unit*, int32_t, d2r::Unit*, int32_t, int32_t) noexcept;
 CastCheck g_castCheck = nullptr;
-uint64_t g_resurrectionReturn = 0;
 
-auto CheckCast(d2r::Game* game, d2r::Unit* shaman, int32_t skill, d2r::Unit* target, int32_t x, int32_t y) noexcept
+auto CheckCast(d2r::Game* game, d2r::Unit* caster, int32_t skill, d2r::Unit* target, int32_t x, int32_t y) noexcept
     -> int32_t {
-	if (skill == -1 && reinterpret_cast<uint64_t>(_ReturnAddress()) == g_resurrectionReturn) {
+	if (skill == -1) {
 		return 0;
 	}
-	return g_castCheck(game, shaman, skill, target, x, y);
+	return g_castCheck(game, caster, skill, target, x, y);
 }
 
 }  // namespace
@@ -40,9 +39,9 @@ auto InstallShamanResurrection(const D2RL::PluginContext* context, char* report,
 	const int matches = sigscan::ScanUnique(context->exeBase, ResurrectionCall, ReturnOffset, &returnRva);
 	bool installed = false;
 	if (matches == 1) {
-		g_resurrectionReturn = context->exeBase + returnRva;
 		int32_t displacement;
-		std::memcpy(&displacement, reinterpret_cast<const void*>(g_resurrectionReturn - sizeof(displacement)),
+		std::memcpy(&displacement,
+		            reinterpret_cast<const void*>(context->exeBase + returnRva - sizeof(displacement)),
 		            sizeof(displacement));
 		// The SDK exposes skill records, but no service intercepts native AI cast checks.
 		installed = context->InstallInlineHook(returnRva + displacement, CastCheckEntry, sizeof(CastCheckEntry),

@@ -1,0 +1,1 @@
+- Fix an assertion when a map fetish shaman or unraveler finds a corpse it cannot raise (#4058, thanks @x49QK2S25Jv)
