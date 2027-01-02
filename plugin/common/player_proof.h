@@ -10,6 +10,16 @@
 
 namespace d2r {
 
+// Game thread: whether the local player plays in this game. Its connection is client 0.
+inline auto HasLocal(Game* game) noexcept -> bool {
+	for (auto* client = At<uint8_t*>(game, rva::GameClients); client != nullptr; client = At<uint8_t*>(client, rva::ClientNext)) {
+		if (At<uint32_t>(client, 0) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // Game thread: the SDK's item is this native unit
 inline auto IsItem(const D2RL::PluginContext* context, const D2RL::ItemService* items, D2RL::ItemHandle item, const Unit* unit) noexcept
 	-> bool {

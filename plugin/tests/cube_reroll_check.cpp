@@ -21,10 +21,11 @@ int main() {
 	    OwnerOf(2, 1, false) != Owner::Unknown || JobRuns(true, true, false) || JobRuns(true, false, true)) {
 		return 3;
 	}
-	Gate gate;
-	uint32_t first, next;
-	if (!gate.Begin(first) || gate.Begin(next)) return 4;
-	gate.Reset();
-	if (!gate.Begin(next) || gate.Live(first) || gate.Finish(first) || !gate.Live(next) || !gate.Finish(next)) return 5;
+	Gate<Inputs> gate;
+	const uint32_t first = gate.Begin(1, 2, 0, press);
+	if (first == 0 || gate.Begin(1, 2, 0, press) != 0) return 4;
+	const uint32_t other = gate.Begin(2, 2, 0, inventory);  // the same unit id in another game (#2141)
+	const auto taken = gate.Take(first);
+	if (other == 0 || !taken || !taken->Matches(press) || gate.Take(first) || !gate.Take(other)) return 5;
 	return 0;
 }

@@ -1,9 +1,11 @@
 // Cube leftovers in a hosted game (#2129, #2658): who the host makes a stack's leftover for, how many units come back, and the
-// one-batch gate. No engine types, so plugin/tests/cube_leftover_check.cpp runs it on the host.
+// gate for waiting presses. No engine types, so plugin/tests/cube_leftover_check.cpp runs it on the host.
 #pragma once
 
-#include <atomic>
+#include <chrono>
 #include <cstdint>
+#include <mutex>
+#include <optional>
 
 namespace pd2::cubeleftover {
 
@@ -106,43 +108,68 @@ constexpr auto Append(T* batch, int& count, int capacity, const T* found, int n)
 	return true;
 }
 
-// One deferred press at a time, between the executor hook and its job (both on the game thread). Busy flag and session
-// generation share one word, so a Reset (UI thread) can never interleave with Begin or Finish. A new game drops queued
-// game work, so Reset frees the gate and makes the old job's ticket stale: it runs nothing in the new game.
+// The time of a press, in ms
+inline auto Now() noexcept -> int64_t {
+	return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// The presses between the executor hook and their jobs, one at a time for each player of each game (#2141). `game` is its
+// d2r::GameNumber, so a press of a game that ended holds nobody up in a new one; the job checks the number too. The loader
+// may drop a queued job without an event: a press that waited longer than WaitMs gives its place to a new one, and its own
+// job, were it to run after all, finds nothing.
+template <class Request>
 class Gate {
 public:
-	// true and a ticket when no press is in flight
-	auto Begin(uint32_t& ticket) noexcept -> bool {
-		uint32_t state = state_.load(std::memory_order_acquire);
-		do {
-			if ((state & 1) != 0) {
-				return false;
+	static constexpr int64_t WaitMs = 1000;
+	static constexpr int Slots = 64;  // presses wait for one game update, so this many players must press at once to fill it
+
+	// The ticket for the press's job; 0 when the player's last press still waits
+	auto Begin(int32_t game, uint32_t player, int64_t now, const Request& request) noexcept -> uint32_t {
+		const std::lock_guard<std::mutex> lock(lock_);
+		Slot* pick = nullptr;
+		for (Slot& slot : slots_) {
+			const bool waits = slot.ticket != 0 && now - slot.pressed <= WaitMs;
+			if (slot.ticket != 0 && slot.game == game && slot.player == player) {
+				if (waits) {
+					return 0;
+				}
+				pick = &slot;  // its own old press, so no second job of this player runs
+				break;
 			}
-		} while (!state_.compare_exchange_weak(state, state | 1, std::memory_order_acq_rel));
-		ticket = state >> 1;
-		return true;
-	}
-	// The job: its press is still this session's and in flight
-	auto Live(uint32_t ticket) const noexcept -> bool {
-		return state_.load(std::memory_order_acquire) == ((ticket << 1) | 1);
-	}
-	// The job is done (or the press could not be queued): frees the gate when it is still this session's
-	auto Finish(uint32_t ticket) noexcept -> bool {
-		uint32_t expected = (ticket << 1) | 1;
-		return state_.compare_exchange_strong(expected, ticket << 1, std::memory_order_acq_rel);
-	}
-	// A new game or a left one
-	void Reset() noexcept {
-		uint32_t state = state_.load(std::memory_order_acquire);
-		while (!state_.compare_exchange_weak(state, ((state >> 1) + 1) << 1, std::memory_order_acq_rel)) {
+			if (pick == nullptr && !waits) {
+				pick = &slot;
+			}
 		}
+		if (pick == nullptr) {
+			return 0;
+		}
+		last_ = last_ == UINT32_MAX ? 1 : last_ + 1;
+		*pick = {last_, game, player, now, request};
+		return last_;
 	}
-	auto Busy() const noexcept -> bool {
-		return (state_.load(std::memory_order_acquire) & 1) != 0;
+	// The job's press, which waits no more; nothing when a later press took its place. Also for a job that was not queued.
+	auto Take(uint32_t ticket) noexcept -> std::optional<Request> {
+		const std::lock_guard<std::mutex> lock(lock_);
+		for (Slot& slot : slots_) {
+			if (ticket != 0 && slot.ticket == ticket) {
+				slot.ticket = 0;
+				return slot.request;
+			}
+		}
+		return std::nullopt;
 	}
 
 private:
-	std::atomic<uint32_t> state_ {0};  // generation << 1 | busy
+	struct Slot {
+		uint32_t ticket = 0;  // 0: free
+		int32_t game = 0;
+		uint32_t player = 0;
+		int64_t pressed = 0;
+		Request request {};
+	};
+	std::mutex lock_;
+	Slot slots_[Slots] {};
+	uint32_t last_ = 0;
 };
 
 }  // namespace pd2::cubeleftover
