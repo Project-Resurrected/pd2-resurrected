@@ -9,6 +9,8 @@
 // divisor 3 in its block (0x103b1300's block +0x1c): life leech / 3, at least 1 when not 0; mana leech kept. Its hit
 // goes through PD2's event step 0x10305c30, which calls the leech step with flag 0 (no halving). Our srvdo 172 hits
 // with D2R's Leap Attack hit (skill_functions.cpp LeapHitOne), which names the victim here for that one hit.
+// The Warlock's Eldritch Blast, which PD2 does not have, keeps its steal (#4103): its nova is an area hit, and its 5% life
+// and mana come from the skill itself (calc1, calc2), not from the weapon. Halved, they were 2% under a tooltip of 5%.
 //
 // D2R: HitEvents (93847 0x44ce80) has the same 4th argument (missile 1, melee 0) and calls its leech 0x450c90 once,
 // with no halving. Neither has an SDK service, so both are found by signature: an inline hook on HitEvents' entry keeps
@@ -47,6 +49,8 @@ constexpr const char* LeechCallPattern =
     "b9 fd ff 00 00 66 21 4f 04 e9 ?? ?? ?? ?? 4c 8b cf 4c 8b c6 49 8b d6 49 8b cf e8 ?? ?? ?? ?? 41 83 fd 01";
 constexpr uint32_t LeechCallAt = 26;
 constexpr uint32_t LeapLifeDivisor = 3;
+// skills.txt HitFlags 64: the leech counts the hit's elemental damage too (D2R's 0x450eb7). Only Eldritch Blast sets it.
+constexpr uint32_t ElementalLeech = 0x40;
 
 using HitEventsFn = void (*)(Game*, Unit*, Unit*, int32_t, void*) noexcept;
 using LeechFn = void (*)(Game*, Unit*, Unit*, uint8_t*) noexcept;
@@ -56,7 +60,7 @@ thread_local int32_t t_missile = 0;          // the flag of the innermost HitEve
 thread_local Unit* t_leapUnit = nullptr;     // the Leap Attack hit in progress (LeapAttackLeech)
 thread_local Unit* t_leapVictim = nullptr;
 
-// The leech fields of the block: unsigned, as PD2's shr and 1.13c's div read them
+// The hit flags (at 0) and the leech fields of the block: unsigned, as PD2's shr and 1.13c's div read them
 auto Field(uint8_t* damage, int offset) noexcept -> uint32_t& {
 	return *reinterpret_cast<uint32_t*>(damage + offset);
 }
@@ -73,7 +77,7 @@ auto Leech(Game* game, Unit* unit, Unit* target, uint8_t* damage) noexcept -> vo
 	if (damage != nullptr) {
 		uint32_t& life = Field(damage, DamageLifeLeech);
 		uint32_t& mana = Field(damage, DamageManaLeech);
-		if (t_missile != 0 && (life != 0 || mana != 0)) {
+		if (t_missile != 0 && (life != 0 || mana != 0) && (Field(damage, 0) & ElementalLeech) == 0) {
 			const uint32_t lifeIn = life, manaIn = mana;
 			life >>= 1;
 			mana >>= 1;
