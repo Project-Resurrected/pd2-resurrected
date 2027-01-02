@@ -1,5 +1,13 @@
 // Firestorm and Fire Claws (#4004): the client's maker i takes the seed the server's maker i took, so the flames are drawn
-// where the ground burns.
+// where the ground burns, and they are back in step after a pause when one side missed a cast (#4070).
+#define NOMINMAX
+#include <windows.h>
+
+#include <cstdint>
+
+static uint64_t g_now = 100000;
+#define GetTickCount64() g_now
+
 #include "../core-rules/skill/walls.cpp"
 #include "../core-rules/skill/fire_claws.cpp"
 
@@ -131,4 +139,29 @@ int main() {
 	Check(Same(), "Fire Claws' makers too");
 	Storm(druid);
 	Check(Same(), "Firestorm after Fire Claws stays in step");
+
+	// A cast that only the server ran: a hit cut it off on the screen, or that client was elsewhere or had not joined
+	g_now += 1000;
+	SrvDoWall(game, druid, Firestorm, Level);
+	g_now += 1000;
+	Storm(druid);
+	Check(!Same(), "a missed cast sets the two sides apart");
+	g_now += 2000;
+	Storm(druid);
+	Check(Same(), "a pause brings them back in step");
+	const auto afterPause = server;
+	g_now += 1999;
+	Storm(druid);
+	Check(Same() && server != afterPause, "casts in a row still walk new paths");
+
+	// A client that counts fewer makers, as it may for another Druid's skill level
+	for (int cast = 0; cast < 2; ++cast) {
+		Reset();
+		SrvDoWall(game, druid, Firestorm, Level);
+		Put(skillRow.data(), SkCalc1, int32_t {Makers - 2});
+		CltDoWall(druid, Firestorm, Level);
+		Put(skillRow.data(), SkCalc1, int32_t {Makers});
+		Check(client.size() == Makers - 2 && std::equal(client.begin(), client.end(), server.begin()),
+		      "the makers both sides have stay in step");
+	}
 }

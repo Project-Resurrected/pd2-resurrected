@@ -534,8 +534,8 @@ struct Spread {
 	int32_t x, y, dx, dy;  // first aim point and the step to the next
 };
 
-// The argument that seeds the caster's next maker on one side (walls.cpp)
-auto MakerArg(Unit* caster, bool client, int32_t skillId, int32_t tx) noexcept -> int32_t;
+// The argument that seeds the first of `makers` makers of the caster's next cast on one side; maker i takes i more (walls.cpp)
+auto MakerArg(Unit* caster, bool client, int32_t skillId, int32_t tx, int32_t makers) noexcept -> uint32_t;
 
 // shortcut: makers are capped at 64 (PD2 has no cap; no PD2 row gets near it), upgrade if a row ever needs more.
 
@@ -559,8 +559,10 @@ auto Walls(Unit* unit, bool client, int32_t missile, int32_t count, int32_t skil
 	params.skillLevel = level;
 	params.callback = d2r::rva::MissileCallbackFirestorm;
 	int32_t created = 0;
-	for (int32_t i = 0; i < std::min(count, 64); ++i) {
-		params.callbackArg = MakerArg(unit, client, skillId, tx);
+	const int32_t makers = std::clamp(count, 0, 64);
+	const uint32_t firstArg = MakerArg(unit, client, skillId, tx, makers);
+	for (int32_t i = 0; i < makers; ++i) {
+		params.callbackArg = static_cast<int32_t>(firstArg + static_cast<uint32_t>(i));
 		created += create(&params) ? 1 : 0;
 	}
 	return created;

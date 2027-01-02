@@ -1,0 +1,1 @@
+- Another player's Firestorm is drawn where it burns again after a cut-off cast or a late join (#4070, thanks @x49QK2S25Jv)
