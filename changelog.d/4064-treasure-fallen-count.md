@@ -1,0 +1,1 @@
+- A Treasure Fallen in a new game no longer takes over the last game's drop count (#4064, thanks @x49QK2S25Jv)
