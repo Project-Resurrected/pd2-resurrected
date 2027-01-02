@@ -56,6 +56,14 @@ class WarlockBalance(unittest.TestCase):
             shown = {"StrSkillCastingDelaySingular", "StrCooldown"} & set(desc[r["skilldesc"]].values())
             self.assertTrue(shown, r["skill"])
 
+    def test_eldritch_blast_keeps_the_steal_it_shows(self):
+        # #4103: PD2 halves the steal of missile and area hits; core-rules' leech.cpp knows Eldritch Blast by HitFlags 64
+        flagged = [r["skill"] for r in self.skills if int(r["HitFlags"] or 0) & 64]
+        flagged += [n for n, r in self.missiles.items() if int(r["HitFlags"] or 0) & 64]
+        self.assertEqual(flagged, ["Eldritch Blast"])
+        row = next(r for r in self.war if r["skill"] == "Eldritch Blast")
+        self.assertEqual((row["calc1"], row["calc2"], row["Param1"]), ("par1", "par1", "5"))
+
     def test_t4_flame_wave_burn_is_not_pd2_meteorfire(self):
         for n in ("flamewavefire", "flamewavelingerfire"):
             for i in (1, 2, 3):

@@ -1,0 +1,1 @@
+- Eldritch Blast steals the 5% life and mana its description says, not 2% (#4103, thanks @x49QK2S25Jv)
