@@ -5,7 +5,7 @@ Base: `next` at `0c9b42164`. Line numbers are of that commit. This continues the
 It covers `plugin/core-events`, `core-ui`, `buffhud`, `settings-host`, `placements` and the parts of `plugin/common` they
 include. `plugin/core-rules` is not covered, except for two entries #2141 names.
 
-Updated since for #4064, #4129, #4165, #4170 and #4171. What those changed is named without a line number.
+Updated since for #4064, #4129, #4165, #4170, #4171 and #4172. What those changed is named without a line number.
 
 **Static reading only.** Two games in one process have not been run. A script listed every namespace, class and function
 static that is not `const`; each game or player entry was then read where it is written, read and cleared.
@@ -45,6 +45,7 @@ Safe with two games, and a new game starts clean. No change needed.
 | The boss a Wanderer leaves behind, eight slots in each game (#4171) | `DWP`+slot | `maps/wanderer.cpp` `PendingKey` |
 | Items an invader holds until he dies (#4171) | `V`+the low half of his unit id | `maps/invaders.cpp` `HeldKey` |
 | Drops a Treasure Fallen made while hit (#4064) | `TF`+the low half of its unit id | `maps/treasure_fallen_count.h` |
+| The number that names a game's map rolls and portal looks (#4172) | `GREN` | `maps/game_records.h` |
 | Open map: level, tier, owner, routed stats | `NMLV`, `NMTR`, `NMOW`, `NM`+list | `maps/native_map.h:53-55`, `maps/native_stats.cpp:55` |
 | Dungeon bosses and barriers, Void and Zhar steps and links | `ND`+level, `NMVS`, `NMb`, `NMZP`, `NMZR`, `NMa` | `maps/native_dungeon.cpp:27`, `maps/native_unique.cpp:109-110`, `maps/native_unique.h:107`, `maps/native_zhar.cpp:64-67` |
 | Horazon's portal, map openings | `HRZN`, `MAPS` | `horazon.cpp:43`, `open_gate.h:11` |
@@ -61,9 +62,9 @@ AI state in the monster's own control block (Wanderer and, since #4171, the spot
 | `map_events.cpp:649` `g_stackUse` | One use of a map stack, for the next update | Id, address, session, units | Use; taken by the job (`:658`) | One slot: a second use in the same update is refused and costs no map | Needs a session: without a local player no stack can be used (`:682`) |
 | `maps/event_players.cpp:23` `g_session` | The local player and up to eight guests | **No** | `LocalPlayerReady`; `GameLeft` | One list of eight for all games | No local player: `Join` returns at once (`event_players.h:27`), so the altar, map stacks and portal looks have no guests |
 | `altar_panel.cpp:93,314` `g_jobs`, `g_grants` | Altar requests and tickets | Id, and `gameKey`, which is the id | Use; `GameLeft` for the jobs. Tickets are checked against the session | A guest is matched to the altar's user by item unit ids (`:282`), which repeat across games | No local player: `OpenAltarPanel` returns (`:742`) |
-| `maps/entrance_look.cpp:60-61` `g_looks`, `g_game` | Portal looks by map level | One game's at a time | Opening; `GameLeft` or another game's opening (`:444`) | The other game's looks are lost, and every guest gets the last opener's | No local player: kept until the next opening, and sent only when a guest joins |
-| `maps/native_map_sync.cpp:23` `g_host` | The open map's rolls, for guests | **No**, asked by level only (`:50`) | Map use; `GameJoined`, `GameLeft` | Guests read the other game's map properties, or none | No local player: kept until the next map |
-| `maps/native_map_sync.cpp:30` `g_limits` | Poll limit per guest | Peer | 500 ms | Eight polls in any half second for all games | None |
+| `maps/entrance_look.cpp` `g_hosts`, `g_guests` | Portal looks by map level, one record per game (`maps/game_records.h`); the guests that said hello | The game's number, kept in its own counters | Opening; a record goes with its game. A guest goes when it has left | Safe since #4172: an opening reaches the guests of that game only | Works: the list of guests is its own, not the session's |
+| `maps/native_map_sync.cpp` `g_hosts` | The open map's rolls, for guests, one record per game (`maps/game_records.h`) | The game's number, kept in its own counters | Map use; a record goes with its game | Safe since #4172: the guest's game is found first. One that cannot be told gets no answer | Works |
+| `maps/native_map_sync.cpp` `g_limits` | Poll limit per guest | Peer | 500 ms | 64 polls in any half second for all games | None |
 | `ai_hooks.cpp:69` `g_alone` | Bosses left alone, by address | **No** | Room release (`uber_entry.cpp:218`); the boss's think | Addresses differ, so none | A boss that never thinks again leaves his mark. A later boss at that address may idle for 15 ticks |
 
 Test commands only, one request for the process: `g_lifePercent`, `g_lifeClass`, `g_lifeAt` (`ai_hooks.cpp:19-23`),
@@ -122,7 +123,7 @@ for those games.
 2. **Monsters Remaining.** Read the region table from the asking player's game, not from the last spawn. Done by #4170.
 3. **Wanderer and invaders.** Give the spot the game id or keep it in his AI control; free a pending slot by frame; drop held
    items by game id. Done by #4171.
-4. **Map properties and portal looks.** One record per game, answered from the asking guest's game.
+4. **Map properties and portal looks.** One record per game, answered from the asking guest's game. Done by #4172.
 5. **Guest features that need a local player.** Start them without `LocalPlayerReady`, and find the guest's game first. The
    altar and the map stacks match a guest to a player by item unit ids. With guests of two games in one list this can pick
    the wrong player, so the game has to be part of that match before the lists are opened to more games.
