@@ -103,6 +103,17 @@ class DeviationTables(unittest.TestCase):
                     "automap.36.cel1", "automap.4 town#5.cel1", "automap.5 baal#10.tilename"):
             self.assertFalse(covered(key), key)
 
+    def test_map_affix_patterns_leave_restored_rows_to_the_gate(self):
+        # #4138: PD2's map affixes are back (#2374), so only the six prefixes that still differ have a pattern
+        pats = [p.lower() for p in re.findall(r"`(magic(?:prefix|suffix)\.[^`]+)`", list_text())]
+        def covered(k):
+            return any(fnmatch.fnmatchcase(k, p) for p in pats)
+        for key in ("magicprefix.magic.mod2code", "magicprefix.ascended.mod1code"):  # Cartographer's, kept
+            self.assertTrue(covered(key), key)
+        for key in ("magicprefix.shivering#5.mod1max", "magicprefix.champion's#6.mod1max",
+                    "magicsuffix.of sturdiness.mod1max", "magicsuffix.of the smith#6.mod1max"):
+            self.assertFalse(covered(key), key)
+
 
 if __name__ == "__main__":
     unittest.main()
