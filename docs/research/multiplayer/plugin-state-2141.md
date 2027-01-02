@@ -10,8 +10,8 @@ Finding 3 was the exception: a refused second map could also trigger it in a sin
 Every entry of core-events, core-ui and the other plugins, with its key and cleanup, is in
 [hosted-state-core-events.md](../architecture/hosted-state-core-events.md).
 
-They rest on two facts stated in the code: game ids are reused and unit ids restart in each game
-(`core-events/treasure_fallen.cpp`, above `ClearCounts`), and `FindHostGame` expects one authoritative game per process
+They rest on two facts stated in the code: game ids are reused (`common/host_game.h`) and unit ids restart in each game
+(`common/player_game.h`), and `FindHostGame` expects one authoritative game per process
 (`common/host_game.h:24`).
 
 ## Summary
@@ -33,9 +33,9 @@ Not named in the #2143 audit.
 | 1c | Stack split, reroll (`socket_rules.cpp:603`, `core-rules/cube_rules.cpp:408`) | Both compare item ids before changing anything, so a wrong handle normally fails the check. | The action is refused |
 | 2 | `FindHostGame` (`common/host_game.h:26`) | Only the first game is served by play time and cosmetics (`core-rules/character_time.cpp:145`), chat commands (`core-rules/chat_commands.cpp:270`), kill progress (`core-rules/lan_progress.cpp:213`) and the LAN buff scan (`buffhud/src/systems/blood_aura/blood_aura.cpp:244`). | Other games get no kill credit, play time or chat replies |
 | 3 | `g_usedQuality`, `g_usedForced` (`core-events/map_events.cpp:499,549,704`) | Written when a map is used and read when the next native map builds its first room, in any game. | A map's event roll uses another game's map quality or forced event. Fixed by #3692 (`core-events/maps/used_map.h`) |
-| 4 | `g_regions` (`core-ui/monsters_remaining.cpp:72,98,166`) | Holds the region table of whichever game spawned a monster last. The area check uses `FindHostGame` (`:202`). | Wrong monsters-remaining count. The pointer can also outlive its game; the read is inside `__try` |
-| 5 | `g_host` (`core-events/maps/native_map_sync.cpp:23,143`) | One map snapshot per process, matched to a request by level only (`:50`). | Guests see another game's map properties |
-| 6 | `g_looks`, `g_game` (`core-events/maps/entrance_look.cpp:444`) | Opening a portal in one game clears the other game's records, and the result is pushed to every peer. | Wrong or missing portal looks |
+| 4 | `g_regions` (`core-ui/monsters_remaining.cpp:72,98,166`) | Holds the region table of whichever game spawned a monster last. The area check uses `FindHostGame` (`:202`). | Wrong monsters-remaining count. The pointer can also outlive its game; the read is inside `__try`. Fixed by #4170: the counts come from the player's own game (`common/player_game.h`) |
+| 5 | `g_host` (`core-events/maps/native_map_sync.cpp:23,143`) | One map snapshot per process, matched to a request by level only (`:50`). | Guests see another game's map properties. Fixed by #4172 (`core-events/maps/game_records.h`) |
+| 6 | `g_looks`, `g_game` (`core-events/maps/entrance_look.cpp:444`) | Opening a portal in one game clears the other game's records, and the result is pushed to every peer. | Wrong or missing portal looks. Fixed by #4172 |
 | 7 | `g_arenas` (`core-rules/lan_progress.cpp:140`) | Keyed by arena only and cleared whenever any game is left. | Once finding 2 is fixed, a solo Uber clear can be lost to a player in another game |
 | 8 | `g_game` (`core-rules/lan_identity.cpp:707,726`) | Set only when a local host player (client id 0) joins. Any other game is refused, and `SaveRead` returns the missing-save error (`core-rules/set_home.cpp`). | With LAN identity required, guests cannot join a second game, or any game on a server with no local player |
 | 9 | Guest command filter (`core-ui/inventory_lock.cpp:887,888`) | Looks up the sender in the game from `FindHostGame`. A guest of another game is not found, so the command passes straight to D2R. | Inventory lock is not enforced, and the oversized-stack handling (`:827`) does not run, for guests of other games |
@@ -49,9 +49,6 @@ From the #2143 audit or the comments on #2141.
 | State | Remaining risk |
 | --- | --- |
 | Royal Fire seeds (`skill/royal_fire_seeds.h`) | Keyed by controller id only. Cleared for every game on any leave. |
-| Invader held items (`core-events/maps/invaders.cpp:160`) | Keyed correctly. Any leave clears every game's held loot. |
-| Treasure Fallen counts (`core-events/treasure_fallen.cpp:101`) | Two games thinking in turn clear each other's counts, so the drop limit can be exceeded. |
-| Wanderer spots and queue (`core-events/maps/wanderer.cpp:128,129`) | Spots are keyed by unit id only. Eight queue slots are shared by all games. |
 | Guest tables (`core-events/maps/event_players.cpp`, `core-ui/binds/transfer.cpp`, `core-ui/inventory_lock.cpp`) | One local session each. Any leave forgets every guest, so altar, stacked map and transfer requests from other games are refused. Ownership is checked again before items move, so no wrong-player path was found here. |
 | Cube reroll and leftover gates (`cube_rules.cpp:371`, `cube_stacks.cpp`) | One job at a time for the whole process. A press in a second game is refused, and any leave cancels the job. |
 
@@ -62,7 +59,7 @@ From the #2143 audit or the comments on #2141.
 | Fixed after install | Engine addresses, hook originals, SDK services, data table rows, property ids |
 | Counters for status output | `g_spawned`, `g_drops`, `g_thinks` and similar |
 | One call only (`thread_local`) | `t_chargeHit`, `t_cast`, `g_pendingGrant` |
-| Stored in the game's own counters | Infernal Descent timers, uber entry counts, the idle window length, Torajan nest counts, Holy Sword's avoid window, the number that names a game's Vengeance links |
+| Stored in the game's own counters | Infernal Descent timers, uber entry counts, the idle window length, Torajan nest counts, Holy Sword's avoid window, the number that names a game's Vengeance links, Treasure Fallen's drop counts, the boss a Dark Wanderer leaves behind, the items an Invader holds |
 | Keyed by game and unit, checked on use | Blaze phasing watches, ethereal recount, dead portal removal |
 | Client or UI only | Panels, hotkeys, stash tabs, whispers, the local player's Buff HUD, Lucion client dashes, map darkness |
 
