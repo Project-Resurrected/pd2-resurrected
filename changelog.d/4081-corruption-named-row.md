@@ -1,0 +1,1 @@
+- A Heaven's Light that drops corrupted in a map can lower its requirements by up to 50% again (#4081, thanks @x49QK2S25Jv)
