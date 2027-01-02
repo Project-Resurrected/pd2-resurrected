@@ -1,5 +1,6 @@
 // The Treasure Fallen's drop count belongs to its game (#4064): two games with the same unit ids, and a game made again
-// at the same address and id, each pay the ten rolls once.
+// at the same address and id, each pay the ten rolls once. So does a Fallen that D2R makes again as a new unit when the
+// players come back to its level (#4175).
 #include "../core-events/treasure_fallen.cpp"
 
 #include <cstdio>
@@ -8,12 +9,14 @@
 
 namespace {
 
-constexpr uint32_t FallenId = 42, PlayerId = 1;
+constexpr uint32_t FirstFallen = 42, PlayerId = 1;
 
 struct World {
 	alignas(8) uint8_t game[d2r::rva::GameCounters + 0x20] {};
 	alignas(8) uint8_t fallen[0x400] {};
 	int drops = 0;
+	uint32_t id = FirstFallen;  // its fallen's unit id
+	int32_t sent = 1;           // the event's spawns
 };
 World g_worlds[2];
 alignas(8) uint8_t g_player[0x400];
@@ -34,7 +37,8 @@ auto FakeGameKey(uint16_t id) noexcept -> uint64_t { return id; }
 auto FakeGameById(uint64_t key) noexcept -> Game* { return key == 1 || key == 2 ? GameOf(g_worlds[key - 1]) : nullptr; }
 auto FakeFindUnit(Game* game, int32_t type, uint32_t id) noexcept -> Unit* {
 	if (type == 0) return id == PlayerId ? reinterpret_cast<Unit*>(g_player) : nullptr;
-	return id == FallenId ? FallenOf(game == GameOf(g_worlds[0]) ? g_worlds[0] : g_worlds[1]) : nullptr;
+	World& w = game == GameOf(g_worlds[0]) ? g_worlds[0] : g_worlds[1];
+	return id == w.id ? FallenOf(w) : nullptr;
 }
 
 template <class Fn>
@@ -51,7 +55,7 @@ void Start(int i, int32_t frame) {
 	Put(w.game, d2r::rva::GameIdField, static_cast<uint16_t>(i + 1));
 	Put(w.game, d2r::rva::GameFrame, frame);
 	Put(w.fallen, d2r::rva::UnitType, 1);
-	Put(w.fallen, d2r::rva::UnitIdField, FallenId);
+	Put(w.fallen, d2r::rva::UnitIdField, w.id);
 	Put(w.fallen, d2r::rva::UnitMode, d2r::rva::MonModeDead);  // the think stops after the drops, before the movement
 }
 
@@ -67,11 +71,20 @@ void Die(int i) {
 	using D2RL::Lifecycle::UnitType;
 	const D2RL::Lifecycle::MonsterDeathEvent event {
 		.structSize = D2RL::Lifecycle::MonsterDeathEventSize, .gameId = static_cast<uint32_t>(i + 1),
-		.monster = {UnitType::Monster, FallenId, TreasureFallenMonster, 0}, .killer = {UnitType::Player, PlayerId, 0, 0}};
+		.monster = {UnitType::Monster, g_worlds[i].id, TreasureFallenMonster, 0}, .killer = {UnitType::Player, PlayerId, 0, 0}};
 	OnDeath(nullptr, &event, nullptr);
 }
 
+// Everybody left the level and is back: the same life, a new unit. Or the event sent the next Fallen.
+void NewUnit(int i) {
+	World& w = g_worlds[i];
+	Put(w.fallen, d2r::rva::UnitIdField, ++w.id);
+}
+
 }  // namespace
+
+auto MapEvent(Game*) noexcept -> int32_t { return TreasureFallenEvent; }
+auto MapEventSpawns(Game* game) noexcept -> int32_t { return (game == GameOf(g_worlds[0]) ? g_worlds[0] : g_worlds[1]).sent; }
 
 int main() {
 	Bind(d2r::sig::GameCounter, &FakeCounter);
@@ -115,5 +128,23 @@ int main() {
 	check("the other game plays on", 1, 5);
 	Die(1);
 	check("second of two games, dead", 1, 9);
+
+	// The players hurt it, leave the level and come back, again and again
+	Start(0, 1000);
+	for (int trip = 0; trip < 5; ++trip) {
+		for (int n = 0; n < 20; ++n) Tick(0);
+		NewUnit(0);
+	}
+	check("the level left five times", 0, 9);
+	Die(0);
+	check("the level left five times, dead", 0, 9);
+
+	// The event's next fallen still owes its own nine
+	NewUnit(0);
+	g_worlds[0].sent = 2;
+	for (int n = 0; n < 20; ++n) Tick(0);
+	check("the second fallen, half life", 0, 14);
+	Die(0);
+	check("the second fallen, dead", 0, 18);
 	return failures;
 }

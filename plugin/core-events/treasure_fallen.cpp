@@ -4,7 +4,8 @@
 //
 // Think: class 962 (treasurefallenMap) on monai row 6 runs the per-10% drop, then walks away from players (#2218).
 // n lives in the game's own counters, per unit (maps/treasure_fallen_count.h). Death: a monster-death listener drops
-// 9 - n more and clears it.
+// 9 - n more and clears it. A level left by everybody makes its Fallen again with no n, so the game also counts all rolls
+// and stops at nine for each Fallen the event sent (#4175).
 // Both drops go through D2R's MonsterTcDrop. PD2 passes no killer; D2R's drop reads one for the quality roll, so the
 // killer is a player (the tick's target or the nearest one) and no player means no drop.
 // D2R's Fallen think is found by a signature of its own (an entry here, not a d2r::sig one); the part is off without it.
@@ -15,6 +16,7 @@
 #include "ai_hooks.h"
 #include "host_game.h"
 #include "log.h"
+#include "map_events.h"
 #include "maps/treasure_fallen_count.h"
 #include "pd2_engine.h"
 #include "sig.h"
@@ -32,7 +34,7 @@ using d2r::Unit;
 
 constexpr int32_t TreasureFallenMonster = 962;  // monstats `treasurefallenMap` (PD2 945), port id
 constexpr int32_t FallenRow = 6;                // monai.txt `Fallen`
-constexpr int32_t Rolls = 10;                   // PD2: 9 drops while hit or on death, plus the stock death drop
+constexpr int32_t TreasureFallenEvent = 15;     // the game's map event while the Fallen's event runs
 
 // 93847: 0x5ae650, monai row 6's think (reference only), read from the AI table
 sigscan::Entry AiFallen {"AiFallen", "ai", sigscan::Kind::Code, 0, 0,
@@ -47,10 +49,17 @@ sigscan::Entry* const Own[] = {&AiFallen, &RunAway, &Wander};
 
 std::atomic<uint32_t> g_hitDrops {0}, g_deathDrops {0};
 
+// The event's Fallen have made all their rolls (a Fallen from a console spawn has no event and no limit)
+auto AllPaid(Game* game) noexcept -> bool {
+	const int32_t* paid = treasure_fallen::Paid(game);
+	const int32_t rolls = paid != nullptr ? *paid : 0;
+	return MapEvent(game) == TreasureFallenEvent && rolls >= treasure_fallen::RollsPerFallen * MapEventSpawns(game);
+}
+
 // One roll of the unit's treasure class (PD2 0x103843d0); false when nothing was rolled
 auto Drop(Game* game, Unit* unit, Unit* killer) noexcept -> bool {
 	using namespace d2r::rva;
-	if (killer == nullptr || (At<uint32_t>(unit, UnitMainFlags) & UnitNoTreasure) != 0) {
+	if (killer == nullptr || (At<uint32_t>(unit, UnitMainFlags) & UnitNoTreasure) != 0 || AllPaid(game)) {
 		return false;
 	}
 	struct {
@@ -59,6 +68,9 @@ auto Drop(Game* game, Unit* unit, Unit* killer) noexcept -> bool {
 		Unit* killer;
 	} drop {nullptr, unit, killer};
 	d2r::Engine<void (*)(Game*, Unit*, int32_t, void*) noexcept>(d2r::sig::MonsterTcDrop)(game, unit, 0, &drop);
+	if (int32_t* paid = treasure_fallen::Paid(game); paid != nullptr) {
+		++*paid;
+	}
 	return true;
 }
 
@@ -170,7 +182,7 @@ void OnDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterDeathEven
 		killer = ai_common::NearestPlayer(game, monster, static_cast<int32_t>(event->levelId));
 	}
 	int32_t dropped = 0;
-	for (int32_t i = n; i < Rolls - 1; ++i) {
+	for (int32_t i = n; i < treasure_fallen::RollsPerFallen; ++i) {
 		dropped += Drop(game, monster, killer) ? 1 : 0;
 	}
 	g_deathDrops.fetch_add(static_cast<uint32_t>(dropped));

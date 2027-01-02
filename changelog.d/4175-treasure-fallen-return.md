@@ -1,0 +1,1 @@
+- A wounded Treasure Fallen no longer drops its loot again each time you come back (#4175, thanks @x49QK2S25Jv)
