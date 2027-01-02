@@ -5,7 +5,7 @@ PD2R_USES("part", "corrupt", &sig::CubeRecipe, &sig::CubeRecipeCount, &sig::Item
 PD2R_USES("part", "descdam", &sig::EvalSkillCalc, &sig::ItemIsType, &sig::ListStatValue, &sig::RecordOffsets, &sig::UnitHasState, &sig::UnitInventory, &sig::UnitStat, &sig::UnitStateList)
 PD2R_USES("part", "hotkeys", &sig::ClientFindUnit, &sig::FindUnit, &sig::GameById, &sig::GameKey, &sig::ItemCode, &sig::ItemIsType, &sig::ItemPage, &sig::SetUnitStat, &sig::UnitStat)
 PD2R_USES("part", "lock", &sig::ClientFindUnit, &sig::ClientUnit, &sig::FindUnit, &sig::GameById, &sig::GameKey, &sig::InventoryFirstItem, &sig::InventoryNextItem, &sig::ItemIsType, &sig::ItemPage, &sig::ItemRecord, &sig::PlayerClient, &sig::SetUnitStat, &sig::SoundPacket, &sig::UnitClassOf, &sig::UnitDataFlag, &sig::UnitInventory, &sig::UnitPackedXY, &sig::UnitStat, &sig::UnitStatEntries)
-PD2R_USES("part", "monsters", &sig::AreaMonsterLevelFn, &sig::FindUnit, &sig::GameById, &sig::GameKey, &sig::LevelGet)
+PD2R_USES("part", "monsters", &sig::AreaMonsterLevelFn, &sig::ClientUnit, &sig::FindUnit, &sig::GameById, &sig::GameKey, &sig::LevelGet, &sig::UnitInventory)
 PD2R_USES("part", "padbinds", &sig::SetUnitStat, &sig::UnitClassOf, &sig::UnitStat)
 PD2R_USES("part", "quantity", &sig::BaseScale, &sig::GridItemDraw, &sig::InventoryGridVtable, &sig::ItemCells, &sig::ItemPicture, &sig::ItemRecord, &sig::TextDraw, &sig::UnitClassOf, &sig::UnitDataFlag, &sig::UnitStat, &sig::WidgetScale)
 PD2R_USES("part", "split", &sig::ClientFindUnit, &sig::ItemIsType, &sig::SetUnitStat, &sig::UnitStat, &sig::UnitStatEntries)
