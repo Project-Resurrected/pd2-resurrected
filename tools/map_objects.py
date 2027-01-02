@@ -1,8 +1,9 @@
-"""Translate PD2's negative map presets in out/data after modkit build (#3770, #4036, #4037).
+"""Translate PD2's map presets past D2R's rows in out/data after modkit build (#3770, #4036, #4037).
 
 Keep the source DS1s intact for 2.5D rendering and plugin placement checks. Classic
 looks up a type-2 id in one flat table (D2Common +0x9e2c8, 150 per zero-based act).
 D2R rejects negative indices and takes the class from the DS1 act's own objpreset rows.
+1.13c takes a type-2 id of 150 and up as the objects.txt class id - 150 (D2Common 0x6fd5b82f), in any act.
 """
 import csv
 import struct
@@ -14,6 +15,8 @@ STOCK = (113, 135, 116, 66, 154)
 # The only PD2-patched slots we need. Boss gates (135-136) and event placeholders
 # (140-149) are handled by core-events. These three are invisible teleport markers.
 MARKERS = {137: "blocker_teleport_xy", 138: "blocker_teleport_x", 139: "blocker_teleport_y"}
+# The class-id presets we need: Bitter Depths' 20 vault chests, id 773 (#4191).
+CLASSES = {623: "lucionchest"}
 # D2R's own DS1 reader refuses ControlObject, and the gold piles stay out (#4054). Waypoints are needed: a level with `Position` 0 puts
 # arriving players at its waypoint. SkeletonSpawnHell spawns no monster: it is the burning skeleton of the lava.
 SKIP = {"controlobject", "goldproxy"}
@@ -61,8 +64,8 @@ def restore(data: bytearray, stem: str, classic: dict, local: dict) -> int:
     changed = 0
     for pos in offsets:
         kind, index = struct.unpack_from("<2i", data, pos)
-        if kind == 2 and index < 0:
-            name = classic.get(150 * act + index)
+        if kind == 2 and (index < 0 or index >= 150):
+            name = classic.get(150 * act + index) if index < 0 else CLASSES.get(index - 150)
             if name and name not in placed:
                 struct.pack_into("<i", data, pos + 4, local[act, name])
                 changed += 1

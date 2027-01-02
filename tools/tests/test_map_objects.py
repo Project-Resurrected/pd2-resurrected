@@ -1,4 +1,4 @@
-"""Only translated negative type-2 IDs change in the packaged native maps."""
+"""Only translated type-2 IDs (negative ones and the vault's 773) change in the packaged native maps."""
 import csv
 import shutil
 import struct
@@ -29,9 +29,33 @@ class MapObjects(unittest.TestCase):
             (out / EXCEL).mkdir(parents=True)
             shutil.copy(DATA / EXCEL / "objpreset.txt", out / EXCEL)
             shutil.copytree(DATA / TILES, out / TILES)
-            self.assertEqual(maps.build(out), 10639)
+            self.assertEqual(maps.build(out), 10659)
             self.assertEqual(maps.build(out), 0)
             self.check_layouts(out)
+
+    def test_bitter_depths_vault_chests(self):
+        # #4191: the map places its LucionChests as id 773, object class 773 - 150 in 1.13c
+        with (DATA / EXCEL / "objects.txt").open(encoding="latin-1") as f:
+            rows = csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+            self.assertEqual([r["*ID"] for r in rows if r["Class"] == "LucionChest"], [str(773 - 150)])
+        source = (DATA / TILES / "bitterdepths.ds1").read_bytes()
+        act, offsets = maps.object_offsets(source)
+        places = [pos for pos in offsets if struct.unpack_from("<2i", source, pos) == (2, 773)]
+        self.assertEqual((act, len(places)), (1, 20))
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / EXCEL).mkdir(parents=True)
+            (out / TILES).mkdir(parents=True)
+            shutil.copy(DATA / EXCEL / "objpreset.txt", out / EXCEL)
+            shutil.copy(DATA / TILES / "bitterdepths.ds1", out / TILES)
+            self.assertEqual(maps.build(out), 20)
+            self.assertEqual(maps.build(out), 0)
+            built = (out / TILES / "bitterdepths.ds1").read_bytes()
+        _, local = maps.presets(DATA / EXCEL)
+        expected = bytearray(source)
+        for pos in places:  # only the id changes: the 20 places keep their x, y and flags
+            struct.pack_into("<i", expected, pos + 4, local[act, "lucionchest"])
+        self.assertEqual(built, bytes(expected))
 
     def check_layouts(self, out):
         presets, added = {}, set()
@@ -64,11 +88,13 @@ class MapObjects(unittest.TestCase):
                 if old == new:
                     continue
                 self.assertEqual(kind, 2)
-                self.assertLess(old, 0)
-                source = divmod(act * 150 + old, 150)
-                self.assertTrue(source in stock or source in markers)
                 name = presets[act, new]
-                self.assertEqual(name, markers.get(source, presets.get(source)), path.name)
+                if old < 0:
+                    source = divmod(act * 150 + old, 150)
+                    self.assertTrue(source in stock or source in markers)
+                    self.assertEqual(name, markers.get(source, presets.get(source)), path.name)
+                else:
+                    self.assertEqual((path.stem, act, old, name), ("bitterdepths", 1, 773, "lucionchest"))
                 self.assertIn(name, objects)
                 translated.add((name, x, y))
                 used.add((act, new))
@@ -79,9 +105,9 @@ class MapObjects(unittest.TestCase):
             if changed:
                 counts[path.stem] = changed
         self.assertEqual(added, used & added)
-        self.assertEqual(len(counts), 61)
+        self.assertEqual(len(counts), 62)
         totals = sum(counts.values(), Counter())
-        self.assertEqual(sum(n for k, n in totals.items() if objects[k]["Selectable0"] == "1"), 372)
+        self.assertEqual(sum(n for k, n in totals.items() if objects[k]["Selectable0"] == "1"), 392)
         self.assertEqual(sum(totals[k] for k in markers.values()), 158)
         self.assertEqual((totals["fog"], totals["flies"]), (3155, 1677))
         self.assertEqual((counts["urehcity"]["tombchest1"], counts["urehcity"]["tombchest2"]), (11, 9))
@@ -90,6 +116,7 @@ class MapObjects(unittest.TestCase):
         self.assertEqual(counts["djinnsdomain"]["desertirongratedoorright"], 2)
         self.assertEqual(counts["djinnsdomain"]["tombact2"], 2)
         self.assertEqual(counts["realmoftorment1"]["act1cathedralshrine"], 2)
+        self.assertEqual(counts["bitterdepths"], {"lucionchest": 20})
         self.assertNotIn("consolationchest", counts["lucionvault"])
         self.assertNotIn("voideventmap", counts)
         self.assertFalse({"controlobject", "goldproxy"} & totals.keys())
