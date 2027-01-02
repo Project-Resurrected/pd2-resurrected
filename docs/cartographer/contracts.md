@@ -40,7 +40,7 @@ core-events sources live in `plugin/core-events/maps/` (map events and the Maps 
 - Appending new affix ids to `merge/ids-magic*.tsv` and `ids-rare*.tsv`: one PR at a time, always after the current maximum, so #948 and #949 cannot collide.
 - Uber-key recipes and uber tiers: recipe and tier behavior is core-rules and `generic/`; the uber-only access, rewards and fights that use them are `ubers/`.
 - Removing PD2 map stats must keep `map_force_event` (553): it is the Catalyst marker. The marker needs the func 24 property `map-force-event-l` (#953).
-- Native event progress divides by the built level's real room count, not PD2's 200 (#956).
+- Native event progress divides by PD2's room count of the level (`plugin/common/event_roll.h`, #4129), not the built level's own count (#956): most of a map's layout is void and never made.
 
 ## Known caveats
 

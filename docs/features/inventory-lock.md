@@ -22,7 +22,9 @@ the mercenary's body slots. Click it again to unlock. Weapon swap (W) still work
   `<mod>/d2rloader/config/inventory-lock-<name>.locked` exists, and `inventory-lock.locked` holds the last lock in use, which the
   padlock shows on entry. When the local character is ready, the plugin reads their saved lock.
 - **Block.** Core-ui uses the loader's client command wrappers to look up the sender and refuse moves for that player
-  while their lock is on. In TCP/IP, each guest sends their preference to the host over a private plugin channel.
+  while their lock is on. The player whose move is refused, and nobody else, hears their class's "it's locked" line, as in PD2
+  (`0x10394d50` -> `0x1037f3b0` -> `0x1037f330`; sounds.txt `<class>_needkey_2`, `LockedLines`); the hotkeys below that never reach the
+  wrapper stay silent. In TCP/IP, each guest sends their preference to the host over a private plugin channel.
   The filter (`ChangesEquipment` in `plugin/core-ui/inventory_lock.h`) covers 0x1a-0x1e,
   0x21 and their player-id forms 0x56-0x5a (0x58 is Shift+click unequip); 0x51 and 0x5b for the mercenary's slots; 0x5c (drop to
   the ground) only from a body slot; and the list forms 0x22 and 0x60 when they name a worn item.

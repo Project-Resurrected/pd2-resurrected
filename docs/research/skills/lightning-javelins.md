@@ -48,7 +48,8 @@ Bolt, Ice Blast, Fire Ball, Lightning, Glacial Spike, Frozen Orb, ...) and 183/1
 
 - Lightning Bolt and Lightning Fury: ItemEffect 187 / ItemCltEffect 116 became D2R's own item cast (slot 1), the same
   missile from the caster at the target, without flag `0x10000` (see the deviations list).
-- 188 / 117 stay empty in D2R, so its dispatcher makes the row's missile, as PD2's do.
+- 188 / 117 stay empty in D2R, so its dispatcher makes the row's missile, as PD2's do. Frozen Orb has no `cltmissile`, only
+  `cltmissilea`, which D2R's dispatcher does not make: its `ItemCltEffect` is blank, as in D2R (#4133).
 - The novas: ItemEffect 183 became `SrvDoItemNova` (slot 187), PD2's ring at the target. ItemCltEffect 10 is not empty
   in D2R: its own novas use it (`0x2b2840`), so the novas keep it.
 

@@ -9,6 +9,7 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | PD2 skill columns checkfunc, nocostinstate | `skills.*.checkfunc` `skills.*.nocostinstate` |
 | PD2 skill column general | `skills.*.general` |
 | Katar item stats resolve off-tree skill descriptions | `skills.proc_SplashDamage.skilldesc` `skills.Imp Fireball.skilldesc` |
+| Items' Frozen Orbs on striking are drawn by the skill's own client function | `skills.Frozen Orb.ItemCltEffect` |
 | Items can cast Burst of Speed | `skills.Quickness.ItemEffect` |
 | Bash: the 50% knockback roll | `skills.Bash.srvdofunc` `skills.UberTalicBash.srvdofunc` |
 | Force Move | `skills.Force Move.srvdofunc` `skills.Force Move.cltdofunc` `skills.Force Move.srvstfunc` `skills.Force Move.cltstfunc` |
@@ -34,7 +35,9 @@ Part of the [deviation list](README.md). How the rows work: [gate patterns](10-g
 | Megademon Armageddon boss synergy names Eruption, not Fissure | `skills.MegademonArmaBoss.DmgSymPerCalc` `skills.MegademonArmaBoss.EDmgSymPerCalc` |
 | IskatuMagicOrb and SharptoothUnholyOrb deal magic damage | `skills.IskatuMagicOrb.EType` `skills.SharptoothUnholyOrb.EType` |
 | Monster charges take their speed from calc2 | `skills.MonCharge.calc2` `skills.BaalMinionBossCharge.calc2` `skills.LucionCharge.calc2` |
+| Combustion cast by an item on attack is drawn where it burns | `skills.Combustion.ItemCltEffect` |
 | Boolean flag cells PD2 writes as 10, 2 and 6 hold 1 | `skills.FingermageBossNova.ItemTgtDo` `skills.RathmaTeethNova.ItemTgtDo` `skills.LeoricSummonNova.ItemTgtDo` |
 | Bone Wall `calc2` reads `par3`, monpreset Act 3 `rathma` reads `place_nothing`, state `black` colorshift reads 74 | `skills.Bone Wall.calc2` |
+| Ruins of Viz'jun boss minions' buff: no client function | `skills.UnravelerMinionBuff.cltdofunc` |
 | Raise Skeleton warrior shield chance is read from `calc2` | `skills.Raise Skeleton.calc2` |
 | Raise Skeletal Mage keeps its missile at levels 1 to 3 without Skeleton Mastery | `skills.Raise Skeletal Mage.sumsk1calc` |

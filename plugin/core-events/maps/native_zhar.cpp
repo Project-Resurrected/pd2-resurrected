@@ -12,8 +12,8 @@
 // an open portal warps through PD2's portal operate (0x103a9780); a tome opens the portal in its rooms (blue first)
 // and steps the sanctum's progress (game +0x262a, native_unique::ZharProgressKey): a blue seal 0 -> 1 -> 2, the red
 // one to 3. Each step and each tome plays one of Zhar's taunts to the players in the level (PD2 sounds 4704-4707,
-// rows 11917-11920 here). Anything else is refused with the player's "can't" sound (0x13). A trip to a wing whose DS1 is
-// not installed is refused (native_open::LevelBuilt): it would crash on entry.
+// rows 11917-11920 here). Anything else is refused with the player's "I can't" (pd2::SayCant). A trip to a wing whose DS1
+// is not installed is refused (native_open::LevelBuilt): it would crash on entry.
 //
 // No PluginSDK service places preset objects, operates objects or moves a player between levels, so these are the
 // preset spawn hook (map_open.cpp, which then skips the placeholder) and the room populate hook (map_events.cpp, for
@@ -49,7 +49,6 @@ constexpr int32_t PlaceholderA = native_unique::PlaceholderObjA, PlaceholderB = 
 constexpr int32_t UnitObject = 2;
 constexpr int32_t ObjectOperateZhar = 64;  // D2R's free operate slot that PD2's operate 80 takes (tools/pd2_ids.py)
 constexpr int32_t ModeClosed = 0, ModeOpening = 1, ModeOpen = 2;
-constexpr int32_t Cant = 0x13;  // the player's "can't" sound, as PD2 0x1036d1b0 attaches it
 // The spots PD2 0x1038a1f0 finds through 0x1038a000: D2Common's act spawn location, a special tile of the level's
 // presets (levels Position 1), and the unit size it passes
 constexpr int32_t WingSpot = 0xb, RedSpot = 0;
@@ -264,8 +263,7 @@ auto ExitTrip(Game* game, Unit* player, int link) noexcept -> bool {
 }
 
 auto Refuse(Unit* player) noexcept -> int32_t {
-	// PD2 attaches the sound with no target unit; D2R's own refusals (map_open.cpp) pass the player
-	d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::sig::ClientMessage)(player, Cant, player);
+	d2r::Engine<void (*)(Unit*, int32_t, Unit*) noexcept>(d2r::sig::ClientMessage)(player, pd2::SayCant, nullptr);
 	++g_refused;
 	return 0;
 }

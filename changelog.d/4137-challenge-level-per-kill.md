@@ -1,0 +1,1 @@
+- Season Challenges: a kill that changes no challenge no longer counts them all again (#4137, thanks @x49QK2S25Jv)

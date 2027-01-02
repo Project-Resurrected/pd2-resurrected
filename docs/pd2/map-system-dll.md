@@ -187,7 +187,8 @@ Value 13 (Butcher's Lair, `MapEventNotifyButcher*`, level 173) and 17 are never 
 the tiered maps it is 120-280 (for example Arreat Battlefield 139: 240, Phlegethon 145: 270, Lost Temple 158: 120);
 unknown levels use 200. `region[+0x04]` counts the level's rooms activated so far: 1.13c D2Game's room monster spawn
 (`0x6fc67a20`, which PD2's spawner wraps and calls last) first calls `0x6fc66cd0`, which adds 1 to it
-([MS8](https://github.com/synpoox/pd2-resurrected/issues/222)). So the constant is a room count.
+([MS8](https://github.com/synpoox/pd2-resurrected/issues/222)). So the constant is a room count,
+about the rooms a full clear makes. The port's `MapRooms` (`plugin/common/event_roll.h`) holds all 26 by native level (#4129).
 
 - One-shot events (Mendeln, Horazon, Gheed, Altar, Void/Tomb): spawn once when `rand() % 100 + progress > 140`.
 - Dark Wanderer and Treasure Fallen: the n-th of 3 spawns when `n x 25 < progress` and `rand() % 100 < 25`.
