@@ -1,0 +1,1 @@
+- Kills, chat commands and play time count in the right game when two games run at once (#4167, thanks @x49QK2S25Jv)

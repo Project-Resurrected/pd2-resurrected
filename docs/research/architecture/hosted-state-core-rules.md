@@ -81,15 +81,16 @@ One press waits at a time, for the whole process. Nothing is used up before the 
 
 ### Play time, chat and Season Challenges
 
-These work on one game: the first live one that `FindHostGame` finds. `lastId` (`common/host_game.h:27`) keeps it on that game
-until the game ends.
+Since #4167 a kill counts in the game its event names, the play time sample goes over all live games, and a chat command is
+answered in the local player's game. Guests of other games still need an identity (group 5) for play time, kill counters and
+chat.
 
 | State | Holds | Key | Set and cleared | Two games | No local player, or the game made again |
 | --- | --- | --- | --- | --- | --- |
 | `g_local` `character_time.cpp:72`, `g_ready` `:84`, `g_sampleQueued` `:85`, `g_readyUnit` `:89` | The local player's game, unit, character and session | Game pointer and unit id | Set when the save is read `:568` and on ready `:458`. Cleared on leave `:431` | One game only | Not set: no play time, statistics or challenge facts are kept |
-| `g_actors` `character_time.cpp:79`, `g_finalTime` `:80` | Play time not yet written, per player | A random session id and the character | Set `:237`. Written and cleared on leave `:410` | Only the sampled game `:158` is counted. 16 slots for all games | No sample runs |
-| `g_arenas` `lan_progress.cpp:140` | Who was seen in each Uber arena since its last clear | Arena. **No game** | Set `:170`. One arena cleared by a clear `alpha/uber_clears.h:82`, all on leave `lan_progress.cpp:198` | Only the first game is looked at today. Once all are, players of two games count as one group and no solo clear is given | No sample runs, so only the players at the last kill are seen, and no clear is credited `lan_progress.cpp:190`. Once samples run there, nothing clears an unfinished fight |
-| `g_pending` `chat_commands.cpp:93`, `g_completed` `:94`, `g_statRequests` `:89`, `g_statReplies` `:90`, their counts, `g_generation` `:97` | Chat commands on their way, and their answers | Answers: generation, game key, game id, unit id, client id. Commands: unit id, client id and ticket, **no game** `:60` | All cleared on ready, leave and Recreate Game `:514`, `:701` | Commands are looked up in the first game `:272`. Another game's guests get no answer. Any ready or leave drops all | Commands are refused, because there is no local unit `:543` |
+| `g_actors` `character_time.cpp`, `g_finalTime` | Play time not yet written, per player | A random session id and the character | Set by the sample. Written and cleared on leave | Every live game is sampled. 16 slots for all games | No sample runs |
+| `g_arenas` `lan_progress.cpp` | Who was seen in each Uber arena since its last clear | `GameNumber` (`common/game_number.h`) and arena | Set by the sample and at a boss's death. One arena cleared by a clear `alpha/uber_clears.h:82`, a game's entry once it ended | Safe | No sample runs, so a helper who left would go unseen: no clear is credited. A game made again has another number |
+| `g_pending` `chat_commands.cpp`, `g_completed`, `g_statRequests`, `g_statReplies`, their counts, `g_generation` | Chat commands on their way, and their answers | Answers: generation, game key, game id, unit id, client id. Commands: game id, unit id, client id and ticket | All cleared on ready, leave and Recreate Game | The local player's game only, as LAN identity. Any ready or leave drops all | Commands are refused, because there is no local unit |
 | `g_localUnit` `chat_commands.cpp:98`, `g_localGame`, `g_recreating`, `g_localPlayer`, `g_localIdentity` `:102` | The local player, for `/set-home` and Recreate Game | Game and unit pointers, compared only `:400` | Set when the save is read `:705`. Cleared on leave `:523`; the late leave of Recreate Game is skipped `:521` | One local player, so safe | Not set |
 
 ### LAN identity
@@ -189,7 +190,7 @@ These rules keep their value in the game's own counters, so each game has its ow
 | --- | --- | --- | --- |
 | 1. Skill state cleared by the local player | `g_makerSeeds`, `g_nests`, `g_avoidWindow`, `g_links` | Vengeance stops chaining, Firestorm is drawn in the wrong place, a nest passes its cap | Keep the first three in the game's counters. Give a Vengeance link its end frame and drop the on/off switch |
 | 2. Guests known by unit id alone | `g_peers`, `g_creditHost`, `slots`, `g_pending`, `g_localId` | Credit goes to another game's guest. Guests lose features when someone else's game starts | Key by game and unit id. Clear one guest, not all |
-| 3. Only the first live game is served | `lastId`, `g_local`, `g_actors`, `g_arenas`, the chat queues | No kill credit, play time or chat answers in other games | Take the game from the event or the request. Loop over the live games where there is none |
+| 3. Only the local player's game is served | `g_local`, `g_ready`, the chat queues | No play time or chat answers without a local player | After group 5: start the sample and the queues for any hosted game |
 | 4. One cube job per process | `g_request`, `g_press`, both gates | Presses in another game are refused or cancelled | One slot per player instead of one in all |
 | 5. LAN identity knows one game | `g_game` and everything cleared with it | Guests of a second game, or of a server with no local player, are refused | One record per game |
 

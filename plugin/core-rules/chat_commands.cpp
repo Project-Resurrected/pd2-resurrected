@@ -61,6 +61,7 @@ struct Pending {
 	uint32_t size;
 	uint32_t unitId;
 	bool local;
+	uint16_t gameId;  // 0: not known without the save hook
 	uint32_t clientId;
 	lan::Ticket ticket;
 	store::HomeIdentity identity;
@@ -97,6 +98,7 @@ size_t g_completedCount = 0;
 uint64_t g_generation = 0;
 uint32_t g_localUnit = InvalidUnit;
 Game* g_localGame = nullptr;
+uint16_t g_localGameId = 0;
 bool g_recreating = false;
 Unit* g_localPlayer = nullptr;
 store::HomeIdentity g_localIdentity {};
@@ -269,13 +271,18 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 		generation = g_generation;
 		localUnit = g_localUnit;
 	}
-	const auto [game, gameId, gameKey] = d2r::FindHostGame();
-	if (game == nullptr || localUnit == InvalidUnit) {
+	if (localUnit == InvalidUnit) {
 		return;
 	}
+	// The game an answer is for, null when it ended
+	const auto gameOf = [generation](const store::HomeWrite& write) noexcept -> Game* {
+		const auto host = d2r::HostGameById(write.gameId);
+		return write.generation == generation && host.key == write.gameKey ? host.game : nullptr;
+	};
 	for (size_t i = 0; i < statCount; ++i) {
 		const auto& [target, count, lines] = statReplies[i];
-		if (target.generation != generation || target.gameKey != gameKey || target.gameId != gameId) continue;
+		Game* game = gameOf(target);
+		if (!game) continue;
 		Unit* player = nullptr;
 		void* client = FindClient(game, target.unitId, target.clientId, player);
 		if (client && (target.clientId == 0 || lan::StillBound(game, client, player, target.ticket))) {
@@ -284,7 +291,8 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 	}
 	for (size_t i = 0; i < completedCount; ++i) {
 		const auto& [write, committed] = completed[i];
-		if (write.generation != generation || write.gameKey != gameKey || write.gameId != gameId) {
+		Game* game = gameOf(write);
+		if (!game) {
 			continue;
 		}
 		Unit* player = nullptr;
@@ -308,6 +316,10 @@ void RunPending(const D2RL::PluginContext*, void*) noexcept {
 	}
 	for (size_t i = 0; i < pendingCount; ++i) {
 		auto& command = pending[i];
+		const auto [game, gameId, gameKey] = command.gameId ? d2r::HostGameById(command.gameId) : d2r::FindHostGame();
+		if (!game) {
+			continue;
+		}
 		const uint32_t unitId = command.local ? localUnit : command.unitId;
 		if (!command.local && unitId == localUnit) {
 			continue;  // Network claims cannot select the authoritative process's local save.
@@ -521,6 +533,7 @@ void OnSession(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*
 		if (lateLeave) return;
 		if (!ready) {
 			g_localGame = nullptr;
+			g_localGameId = 0;
 			g_localPlayer = nullptr;
 			g_localIdentity = {};
 		}
@@ -551,6 +564,7 @@ auto Queue(const D2RL::PluginContext* context, uint32_t unitId, bool local, cons
 		Pending& pending = g_pending[g_pendingCount++];
 		pending.size = size;
 		pending.local = local;
+		pending.gameId = g_localGameId;  // a guest's too: LAN identity admits guests to the local player's game only
 		pending.unitId = unitId;
 		pending.clientId = clientId;
 		pending.ticket = ticket;
@@ -703,6 +717,7 @@ void RememberLocalHome(Game* game, Unit* player, const store::HomeIdentity* iden
 		store::CheckpointPlayerPersistence();
 	}
 	g_localGame = game;
+	g_localGameId = At<uint16_t>(game, d2r::rva::GameIdField);
 	g_localPlayer = player;
 	g_localIdentity = identity ? *identity : store::HomeIdentity{};
 }

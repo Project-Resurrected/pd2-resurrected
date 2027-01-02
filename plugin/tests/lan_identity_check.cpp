@@ -32,13 +32,13 @@ void check(const char* label, bool ok) {
 	}
 }
 
-constexpr uint16_t GameId = 1;
+constexpr uint16_t GameId = 2;  // another live game comes first (#4167)
 constexpr uint32_t GuestClient = 1, GuestUnit = 7, HostUnit = 6;
 constexpr net::PeerHandle Peer = 21;
 constexpr D2RL::PlayerHandle Player = 31;
 constexpr Ticket Token {1};
 
-alignas(8) uint8_t g_gameBytes[0x400], g_clients[2][0x700], g_units[2][0x400];
+alignas(8) uint8_t g_gameBytes[0x400], g_firstGame[0x400], g_clients[2][0x700], g_units[2][0x400];
 pd2::presentation::HostSession g_testSession;
 int g_bindings = 0;
 std::vector<std::string> g_hostChat;  // what the host runs or says for a bound guest, in order
@@ -60,8 +60,10 @@ void Resolved(sigscan::Entry& entry, const void* function) {
 	entry.state = sigscan::State::Ok;
 	entry.address = reinterpret_cast<uint64_t>(function);
 }
-auto GameKeyOf(uint16_t id) noexcept -> uint64_t { return id == GameId ? 99 : 0; }
-auto GameOf(uint64_t key) noexcept -> Game* { return key == 99 ? TestGame() : nullptr; }
+auto GameKeyOf(uint16_t id) noexcept -> uint64_t { return id == GameId ? 99 : id == 1 ? 98 : 0; }
+auto GameOf(uint64_t key) noexcept -> Game* {
+	return key == 99 ? TestGame() : key == 98 ? reinterpret_cast<Game*>(g_firstGame) : nullptr;
+}
 auto UnitOf(void* client, int32_t) noexcept -> Unit* { return TestUnit(client == g_clients[1]); }
 
 // One move command through the registered wrapper, as the SDK runs it. The SDK treats PassThrough without callNext as
@@ -100,6 +102,7 @@ void Setup() {
 	Resolved(d2r::sig::GameById, reinterpret_cast<const void*>(GameOf));
 	Resolved(d2r::sig::ClientUnit, reinterpret_cast<const void*>(UnitOf));
 	Put(g_gameBytes, d2r::rva::GameIdField, GameId);
+	Put(g_firstGame, d2r::rva::GameIdField, uint16_t {1});
 	Put(g_gameBytes, d2r::rva::GameClients, static_cast<void*>(g_clients[0]));
 	Put(g_clients[0], d2r::rva::ClientNext, static_cast<void*>(g_clients[1]));
 	Put(g_clients[1], 0, GuestClient);
@@ -130,6 +133,7 @@ void Setup() {
 
 void Admit() {
 	g_game = TestGame();
+	g_gameId = GameId;
 	auto& entry = g_admissions[0];
 	entry = {};
 	entry.grant.token = Token;

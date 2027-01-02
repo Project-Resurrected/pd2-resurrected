@@ -94,6 +94,7 @@ std::mutex g_allocateLock;
 std::array<Admission, 32> g_admissions {};
 std::array<Request, 16> g_requests {};
 Game* g_game = nullptr;
+uint16_t g_gameId = 0;
 Unit* g_progressHost = nullptr;
 HomeIdentity g_progressHostIdentity {};
 char g_hostName[16] {};  // the host's own player, as the game names its client
@@ -466,19 +467,21 @@ void ResolvePeer(const D2RL::PluginContext* context, void* token) noexcept {
 void ResolveOffers(const D2RL::PluginContext* context, void* = nullptr) noexcept {
 	auto& session = presentation::link::Session();
 	Game* game;
+	uint16_t gameId;
 	std::array<net::PeerHandle, 16> peers {};
 	std::array<net::ChannelHandle, 16> channels {};
 	size_t count = 0;
 	{
 		std::lock_guard lock(g_lock);
 		game = g_game;
+		gameId = g_gameId;
 		for (const auto& entry : g_admissions)
 			if (!entry.retired && entry.unit && entry.peer != net::InvalidPeerHandle && session.Waiting(entry.peer)) {
 				channels[count] = entry.channel;
 				peers[count++] = entry.peer;
 			}
 	}
-	if (!game || !count || d2r::FindHostGame().game != game) return;
+	if (!game || !count || d2r::HostGameById(gameId).game != game) return;
 	const auto getUnit = d2r::Engine<Unit* (*)(void*, int32_t) noexcept>(d2r::sig::ClientUnit);
 	for (size_t k = 0; k < count; ++k) {
 		D2RL::PlayerHandle player {};
@@ -521,11 +524,13 @@ void BindMover(const D2RL::PluginContext* context, const net::ClientCommandReque
 
 	std::array<Request, 16> pending;
 	Game* game;
+	uint16_t gameId;
 	{
 		std::lock_guard lock(g_lock);
 		Expire();
 		pending = g_requests;
 		game = g_game;
+		gameId = g_gameId;
 	}
 	if (!game) return;
 	Request matched {};
@@ -536,7 +541,7 @@ void BindMover(const D2RL::PluginContext* context, const net::ClientCommandReque
 			matched = candidate;
 		}
 	}
-	if (matched.peer == net::InvalidPeerHandle || d2r::FindHostGame().game != game) return;
+	if (matched.peer == net::InvalidPeerHandle || d2r::HostGameById(gameId).game != game) return;
 
 	Unit* player = nullptr;
 	void* client = nullptr;
@@ -746,6 +751,7 @@ auto AfterSave(Game* game, void* client, Unit* player, const Ticket& ticket, Hom
 	if (At<uint32_t>(client, 0) == 0) {
 		if (player && g_game != game) {
 			g_game = game;
+			g_gameId = At<uint16_t>(game, d2r::rva::GameIdField);
 			std::memcpy(g_hostName, static_cast<const char*>(client) + d2r::rva::ClientName, sizeof(g_hostName) - 1);
 			g_hostUnit = At<uint32_t>(player, d2r::rva::UnitIdField);
 			presentation::link::Session().Begin(g_epoch);
