@@ -404,8 +404,8 @@ void RecordChallengeFact(ProgressMode mode, const char* key, uint64_t value) noe
 	if (g_hintPath.empty() || g_stopping || g_worker == nullptr) return;
 	try {
 		alpha::Earn(g_earned[mode == ProgressMode::Hardcore], key, value);
-		alpha::Earn(g_session[mode == ProgressMode::Hardcore], key, value);
-		++g_factsVersion;
+		// Every kill records the character's level again: a level that did not rise is nothing new to ChallengeTotals
+		if (alpha::Earn(g_session[mode == ProgressMode::Hardcore], key, value)) ++g_factsVersion;
 	} catch (...) {
 	}
 }
