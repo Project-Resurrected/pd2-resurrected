@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 using namespace pd2::directsplit;
 namespace net = D2RL::Network;
@@ -128,4 +129,28 @@ int main() {
 	CHECK(stays);
 	for (uint64_t from = 100; from < 120; ++from) CHECK(hello(from));
 	CHECK(hello(peer) == stays);
+
+	// #4068: a guest whose link takes more frames than a fast screen draws in a few seconds still says hello.
+	static th::Callback frame;
+	static net::ConnectionState link;
+	static int hellos;
+	threads.runOnUiThread = [](Context, th::Callback fn, void*) noexcept {
+		frame = fn;
+		return th::Result::Success;
+	};
+	network.getChannelInfo = [](Context, uint64_t, net::ChannelInfo* info) noexcept {
+		*info = {.compatibilityToken = SplitV1, .state = net::ChannelState::Active, .connectionState = link};
+		return net::Result::Success;
+	};
+	network.sendToHost = [](Context, uint64_t, uint16_t id, const void*, uint32_t) noexcept {
+		hellos += id == 1;
+		return net::Result::Success;
+	};
+	link = net::ConnectionState::Connecting;
+	ready.callback(&ctx, nullptr, nullptr);
+	for (int i = 0; i < 2000; ++i) std::exchange(frame, [](Context, void*) noexcept {})(&ctx, nullptr);
+	CHECK(!hellos);
+	link = net::ConnectionState::Connected;
+	for (int i = 0; i < 60; ++i) std::exchange(frame, [](Context, void*) noexcept {})(&ctx, nullptr);
+	CHECK(hellos);
 }

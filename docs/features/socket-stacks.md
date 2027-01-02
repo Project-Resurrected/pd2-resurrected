@@ -73,5 +73,5 @@ H socket clicks of a held stack refused with a split queued, Q refused with none
   quantity is not saved).
 - A client whose channel connection drops mid-game does not reconnect until the next game: its held stacks stay whole on
   a socket click for the rest of that game.
-- A client that never connected keeps retrying `connectToHost` for up to about 600 UI frames (~10 s), even after the game
+- A client that never connected keeps retrying `connectToHost` for 30 seconds from entering the game (#4068), even after the game
   ends; a retry that overlaps the next game's connect gets `Conflict` and stops. Harmless, but bounded only by that budget.

@@ -1,4 +1,5 @@
 #include "transfer.h"
+#include "connect_time.h"
 #include "peer_left.h"
 #include <D2RLPlugin/lifecycle_events.h>
 #include <D2RLPlugin/network.h>
@@ -21,6 +22,7 @@ net::ChannelHandle channel {};
 std::atomic<uint64_t> session {}, serial {};
 std::atomic<uintptr_t> generation {};
 std::atomic<unsigned> retries {};
+pd2::ConnectTime connectTime;
 std::atomic<bool> guest {};
 std::atomic<bool> active {};
 
@@ -137,7 +139,8 @@ void Accept(const D2RL::PluginContext*, net::ChannelHandle ch, uint16_t id, cons
 }
 
 void Connect(const D2RL::PluginContext* ctx, void* token) noexcept {
-	if (!guest || session || generation != reinterpret_cast<uintptr_t>(token) || retries++ >= 600) return;
+	if (!guest || session || generation != reinterpret_cast<uintptr_t>(token) || !connectTime.Left()) return;
+	++retries;
 	net::ChannelInfo info {.structSize = net::ChannelInfoSize};
 	if (network->getChannelInfo(ctx, channel, &info) != net::Result::Success) return;
 	if (info.connectionState == net::ConnectionState::Connected) {
@@ -153,6 +156,7 @@ void Connection(const D2RL::PluginContext* ctx, const net::ConnectionEvent* even
 	if (!event || event->channel != channel || event->state != net::ConnectionState::Disconnected) return;
 	if (guest && session.exchange(0)) {
 		retries = 0;
+		connectTime.Start();
 		threads->runOnUiThread(ctx, Connect, reinterpret_cast<void*>(++generation));
 	}
 	std::lock_guard lock(guard);
@@ -173,6 +177,7 @@ void Reset(const D2RL::PluginContext* ctx, const life::GameplayEvent* event, voi
 	active = true;
 	if (guest) {
 		retries = 0;
+		connectTime.Start();
 		Connect(ctx, reinterpret_cast<void*>(tag));
 	}
 }

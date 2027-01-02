@@ -1,4 +1,5 @@
 #include "event_players.h"
+#include "connect_time.h"
 #include "entrance_look.h"
 #include "peer_left.h"
 #include "ubers/altar_session.h"
@@ -21,7 +22,7 @@ const D2RL::NetworkService* g_network;
 net::ChannelHandle g_channel {};
 std::mutex g_lock;
 Session g_session;
-unsigned g_attempts;  // UI thread
+pd2::ConnectTime g_connectTime;
 constexpr uint16_t Hello = 1;
 
 void OnHello(const D2RL::PluginContext* context, net::ChannelHandle channel, net::PeerHandle peer, uint16_t message,
@@ -55,7 +56,7 @@ void OnConnection(const D2RL::PluginContext*, const net::ConnectionEvent* event,
 // A TCP client can become ready before the loader's transport. Retry on UI
 // frames only for this game, including a handshake timeout or a busy send.
 void Connect(const D2RL::PluginContext* context, void* token) noexcept {
-	if (Current().generation != reinterpret_cast<uintptr_t>(token) || ++g_attempts > 600) return;
+	if (Current().generation != reinterpret_cast<uintptr_t>(token) || !g_connectTime.Left()) return;
 	net::ChannelInfo info {.structSize = net::ChannelInfoSize};
 	if (g_network->getChannelInfo(context, g_channel, &info) == net::Result::Success) {
 		if (info.connectionState == net::ConnectionState::Connected) {
@@ -81,7 +82,7 @@ void OnSession(const D2RL::PluginContext* context, const life::GameplayEvent* ev
 		const std::lock_guard lock(g_lock);
 		g_session = next;
 	}
-	g_attempts = 0;
+	g_connectTime.Start();
 	if (next.generation && g_network) Connect(context, reinterpret_cast<void*>(next.generation));
 }
 }  // namespace

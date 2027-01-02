@@ -2,6 +2,7 @@
 // Connect is also available in-process, so only the grid's Unavailable path
 // ever sends an intent. The loader publishes item changes to the client.
 #include "stack_split_network.h"
+#include "connect_time.h"
 #include "peer_left.h"
 #include <D2RLPlugin/lifecycle.h>
 #include <D2RLPlugin/network.h>
@@ -21,6 +22,7 @@ net::ChannelHandle channel;
 Transfer transfer;
 std::atomic<uint64_t> clientToken {}, serial {};
 std::atomic<unsigned> attempts {};
+ConnectTime connectTime;
 std::atomic<bool> active {};
 
 // One in-flight click per peer. Queued game work may be discarded by the
@@ -129,7 +131,8 @@ bool Connected(net::ChannelInfo& info) noexcept {
 }
 
 void Connect(const D2RL::PluginContext* ctx, void*) noexcept {
-	if (!active || clientToken || attempts.fetch_add(1) >= 600) return;
+	if (!active || clientToken || !connectTime.Left()) return;
+	++attempts;
 	net::ChannelInfo info {.structSize = net::ChannelInfoSize};
 	if (Connected(info)) {
 		if (attempts.load() % 30 == 1) network->sendToHost(ctx, channel, Hello, &SplitV1, sizeof(SplitV1));
@@ -157,6 +160,7 @@ void Ready(const D2RL::PluginContext* ctx, const D2RL::Lifecycle::GameplayEvent*
 	}
 	clientToken = 0;
 	attempts = 0;
+	connectTime.Start();
 	active = true;
 	Connect(ctx, nullptr);
 }
