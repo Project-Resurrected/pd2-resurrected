@@ -1,0 +1,1 @@
+- Shadows of Westmarch has no stray green diamonds in Legacy graphics any more (#4104, thanks @x49QK2S25Jv)

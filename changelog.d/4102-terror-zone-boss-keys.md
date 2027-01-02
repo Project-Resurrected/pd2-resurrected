@@ -1,0 +1,1 @@
+- Blood Raven and Izual can drop their Pandemonium key in a Hell Terror Zone too (#4102, thanks @x49QK2S25Jv)

@@ -1,0 +1,1 @@
+- Max Wolves in the wolf skills' tooltips counts Athena's Wrath, Fenris and Denmother (#4115, thanks @x49QK2S25Jv)

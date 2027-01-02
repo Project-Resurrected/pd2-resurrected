@@ -43,10 +43,11 @@ auto In(const int32_t* first, const int32_t* last, int32_t id) noexcept -> bool 
 }
 
 // PD2's maxhp: x1.5 at tier 0; at tiers 1-2 x4 (bosses) or x3, then + tier * trunc(that * 20 / 100); capped at
-// 0x7fffffff. The arithmetic is PD2's (64-bit product, a double for the 20%).
+// 0x7fffffff. PD2 takes the 20% (0x1037c4c0) of the product's low 32 bits, signed: from 2^31 on, over 8.39 million life,
+// it is negative and tier 2 gave less life than tier 1. Here it is taken of the whole product (#4091, origin-bugs.md).
 constexpr auto ScaledMaxLife(uint32_t maxhp, int32_t tier, bool boss) noexcept -> int32_t {
 	const uint64_t p = tier < 1 ? static_cast<uint64_t>(maxhp) * 3 / 2 : static_cast<uint64_t>(maxhp) * (boss ? 4 : 3);
-	const double share = static_cast<double>(static_cast<int32_t>(p)) * 20.0 / 100.0;
+	const double share = static_cast<double>(p) * 20.0 / 100.0;
 	const int32_t q = share <= 2147483647.0 ? static_cast<int32_t>(share) : 0x7fffffff;
 	const int64_t scaled = static_cast<int64_t>(p) + static_cast<int64_t>(q) * tier;
 	return scaled < 0 || scaled > 0x7fffffff ? 0x7fffffff : static_cast<int32_t>(scaled);
@@ -55,6 +56,7 @@ static_assert(ScaledMaxLife(1000, 0, true) == 1500 && ScaledMaxLife(1001, 0, fal
 static_assert(ScaledMaxLife(1000, 1, true) == 4800 && ScaledMaxLife(1000, 2, true) == 5600);
 static_assert(ScaledMaxLife(1000, 1, false) == 3600 && ScaledMaxLife(1000, 2, false) == 4200);
 static_assert(ScaledMaxLife(0x7fffffff, 2, true) == 0x7fffffff);
+static_assert(ScaledMaxLife(2400000 << 8, 2, true) == 0x7fffffff);  // Lucion in Hell, one player
 
 }  // namespace
 

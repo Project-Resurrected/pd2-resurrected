@@ -1,0 +1,1 @@
+- Corrupted maps can no longer give +107% attack and cast speed instead of a penalty (#4090, thanks @x49QK2S25Jv)
