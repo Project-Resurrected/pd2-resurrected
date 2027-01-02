@@ -66,7 +66,7 @@ PD2R_USES("rule", "InstallKickBase", &sig::GetSkillRecord, &sig::ItemIsType, &si
 PD2R_USES("rule", "InstallMeleeReach", &sig::CurrentSkill, &sig::UnitInReach, &sig::UnitReach, &sig::UnitRoom, &sig::UnitSkillId)
 PD2R_USES("rule", "InstallMercClassTabSkills", &sig::HirelingClass)
 PD2R_USES("rule", "InstallMindBlast", &sig::EvalSkillCalc, &sig::GetSkillRecord, &sig::ListStatValue, &sig::NewStateList, &sig::SetListStat, &sig::SetStateGfxFlag, &sig::SkillStateExpired, &sig::UnitStateList)
-PD2R_USES("rule", "InstallMissileTargetHistory", &sig::HitDelayAdd, &sig::HitDelayOpen, &sig::MissileRecord, &sig::MissileSkill, &sig::MissileSrvFrames)
+PD2R_USES("rule", "InstallMissileTargetHistory", &sig::EvalMissileCalc, &sig::HitDelayAdd, &sig::HitDelayOpen, &sig::MissileLevel, &sig::MissileOwner, &sig::MissileRecord, &sig::MissileSkill, &sig::MissileSrvFrames)
 PD2R_USES("rule", "InstallMissileToHit", &sig::DataTables, &sig::DualWieldClass, &sig::InventoryBodyItem, &sig::ItemIsType, &sig::MissileLevel, &sig::MissileSkill, &sig::MissileStoredToHit, &sig::SkillToHit, &sig::UnitDataFlag, &sig::UnitInventory, &sig::UnitStat, &sig::UnitStatEntries, &sig::UnitWeapon)
 PD2R_USES("rule", "InstallMissingOwner", &sig::MissileOwner, &sig::MissileSrvHitTable)
 PD2R_USES("rule", "InstallMonsterCurse", &sig::DataTables, &sig::EvalSkillCalc, &sig::GetSkillRecord, &sig::TcIndexByName, &sig::UnitSeed)
