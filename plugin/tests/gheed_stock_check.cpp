@@ -1,66 +1,108 @@
-// The map event's Gheed keeps his unique stock when a party member leaves the Rogue Encampment, and builds it when the Act I
-// Gheed has sold something before him (#4094). D2R keeps one store record for both; Leave and Trade do what 95032's 0x503290
-// and 0x540850 do with its flags.
+// The map event's Gheed builds his unique stock at his first trade and keeps it, whatever the Act I Gheed has sold before
+// and whoever leaves the Rogue Encampment (#4094). D2R keeps one store record for both. The mod's own Trade, Refresh, Fill
+// and stock build run here; behind them stand copies of what 95032's 0x540850, 0x502f00 and 0x503290 do with the record.
+// Nothing runs between two steps, so no case leans on his think.
 #include "../core-events/maps/gheed_store.cpp"
 
 #include <cstdio>
 
 namespace {
 
-int32_t g_event = GheedEvent, g_state = 1, g_level = 171;  // the event, its state (1: he stands there), the level he is in
-int g_failures = 0;
+enum class Stock { None, Plain, Uniques };
+struct Store {  // the parts of D2R's store record the two functions use
+	alignas(8) uint8_t record[0x78];
+	Stock stock;
+	int fills;
+};
+Store g_gheed {}, g_charsi {};
+int32_t g_event = GheedEvent, g_state = 1;  // the event, its state (1: he stands there)
+int g_traders = 1;                           // players at the NPC of the trade
+int g_failures = 0, g_idled = 0;
+alignas(8) uint8_t g_game[0x200] {}, g_mapGheed[0x200] {}, g_townGheed[0x200] {};
 
 void Check(bool ok, const char* what) {
 	std::printf("%s %s\n", ok ? "PASS" : "FAIL", what);
 	g_failures += ok ? 0 : 1;
 }
 
-enum class Stock { None, Plain, Uniques };
-Stock g_stock = Stock::None;
-alignas(8) uint8_t g_storeRecord[0x78] {};
+auto TheGame() -> Game* { return reinterpret_cast<Game*>(g_game); }
+auto Opened(Store& store) -> uint32_t& { return *reinterpret_cast<uint32_t*>(store.record + 0x30); }
 
-auto Record(Game*, Unit*, uint64_t*) noexcept -> uint8_t* { return g_storeRecord; }
-void PlainFill(Game*, Unit*, Unit*) noexcept { g_stock = Stock::Plain; }
-auto Room(Unit*) noexcept -> void* { return g_storeRecord; }
-auto Level(void*) noexcept -> int32_t { return g_level; }
-int g_idled = 0;
-void IdleFor(Game*, Unit*, int32_t) noexcept { ++g_idled; }
-
-void Empty() {
-	g_stock = Stock::None;
-	g_storeRecord[0x34] = 0;
+auto D2RRecord(Game*, Unit*, uint64_t*) noexcept -> uint8_t* { return g_gheed.record; }
+auto D2RClassRecord(Game*, int32_t npcClass, uint64_t*) noexcept -> uint8_t* {
+	return npcClass == GheedClass ? g_gheed.record : nullptr;
+}
+auto D2RNow() noexcept -> uint64_t { return 1; }
+void D2RFill(Game*, Unit*, Unit*) noexcept {
+	g_gheed.stock = Stock::Plain;
+	++g_gheed.fills;
+}
+void Clear(Store& store) {
+	store.stock = Stock::None;
+	store.record[0x34] = 0;
+}
+// 0x502f00
+void D2REmpty(Game*, uint8_t* record, Unit*) noexcept {
+	Check(record == g_gheed.record, "only Gheed's record is emptied");
+	Clear(g_gheed);
 }
 
-// 0x503290: a player leaves the act's town. `last`: nobody is left there; else 4 minutes have passed.
-void Leave(bool last) {
-	if (*reinterpret_cast<uint32_t*>(g_storeRecord + 0x30) == 0 || g_storeRecord[0x34] == 0) {
-		return;
-	}
-	if (last) {
-		Empty();
-	} else {
-		g_storeRecord[0x35] = 1;
-	}
-}
-
-// 0x540850: a trade with either Gheed; the map's fills as Fill does
-void Trade(bool map) {
-	*reinterpret_cast<uint32_t*>(g_storeRecord + 0x30) = 1;
-	if (g_storeRecord[0x34] != 0) {
-		const bool restock = g_storeRecord[0x35] != 0;
-		g_storeRecord[0x35] = 0;
+// 0x540850
+void D2RTrade(Game* game, Unit* player, Unit* npc) noexcept {
+	Opened(g_gheed) = 1;
+	if (g_gheed.record[0x34] != 0) {
+		if (g_traders > 1) {
+			return;
+		}
+		const bool restock = g_gheed.record[0x35] != 0;
+		g_gheed.record[0x35] = 0;
 		if (!restock) {
 			return;
 		}
-		Empty();
+		Clear(g_gheed);
 	}
-	if (map && g_event == GheedEvent && g_state < StockBuilt) {
-		g_state = StockBuilt;
-		g_stock = Stock::Uniques;
-	} else {
-		PlainFill(nullptr, nullptr, nullptr);
+	Fill(game, player, npc);  // the fill is hooked
+	g_gheed.record[0x34] = 1;
+}
+
+// 0x503290; else than for the last player, 4 minutes have passed
+void D2RRefresh(Game*, Unit*, uint8_t, int32_t nobodyLeft) noexcept {
+	for (Store* store : {&g_gheed, &g_charsi}) {
+		if (Opened(*store) == 0 || store->record[0x34] == 0) {
+			continue;
+		}
+		if (nobodyLeft != 0) {
+			Clear(*store);
+		} else {
+			store->record[0x35] = 1;
+		}
 	}
-	g_storeRecord[0x34] = 1;
+}
+
+void TradeMap() { Trade(TheGame(), nullptr, reinterpret_cast<Unit*>(g_mapGheed)); }
+void TradeTown() { Trade(TheGame(), nullptr, reinterpret_cast<Unit*>(g_townGheed)); }
+void LastLeaves() { Refresh(TheGame(), nullptr, 0, 1); }
+void OneLeaves() { Refresh(TheGame(), nullptr, 0, 0); }
+auto Uniques() -> bool { return g_gheed.stock == Stock::Uniques && g_gheed.record[0x34] == 1; }
+auto FirstPlain() -> bool { return g_gheed.stock == Stock::Plain && g_gheed.fills == 1; }
+
+auto Room(Unit* unit) noexcept -> void* { return unit; }
+auto Level(void* room) noexcept -> int32_t { return room == g_townGheed ? 1 : 171; }
+void IdleFor(Game*, Unit*, int32_t) noexcept { ++g_idled; }
+
+// An empty uniqueitems table: the event's stock is built, with no item in it
+auto __cdecl Table(const D2RL::PluginContext*, D2RL::DataTables::Bank, D2RL::DataTables::TableId, D2RL::DataTables::TableView* out) noexcept
+	-> D2RL::DataTables::Result {
+	out->rowSize = 0x100;
+	return D2RL::DataTables::Result::Success;
+}
+D2RL::DataTableService g_tables {};
+auto __cdecl Query(const D2RL::PluginContext*, D2RL::ServiceId id, uint32_t, const void** out) noexcept -> D2RL::ServiceQueryResult {
+	if (id != D2RL::DataTableService::Id) {
+		return D2RL::ServiceQueryResult::Unavailable;
+	}
+	*out = &g_tables;
+	return D2RL::ServiceQueryResult::Success;
 }
 
 template <class Fn>
@@ -72,51 +114,108 @@ void Use(sigscan::Entry& entry, Fn* fn) {
 void Start(int32_t event) {
 	g_event = event;
 	g_state = 1;
-	g_stock = Stock::None;
-	std::memset(g_storeRecord, 0, sizeof(g_storeRecord));
+	g_traders = 1;
+	g_gheed = {};
+	g_charsi = {};
 }
 
 }  // namespace
 
 auto MapEvent(Game*) noexcept -> int32_t { return g_event; }
 auto MapEventSpawns(Game*) noexcept -> int32_t { return g_state; }
-auto SetMapEventSpawns(Game*, int32_t spawns) noexcept -> void { g_state = spawns; }
+// BuildStock's call: the event's stock goes in
+auto SetMapEventSpawns(Game*, int32_t spawns) noexcept -> void {
+	g_state = spawns;
+	g_gheed.stock = Stock::Uniques;
+}
 auto IsMapLevel(int32_t level) noexcept -> bool { return level >= 171; }
 
 int main() {
 	Use(d2r::sig::UnitRoom, &Room);
 	Use(d2r::sig::RoomLevelId, &Level);
 	Use(d2r::sig::AiIdle, &IdleFor);
-	g_record = &Record;
-	g_fill = &PlainFill;
-	static uint8_t game[8] {}, unit[0x200] {};
-	*reinterpret_cast<int32_t*>(unit + d2r::rva::UnitClassId) = GheedClass;
-	const auto think = [&] { ThinkNpc(reinterpret_cast<Game*>(game), reinterpret_cast<Unit*>(unit), nullptr); };
+	g_record = &D2RRecord;
+	g_classRecord = &D2RClassRecord;
+	g_now = &D2RNow;
+	g_fill = &D2RFill;
+	g_empty = &D2REmpty;
+	g_trade = &D2RTrade;
+	g_refresh = &D2RRefresh;
+	g_tables.serviceSize = D2RL::DataTableServiceSize;
+	g_tables.serviceVersion = D2RL::DataTableService::AbiVersion;
+	g_tables.getTable = Table;
+	D2RL::PluginApi api {};
+	api.apiSize = D2RL::PluginApiSize;
+	api.queryService = Query;
+	const D2RL::PluginContext context {.contextSize = D2RL::PluginContextSize, .api = &api};
+	g_context = &context;
+	for (uint8_t* unit : {g_mapGheed, g_townGheed}) {
+		*reinterpret_cast<int32_t*>(unit + d2r::rva::UnitClassId) = GheedClass;
+	}
+
+	// The Act I Gheed first
+	Start(GheedEvent);
+	TradeTown();
+	Check(FirstPlain(), "the Act I Gheed sells his own stock");
+	TradeMap();
+	Check(Uniques(), "Act I trade, map trade: the uniques");
+	TradeTown();
+	TradeMap();
+	Check(Uniques() && g_gheed.fills == 1, "more trades with both: still those uniques");
 
 	Start(GheedEvent);
-	think();
-	Trade(true);
-	think();
-	Check(g_stock == Stock::Uniques && g_idled == 2, "the first trade with the map's Gheed shows the uniques");
-	Leave(true);
-	Trade(true);
-	Check(g_stock == Stock::Uniques, "they stay when the last player leaves the Rogue Encampment");
-	think();
-	Leave(false);
-	Trade(true);
-	Check(g_stock == Stock::Uniques, "they stay when one of several leaves it after 4 minutes");
+	TradeTown();
+	g_traders = 2;
+	TradeMap();
+	Check(Uniques(), "Act I trade, map trade with two players at him: the uniques");
 
+	// A player leaves the Rogue Encampment
 	Start(GheedEvent);
-	Trade(false);
-	Check(g_stock == Stock::Plain, "the Act I Gheed sells his own stock");
-	think();
-	Trade(true);
-	Check(g_stock == Stock::Uniques, "a trade with him first does not cost the event its uniques");
+	TradeMap();
+	LastLeaves();
+	Check(Uniques(), "map trade, the last player leaves: the uniques stay");
+	TradeMap();
+	Check(Uniques() && g_gheed.fills == 0, "and the next map trade shows them");
+	OneLeaves();
+	TradeMap();
+	Check(Uniques() && g_gheed.fills == 0, "one of several leaves after 4 minutes, map trade: the same");
+
+	// The restock mark D2R leaves on a record it empties
+	Start(GheedEvent);
+	TradeTown();
+	OneLeaves();
+	LastLeaves();
+	Check(g_gheed.stock == Stock::None && g_gheed.record[0x35] == 1, "before the first map trade D2R empties the record");
+	TradeMap();
+	TradeMap();
+	Check(Uniques(), "a restock mark from before the uniques does not throw them away");
+
+	// Trades with the Act I Gheed while the map's waits
+	Start(GheedEvent);
+	for (int i = 0; i < 3; ++i) {
+		TradeTown();
+		ThinkNpc(TheGame(), reinterpret_cast<Unit*>(g_mapGheed), nullptr);
+	}
+	Check(FirstPlain() && g_idled == 3, "trades with the Act I Gheed keep his stock while the map's waits");
+	OneLeaves();
+	TradeTown();
+	Check(g_gheed.stock == Stock::Plain && g_gheed.fills == 2, "D2R restocks the Act I Gheed as before");
+
+	// Everything else is D2R's
+	Start(GheedEvent);
+	TradeMap();
+	g_charsi.record[0x34] = 1;
+	Opened(g_charsi) = 1;
+	OneLeaves();
+	Check(g_charsi.record[0x35] == 1 && g_gheed.record[0x35] == 0, "another NPC's store is still marked for a restock");
+	LastLeaves();
+	Check(g_charsi.record[0x34] == 0 && Uniques(), "and still emptied");
 
 	Start(GheedEvent + 1);
-	Trade(false);
-	think();
-	Leave(false);
-	Check(g_storeRecord[0x35] == 1, "without the event D2R restocks him as before");
+	TradeTown();
+	OneLeaves();
+	Check(g_gheed.record[0x35] == 1, "without the event D2R marks the Act I Gheed's store");
+	LastLeaves();
+	Check(g_gheed.stock == Stock::None, "and empties it");
 	return g_failures;
 }
