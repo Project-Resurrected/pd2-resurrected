@@ -154,6 +154,10 @@ class StringsTests(unittest.TestCase):
         self.assertEqual(pd2_strings.plain("%+d%% Deadly Strike"), "Deadly Strike")
         self.assertEqual(pd2_strings.plain("Cold Absorb %+d%%"), "Cold Absorb")
         self.assertEqual(pd2_strings.plain("+%d magic damage"), "magic damage")
+        # nothing that held the number in another language stays behind
+        self.assertEqual(pd2_strings.plain("命中率（%+d）"), "命中率")
+        self.assertEqual(pd2_strings.plain("Absorption du Feu\u00a0: %+d%%"), "Absorption du Feu")
+        self.assertEqual(pd2_strings.plain("Défense augmentée de %+d%%"), "Défense augmentée")
         pd2_strings.pd2_port.PLAIN_STRINGS["ModStr"] = "ModStrMap"  # D2R's "%d%% Strike"; PD2 has its own text
         pd2_strings.pd2_port.PLAIN_STRINGS["skillld1"] = "skillld1Map"
         self.addCleanup(lambda: [pd2_strings.pd2_port.PLAIN_STRINGS.pop(k) for k in ("ModStr", "skillld1")])
@@ -164,7 +168,8 @@ class StringsTests(unittest.TestCase):
         self.assertEqual(built["ModStr"]["enUS"], "%d%% Strike")  # D2R's own key is untouched
         self.assertEqual(built["ModStrMap"]["deDE"], "Strike")
         pd2_strings.build(cfg, self.pd2, self.strings(), self.root / "out")
-        self.assertEqual(self.built("strings/item-modifiers.json")["ModStrMap"]["deDE"], "Chance of Strike")
+        built = self.built("strings/item-modifiers.json")["ModStrMap"]
+        self.assertEqual((built["enUS"], built["deDE"]), ("Chance of Strike", "Strike"))  # PD2's text is English only
 
     def test_cut_keys_are_skipped_and_checked(self):
         cfg = {"overrides": [], "texts": {"Gone": "x", "Kept": "y"}, "cut": ["Gone"],

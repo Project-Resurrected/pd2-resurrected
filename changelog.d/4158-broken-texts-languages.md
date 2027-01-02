@@ -1,0 +1,1 @@
+- Other languages: no more blank skill lines, and no empty brackets in map stats (#4158, thanks @x49QK2S25Jv)

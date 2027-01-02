@@ -12472,12 +12472,12 @@
     "Key": "skillxld7",
     "enUS": "magically enhances your arrows\nor bolts with fire",
     "zhTW": "以魔法火焰強化你的箭矢或十字弓彈",
-    "deDE": " ",
-    "esES": " ",
-    "frFR": " ",
-    "itIT": " ",
-    "koKR": " ",
-    "plPL": " "
+    "deDE": "Verzaubert Eure Pfeile\noder Bolzen mit Feuer.",
+    "esES": "Mejora tus flechas o saetas\ncon magia de fuego.",
+    "frFR": "la magie du Feu améliore\nvos flèches ou vos traits",
+    "itIT": "Incanta frecce e dardi\ncon la magia del fuoco",
+    "koKR": "마법으로 화살을 강화하여\n화염 피해를 줍니다.",
+    "plPL": "Magicznie zaklina twoje strzały lub bełty ogniem"
   },
   {
     "id": 10215,
@@ -12664,12 +12664,12 @@
     "Key": "skillxld11",
     "enUS": "magically enhances your arrows or bolts\nby adding cold damage and a slowing effect\ncold arrows only do half of their regular damage",
     "zhTW": "以魔法強化你的箭矢或十字弓彈，\n附加冰寒傷害與緩速效果。\n冷霜箭只會造成平時一半的傷害",
-    "deDE": " ",
-    "esES": " ",
-    "frFR": " ",
-    "itIT": " ",
-    "koKR": " ",
-    "plPL": " "
+    "deDE": "Verzaubert Eure Pfeile oder Bolzen, sodass\nsie zusätzlich Kälteschaden verursachen\nund verlangsamen. Kältepfeile verursachen\nnur die Hälfte des regulären Schadens.",
+    "esES": "Mejora tus flechas o saetas con magia para\nañadirles daño de frío y un efecto ralentizador.\nLas flechas de frío solo infligen la mitad del daño normal.",
+    "frFR": "la magie améliore vos flèches ou traits en y\najoutant des dégâts de Froid et un effet ralentissant\nles flèches de Froid n’infligent que la moitié de leurs dégâts normaux",
+    "itIT": "Incanta frecce e dardi\nper aggiungere danni da freddo e un effetto rallentante,\nma infliggendo danni dimezzati",
+    "koKR": "마법으로 화살을 강화하여\n냉기 피해와 감속 효과를 추가합니다.\n냉기 화살은 일반 피해의 절반에 해당하는 피해를 줍니다.",
+    "plPL": "Magicznie zaklina twoje strzały lub bełty,\naby zadawały obrażenia od zimna i spowalniały wrogów\nStrzały Zimna zadają połowę podstawowych obrażeń"
   },
   {
     "id": 10231,
@@ -12904,12 +12904,12 @@
     "Key": "skillxld16",
     "enUS": "enchants an arrow or bolt that explodes on\ncontact, damaging all nearby enemies",
     "zhTW": "在箭矢或弩箭上附魔，使其擊中時爆炸，傷害所有附近的敵人",
-    "deDE": " ",
-    "esES": " ",
-    "frFR": " ",
-    "itIT": " ",
-    "koKR": " ",
-    "plPL": " "
+    "deDE": "Verzaubert Eure Pfeile oder Bolzen, sodass\nsie beim Auftreffen explodieren und allen\nGegnern in der Nähe Schaden zufügen.",
+    "esES": "Encanta una flecha o saeta\nque explota al impactar e inflige daño\na todos los enemigos cercanos.",
+    "frFR": "enchante une flèche ou un trait pour qu’il explose\nau contact, blessant tous les ennemis proches",
+    "itIT": "Incanta frecce e dardi affinché esplodano\nal contatto, danneggiando tutti i nemici vicini",
+    "koKR": "화살을 강화하여 접촉 시 폭발을 일으키고\n주위의 모든 적에게 피해를 줍니다.",
+    "plPL": "Magicznie zaklina twoje strzały lub bełty,\n aby eksplodowały przy trafieniu, raniąc pobliskich wrogów"
   },
   {
     "id": 10251,
@@ -13144,12 +13144,12 @@
     "Key": "skillxld21",
     "enUS": "magically enhances your arrow or bolt\nto freeze your enemies",
     "zhTW": "以魔法強化你的箭矢或弩箭，冰凍你的敵人",
-    "deDE": " ",
-    "esES": " ",
-    "frFR": " ",
-    "itIT": " ",
-    "koKR": " ",
-    "plPL": " "
+    "deDE": "Verzaubert Eure Pfeile oder Bolzen,\nsodass sie Gegner einfrieren.",
+    "esES": "Mejora tu flecha o saeta con magia\npara que congele a tus enemigos.",
+    "frFR": "la magie améliore votre flèche ou trait\npour immobiliser vos ennemis",
+    "itIT": "Incanta frecce e dardi\nper congelare i tuoi nemici",
+    "koKR": "마법으로 화살을 강화하여\n적을 빙결시킵니다.",
+    "plPL": "Magicznie zaklina twoje strzały lub bełty,\naby zamrażały wrogów"
   },
   {
     "id": 10271,
@@ -13432,12 +13432,12 @@
     "Key": "skillxld27",
     "enUS": "enhances arrows or bolts to\ncause severe fire damage and\ncreates a pyre upon impact",
     "zhTW": "強化你的箭矢或十字弓彈，造成大量火焰傷害，並在擊中地點燃起烈火",
-    "deDE": " ",
-    "esES": " ",
-    "frFR": " ",
-    "itIT": " ",
-    "koKR": " ",
-    "plPL": " "
+    "deDE": "Verzaubert Eure Pfeile oder Bolzen,\nsodass sie schweren Feuerschaden\nverursachen und beim Auftreffen\nein Feuer entfachen.",
+    "esES": "Mejora tus flechas o saetas\npara que inflijan mucho daño de fuego\ny creen una pira al impactar.",
+    "frFR": "améliore les flèches ou les traits pour\ninfliger de graves dégâts de Feu et\ncréer un bûcher à l’impact",
+    "itIT": "Incanta frecce e dardi\nper infliggere ingenti danni da fuoco\ne creare una pira all'impatto",
+    "koKR": "화살을 강화하여\n큰 화염 피해를 주고\n적중 시 거대한 불길을 생성합니다.",
+    "plPL": "Zaklina strzały lub bełty,\naby zadawały duże obrażenia od ognia\ni podpalały ziemię przy trafieniu"
   },
   {
     "id": 10295,
@@ -13624,12 +13624,12 @@
     "Key": "skillxld31",
     "enUS": "magically enhances an arrow or bolt\nto freeze entire groups of monsters",
     "zhTW": "以魔法強化你的箭矢或弩箭，冰凍整群的怪物",
-    "deDE": " ",
-    "esES": " ",
-    "frFR": " ",
-    "itIT": " ",
-    "koKR": " ",
-    "plPL": " "
+    "deDE": "Verzaubert Eure Pfeile oder Bolzen,\nsodass sie ganze Gruppen\nvon Gegnern einfrieren.",
+    "esES": "Mejora una flecha o saeta con magia para\nque congele a grupos enteros de monstruos.",
+    "frFR": "la magie améliore une flèche ou un trait pour\nimmobiliser des groupes entiers de monstres",
+    "itIT": "Incanta frecce e dardi\nper congelare interi gruppi di mostri",
+    "koKR": "마법으로 화살을 강화하여\n적 무리를 모두 빙결시킵니다.",
+    "plPL": "Magicznie zaklina twoje strzały lub bełty,\naby zamrażały grupy wrogów"
   },
   {
     "id": 10311,
@@ -23707,7 +23707,7 @@
     "deDE": "Ladung 2 - %+d Prozent Leben und Mana stehlen",
     "esES": "Carga 2: %+d%% de regalo de vida y maná",
     "frFR": "Charge 2 - %+d %% vie et mana volés",
-    "itIT": "Carica 2 - %+d% %% di furto vitale e di mana",
+    "itIT": "Carica 2 - %+d%% di furto vitale e di mana",
     "koKR": "차지 2 - %+d퍼센트 라이프와 마나 스틸",
     "plPL": "Szarża 2: %+d procent wykradzionego życia i many"
   },
@@ -24124,24 +24124,24 @@
     "Key": "StrSkillAlwaysHits",
     "enUS": "Always Hits",
     "zhTW": "一定擊中",
-    "deDE": " ",
-    "esES": " ",
-    "frFR": " ",
-    "itIT": " ",
-    "koKR": " ",
-    "plPL": " "
+    "deDE": "Trifft immer",
+    "esES": "Siempre golpea",
+    "frFR": "Atteint toujours sa cible",
+    "itIT": "Colpisce sempre",
+    "koKR": "항상 적중",
+    "plPL": "Zawsze trafia"
   },
   {
     "id": 23002,
     "Key": "StrSkillAttackRating",
     "enUS": "Attack Rating: %d",
     "zhTW": "準確率：%d",
-    "deDE": "",
-    "esES": "",
-    "frFR": "",
-    "itIT": "",
-    "koKR": "",
-    "plPL": ""
+    "deDE": "Angriffswert: %d",
+    "esES": "Índice de ataque: %d",
+    "frFR": "Score d’attaque : %d",
+    "itIT": "Indice d'attacco: %d",
+    "koKR": "명중률: %d",
+    "plPL": "Skuteczność ataku: %d"
   },
   {
     "id": 23006,
@@ -24160,12 +24160,12 @@
     "Key": "StrSkillDefense",
     "enUS": "Defense: %d",
     "zhTW": "防禦：%d",
-    "deDE": "",
-    "esES": "",
-    "frFR": "",
-    "itIT": "",
-    "koKR": "",
-    "plPL": ""
+    "deDE": "Verteidigung: %d",
+    "esES": "Defensa: %d",
+    "frFR": "Défense : %d",
+    "itIT": "Difesa: %d",
+    "koKR": "방어력: %d",
+    "plPL": "Obrona: %d"
   },
   {
     "id": 23013,
