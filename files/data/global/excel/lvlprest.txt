@@ -1117,7 +1117,7 @@ Frozen Forest Map	1113	188	1	0	0	0	1	1	0	0	0	1	0	-4	3	pd2r25d/frozenforestv1.ds1
 Realm Of Torment	1114	189	1	0	0	0	1	1	0	0	0	1	0	-4	3	pd2r25d/realmoftorment1.ds1	pd2r25d/realmoftorment2.ds1	pd2r25d/realmoftorment3.ds1	0	0	0	24575
 Pit Of Despair	1115	190	1	0	0	0	1	1	0	0	0	1	0	-4	1	pd2r25d/holeofterror.ds1	0	0	0	0	0	24575
 Library Map	1116	191	1	1	1	0	1	1	0	0	0	1	0	-4	3	pd2r25d/library.ds1	pd2r25d/library_v2.ds1	pd2r25d/library_v3.ds1	0	0	0	262143
-Westmarch Map	1117	192	1	1	1	0	1	1	0	0	0	1	0	-4	3	pd2r25d/shadowsofwestmarchv1.ds1	pd2r25d/shadowsofwestmarchv3.ds1	pd2r25d/shadowsofwestmarchv3.ds1	0	0	0	2097151
+Westmarch Map	1117	192	1	1	1	0	1	1	0	0	0	1	0	-4	3	pd2r25d/shadowsofwestmarchv1.ds1	pd2r25d/shadowsofwestmarchv3.ds1	pd2r25d/shadowsofwestmarchv3.ds1	0	0	0	4194303
 Crypts Map	1118	193	1	1	0	0	1	1	0	0	0	1	0	0	3	pd2r25d/royalcrypts.ds1	pd2r25d/royalcryptsv2.ds1	pd2r25d/royalcryptsv3.ds1	0	0	0	16383
 Sanctuary of Sin Map	1119	194	1	1	1	0	1	1	0	0	0	1	0	-4	3	pd2r25d/sanctuaryofsin.ds1	pd2r25d/sanctuaryofsinv2.ds1	pd2r25d/sanctuaryofsinv3.ds1	0	0	0	1048575
 Black Abyss Map	1120	195	1	1	1	0	1	1	0	0	0	1	0	-4	1	pd2r25d/blackabyss.ds1	0	0	0	0	0	524287

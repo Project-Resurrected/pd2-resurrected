@@ -40,6 +40,23 @@ class BlankTiles(unittest.TestCase):
         self.assertEqual(set(B.ds1_cells(ds1(cell(30, 11), 10, cell(30, 0)))), set())
         self.assertEqual(set(B.ds1_cells(ds1(cell(5, 2) | B.HIDDEN, 1, 0))), set())
 
+    def test_ds1_cells_keep_the_whole_sequence_byte(self):
+        # #4104: D2R looks up 2/192, not 2/0 (192 & 0x3F)
+        self.assertEqual(set(B.ds1_cells(ds1(cell(1, 192), 2, cell(2, 192)))), {(2, 1, 192), (0, 2, 192)})
+
+    def test_westmarch_loads_a_tile_for_its_cells_of_sequence_192(self):
+        # #4104: no stock DT1 of its level type holds them, so they are in the blank file
+        ex, tiles = B.DATA / "global" / "excel", B.DATA / "global" / "tiles"
+        row = next(r for r in B.read_rows(ex / "lvltypes.txt")[2] if r["Id"] == "36")
+        level = next(r for r in B.read_rows(ex / "lvlprest.txt")[2] if r["LevelId"] == "192")
+        loaded = {row[f"File {i}"] for i in range(1, 33) if int(level["Dt1Mask"]) >> (i - 1) & 1}
+        self.assertIn(B.BLANK % "36", loaded)
+        have = B.dt1_tiles((tiles / (B.BLANK % "36")).read_bytes())
+        for name in sorted({level[f"File{k}"] for k in range(1, 4)}):
+            with self.subTest(name=name):
+                high = {k for k in B.ds1_cells((tiles / name).read_bytes()) if k[2] >= 64}
+                self.assertEqual(high, set(have))
+
     def test_committed_blank_files_are_named_by_their_type_and_masks_stay_31_bit(self):
         ex = B.DATA / "global" / "excel"
         _, _, types = B.read_rows(ex / "lvltypes.txt")

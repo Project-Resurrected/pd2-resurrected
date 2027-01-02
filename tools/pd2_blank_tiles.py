@@ -32,7 +32,8 @@ HEADER, TILE = 276, 96   # DT1 v7.6 file header (count and table pointer at 0x10
 
 
 def ds1_cells(data: bytes):
-    """(orientation, style, sequence) of every drawn floor and wall cell of a .ds1 (version 3..18; MXL ds1_remap.Ds1)."""
+    """(orientation, style, sequence) of every drawn floor and wall cell of a .ds1 (version 3..18; MXL ds1_remap.Ds1).
+    The sequence is the whole byte 8-15, as D2R reads it (#4104)."""
     o = 0
 
     def i32():
@@ -60,14 +61,14 @@ def ds1_cells(data: bytes):
     for j in range(walls):
         for c, oc in zip(layer(2 * j), layer(2 * j + 1)):
             if c and not c & HIDDEN and (oc & 0xFF) not in SPECIAL:
-                yield oc & 0xFF, (c >> 20) & 0x3F, (c >> 8) & 0x3F
+                yield oc & 0xFF, (c >> 20) & 0x3F, (c >> 8) & 0xFF
                 if oc & 0xFF == 3:   # a north-west corner draws its orientation 4 half too
-                    yield 4, (c >> 20) & 0x3F, (c >> 8) & 0x3F
+                    yield 4, (c >> 20) & 0x3F, (c >> 8) & 0xFF
     for j in range(floors):
         for c in layer(2 * walls + j):
             style, seq = (c >> 20) & 0x3F, (c >> 8) & 0xFF
             if c and not c & HIDDEN and not (style == 30 and seq in (0, 1)):   # pd2_25d_stage.hidden_floor
-                yield 0, style, (c >> 8) & 0x3F
+                yield 0, style, seq
 
 
 def dt1_tiles(data: bytes) -> dict:
@@ -155,6 +156,8 @@ def plan(d2r: Path):
         t, mask = level_type[pr["LevelId"]], int(pr["Dt1Mask"])
         tiles, col = row(t)
         keys = set().union(*(ds1_cells((DATA / "global" / "tiles" / f).read_bytes()) for f in ds1s))
+        # the HD map art looks most maps up by 6 bits of the sequence (pd2_25d_stage.SEQUENCE_BYTE_MAPS): blanks for those too
+        keys |= {(o, style, seq & 0x3F) for o, style, seq in keys}
         have = {k for i in tiles if mask >> (i - 1) & 1 for k in tiles[i]}
         for k in sorted(keys - have):
             # a File that also holds keys the DS1 already resolves would mix its variants in (FallenGardens' floor and
