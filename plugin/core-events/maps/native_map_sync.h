@@ -30,6 +30,7 @@ constexpr bool OnlyOnTheMap(const Stat& stat) noexcept {
 
 struct Map {
 	d2r::Game* game {};
+	uint16_t id {};  // the game's id
 	Properties properties {};
 	std::array<bool, native_map::LastLevel - native_map::FirstLevel + 1> levels {};
 

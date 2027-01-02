@@ -28,6 +28,7 @@
 #include "entrance_look.h"
 
 #include "event_players.h"
+#include "host_game.h"
 #include "native_map.h"
 #include "part_registry.h"
 #include "pd2_engine.h"
@@ -48,6 +49,7 @@
 #include <initializer_list>
 #include <mutex>
 #include <utility>
+#include <vector>
 
 namespace entrance_look {
 namespace {
@@ -57,8 +59,13 @@ namespace net = D2RL::Network;
 constexpr int VariantByte = 0x1bb;  // object 59's look, from packet 0x82
 
 std::mutex g_lock;
-Looks g_looks;
-void* g_game = nullptr;  // host: the game the records belong to
+Looks g_looks;  // this client's: the host's records, on the host itself the last opening's
+struct GameLooks {
+	d2r::Game* game;
+	uint16_t id;
+	Looks looks;
+};
+std::vector<GameLooks> g_hosts;  // host: each game's own records
 
 using pd2::portal::State, pd2::portal::Stat;
 
@@ -127,9 +134,17 @@ auto Ready(std::initializer_list<const sigscan::Entry*> entries) noexcept -> boo
 	return true;
 }
 
-void Push(const Looks& looks) noexcept {
+// Under g_lock: this game's records; those of games that are gone are dropped
+auto LooksOf(d2r::Game* game) noexcept -> Looks& {
+	std::erase_if(g_hosts, [](const GameLooks& h) { return d2r::HostGameById(h.id).game != h.game; });
+	for (auto& h : g_hosts)
+		if (h.game == game) return h.looks;
+	return g_hosts.emplace_back(game, At<uint16_t>(game, d2r::rva::GameIdField)).looks;
+}
+
+void Push(d2r::Game* game, const Looks& looks) noexcept {
 	for (const auto peer : event_players::Current().peers)
-		if (peer) event_players::Send(peer, Message, &looks, sizeof looks);
+		if (peer && event_players::GameOf(peer) == game) event_players::Send(peer, Message, &looks, sizeof looks);
 }
 
 // Remember a portal built without its look, for the refresh.
@@ -429,43 +444,57 @@ parts::PartReg g_part(300, "entrancelook", Install, Uses);
 
 }  // namespace
 
-void Opening(void* game, void* player, int32_t level) noexcept {
+void Opening(d2r::Game* game, void* player, int32_t level) noexcept {
 	int variant = 0;
-	if (game && player && Ready({&d2r::sig::UnitStateList, &d2r::sig::ListStatValue})) {
+	if (player && Ready({&d2r::sig::UnitStateList, &d2r::sig::ListStatValue})) {
 		auto* unit = static_cast<d2r::Unit*>(player);
 		void* list = d2r::Engine<void* (*)(d2r::Unit*, int) noexcept>(d2r::sig::UnitStateList)(unit, State);
 		const int stat = list ? d2r::Engine<int (*)(uint32_t, void*, int, int) noexcept>(d2r::sig::ListStatValue)(
-		                            d2r::DataFlag(static_cast<d2r::Game*>(game)), list, Stat, 0) : 0;
-		variant = OpeningVariant(list != nullptr, stat, stat == Wake && WakeAllowed(static_cast<d2r::Game*>(game), unit));
+		                            d2r::DataFlag(game), list, Stat, 0) : 0;
+		variant = OpeningVariant(list != nullptr, stat, stat == Wake && WakeAllowed(game, unit));
 	}
 	Looks copy;
 	{
 		const std::lock_guard lock(g_lock);
-		if (g_game != game) g_looks = {};
-		g_game = game;
-		g_looks.Record(level, variant, variant ? NameAt(static_cast<const uint8_t*>(player), pd2::portal::PlayerName) : Opener {});
-		copy = g_looks;
+		auto& looks = LooksOf(game);
+		looks.Record(level, variant, variant ? NameAt(static_cast<const uint8_t*>(player), pd2::portal::PlayerName) : Opener {});
+		copy = g_looks = looks;
 	}
-	Push(copy);
+	Push(game, copy);
 }
 
-void Failed(int32_t level) noexcept {
+void Failed(d2r::Game* game, int32_t level) noexcept {
 	Looks copy;
 	{
 		const std::lock_guard lock(g_lock);
-		g_looks.Forget(level);
-		copy = g_looks;
+		auto& looks = LooksOf(game);
+		looks.Forget(level);
+		copy = g_looks = looks;
 	}
-	Push(copy);
+	Push(game, copy);
 }
 
 void Joined(uint64_t peer) noexcept {
 	Looks copy;
+	bool several;
 	{
 		const std::lock_guard lock(g_lock);
+		several = g_hosts.size() > 1;
 		copy = g_looks;
 	}
-	event_players::Send(peer, Message, &copy, sizeof copy);
+	if (!several) {
+		event_players::Send(peer, Message, &copy, sizeof copy);
+		return;
+	}
+	event_players::OnGameThread([](const D2RL::PluginContext*, void* user) noexcept {
+		const auto guest = reinterpret_cast<uint64_t>(user);
+		Looks own;
+		if (auto* game = event_players::GameOf(guest)) {
+			const std::lock_guard lock(g_lock);
+			own = LooksOf(game);
+		}
+		event_players::Send(guest, Message, &own, sizeof own);
+	}, reinterpret_cast<void*>(peer));
 }
 
 void Received(const void* data, uint32_t size) noexcept {
@@ -479,7 +508,7 @@ void Received(const void* data, uint32_t size) noexcept {
 void Reset() noexcept {
 	const std::lock_guard lock(g_lock);
 	g_looks = {};
-	g_game = nullptr;
+	g_hosts.clear();
 	g_lates = {};
 	g_shown = {};
 }

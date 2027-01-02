@@ -4,9 +4,14 @@
 
 #include <D2RLPlugin/api.h>
 #include <D2RLPlugin/network.h>
+#include <D2RLPlugin/threads.h>
 
 #include <array>
 #include <cstdint>
+
+namespace d2r {
+struct Game;
+}
 
 namespace event_players {
 
@@ -57,6 +62,9 @@ struct Session {
 auto Send(D2RL::Network::PeerHandle peer, uint16_t message, const void* data, uint32_t size) noexcept -> bool;
 auto Current() noexcept -> Session;
 auto Resolve(D2RL::Network::PeerHandle peer) noexcept -> D2RL::PlayerHandle;
+// Game thread: the guest's own game (common/player_game.h); null when several are live and its game cannot be told
+auto GameOf(D2RL::Network::PeerHandle peer) noexcept -> d2r::Game*;
+auto OnGameThread(D2RL::Threads::Callback callback, void* user) noexcept -> void;
 auto Install(const D2RL::PluginContext*, const D2RL::InventoryService*, const D2RL::ThreadService*) noexcept -> bool;
 
 }  // namespace event_players
