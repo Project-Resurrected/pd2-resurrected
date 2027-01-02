@@ -1,0 +1,1 @@
+- A TCP/IP guest who leaves during a Blade Warp no longer stops the host's game (#4095, thanks @x49QK2S25Jv)
