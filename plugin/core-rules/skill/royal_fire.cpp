@@ -99,7 +99,7 @@ auto SrvDoRoyalFire(Game* game, Unit* unit, int32_t skillId, int32_t level) noex
 		return made;
 	});
 	if (IsController(unit)) {
-		pd2::lucion::deliver(cast);
+		pd2::lucion::deliver(game, cast);
 	}
 	return 1;
 }

@@ -55,19 +55,19 @@ that it does not.
 
 | State | Holds | Key | Set and cleared | Two games | No local player, or the game made again |
 | --- | --- | --- | --- | --- | --- |
-| `g_peers` `socket_rules.cpp:271` | Which network peer plays which unit | Unit id. **No game** | Set when a guest registers `:499`. All cleared on ready `:588`, guests that left when the next one registers `:445` | Of two guests with the same unit id only the first is listed `:485`. Lookups for the second find the first: see the users below | Guests that left stay until the next guest registers |
-| `g_creditHost` `socket_rules.cpp:291`, list `alpha/challenge_credit.h:169` | Season Challenge credit that a guest has not confirmed | The guest's token, and one random id for the game | Token `socket_rules.cpp:315`, credit `:848`. All cleared, with a new id, on ready `:593` | Ready in one game drops the credit and the token of every game's guests. They get no more credit until they rejoin | No credit is given, because the mode is read from the local player `lan_progress.cpp:113`. Once that is solved: the game id stays 0 and the numbers start at 1 after a server restart, so a guest whose D2R kept running takes the first credits for repeats `alpha/challenge_credit.h:181` |
-| `slots` `item/stack_split_network.cpp:34` | Per guest: session token, last Ctrl placement, one waiting job | Peer handle, never used twice. The player is looked up again in the job `:52` | Set on hello `:92`. All cleared on ready `:156`, and by a disconnect event that names nobody `:150` | Ready in one game ends the session of every guest. A guest says hello only while it has no token `:132`, so its Ctrl placements are refused from then on | `active` `:24` is set only on ready `:160`, so guests get no Ctrl placement at all |
-| `g_pending`, `g_pendingCount` `socket_rules.cpp:174` | Stacks waiting to be split | Unit id and item id. **No game** | Set `:673`, taken `:619`, cleared on ready `:241` | The owner is found through `g_peers`. The job checks the item id only, so it could split the first guest's stack with the same item id. Nothing is lost | Safe: a lost job leaves the stack whole |
+| `g_peers` `socket_rules.cpp` | Which network peer plays which unit | Unit id and `GameNumber` (`common/game_number.h`, #4166) | Set when a guest registers, its game in the next game update (`PlacePeers`). With several live games the connection's player must be the named unit (`common/player_proof.h`). Ready keeps the peers that are still connected; guests that left go when the next one registers | Each guest is found in its own game. 16 entries for all games | Guests that left stay until the next guest registers |
+| `g_creditHost` `socket_rules.cpp`, list `alpha/challenge_credit.h` | Season Challenge credit that a guest has not confirmed | The guest's token, and the random id that the host had when the guest registered | Ready sets a new id for new guests and drops the guests that are not connected | Safe | The first id is made at the install, so a guest whose D2R kept running does not take a restarted server's credits for repeats |
+| `slots` `item/stack_split_network.cpp` | Per guest: session token, last Ctrl placement, one waiting job | Peer handle, never used twice. The player is looked up again in the job | Set on hello. Ready, and a disconnect event that names nobody, clear the guests that are not connected | Safe. A click that waits at that moment is dropped | The host answers without a local player |
+| `g_pending`, `g_pendingCount` `socket_rules.cpp` | Stacks waiting to be split | `GameNumber`, unit id and item id | Taken by the job. Ready clears the local player's | Safe | Safe: a lost job leaves the stack whole |
 
 Users of `g_peers`:
 
 | User | With the wrong guest |
 | --- | --- |
-| Cube leftovers `cube_stacks.cpp:321` | The transmute is refused, because the cube behind the handle must hold the presser's items `cube_stacks.cpp:295`. Item ids start again in each game, so equal ids in both cubes would pass |
-| Demonic Cube reroll `cube_rules.cpp:408` | Refused: both item ids and quantities must match `cube_rules.cpp:427` |
-| Challenge credit `lan_progress.cpp:134`, `:193` | A guest in another game gets the credit |
-| Lucion's Nova, Punish and Royal Fire `socket_rules.cpp:778` | Sent to the guests of every game, and drawn where a unit of that id and class exists `skill/lucion_client.cpp:136`. With no local player nothing is sent, so no guest sees them `socket_rules.cpp:773` |
+| Cube leftovers `cube_stacks.cpp` | Safe since #4166: the handle is only given when one native item behind it is in the presser's inventory |
+| Demonic Cube reroll `cube_rules.cpp` | Safe since #4166, as above |
+| Challenge credit `lan_progress.cpp` | Safe since #4166: looked up in the game of the kill |
+| Lucion's Nova, Punish and Royal Fire `socket_rules.cpp` | Safe since #4166: sent to the guests of that game, and drawn here only when the local player is in it |
 
 ### Cube jobs
 
@@ -194,6 +194,7 @@ These rules keep their value in the game's own counters, so each game has its ow
 | 5. LAN identity knows one game | `g_game` and everything cleared with it | Guests of a second game, or of a server with no local player, are refused | One record per game |
 
 Groups 1 and 4 need nothing from the loader. Group 2 needs the game of a network peer, which the SDK does not give today.
+The native item behind one of the peer's SDK items tells it instead (#4166, `common/player_proof.h`).
 
 ## Since the first list
 

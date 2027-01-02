@@ -27,9 +27,9 @@ Not named in the #2143 audit.
 
 | # | State | What goes wrong with two games | Effect |
 | --- | --- | --- | --- |
-| 1 | `g_peers`, `PeerOf` (`core-rules/socket_rules.cpp:270,275`) | Two guests can have the same unit id. The first claim wins (`:456`), so the second guest is never listed and lookups for them return the first guest. | See 1a to 1c |
+| 1 | `g_peers`, `PeerOf` (`core-rules/socket_rules.cpp:270,275`) | Two guests can have the same unit id. The first claim wins (`:456`), so the second guest is never listed and lookups for them return the first guest. | See 1a to 1c. Fixed by #4166 |
 | 1a | Cube leftovers (`core-rules/cube_stacks.cpp:287,481`) | The recipe runs on the right player, but the leftover stack is created for the player handle found by unit id. | **Item loss:** one player loses the rest of a stack and a player in another game receives it |
-| 1b | Challenge credit (`core-rules/lan_progress.cpp:134`, `socket_rules.cpp:823`) | Credit is sent to the peer found by unit id. | Credit can go to a guest in another game |
+| 1b | Challenge credit (`core-rules/lan_progress.cpp:134`, `socket_rules.cpp:823`) | Credit is sent to the peer found by unit id. | Credit can go to a guest in another game. Fixed by #4166 |
 | 1c | Stack split, reroll (`socket_rules.cpp:603`, `core-rules/cube_rules.cpp:408`) | Both compare item ids before changing anything, so a wrong handle normally fails the check. | The action is refused |
 | 2 | `FindHostGame` (`common/host_game.h:26`) | Only the first game is served by play time and cosmetics (`core-rules/character_time.cpp:145`), chat commands (`core-rules/chat_commands.cpp:270`), kill progress (`core-rules/lan_progress.cpp:213`) and the LAN buff scan (`buffhud/src/systems/blood_aura/blood_aura.cpp:244`). | Other games get no kill credit, play time or chat replies |
 | 3 | `g_usedQuality`, `g_usedForced` (`core-events/map_events.cpp:499,549,704`) | Written when a map is used and read when the next native map builds its first room, in any game. | A map's event roll uses another game's map quality or forced event. Fixed by #3692 (`core-events/maps/used_map.h`) |

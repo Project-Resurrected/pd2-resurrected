@@ -405,7 +405,7 @@ void ApplyReroll(const Press& press, uint32_t ticket) noexcept {
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 	if (press.owner == cl::Owner::Local) {
 		player = g_local.load();
-	} else if (!RemotePlayerHandle(g_context, press.playerId, &player)) {
+	} else if (!RemotePlayerHandle(g_context, game, press.playerId, &player)) {
 		return;
 	}
 	MatchOut out {};

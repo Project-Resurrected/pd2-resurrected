@@ -123,7 +123,7 @@ auto SrvDoLucionNova(Game* game, Unit* unit, int32_t skillId, int32_t level) noe
 			if (d2r::api.createMissile(game, &params)) cast.created |= uint64_t {1} << dir;
 		}
 	}
-	pd2::lucion::deliver(cast);
+	pd2::lucion::deliver(game, cast);
 	return 1;
 }
 
@@ -159,7 +159,7 @@ auto SrvDoLucionPunish(Game* game, Unit* unit, int32_t skillId, int32_t level) n
 		pd2::lucion::Cast::point(i, count, radius, tx, ty, params.x, params.y);
 		if (d2r::api.createMissile(game, &params) && i < 64) cast.created |= uint64_t {1} << i;
 	}
-	pd2::lucion::deliver(cast);
+	pd2::lucion::deliver(game, cast);
 	return 1;
 }
 

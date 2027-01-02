@@ -125,7 +125,7 @@ auto CountField(Unit* slot) noexcept -> uint8_t* {
 
 // A stack that does not fit whole stays where it is, and is split to what fits (`keep`) in a later game update
 void Refuse(Unit* player, uint32_t itemId, int32_t keep) noexcept {
-	const bool split = player != nullptr && keep > 0 && QueueStackSplit(d2r::At<uint32_t>(player, d2r::rva::UnitIdField), itemId, keep);
+	const bool split = player != nullptr && keep > 0 && QueueStackSplit(player, itemId, keep);
 	(split ? g_splits : g_refused).fetch_add(1);
 }
 

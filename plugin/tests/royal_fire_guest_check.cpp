@@ -76,7 +76,7 @@ auto Flags(UnitSkill*) noexcept -> uint32_t& {
 void SetSkillVelocity(Unit*, UnitSkill*, int32_t) noexcept {}
 }  // namespace pd2r::skills
 
-void pd2::lucion::deliver(const Cast& cast) noexcept {
+void pd2::lucion::deliver(d2r::Game*, const Cast& cast) noexcept {
 	if (cast.valid()) {
 		sent.push_back(cast);
 	}

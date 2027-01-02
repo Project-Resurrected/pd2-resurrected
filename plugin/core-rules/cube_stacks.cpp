@@ -202,7 +202,7 @@ namespace cl = pd2::cubeleftover;
 // The host's view of remote players: is a unit id named by a peer, and that player's handle (game thread only)
 struct Peers {
 	bool (*named)(uint32_t unitId) noexcept;
-	bool (*handle)(const D2RL::PluginContext* context, uint32_t unitId, D2RL::PlayerHandle* player) noexcept;
+	bool (*handle)(const D2RL::PluginContext* context, Game* game, uint32_t unitId, D2RL::PlayerHandle* player) noexcept;
 };
 constexpr Peers g_peers {RemotePlayerNamed, RemotePlayerHandle};  // socket_rules.cpp keeps the unit id -> peer table
 
@@ -318,7 +318,7 @@ void RunDeferred(const D2RL::PluginContext* context, void* user) noexcept {
 	Game* game = nullptr;
 	Unit* player = CubePresser(request.gameId, request.playerId, game);
 	D2RL::PlayerHandle handle = request.local ? g_localPlayer.load() : D2RL::InvalidPlayerHandle;
-	if (!request.local && !g_peers.handle(context, request.playerId, &handle)) {
+	if (!request.local && !g_peers.handle(context, game, request.playerId, &handle)) {
 		handle = D2RL::InvalidPlayerHandle;
 	}
 	const bool found = cl::JobRuns(game != nullptr, player != nullptr, handle != D2RL::InvalidPlayerHandle);

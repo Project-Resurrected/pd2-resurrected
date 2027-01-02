@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <type_traits>
 
+namespace d2r { struct Game; }
+
 namespace pd2::lucion {
 inline constexpr uint16_t Message = 5;  // core-rules channel
 enum class Wave : uint32_t { Slow, Fast, Punish, RoyalFire };  // the last is LucionControl's, the others Lucion's
@@ -37,6 +39,6 @@ struct Cast {
 };
 static_assert(std::is_trivially_copyable_v<Cast> && sizeof(Cast) == 32);
 
-void deliver(const Cast& cast) noexcept;
+void deliver(d2r::Game* game, const Cast& cast) noexcept;  // to the players of this game
 void draw(const Cast& cast) noexcept;
 }  // namespace pd2::lucion

@@ -55,8 +55,8 @@ namespace pd2::lan {
 auto ResolveProgressActor(d2r::Game*, uint32_t, persistence::LanWrite&) noexcept -> bool { return false; }
 }  // namespace pd2::lan
 
-auto RemotePlayerIds(uint32_t (&)[16]) noexcept -> int { return 0; }
-auto CreditRemotePlayer(uint32_t, const char*, uint8_t) noexcept -> bool { return false; }
+auto RemotePlayerIds(d2r::Game*, uint32_t (&)[16]) noexcept -> int { return 0; }
+auto CreditRemotePlayer(d2r::Game*, uint32_t, const char*, uint8_t) noexcept -> bool { return false; }
 
 int main() {
 	g_local = ProgressMode::Hardcore;

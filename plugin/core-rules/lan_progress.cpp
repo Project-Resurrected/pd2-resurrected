@@ -129,9 +129,9 @@ void RecordChallenge(Game* game, const D2RL::Lifecycle::MonsterDeathEvent* event
 	if (!key || (event->monster.classId == native_unique::Zhar && category != LanCounter::MapBosses)) return;
 	if (inLevel(player)) persistence::RecordChallengeFact(mode, key, 1);
 	uint32_t guests[16];
-	const int count = RemotePlayerIds(guests);
+	const int count = RemotePlayerIds(game, guests);
 	for (int i = 0; i < count; ++i) {
-		if (inLevel(find(game, 0, guests[i]))) CreditRemotePlayer(guests[i], key, static_cast<uint8_t>(mode));
+		if (inLevel(find(game, 0, guests[i]))) CreditRemotePlayer(game, guests[i], key, static_cast<uint8_t>(mode));
 	}
 }
 
@@ -190,7 +190,7 @@ void RecordUberClear(Game* game, const D2RL::Lifecycle::MonsterDeathEvent* event
 	if (!persistence::ChallengeFactsOn() || mode == persistence::ProgressMode::Unknown) return;
 	// The soloist only: the host's own facts, or a guest's on its own device (#3508's delivery, once per clear).
 	if (solo.local) persistence::RecordChallengeFact(mode, key, 1);
-	else CreditRemotePlayer(solo.unit, key, static_cast<uint8_t>(mode));
+	else CreditRemotePlayer(game, solo.unit, key, static_cast<uint8_t>(mode));
 }
 
 void OnGameLeft(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
