@@ -3,6 +3,7 @@
 #include "shared.h"
 #include "../inventory_lock.h"
 #include "peer_left.h"
+#include <algorithm>
 #include <cstring>
 #include <iterator>
 #include <utility>
@@ -171,6 +172,12 @@ void UpdatePeers(D2RL::PlayerHandle local) noexcept {
 	if (g_network == nullptr) {
 		return;
 	}
+	// Without a local player there can be several games. A player handle that names two guests names neither.
+	D2RL::PlayerHandle players[MaxPeers] {};
+	for (int i = 0; i < MaxPeers && !g_localSeen; ++i) {
+		const net::PeerHandle handle = g_peers[i].handle.load();
+		if (handle != net::InvalidPeerHandle) g_network->getPeerPlayer(g_context, g_channel, handle, &players[i]);
+	}
 	for (Peer& peer : g_peers) {
 		const net::PeerHandle handle = peer.handle.load();
 		if (handle == net::InvalidPeerHandle) continue;
@@ -191,7 +198,7 @@ void UpdatePeers(D2RL::PlayerHandle local) noexcept {
 		}
 		D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 		if (g_network->getPeerPlayer(g_context, g_channel, handle, &player) != net::Result::Success ||
-		    player == D2RL::InvalidPlayerHandle || player == local) {
+		    player == D2RL::InvalidPlayerHandle || player == local || std::count(std::begin(players), std::end(players), player) > 1) {
 			std::lock_guard lock(g_peerLock);
 			// A missed update may refresh the cursor later, never replay a merge.
 			if (peer.handle == handle && !peer.reset && peer.drop.cursor) peer.drop.target = 0;
@@ -240,6 +247,10 @@ void Update(const D2RL::PluginContext*, void* user) noexcept {
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 	if (g_inventory->getLocalPlayer(g_context, &player) != D2RL::Inventory::Result::Success) {
 		g_noted.count = 0;
+		if (!g_localSeen) {
+			g_lastUpdate = pd2::ConnectTime::Now();
+			UpdatePeers(D2RL::InvalidPlayerHandle);
+		}
 		return;
 	}
 	UpdatePeers(player);
@@ -275,6 +286,15 @@ void ForgetLeft(const D2RL::PluginContext* context, net::PeerHandle peer) noexce
 	});
 }
 
+// A server without a local player gets no LocalPlayerReady: its first guest starts the watch (#4174). The loader can discard
+// queued work without a word, so a later message starts a watch that has stood still.
+void StartHostedWatch(const D2RL::PluginContext* context) noexcept {
+	const uint64_t now = pd2::ConnectTime::Now();
+	uint64_t last = g_lastUpdate.load();
+	if (g_localSeen || (last && now - last < 5'000) || !g_lastUpdate.compare_exchange_strong(last, now)) return;
+	g_threads->runOnGameThread(context, Update, reinterpret_cast<void*>(++g_generation));
+}
+
 // Tier zero means no base. Other tiers are one-based. Page 1 denotes a pending tab switch.
 void OnHostMessage(const D2RL::PluginContext* context, net::ChannelHandle, net::PeerHandle peer, uint16_t id, const void* data,
                    uint32_t size, void*) noexcept {
@@ -300,6 +320,7 @@ void OnHostMessage(const D2RL::PluginContext* context, net::ChannelHandle, net::
 	if (state[0] > 1 && state[0] != aff::MapsPage && state[0] != aff::BossingPage) return;
 	if (state[1] == 0 ? state[2] != 0 : want == 0) return;
 	ForgetLeft(context, peer);
+	StartHostedWatch(context);
 	std::lock_guard<std::mutex> lock(g_peerLock);
 	Peer* slot = nullptr;
 	for (Peer& p : g_peers) {
@@ -382,6 +403,7 @@ void OnConnection(const D2RL::PluginContext* context, const net::ConnectionEvent
 }
 
 void __cdecl StartWatch(const D2RL::PluginContext* context, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
+	g_localSeen = true;
 	const uintptr_t generation = ++g_generation;
 	g_stopped = false;
 	{

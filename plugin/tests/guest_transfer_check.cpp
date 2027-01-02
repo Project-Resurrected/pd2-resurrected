@@ -1,12 +1,14 @@
 // Exercise the real channel callbacks with delayed game-thread work and recycled peers.
 #include "../core-ui/binds/transfer.cpp"
 #include <cstdio>
+#include <utility>
 
 namespace hotkeys::binds {
 namespace {
 void* queued;
 uint64_t welcome;
 unsigned executed;
+D2RL::PlayerHandle expected = 21;
 bool stale, busy, reassigned;
 int failures;
 void Check(bool ok, const char* label) {
@@ -18,8 +20,70 @@ void Check(bool ok, const char* label) {
 }
 
 void Execute(D2RL::PlayerHandle player, const Request& r) noexcept {
-	Check(player == 21 && r.id == 7, "resolved guest and clicked unit");
+	Check(player == expected && r.id == 7, "resolved guest and clicked unit");
 	++executed;
+}
+
+// A server without a local player gets no LocalPlayerReady (#4174)
+void Hosted() {
+	static bool twins = false;
+	D2RL::NetworkService mock {};
+	mock.getPeerPlayer = [](const D2RL::PluginContext*, net::ChannelHandle, net::PeerHandle peer, D2RL::PlayerHandle* player) noexcept {
+		*player = twins ? 41 : peer + 10;
+		return net::Result::Success;
+	};
+	mock.sendToClient = [](const D2RL::PluginContext*, net::ChannelHandle, net::PeerHandle, uint16_t id, const void* data, uint32_t) noexcept {
+		if (id == Welcome) std::memcpy(&welcome, data, sizeof(welcome));
+		return net::Result::Success;
+	};
+	network = &mock;
+	D2RL::ThreadService queue {};
+	queue.runOnGameThread = [](const D2RL::PluginContext*, D2RL::Threads::Callback, void* token) noexcept {
+		queued = token;
+		return D2RL::Threads::Result::Success;
+	};
+	threads = &queue;
+	const auto hello = [](net::PeerHandle peer) {
+		welcome = 0;
+		Receive(nullptr, channel, peer, Welcome, &Version, sizeof(Version), nullptr);
+		return welcome;
+	};
+	bool all = true;
+	for (net::PeerHandle peer = 31; peer < 31 + 20; ++peer) all = all && hello(peer);
+	Check(all, "twenty guests of several games get an epoch without a local player");
+	expected = 42;
+	Request r {hello(32), 1, 7, 42, C::Inventory, 2, 3, 8};
+	const auto send = [&] {
+		Receive(nullptr, channel, 32, Transfer, &r, sizeof(r), nullptr);
+		++r.serial;
+	};
+	send();
+	Dispatch(nullptr, std::exchange(queued, nullptr));
+	Check(executed == 1, "the sender's move runs");
+	twins = true;
+	send();
+	Dispatch(nullptr, std::exchange(queued, nullptr));
+	twins = false;
+	Check(executed == 1, "a player handle that names two guests moves nothing");
+	send();
+	queued = nullptr;  // the loader drops the work and tells nobody
+	send();
+	Check(!queued, "a waiting move is not queued twice");
+	for (auto& p : peers) p.queued -= 10'001;
+	send();
+	Dispatch(nullptr, std::exchange(queued, nullptr));
+	Check(executed == 2, "a dropped move does not block the next ones for good");
+	const auto epoch = hello(32);
+	life::GameplayEvent event {.kind = life::GameplayEventKind::LocalPlayerReady};
+	Reset(nullptr, &event, nullptr);
+	Check(hello(32) == epoch, "the first game's guest keeps its epoch when the host's player gets ready after it");
+	event.kind = life::GameplayEventKind::GameLeft;
+	Reset(nullptr, &event, nullptr);
+	Check(!hello(32), "later games: no answer before the host's player is ready");
+	expected = 21;
+	executed = 0;
+	queued = nullptr;
+	nextEpoch = 0;
 }
 
 int Test() {
@@ -148,4 +212,7 @@ int Test() {
 }
 }
 
-int main() { return hotkeys::binds::Test(); }
+int main() {
+	hotkeys::binds::Hosted();
+	return hotkeys::binds::Test();
+}

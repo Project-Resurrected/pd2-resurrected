@@ -1,0 +1,1 @@
+- On a server without a local player, guests have their padlock, stash tabs and hotkey moves (#4174, thanks @x49QK2S25Jv)

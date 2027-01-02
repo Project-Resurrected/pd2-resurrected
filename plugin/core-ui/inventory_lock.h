@@ -12,6 +12,8 @@
 
 namespace inventory_lock {
 
+constexpr size_t MaxGuests = 64;  // eight full games (#4174)
+
 // One locked entry per connection. PlayerHandle values here come from getPeerPlayer.
 class GuestLocks {
 	struct Entry {
@@ -19,7 +21,7 @@ class GuestLocks {
 		D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 		uint64_t update = 0;  // Increasing sequence in the high bits, desired lock state in bit 0.
 	};
-	std::array<Entry, 8> entries {};
+	std::array<Entry, MaxGuests> entries {};
 
 public:
 	constexpr uint64_t Version(uint64_t peer) const noexcept {

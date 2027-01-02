@@ -12,7 +12,7 @@ struct Pending {
 	Gate gate;
 	Receipt receipt;
 };
-std::array<Pending, 8> pending {};
+std::array<Pending, MaxGuests> pending {};
 std::mutex guard;
 std::atomic<uint64_t> generation {};
 uintptr_t nextTicket = 0; // game thread only, never recycled on game leave
@@ -30,7 +30,7 @@ Inbox inbox {};
 // resolution was inconclusive, and retire a recycled handle's old tickets.
 void BindPeer(uint64_t peer, bool fresh) noexcept {
 	std::lock_guard lock(guard);
-	if (!g_guestSession || g_guestSession != g_session.load()) return;
+	if (!g_guestSession || g_guestSession != HostSession()) return;
 	Pending* free = nullptr;
 	bool bound = false;
 	for (auto& p : pending) {
@@ -75,7 +75,7 @@ void Apply(const D2RL::PluginContext* ctx, void* token) noexcept {
 	D2RL::PlayerHandle player {};
 	if (g_network->getPeerPlayer(ctx, g_channel, job.peer, &player) != net::Result::Success ||
 	    g_guests.PeerFor(player) != job.peer) return;
-	const auto game = d2r::FindHostGame();
+	const auto game = d2r::HostGameById(r.gameId);
 	void* inv = Resolve(r, game, click.lock);
 	Bag current;
 	if (!inv || !Paid(click, Balance(game.game, inv, r, click), r.added) ||
@@ -86,7 +86,7 @@ void Apply(const D2RL::PluginContext* ctx, void* token) noexcept {
 
 void HostMessage(uint64_t peer, uint16_t message, const void* data, uint32_t size) noexcept {
 	if (!enabled || !peer || !data) return;
-	const auto session = g_session.load();
+	const auto session = HostSession();
 	if (!session) return;
 	uintptr_t ticket = 0;
 	{
@@ -136,7 +136,7 @@ auto Command(const D2RL::PluginContext* ctx, const net::ClientCommandRequest* re
 		std::unique_lock lock(guard, std::try_to_lock);
 		if (!lock) ++generation;
 		else for (auto& p : pending) {
-			if (p.peer != peer || p.session != g_session.load() || p.generation != generation.load()) continue;
+			if (p.peer != peer || p.session != HostSession() || p.generation != generation.load()) continue;
 			if (p.gate.Begin(GetTickCount64(), ++nextTicket)) {
 				click = p.gate.click;
 				key = {click.serial, nextTicket};
@@ -148,16 +148,15 @@ auto Command(const D2RL::PluginContext* ctx, const net::ClientCommandRequest* re
 	if (!key.ticket || !bytes || req->size != 25 || req->clientId == net::InvalidClientCommandClientId ||
 	    bytes[0] != 0x63 || ReadU32(bytes + 1) != 2 || ReadU32(bytes + 5) != click.slot ||
 	    ReadU32(bytes + 13) != 1 || ReadU32(bytes + 17) != click.wanted || ReadU32(bytes + 21)) return pass();
-	const auto game = d2r::FindHostGame();
-	void* sender = game.game ? Sender(game.game, req->clientId) : nullptr;
+	const auto [game, sender] = OriginOf(req->clientId);
 	if (!sender) return pass();
-	Receipt r {g_session.load(), game.key, peer, req->clientId,
-	           d2r::At<uint32_t>(sender, d2r::rva::UnitIdField), ReadU32(bytes + 9)};
+	Receipt r {HostSession(), game.key, peer, req->clientId,
+	           d2r::At<uint32_t>(sender, d2r::rva::UnitIdField), ReadU32(bytes + 9), game.id};
 	auto* inv = Resolve(r, game, click.lock);
 	if (!inv || Balance(game.game, inv, r, click) != static_cast<int>(click.bank) || !Walk(game.game, inv, r.before))
 		return pass();
 	const auto result = req->callNext(req);
-	const auto after = d2r::FindHostGame();
+	const auto after = d2r::HostGameById(game.id);
 	if (result || after.game != game.game || Resolve(r, after, click.lock) != inv || Sender(after.game, r.client) != sender ||
 	    g_guests.PeerFor(req->player) != peer || !Walk(after.game, inv, r.after) ||
 	    !Delta(r.before, r.after, click, true, r.added) || !Paid(click, Balance(after.game, inv, r, click), r.added))

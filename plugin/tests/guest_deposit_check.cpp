@@ -21,7 +21,7 @@ constexpr net::PeerHandle PeerId = 11;
 items::ItemInfo bag, home;
 int32_t incoming, stored;
 bool failReturn, wrong, failDestroy, failBorrow, failRead, failRest, retryReturn, failUndo, failQuantity;
-bool inCommand, unavailable;
+bool inCommand, unavailable, twins;
 PlayerHandle resolvedGuest = Guest;
 uint32_t refreshed;
 uint32_t feedback;
@@ -121,6 +121,7 @@ int main() {
 		*item = bag.handle;
 		return Inventory::Result::Success;
 	};
+	inventory.getLocalPlayer = [](const PluginContext*, PlayerHandle*) noexcept { return Inventory::Result::NotFound; };
 	g_inventory = &inventory;
 	ItemService service {};
 	service.executeExistingItemTransaction = Transfer;
@@ -156,7 +157,7 @@ int main() {
 	};
 	network.getPeerPlayer = [](const PluginContext*, net::ChannelHandle, net::PeerHandle peer, PlayerHandle* player) noexcept {
 		if (inCommand || unavailable) return net::Result::Unavailable;
-		*player = peer == PeerId ? resolvedGuest : peer + 10;
+		*player = peer == PeerId || twins ? resolvedGuest : peer + 10;
 		return net::Result::Success;
 	};
 	network.sendToClient = [](const PluginContext*, net::ChannelHandle, net::PeerHandle peer, uint16_t id,
@@ -168,6 +169,41 @@ int main() {
 	};
 	g_network = &network;
 	ThreadService threads {};
+	g_threads = &threads;
+	// A server without a local player (#4174): a guest starts the watch, no LocalPlayerReady does
+	static std::pair<Threads::Callback, void*> watch;
+	threads.runOnGameThread = [](const PluginContext*, Threads::Callback callback, void* user) noexcept {
+		watch = {callback, user};
+		return Threads::Result::Success;
+	};
+	const auto pass = [] {
+		if (const auto [callback, user] = std::exchange(watch, {}); callback) callback(nullptr, user);
+	};
+	const auto deposit = [&] {
+		feedback = 0;
+		incoming = 50;
+		stored = 0;
+		home = {};
+		bag = {.handle = 1, .code = aff::Code("irra"), .runtimeId = 1, .container = C::Inventory};
+		pass();
+		bag.container = C::SharedStash;
+		bag.sharedStashPage = 3;
+		pass();
+		return bag.sharedStashPage == aff::MapsPage && feedback == bag.code;
+	};
+	State(1, 0);
+	const uint8_t closed[] = {0, 1, 0};
+	OnHostMessage(nullptr, g_channel, PeerId + 1, MessageTabOpen, closed, sizeof(closed), nullptr);
+	Check(deposit(), "no local player: a guest's quick-move goes to its own tab");
+	twins = true;
+	Check(!deposit() && bag.sharedStashPage == 3, "a player handle that names two guests moves nothing");
+	twins = false;
+	watch = {};  // the loader drops the watch and tells nobody
+	State(1, 0);
+	Check(!watch.first, "a watch that may still run is not started twice");
+	g_lastUpdate -= 5'001;
+	State(1, 0);
+	Check(deposit(), "a dropped watch starts again with the next tab message");
 	static Threads::Result queued;
 	threads.runOnGameThread = [](const PluginContext*, Threads::Callback, void*) noexcept { return queued; };
 	g_threads = &threads;
