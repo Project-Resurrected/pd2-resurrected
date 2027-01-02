@@ -37,11 +37,11 @@
 #include <D2RLPlugin/lifecycle_events.h>
 #include <D2RLPlugin/threads.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
-#include <mutex>
-#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -63,6 +63,9 @@ constexpr int32_t MaxInvaders = 4, MaxFinished = 2, MaxSpawns = 3;  // the porta
 constexpr int32_t NoTargetIdle = 5;
 constexpr uint32_t InvadersKey = 0x494e5643;  // 'INVC': invaders spawned this game
 constexpr uint32_t FinishedKey = 0x494e5646;  // 'INVF': portals closed this game
+constexpr uint32_t HeldKey = 0x56000000;      // 'V' + (the invader id's low half << 6 | n): what an invader holds ('I' is Infernal Descent's)
+constexpr uint32_t MaxHeld = 63;              // ClassDrops asks for at most 10 TCs of up to 6 items
+static_assert((0xffffu << 6 | MaxHeld) <= 0xffffffu);
 
 const char* const ClassNames[InvaderCount] = {"Amazon", "Assassin", "Barbarian", "Druid", "Necromancer", "Paladin", "Sorceress"};
 const char* const NotifyKeys[InvaderCount] = {
@@ -147,17 +150,10 @@ void TakeOffFloor(Game* game, Unit* item) noexcept {
 	d2r::Engine<void (*)(Unit*, int32_t) noexcept>(d2r::sig::SetObjectMode)(item, ItemModeStored);  // the floor drop sets 3 again
 }
 
-// (game id << 32 | invader id) -> the item ids it holds. GameLeft clears it; the game frees unclaimed items itself.
-std::mutex g_heldLock;
-std::unordered_map<uint64_t, std::vector<uint32_t>> g_heldItems;
-
-auto HeldKey(Game* game, uint32_t unitId) noexcept -> uint64_t {
-	return (static_cast<uint64_t>(At<uint16_t>(game, d2r::rva::GameIdField)) << 32) | unitId;
-}
-
-void ForgetHeld(const D2RL::PluginContext*, const D2RL::Lifecycle::GameplayEvent*, void*) noexcept {
-	const std::lock_guard lock(g_heldLock);
-	g_heldItems.clear();
+// The items an invader holds, in the game's own counters: n 0 is how many + 1 (0: none rolled for it), 1 and up are the
+// item ids. They go with the game, as the items do, so a game that ends takes nothing from another one.
+auto Held(Game* game, uint32_t unitId, uint32_t n) noexcept -> int32_t& {
+	return Counter(game, HeldKey | (unitId & 0xffff) << 6 | n);
 }
 
 void RollGear(Game* game, Unit* invader, Unit* player, int32_t which) noexcept;
@@ -464,29 +460,28 @@ void RollGear(Game* game, Unit* invader, Unit* player, int32_t which) noexcept {
 	}
 	const uint32_t id = At<uint32_t>(invader, UnitIdField);
 	g_held.fetch_add(static_cast<uint32_t>(held.size()));
-	const std::lock_guard lock(g_heldLock);
-	g_heldItems[HeldKey(game, id)] = std::move(held);
+	const auto count = std::min(static_cast<uint32_t>(held.size()), MaxHeld);
+	for (uint32_t n = 0; n < count; ++n) {
+		Held(game, id, n + 1) = static_cast<int32_t>(held[n]);
+	}
+	Held(game, id, 0) = static_cast<int32_t>(count + 1);
 }
 
 // At the death: the held items on the floor by the invader, as the cursor drop puts one down. False when none was held.
 auto DropHeld(Game* game, Unit* monster) noexcept -> bool {
 	using namespace d2r::rva;
-	std::vector<uint32_t> held;
-	{
-		const std::lock_guard lock(g_heldLock);
-		const auto it = g_heldItems.find(HeldKey(game, At<uint32_t>(monster, UnitIdField)));
-		if (it == g_heldItems.end()) {
-			return false;
-		}
-		held = std::move(it->second);
-		g_heldItems.erase(it);
+	const auto invader = At<uint32_t>(monster, UnitIdField);
+	const auto count = static_cast<uint32_t>(std::exchange(Held(game, invader, 0), 0));
+	if (count == 0) {
+		return false;
 	}
 	int32_t xy[2] = {};
 	d2r::UnitXY(monster, &xy[0], &xy[1]);
 	void* room = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::UnitRoom)(monster);
 	char line[1024] = "";
 	uint32_t lost = 0;
-	for (const uint32_t itemId : held) {
+	for (uint32_t n = 1; n < count; ++n) {
+		const auto itemId = static_cast<uint32_t>(Held(game, invader, n));
 		Unit* item = d2r::Engine<Unit* (*)(Game*, int32_t, uint32_t) noexcept>(d2r::sig::FindUnit)(game, 4, itemId);
 		// only a held item: still on no floor (a reused id or a moved item is never touched)
 		int32_t at[2] = {};
@@ -502,7 +497,7 @@ auto DropHeld(Game* game, Unit* monster) noexcept -> bool {
 		                                                                                           at[1]);
 		AppendItem(line, sizeof(line), item);
 	}
-	g_released.fetch_add(static_cast<uint32_t>(held.size()) - lost);
+	g_released.fetch_add(count - 1 - lost);
 	g_lost.fetch_add(lost);
 	return true;
 }
@@ -578,12 +573,8 @@ auto InstallInvaders(const D2RL::PluginContext* context, char* report, size_t re
 	const bool drops = context->QueryService(&lifecycle) == D2RL::ServiceQueryResult::Success &&
 	                   D2RL::HasLifecycleServiceField(lifecycle, D2RL::LifecycleServiceRequiredSize) &&
 	                   lifecycle->registerMonsterDeathListener(context, &listener, &handle) == D2RL::Lifecycle::Result::Success;
-	// the gear held from the spawn: every floor step found, the store cleared when the game is left
+	// the gear held from the spawn: every floor step found
 	sigscan::Resolve(GearEntries, std::size(GearEntries), context->exeBase, nullptr, 0);
-	const D2RL::Lifecycle::GameplayEventListener left {.structSize = D2RL::Lifecycle::GameplayEventListenerSize,
-	                                                   .kind = D2RL::Lifecycle::GameplayEventKind::GameLeft,
-	                                                   .callback = ForgetHeld};
-	D2RL::Lifecycle::ListenerHandle leftHandle = D2RL::Lifecycle::InvalidHandle;
 	using sigscan::State;
 	bool found = d2r::sig::ItemCode.state == State::Ok && d2r::sig::ItemQuality.state == State::Ok &&
 	             d2r::sig::SetUnitFlags.state == State::Ok && d2r::sig::SetObjectMode.state == State::Ok &&
@@ -594,8 +585,7 @@ auto InstallInvaders(const D2RL::PluginContext* context, char* report, size_t re
 			plog::Warn("invaders: %s %s", e->name, sigscan::StateText(e->state));
 		}
 	}
-	g_gearOn = drops && found &&
-	           lifecycle->registerGameplayEventListener(context, &left, &leftHandle) == D2RL::Lifecycle::Result::Success;
+	g_gearOn = drops && found;
 	if (drops && !g_gearOn) {
 		plog::Warn("invaders: gear not held from the spawn (an entry not found): invaders roll at death");
 	}

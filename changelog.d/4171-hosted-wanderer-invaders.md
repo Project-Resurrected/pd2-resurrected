@@ -1,0 +1,1 @@
+- With several games on one server, each keeps its own Dark Wanderers and Invader gear (#4171, thanks @x49QK2S25Jv)
