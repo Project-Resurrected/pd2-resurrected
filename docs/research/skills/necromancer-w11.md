@@ -51,7 +51,9 @@ Its sHitPar1 / sHitPar3 / cHitPar2 are PD2 state and stat ids: the merge gives t
 
 `0x1036c920` also: halves a negative resist (stats 36-45, `0x1036df10`) on a non-player unit already over 99 in it;
 handles states 16, 87 and 188 specially. No shit 61 row uses those states. The halving touches the throwing potions'
-clouds (resists); core-rules does it with `HalvedOnImmune` (`skill/common.h`), as Static Field does. Kanemith's blaze dot
+clouds (resists); core-rules does it with `HalvedOnImmune` (`skill/common.h`), as Static Field does. A second cloud of the
+same skill and level while the state is on only extends the time (`0x1036c990` -> `0x1036d840`) and keeps the first cut, so a
+monster at 100 loses 5, not 5 and then 10. Kanemith's blaze dot
 (state 44, velocity and attackrate -60) has no resist.
 
 Rows on shit 61: poisondaggercloud, the nine `tpot_*_nova/_cloud/_bolt` rows, kanemithblaze2dotfiremedium/small.
