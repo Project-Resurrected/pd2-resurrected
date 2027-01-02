@@ -31477,18 +31477,18 @@
     "id": 51595,
     "Key": "StrSkillMaxLifeFlat",
     "enUS": "Max Life: %+d",
-    "zhTW": "Max Life: %+d",
-    "deDE": "Max Life: %+d",
-    "esES": "Max Life: %+d",
-    "frFR": "Max Life: %+d",
-    "itIT": "Max Life: %+d",
-    "koKR": "Max Life: %+d",
-    "plPL": "Max Life: %+d",
-    "esMX": "Max Life: %+d",
-    "jaJP": "Max Life: %+d",
-    "ptBR": "Max Life: %+d",
-    "ruRU": "Max Life: %+d",
-    "zhCN": "Max Life: %+d"
+    "zhTW": "生命最大值：%+d",
+    "deDE": "Max. Leben: %+d",
+    "esES": "Vida máxima: %+d",
+    "frFR": "Vie max : %+d",
+    "itIT": "Vita massima: %+d",
+    "koKR": "최대 라이프: %+d",
+    "plPL": "Maks. Życie: %+d",
+    "esMX": "Vida máxima: %+d",
+    "jaJP": "最大ライフ: %+d",
+    "ptBR": "Total de pontos de vida: %+d",
+    "ruRU": "Максимальный запас здоровья: %+d",
+    "zhCN": "最大生命: %+d"
   },
   {
     "id": 51726,
@@ -31523,5 +31523,22 @@
     "ptBR": "%s: %+d pontos de vida curados por nível",
     "ruRU": "%s: %+d к восполнению здоровья за уровень",
     "zhCN": "%s: 每等级治愈%+d生命"
+  },
+  {
+    "id": 51731,
+    "Key": "StrSkillMaxManaFlat",
+    "enUS": "Max Mana: %+d",
+    "zhTW": "法力最大值： %+d",
+    "deDE": "Max. Mana: %+d",
+    "esES": "Maná máx.: %+d",
+    "frFR": "Mana max. : %+d",
+    "itIT": "Mana max: %+d",
+    "koKR": "최대 마나: %+d",
+    "plPL": "Maks. Mana: %+d",
+    "esMX": "Maná máximo: %+d",
+    "jaJP": "最大マナ: %+d",
+    "ptBR": "Total de mana: %+d",
+    "ruRU": "Максимальный запас маны: %+d",
+    "zhCN": "最大法力: %+d"
   }
 ]

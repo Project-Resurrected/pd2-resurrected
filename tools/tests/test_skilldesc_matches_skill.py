@@ -1,4 +1,4 @@
-"""#3846: tooltip numbers that were a level, a cap or a bonus away from the skill's own formula."""
+"""#3846, #4115: tooltip numbers that were a level, a cap or a bonus away from the skill's own formula."""
 import json
 import re
 import unittest
@@ -9,7 +9,8 @@ SAME = [  # tooltip cell, the skill, the cell the skill uses, how the tooltip wr
     ("cold mastery", "desccalca1", "Cold Mastery", "passivecalc1", "{}"), ("shadow master", "desccalca3", "Shadow Master", "passivecalc1", "{}"),
     ("shadow warrior", "desccalca3", "Shadow Warrior", "aurastatcalc2", "{}"), ("attract", "desccalca2", "Attract", "auralencalc", "{}"),
     ("inferno", "desccalca2", "Inferno", "calc1", "({})*2"), ("wearwolf", "desccalca5", "Wearwolf", "localdelay", "{}"),
-    ("wearbear", "desccalca5", "Wearbear", "localdelay", "{}"),
+    ("wearbear", "desccalca5", "Wearbear", "localdelay", "{}"), ("summon spirit wolf", "desccalca2", "Summon Spirit Wolf", "petmax", "{}"),
+    ("summon fenris", "desccalca1", "Summon Fenris", "petmax", "{}"),  # #4115: with the wolves of Athena's Wrath, Fenris and Denmother
 ]
 
 

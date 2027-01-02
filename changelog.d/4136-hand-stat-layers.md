@@ -1,0 +1,1 @@
+- Each hit with a weapon in hand costs the game much less work (#4136, thanks @x49QK2S25Jv)

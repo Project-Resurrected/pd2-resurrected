@@ -1399,10 +1399,10 @@ Baal (H) Desecrated	29	99	-1					0	Baal Item (H) Desecrated	1																			
 Blood Raven (N) Desecrated A	30	43	5	800	800	972	1024	19	"gld,mul=1536"	14	Act 1 (N) Equip C	19	Act 1 (N) Junk	5	Act 1 (N) Good	3																						0
 Blood Raven (N) Desecrated B	30	57	5	800	800	972	1024	19	"gld,mul=1536"	14	Act 4 (N) Equip B	19	Act 4 (N) Junk	5	Act 4 (N) Good	3																						0
 Blood Raven (N) Desecrated C	30	73	5	800	800	972	1024	19	"gld,mul=1536"	14	Act 3 (H) Equip A	19	Act 3 (H) Junk	5	Act 3 (H) Good	3																						0
-Blood Raven Item (H) Desecrated A			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 4 (H) Equip B	19	Act 4 (H) Junk	5	Act 4 (H) Good	3																						0
-Blood Raven Item (H) Desecrated B			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 5 (H) Equip A	19	Act 5 (H) Junk	5	Act 5 (H) Good	3																						0
-Blood Raven Item (H) Desecrated C			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 5 (H) Equip B	19	Act 5 (H) Junk	5	Act 5 (H) Good	3																						0
-Blood Raven Item (H) Desecrated D			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 5 (H) Equip C	19	Act 5 (H) Junk	5	Act 5 (H) Good	3																						0
+Blood Raven Item (H) Desecrated A			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 4 (H) Equip B	19	Act 4 (H) Junk	5	Act 4 (H) Good	3	pk1	1																				0
+Blood Raven Item (H) Desecrated B			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 5 (H) Equip A	19	Act 5 (H) Junk	5	Act 5 (H) Good	3	pk1	1																				0
+Blood Raven Item (H) Desecrated C			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 5 (H) Equip B	19	Act 5 (H) Junk	5	Act 5 (H) Good	3	pk1	1																				0
+Blood Raven Item (H) Desecrated D			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 5 (H) Equip C	19	Act 5 (H) Junk	5	Act 5 (H) Good	3	pk1	1																				0
 Blood Raven (H) Desecrated A	30	88	-1					0	Blood Raven Item (H) Desecrated A	1																												0
 Blood Raven (H) Desecrated B	30	90	-1					0	Blood Raven Item (H) Desecrated B	1																												0
 Blood Raven (H) Desecrated C	30	93	-1					0	Blood Raven Item (H) Desecrated C	1																												0
@@ -1422,10 +1422,10 @@ Izual Desecrated C	32	48	5	800	800	972	1024	19	"gld,mul=1280"	14	Act 3 (N) Equip
 Izual (N) Desecrated A	32	60	5	800	800	972	1024	19	"gld,mul=1536"	14	Act 4 (N) Equip B	19	Act 4 (N) Junk	5	Act 4 (N) Good	3																						0
 Izual (N) Desecrated B	32	66	5	800	800	972	1024	19	"gld,mul=1536"	14	Act 5 (N) Equip C	19	Act 5 (N) Junk	5	Act 5 (N) Good	3																						0
 Izual (N) Desecrated C	32	73	5	800	800	972	1024	19	"gld,mul=1536"	14	Act 3 (H) Equip A	19	Act 3 (H) Junk	5	Act 3 (H) Good	3																						0
-Izual Item (H) Desecrated A			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 4 (H) Equip B	19	Act 4 (H) Junk	5	Act 4 (H) Good	3																						0
-Izual Item (H) Desecrated B			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 5 (H) Equip A	19	Act 5 (H) Junk	5	Act 5 (H) Good	3																						0
-Izual Item (H) Desecrated C			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 5 (H) Equip B	19	Act 5 (H) Junk	5	Act 5 (H) Good	3																						0
-Izual Item (H) Desecrated D			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 5 (H) Equip C	19	Act 5 (H) Junk	5	Act 5 (H) Good	3																						0
+Izual Item (H) Desecrated A			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 4 (H) Equip B	19	Act 4 (H) Junk	5	Act 4 (H) Good	3	pk3	1																				0
+Izual Item (H) Desecrated B			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 5 (H) Equip A	19	Act 5 (H) Junk	5	Act 5 (H) Good	3	pk3	1																				0
+Izual Item (H) Desecrated C			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 5 (H) Equip B	19	Act 5 (H) Junk	5	Act 5 (H) Good	3	pk3	1																				0
+Izual Item (H) Desecrated D			5	800	800	972	1024	19	"gld,mul=2048"	14	Act 5 (H) Equip C	19	Act 5 (H) Junk	5	Act 5 (H) Good	3	pk3	1																				0
 Izual (H) Desecrated A	32	86	-1					0	Izual Item (H) Desecrated A	1																												0
 Izual (H) Desecrated B	32	90	-1					0	Izual Item (H) Desecrated B	1																												0
 Izual (H) Desecrated C	32	93	-1					0	Izual Item (H) Desecrated C	1																												0

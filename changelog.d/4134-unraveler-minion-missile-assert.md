@@ -1,0 +1,1 @@
+- Ruins of Viz'jun: hits by the boss's Burning Dead no longer make the game log an error (#4134, thanks @x49QK2S25Jv)

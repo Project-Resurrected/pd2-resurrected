@@ -160,11 +160,14 @@ inline void Grow(Facts& held, const Facts& file) {
 	}
 }
 
-// One earned fact: `level` keeps the highest, every other key adds.
-inline void Earn(Facts& facts, std::string_view key, uint64_t value) {
+// One earned fact: `level` keeps the highest, every other key adds. False when the facts stay as they were.
+inline auto Earn(Facts& facts, std::string_view key, uint64_t value) -> bool {
 	auto it = facts.find(key);
-	if (it == facts.end()) it = facts.emplace(std::string(key), 0).first;
-	it->second = key == LevelKey ? std::max(it->second, value) : it->second + value;
+	const bool fresh = it == facts.end();
+	if (fresh) it = facts.emplace(std::string(key), 0).first;
+	const uint64_t before = it->second;
+	it->second = key == LevelKey ? std::max(before, value) : before + value;
+	return fresh || it->second != before;
 }
 
 // Moves earned facts: each leaves `from` once it is in `into`, so none is lost or added twice.

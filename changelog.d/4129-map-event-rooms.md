@@ -1,0 +1,1 @@
+- Map events appear as often as in PD2, also in maps with much empty space (#4129, thanks @x49QK2S25Jv)

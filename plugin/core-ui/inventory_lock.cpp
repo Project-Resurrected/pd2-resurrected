@@ -6,7 +6,7 @@
 // (config/inventory-lock-<name>.locked exists while locked; inventory-lock.locked holds the last lock, which the
 // padlock shows on entry until the character is read), as PD2 keeps it in its settings and sends it
 // to the server (ProjectDiablo.dll 0x102d15c0, packet 0x5c), whose wrappers of the body-slot handlers refuse while it is
-// on (0x10394bd0 and others) and play the "I can't" sound.
+// on (0x10394bd0 and others) and send the player their class's "it's locked" line (0x1037f3b0).
 //
 // Native: no SDK service sees a body-slot change. ItemInteractionService skips equipment and cursor paths, the
 // inventory item policies apply to custom pages only, and InputService sees bindings, not slot clicks. So wrappers of the
@@ -15,7 +15,7 @@
 // client marks the item pending and its timer clears it, as for any refused move.
 //
 // A TCP/IP guest sends its lock preference to the host over a private SDK channel.
-// shortcut: no "I can't" sound on a refused move. The charm rows (#1727) are locked by the 0x19 take and 0x18 put messages.
+// The charm rows (#1727) are locked by the 0x19 take and 0x18 put messages.
 #include "inventory_lock.h"
 #include "binds/stock_exchange.h"
 #include "stash_tabs.h"
@@ -28,6 +28,7 @@
 #include "stash_affinity.h"
 #include "stash_home.h"
 #include "sig_hook.h"
+#include "unit_message.h"
 
 #include <D2RLPlugin/lifecycle.h>
 #include <D2RLPlugin/lifecycle_events.h>
@@ -409,7 +410,7 @@ void Save(const std::string& name, bool locked) noexcept {
 sigscan::Entry* const Sigs[] = {&d2r::sig::FindUnit, &d2r::sig::ItemPage, &d2r::sig::UnitPackedXY, &d2r::sig::UnitClassOf,
                                 &d2r::sig::ItemRecord, &d2r::sig::UnitDataFlag, &d2r::sig::UnitInventory, &d2r::sig::UnitStat, &d2r::sig::ItemIsType,
                                 &d2r::sig::GameKey, &d2r::sig::GameById, &d2r::sig::ClientUnit,
-                                &d2r::sig::ClientFindUnit};
+                                &d2r::sig::ClientFindUnit, &d2r::sig::PlayerClient, &d2r::sig::SoundPacket};
 
 // Every opcode Refuses reads: body slots, charm rows and the stash tabs' moves
 constexpr uint8_t Opcodes[] = {0x14, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x21, 0x22, 0x45,
@@ -574,12 +575,26 @@ auto OnSwapTarget(void* inventory, Unit* item, int32_t x, int32_t y, uint32_t pa
 
 auto QuickMove(const uint8_t* message) noexcept -> bool { return message[0] == 0x54 || message[0] == 0x55; }
 
+// "It's locked", to the player's own client alone (packet 0x2c; core-events' sound rows play it there, a TCP/IP guest's too). One
+// packet for each refused move, as PD2 (0x10394d50 -> 0x1037f3b0 -> 0x1037f330): what already sounds is the sound engine's matter.
+void SayLocked(Unit* player) noexcept {
+	const int32_t line = LockedLine(d2r::At<int32_t>(player, d2r::rva::UnitClassId));
+	void* client = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::PlayerClient)(player);
+	if (line == 0 || client == nullptr) {
+		return;
+	}
+	pd2::WithMessage(player, line, [&] {
+		d2r::Engine<void (*)(Unit*, void*) noexcept>(d2r::sig::SoundPacket)(player, client);
+	});
+}
+
 // true: the message is dropped (the old dispatch hook returned 0 for it, as a handled message)
 auto Refuses(void* game, void* player, bool local, bool locked, const uint8_t* message, size_t size) noexcept -> bool {
 	if (locked && (ChangesEquipment(message, size) ||
 	               TouchesCharmRows(message, size, [game](uint32_t id) noexcept { return RowOf(game, id); },
 	                                [game](uint32_t id) noexcept { return IsCharm(UnitOf(game, id)); }))) {
 		++g_refused;
+		SayLocked(static_cast<Unit*>(player));
 		if (local && QuickMove(message)) {  // the client keeps its item pending until it is sent again (#1766)
 			stash_affinity::Resend(ReadU32(message + 1));
 		}

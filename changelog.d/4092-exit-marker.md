@@ -1,0 +1,1 @@
+- Rathma's first level no longer raises a game error at four places on the map (#4092, thanks @x49QK2S25Jv)

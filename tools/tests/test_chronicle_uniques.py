@@ -1,4 +1,5 @@
-"""#3758: every unique the Chronicle counts can be found, else its Uniques category, and the Backlight, never completes."""
+"""#3758: every unique the Chronicle counts can be found, else its Uniques category, and the Backlight, never completes.
+#4125: and every unique that drops is counted, else D2R neither lists it nor marks it as found."""
 import unittest
 
 import data_tables
@@ -23,6 +24,12 @@ class ChronicleUniques(unittest.TestCase):
         lost = [r["index"] for r in self.counted
                 if r["spawnable"] != "1" and r["index"].lower() not in named and r["index"].lower() not in made]
         self.assertEqual(lost, [])
+
+    def test_a_unique_that_drops_is_counted(self):
+        # D2R turns these off because it never finished them. PD2 did, and they drop.
+        hidden = [r["index"] for r in self.uniques if r["code"] and r["disableChronicle"] == "1"
+                  and r["disabled"] != "1" and r["spawnable"] == "1" and r["rarity"] not in ("", "0")]
+        self.assertEqual(hidden, [])
 
 
 if __name__ == "__main__":
