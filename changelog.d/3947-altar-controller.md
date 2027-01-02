@@ -1,0 +1,1 @@
+- The Sacrifice Altar stays in use when you change between mouse and controller (#3947, thanks @x49QK2S25Jv)
