@@ -695,6 +695,7 @@ auto OnPadAction(void* panel, int32_t id) noexcept -> bool {
 }
 
 bool g_shownSeen = false;   // UI thread: getWidgetState read the stash visible since its last OpenPanel
+bool g_hiddenDone = false;  // UI thread: the hidden stash's widgets were set since it hid
 bool g_syncClosed = false;  // UI thread: SyncStashOpen closed it, not a ClosePanel: a show without OpenPanel reopens it
 
 // UI thread: the stash shows or hides; our state follows it
@@ -735,6 +736,13 @@ void SyncStashOpen() noexcept {
 	plog::Info("stash tabs: the stash hid without ClosePanel: its pad input is released");
 	SetOpen(false);
 	g_syncClosed = true;
+}
+
+// UI thread: no stash on screen. Without getWidgetState (loader 1.3.1) a shown stash cannot be ruled out
+auto StashHidden() noexcept -> bool {
+	D2RL::Widgets::State state {};
+	return !g_stashOpen && g_hasWidgetState &&
+	       (g_widgets->getWidgetState(g_context, g_panel, &state) != Result::Success || !state.visible);
 }
 
 void StashOnMessage(void* panel, const uint64_t* message) noexcept {
@@ -975,6 +983,7 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame* frame, void
 		stash_affinity::TakeGlow();  // drops a glow routed as the last game ended
 		g_stashOpen = false;
 		g_syncClosed = false;
+		g_hiddenDone = false;
 		g_cycleHeld = false;
 		g_refusedCycle = 0;
 		stash_affinity::SetStashOpen(false);
@@ -1030,6 +1039,21 @@ void OnFrame(const D2RL::PluginContext*, const D2RL::Overlay::Frame* frame, void
 			continue;
 		}
 		Glow(i, true, FadeAlpha(g_glowLeft[i]));
+	}
+	// The calls below, some 240 a frame, are for a stash on screen: a hidden one gets them once, and its map fades end
+	if (!StashHidden()) {
+		g_hiddenDone = false;
+	} else {
+		for (int t = 0; t < aff::Tiers; ++t) {
+			stash_affinity::TakeMapGlow(t);
+			g_tierFade[t].left = 0.0f;
+			for (BaseWidgets& b : g_bases[t]) {
+				b.fade.left = 0.0f;
+			}
+		}
+		if (std::exchange(g_hiddenDone, true)) {
+			return;
+		}
 	}
 	const bool ours = g_view != View::None, maps = g_view == View::Maps;
 	for (int t = 0; t < aff::Tiers; ++t) {

@@ -56,6 +56,24 @@ auto Dispatch(const D2RL::PluginContext*, const D2RL::Widgets::UiAction* action)
 	return Result::Success;
 }
 
+// The widget calls a frame makes, and whether D2R shows the stash panel
+int g_calls = 0;
+bool g_visible = false, g_exists = true;
+auto SetWidget(const D2RL::PluginContext*, WidgetHandle, bool) noexcept -> Result {
+	++g_calls;
+	return Result::Success;
+}
+auto GetState(const D2RL::PluginContext*, WidgetHandle, D2RL::Widgets::State* state) noexcept -> Result {
+	*state = {.visible = g_visible};
+	return g_exists ? Result::Success : Result::NotFound;
+}
+auto FrameCalls() -> int {
+	static constexpr D2RL::Overlay::Frame Frame {.structSize = sizeof(D2RL::Overlay::Frame), .deltaTimeSeconds = 0.01f};
+	g_calls = 0;
+	OnFrame(nullptr, &Frame, nullptr);
+	return g_calls;
+}
+
 void Message(uint64_t kind, const void* data) {
 	uint64_t message[0x23] {InputMessageHash};
 	message[0x11] = kind;
@@ -106,7 +124,8 @@ auto Walk(int steps, Press press) -> bool {
 
 int main() {
 	static constexpr D2RL::WidgetService Widgets {.serviceSize = D2RL::WidgetServiceSize, .serviceVersion = D2RL::WidgetService::AbiVersion,
-	                                              .findWidget = FindWidget, .dispatchUiAction = Dispatch, .getText = GetText};
+	                                              .findWidget = FindWidget, .setWidgetVisible = SetWidget, .setWidgetEnabled = SetWidget,
+	                                              .dispatchUiAction = Dispatch, .getWidgetState = GetState, .getText = GetText};
 	g_widgets = &Widgets;
 	g_panel = 1;
 	g_onMessage = Native;
@@ -181,6 +200,39 @@ int main() {
 	g_view = View::Maps;
 	Key(0x3e);
 	Check(g_shown == aff::MapsPage, "the page keys leave the Maps tab on its page");
+
+	// #4082: the widgets are set every frame while the stash shows, once after it hid, and not at all in between
+	InitNames();
+	g_select = false;  // no native panel here
+	g_hasWidgetState = true;
+	g_view = View::None;
+	SetOpen(true);
+	g_visible = true;
+	FrameCalls();
+	const int shown = FrameCalls();
+	std::printf("%d widget calls a frame\n", shown);
+	Check(shown > 200, "a shown stash gets its widgets set every frame");
+	g_visible = false;
+	SetOpen(false);
+	Check(FrameCalls() == shown, "a stash that hid gets them set once more");
+	g_bases[0][0].fade.left = g_tierFade[1].left = 1.0f;
+	Check(FrameCalls() == 0 && FrameCalls() == 0, "then a closed stash costs no widget call");
+	Check(g_bases[0][0].fade.left == 0.0f && g_tierFade[1].left == 0.0f, "and its map fades are over");
+	g_exists = false;
+	Check(FrameCalls() == 0, "nor does one D2R took down");
+	g_exists = g_visible = true;
+	Check(FrameCalls() == shown, "a stash that shows with no message gets its widgets set");
+	g_visible = false;
+	FrameCalls();
+	FrameCalls();
+	SetOpen(true);
+	Check(FrameCalls() == shown, "an opened stash gets them set before it shows");
+	SetOpen(false);
+	FrameCalls();
+	g_reset = true;
+	Check(FrameCalls() == shown, "a new game sets them once");
+	g_hasWidgetState = false;
+	Check(FrameCalls() == shown && FrameCalls() == shown, "a loader that cannot tell keeps setting them");
 	std::printf(g_failures == 0 ? "all passed\n" : "%d failed\n", g_failures);
 	return g_failures == 0 ? 0 : 1;
 }
