@@ -1,0 +1,1 @@
+- Throwing potion clouds take half as much resistance from an immune monster, as in PD2 (#4078, thanks @x49QK2S25Jv)
