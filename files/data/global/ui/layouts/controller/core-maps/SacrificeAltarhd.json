@@ -89,6 +89,7 @@
                 },
                 "filename": "PANEL\\Horadric_Cube\\TransmuteButton",
                 "hoveredFrame": 2,
+                "tooltipString": "@SacrificeAltarAction",
                 "onClickMessage": "PanelManager:OpenPanel:core-maps/AltarConfirm",
                 "focusIndicatorFilename": "Controller/HoverImages/Transmute_Hover",
                 "focusIndicatorOffset": {

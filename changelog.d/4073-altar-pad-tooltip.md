@@ -1,0 +1,1 @@
+- Controller: the Sacrifice Altar's button says what it does (#4073, thanks @x49QK2S25Jv)

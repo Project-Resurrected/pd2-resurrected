@@ -74,6 +74,8 @@ On a TCP/IP guest, LB + RB + A on a stash stack runs D2R's own withdrawal into t
 stack to the Cube over the guest Cube channel. A Maps or Bossing stack past 50 leaves the rest at home. A full Cube or backpack
 moves nothing. If the Cube request is refused, the stack stays in the backpack (#2131).
 
+The confirm button of the Sacrifice Altar has the mouse panel's "Sacrifice" tooltip (#4073).
+
 ## PD2 binds
 
 One line per PD2 pad bind, with its status.
