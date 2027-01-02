@@ -42,7 +42,6 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
-#include <map>
 #include <mutex>
 #include <string>
 
@@ -576,23 +575,14 @@ auto OnSwapTarget(void* inventory, Unit* item, int32_t x, int32_t y, uint32_t pa
 
 auto QuickMove(const uint8_t* message) noexcept -> bool { return message[0] == 0x54 || message[0] == 0x55; }
 
-// "It's locked", to the player's own client alone (packet 0x2c; core-events' sound rows play it there, a TCP/IP guest's too). Not
-// again within 75 frames, D2R's limit on a player repeating a line (0x107413): a sounds.txt row goes past that check.
-constexpr int32_t LockedLineFrames = 75;
-std::map<uint32_t, int32_t> g_lockedLineAt;  // by player unit: the frame of the last one; game thread only
-
-void SayLocked(void* game, Unit* player) noexcept {
+// "It's locked", to the player's own client alone (packet 0x2c; core-events' sound rows play it there, a TCP/IP guest's too). One
+// packet for each refused move, as PD2 (0x10394d50 -> 0x1037f3b0 -> 0x1037f330): what already sounds is the sound engine's matter.
+void SayLocked(Unit* player) noexcept {
 	const int32_t line = LockedLine(d2r::At<int32_t>(player, d2r::rva::UnitClassId));
 	void* client = d2r::Engine<void* (*)(Unit*) noexcept>(d2r::sig::PlayerClient)(player);
 	if (line == 0 || client == nullptr) {
 		return;
 	}
-	const int32_t frame = d2r::At<int32_t>(game, d2r::rva::GameFrame);
-	const auto [last, first] = g_lockedLineAt.try_emplace(d2r::At<uint32_t>(player, d2r::rva::UnitIdField), frame);
-	if (!first && frame >= last->second && frame - last->second < LockedLineFrames) {
-		return;
-	}
-	last->second = frame;
 	pd2::WithMessage(player, line, [&] {
 		d2r::Engine<void (*)(Unit*, void*) noexcept>(d2r::sig::SoundPacket)(player, client);
 	});
@@ -604,7 +594,7 @@ auto Refuses(void* game, void* player, bool local, bool locked, const uint8_t* m
 	               TouchesCharmRows(message, size, [game](uint32_t id) noexcept { return RowOf(game, id); },
 	                                [game](uint32_t id) noexcept { return IsCharm(UnitOf(game, id)); }))) {
 		++g_refused;
-		SayLocked(game, static_cast<Unit*>(player));
+		SayLocked(static_cast<Unit*>(player));
 		if (local && QuickMove(message)) {  // the client keeps its item pending until it is sent again (#1766)
 			stash_affinity::Resend(ReadU32(message + 1));
 		}

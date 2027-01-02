@@ -34,7 +34,6 @@ alignas(8) uint8_t game[0x1000] {}, item[0x400] {}, players[3][0x400] {}, client
 bool charm = true, native = false;
 uint32_t row = 4;
 int failures = 0, said[3] {};
-int32_t frame = 1000, wait = 75;  // the game's frame, and how long a player takes from one move to the next
 constexpr int32_t Warlock = 7, Sorceress = 1;
 
 void Check(bool ok, const char* name) {
@@ -56,7 +55,6 @@ template <size_t N>
 auto Runs(const uint8_t (&bytes)[N], uint32_t sender) -> bool {
 	native = false;
 	resent = guestResent = 0;
-	Put(game, d2r::rva::GameFrame, frame += wait);
 	if (std::find(std::begin(Opcodes), std::end(Opcodes), bytes[0]) == std::end(Opcodes)) return true;
 	const net::ClientCommandRequest request {.structSize = sizeof request, .opcode = bytes[0], .clientId = sender, .size = N,
 	    .player = sender == GuestUnit ? GuestPlayer : D2RL::PlayerHandle {21}, .bytes = bytes,
@@ -107,15 +105,8 @@ int main() {
 	Check(!Runs(ToShared, HostUnit) && resent == ItemId, "locked: nor to a shared stash page");
 	Check(said[HostUnit] == 3 && said[GuestUnit] == 0, "the host alone hears \"it's locked\" on each refused move");
 	Check(d2r::At<uint16_t>(players[HostUnit], pd2::UnitMessage) == 0, "no message is left waiting on the player");
-	wait = 20;
-	Runs(ToStash, HostUnit), Runs(ToStash, HostUnit), Runs(ToStash, HostUnit);
-	Check(said[HostUnit] == 3, "fast clicks: not again within 75 frames of the last one");
-	Runs(ToStash, HostUnit);
-	Check(said[HostUnit] == 4, "and then again");
-	frame = 0;
-	Runs(ToStash, HostUnit);
-	Check(said[HostUnit] == 5, "a new game starts anew");
-	wait = 75;
+	Runs(ToStash, HostUnit), Runs(ToStash, HostUnit);
+	Check(said[HostUnit] == 5 && said[GuestUnit] == 0, "two refusals of the same move in one frame: two packets, both to the host alone");
 	charm = false;
 	Check(Runs(ToStash, HostUnit) && Runs(ToShared, HostUnit), "locked: an item that is no charm goes");
 	charm = true;
@@ -128,7 +119,7 @@ int main() {
 	g_guests.Set(1, GuestPlayer, 3);
 	Check(!Runs(ToStash, GuestUnit) && guestResent == ItemId && resent == 0, "a guest's lock: its charm stays and is sent to it again");
 	Check(!Runs(ToShared, GuestUnit) && guestResent == ItemId && resent == 0, "a guest's lock: nor to a shared stash page");
-	Check(said[HostUnit] == 5 && said[GuestUnit] == 2, "a guest alone hears it for its own moves, and no one on a move that goes");
+	Check(said[HostUnit] == 5 && said[GuestUnit] == 2, "the guest's two in one frame: two packets, both to the guest alone, and none for a move that goes");
 	std::printf(failures == 0 ? "all passed\n" : "%d failed\n", failures);
 	return failures == 0 ? 0 : 1;
 }
