@@ -203,7 +203,8 @@ constexpr int WaitCall = 5, RegistryCall = 10;
 // The calls here the pinned loot filter checks before its light beams go on (SceneMutation::Install); never patch one (#3633).
 constexpr int FilterCalls[] = {0, RegistryCall, 20};
 
-// event_players' session events: GameLeft clears the records and late entrances. LocalPlayerReady keeps them:
+// event_players' session events: GameLeft clears this client's looks and late entrances (the host's records for its guests
+// go with their own game, game_records.h). LocalPlayerReady keeps them:
 // D2R sets up the town's units, the entrances among them, before it reports the local player ready.
 constexpr auto ClearsOn(bool localPlayerReady) noexcept -> bool { return !localPlayerReady; }
 

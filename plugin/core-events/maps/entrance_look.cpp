@@ -28,7 +28,7 @@
 #include "entrance_look.h"
 
 #include "event_players.h"
-#include "host_game.h"
+#include "game_records.h"
 #include "native_map.h"
 #include "part_registry.h"
 #include "pd2_engine.h"
@@ -43,6 +43,7 @@
 #include <D2RLPlugin/plugin_communication.h>
 #include <D2RLPlugin/server_commands.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -59,13 +60,9 @@ namespace net = D2RL::Network;
 constexpr int VariantByte = 0x1bb;  // object 59's look, from packet 0x82
 
 std::mutex g_lock;
-Looks g_looks;  // this client's: the host's records, on the host itself the last opening's
-struct GameLooks {
-	d2r::Game* game;
-	uint16_t id;
-	Looks looks;
-};
-std::vector<GameLooks> g_hosts;  // host: each game's own records
+Looks g_looks;  // this client's: its host's records, on the host itself those of the local player's game
+game_records::Records<Looks> g_hosts;  // host: each game's own
+std::vector<uint64_t> g_guests;        // host: every guest that said hello, of any game; the local game's end keeps them
 
 using pd2::portal::State, pd2::portal::Stat;
 
@@ -134,17 +131,32 @@ auto Ready(std::initializer_list<const sigscan::Entry*> entries) noexcept -> boo
 	return true;
 }
 
-// Under g_lock: this game's records; those of games that are gone are dropped
-auto LooksOf(d2r::Game* game) noexcept -> Looks& {
-	std::erase_if(g_hosts, [](const GameLooks& h) { return d2r::HostGameById(h.id).game != h.game; });
-	for (auto& h : g_hosts)
-		if (h.game == game) return h.looks;
-	return g_hosts.emplace_back(game, At<uint16_t>(game, d2r::rva::GameIdField)).looks;
+auto Guests() noexcept -> std::vector<uint64_t> {
+	const std::lock_guard lock(g_lock);
+	return g_guests;
 }
 
 void Push(d2r::Game* game, const Looks& looks) noexcept {
-	for (const auto peer : event_players::Current().peers)
-		if (peer && event_players::GameOf(peer) == game) event_players::Send(peer, Message, &looks, sizeof looks);
+	for (const auto peer : Guests())
+		if (event_players::GameOf(peer) == game) event_players::Send(peer, Message, &looks, sizeof looks);
+}
+
+// Game thread: a new guest gets its own game's looks, none when its game cannot be told. Guests that left are forgotten.
+void Welcome(const D2RL::PluginContext*, void* user) noexcept {
+	const auto guest = reinterpret_cast<uint64_t>(user);
+	for (const auto peer : Guests()) {
+		if (peer == guest || !event_players::Left(peer)) continue;
+		const std::lock_guard lock(g_lock);
+		std::erase(g_guests, peer);
+	}
+	auto* game = event_players::GameOf(guest);
+	if (!game) return;
+	Looks own;
+	{
+		const std::lock_guard lock(g_lock);
+		if (const auto* looks = g_hosts.Find(game)) own = *looks;
+	}
+	event_players::Send(guest, Message, &own, sizeof own);
 }
 
 // Remember a portal built without its look, for the refresh.
@@ -454,47 +466,36 @@ void Opening(d2r::Game* game, void* player, int32_t level) noexcept {
 		variant = OpeningVariant(list != nullptr, stat, stat == Wake && WakeAllowed(game, unit));
 	}
 	Looks copy;
+	const bool local = event_players::LocalGame() == game;
 	{
 		const std::lock_guard lock(g_lock);
-		auto& looks = LooksOf(game);
+		auto& looks = g_hosts.Of(game);
 		looks.Record(level, variant, variant ? NameAt(static_cast<const uint8_t*>(player), pd2::portal::PlayerName) : Opener {});
-		copy = g_looks = looks;
+		copy = looks;
+		if (local) g_looks = looks;
 	}
 	Push(game, copy);
 }
 
 void Failed(d2r::Game* game, int32_t level) noexcept {
 	Looks copy;
+	const bool local = event_players::LocalGame() == game;
 	{
 		const std::lock_guard lock(g_lock);
-		auto& looks = LooksOf(game);
+		auto& looks = g_hosts.Of(game);
 		looks.Forget(level);
-		copy = g_looks = looks;
+		copy = looks;
+		if (local) g_looks = looks;
 	}
 	Push(game, copy);
 }
 
 void Joined(uint64_t peer) noexcept {
-	Looks copy;
-	bool several;
 	{
 		const std::lock_guard lock(g_lock);
-		several = g_hosts.size() > 1;
-		copy = g_looks;
+		if (std::find(g_guests.begin(), g_guests.end(), peer) == g_guests.end()) g_guests.push_back(peer);
 	}
-	if (!several) {
-		event_players::Send(peer, Message, &copy, sizeof copy);
-		return;
-	}
-	event_players::OnGameThread([](const D2RL::PluginContext*, void* user) noexcept {
-		const auto guest = reinterpret_cast<uint64_t>(user);
-		Looks own;
-		if (auto* game = event_players::GameOf(guest)) {
-			const std::lock_guard lock(g_lock);
-			own = LooksOf(game);
-		}
-		event_players::Send(guest, Message, &own, sizeof own);
-	}, reinterpret_cast<void*>(peer));
+	event_players::OnGameThread(Welcome, reinterpret_cast<void*>(peer));
 }
 
 void Received(const void* data, uint32_t size) noexcept {
@@ -508,7 +509,6 @@ void Received(const void* data, uint32_t size) noexcept {
 void Reset() noexcept {
 	const std::lock_guard lock(g_lock);
 	g_looks = {};
-	g_hosts.clear();
 	g_lates = {};
 	g_shown = {};
 }

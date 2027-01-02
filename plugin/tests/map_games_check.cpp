@@ -1,5 +1,6 @@
-// Map properties and portal looks belong to their game (#4172): two games with maps open on the same level, guests with the
-// same unit ids in both, and one of the games made again. One game alone answers at once, as before.
+// Map properties and portal looks belong to their game (#4172): two games with maps open on the same level and guests with
+// the same unit ids in both, a guest that joins before its game has a map, one of the games made again, and a local player
+// that leaves while the other game plays on.
 #include "../core-events/maps/native_map_sync.cpp"
 #include "../core-events/maps/event_players.cpp"
 #include "../core-events/maps/entrance_look.cpp"
@@ -37,9 +38,11 @@ std::map<uint64_t, uint32_t> g_guests;  // peer (and its player handle) -> the c
 std::vector<std::pair<D2RL::Threads::Callback, void*>> g_queue;
 std::map<uint64_t, panel::sync::Reply> g_maps;
 std::map<uint64_t, entrance_look::Looks> g_sent;
+std::map<std::pair<const uint8_t*, uint32_t>, int32_t> g_counters;  // D2R keeps these inside each game
 int g_asked = 0;  // inventories read
 
 auto GameAt(int i) noexcept -> d2r::Game* { return reinterpret_cast<d2r::Game*>(g_worlds[i].game); }
+auto FakeCounter(uint8_t* counters, uint32_t* key) noexcept -> int32_t* { return &g_counters[{counters, *key}]; }
 auto FakeGameKey(uint16_t id) noexcept -> uint64_t { return id; }
 auto FakeGameById(uint64_t key) noexcept -> d2r::Game* {
 	return key >= 1 && key <= 2 && g_worlds[key - 1].live ? GameAt(static_cast<int>(key) - 1) : nullptr;
@@ -75,6 +78,7 @@ void Bind(sigscan::Entry& entry, Fn* fn) {
 // A game whose player carries an item of this class and opens portals with this look
 void Start(int i, uint32_t itemClass, int32_t look) {
 	World& w = g_worlds[i];
+	std::erase_if(g_counters, [&](const auto& c) { return c.first.first == w.game + GameCounters; });
 	w = {};
 	w.live = 1;
 	w.look = look;
@@ -109,11 +113,13 @@ void Ask(std::initializer_list<uint64_t> peers) {
 		const panel::sync::Request request {++serial, Level};
 		panel::Host(nullptr, 1, peer, panel::Poll, &request, sizeof request, nullptr);
 	}
+	RunQueue();
 }
 
 }  // namespace
 
 int main() {
+	Bind(d2r::sig::GameCounter, &FakeCounter);
 	Bind(d2r::sig::GameKey, &FakeGameKey);
 	Bind(d2r::sig::GameById, &FakeGameById);
 	Bind(d2r::sig::FindUnit, &FakeFindUnit);
@@ -137,6 +143,7 @@ int main() {
 		return *player ? nets::Result::Success : nets::Result::StaleHandle;
 	};
 	network.sendToClient = [](Context, nets::ChannelHandle, nets::PeerHandle peer, uint16_t id, const void* data, uint32_t size) noexcept {
+		if (!g_guests.contains(peer)) return nets::Result::StaleHandle;
 		if (size == sizeof(panel::sync::Reply)) std::memcpy(&g_maps[peer], data, size);
 		else if (id == entrance_look::Message && size == sizeof(entrance_look::Looks)) std::memcpy(&g_sent[peer], data, size);
 		return nets::Result::Success;
@@ -146,7 +153,9 @@ int main() {
 	panel::g_network = event_players::g_network = &network;
 	panel::g_threads = event_players::g_threads = &threads;
 	panel::g_inventory = event_players::g_inventory = &inventory;
-	event_players::g_session = {.generation = 1, .localId = 1, .local = 1};
+	constexpr uint64_t Local = 1;  // the local player's handle
+	event_players::g_session = {.generation = 1, .localId = PlayerId, .local = Local};
+	g_guests[Local] = 20;
 
 	int failures = 0;
 	const auto check = [&](bool ok, const char* name) {
@@ -167,6 +176,14 @@ int main() {
 		g_guests[peer] = itemClass;
 		event_players::g_session.Join(peer);
 		entrance_look::Joined(peer);
+		RunQueue();
+	};
+	// The local player's own panel
+	const auto panelShows = [&](int32_t stat, int32_t value) {
+		uint64_t revision = 0;
+		panel::sync::Properties map;
+		panel::sync::Read(Level, revision, map);
+		return map.count == 1 && map.stats[0].id == stat && map.stats[0].value == value;
 	};
 
 	// One game
@@ -176,21 +193,28 @@ int main() {
 	Open(0, Density, 56);
 	check(look(11, entrance_look::Gold), "a guest gets the looks at an opening");
 	Ask({11});
-	check(rolls(11, Density, 56), "a guest gets the map's rolls");
-	check(g_queue.empty() && g_asked == 0, "one game: answered at once, no inventory read");
+	check(rolls(11, Density, 56) && panelShows(Density, 56), "a guest gets the map's rolls");
+	check(g_asked == 0, "one game: no inventory read");
 
-	// A second game opens the same map level with another roll and another look
+	// A second game goes live, and its guest joins before it opens a map
 	Start(1, 30, entrance_look::Invader);
 	join(12, 30);
-	RunQueue();
+	Ask({12});
+	check(look(12, 0), "a guest of a game without a map starts with stock portals");
+	check(!g_maps.contains(12), "a guest of a game without a map reads no other game's map");
+	join(19, 99);
+	Ask({19});
+	check(!g_sent.contains(19) && !g_maps.contains(19), "a guest whose game cannot be told gets nothing");
+
+	// Then it opens the same map level with another roll and another look
 	Open(1, Rarity, 31);
 	check(look(11, entrance_look::Gold), "an opening in another game leaves the first one's looks");
 	check(look(12, entrance_look::Invader), "the second game's guest gets its own looks");
+	check(panelShows(Density, 56) && entrance_look::g_looks.Lookup(entrance_look::Harrogath, Level) == entrance_look::Gold,
+	      "the local player keeps its own game's");
 	join(13, 20);
-	RunQueue();
 	check(look(13, entrance_look::Gold), "a late guest gets its own game's looks");
 	Ask({11, 12, 13});
-	RunQueue();
 	check(rolls(11, Density, 56) && rolls(13, Density, 56), "the first game's guests read their own map");
 	check(rolls(12, Rarity, 31), "the second game's guest reads its own map");
 
@@ -199,29 +223,37 @@ int main() {
 	entrance_look::Failed(GameAt(1), Level);
 	check(look(12, 0) && look(11, entrance_look::Gold), "a failed opening touches its own game only");
 
-	// The first game ends and is made again with the same id. The other one plays on meanwhile.
+	// The local player leaves and its game ends with its guests. The other game plays on with what it had.
+	Open(1, Rarity, 31);
+	panel::sync::Travel(true);
+	const D2RL::Lifecycle::GameplayEvent left {.kind = D2RL::Lifecycle::GameplayEventKind::GameLeft};
+	event_players::OnSession(nullptr, &left, nullptr);
 	g_worlds[0].live = 0;
-	g_guests.erase(11);
-	g_guests.erase(13);
-	event_players::g_session.Leave(11);
-	event_players::g_session.Leave(13);
-	Open(1, Rarity, 32);
+	for (const uint64_t peer : {Local, uint64_t {11}, uint64_t {13}}) g_guests.erase(peer);
+	check(!panelShows(Density, 56) && entrance_look::g_looks.count == 0, "the local player's own display is cleared");
 	Ask({12});
-	check(g_queue.empty() && rolls(12, Rarity, 32), "the other game's map, and nothing is kept of the one that ended");
-	Start(0, 40, 0);
+	check(rolls(12, Rarity, 31), "a local player that leaves: the other game keeps its rolls");
+	join(15, 30);
+	check(look(15, entrance_look::Invader), "a local player that leaves: the other game keeps its looks");
+	g_worlds[1].look = entrance_look::Gold;
+	Open(1, Rarity, 32);
+	Ask({12, 15});
+	check(look(12, entrance_look::Gold) && rolls(12, Rarity, 32) && rolls(15, Rarity, 32), "its guests get its next map");
+
+	// The first game is made again at the same address, with the same id and the same unit ids
+	Start(0, 40, entrance_look::Invader);
 	join(14, 40);
-	RunQueue();
+	Ask({14});
+	check(look(14, 0) && !g_maps.contains(14), "made again: nothing of the old game");
 	Open(0, Density, 7);
-	check(look(14, 0) && look(12, entrance_look::Invader), "made again: stock red, and the other game keeps its look");
+	check(look(14, entrance_look::Invader) && look(12, entrance_look::Gold), "made again: its own look, and the other game keeps its own");
 	Ask({12, 14});
-	RunQueue();
 	check(rolls(14, Density, 7) && rolls(12, Rarity, 32), "made again: each guest its own map");
 
-	// A new local game forgets everything, as before
-	panel::sync::Travel(true);
-	entrance_look::Reset();
-	Ask({12});
-	RunQueue();
-	check(!g_maps.contains(12) && entrance_look::g_hosts.empty(), "a new local game starts with nothing");
+	// Made again once more, before the host looked at its records
+	Start(0, 50, 0);
+	join(16, 50);
+	Ask({16});
+	check(look(16, 0) && !g_maps.contains(16), "made again at once: nothing of the old game");
 	return failures;
 }

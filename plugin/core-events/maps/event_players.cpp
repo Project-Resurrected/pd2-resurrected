@@ -111,6 +111,18 @@ auto GameOf(net::PeerHandle peer) noexcept -> d2r::Game* {
 	                       [known = player != D2RL::InvalidPlayerHandle](d2r::Unit*) noexcept { return known; });
 }
 
+auto LocalGame() noexcept -> d2r::Game* {
+	const auto now = Current();
+	const auto fits = [&now](d2r::Unit* unit) noexcept {
+		return now.local != D2RL::InvalidPlayerHandle && d2r::At<uint32_t>(unit, d2r::rva::UnitIdField) == now.localId;
+	};
+	// the id is enough unless another game has a player with the same one
+	auto* game = d2r::PlayerGame(g_context, g_inventory, D2RL::InvalidPlayerHandle, fits);
+	return game != nullptr ? game : d2r::PlayerGame(g_context, g_inventory, now.local, fits);
+}
+
+auto Left(net::PeerHandle peer) noexcept -> bool { return !g_network || pd2::peers::Left(*g_network, g_context, g_channel, peer); }
+
 auto OnGameThread(D2RL::Threads::Callback callback, void* user) noexcept -> void {
 	g_threads->runOnGameThread(g_context, callback, user);
 }

@@ -64,6 +64,8 @@ auto Current() noexcept -> Session;
 auto Resolve(D2RL::Network::PeerHandle peer) noexcept -> D2RL::PlayerHandle;
 // Game thread: the guest's own game (common/player_game.h); null when several are live and its game cannot be told
 auto GameOf(D2RL::Network::PeerHandle peer) noexcept -> d2r::Game*;
+auto LocalGame() noexcept -> d2r::Game*;  // the same for the local player
+auto Left(D2RL::Network::PeerHandle peer) noexcept -> bool;
 auto OnGameThread(D2RL::Threads::Callback callback, void* user) noexcept -> void;
 auto Install(const D2RL::PluginContext*, const D2RL::InventoryService*, const D2RL::ThreadService*) noexcept -> bool;
 
