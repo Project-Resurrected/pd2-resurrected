@@ -13,9 +13,12 @@ work items are placed on [roadmap.md](../roadmap.md) by [#210](https://github.co
 The source layouts retain PD2's signed object IDs. After the HD build, installs and releases run
 [`map_objects.py`](../../tools/map_objects.py) on the packaged DS1s. A negative type-2 ID indexes the
 classic flat table at `150 * headerAct + id` (zero-based act). D2R needs a nonnegative index in the
-same act. The appended PD2R rows in `objpreset.txt` are destinations only.
+same act. A type-2 ID of 150 and up is the `objects.txt` row `ID - 150` in any act; of those, only Bitter
+Depths' 20 vault chests are translated (773, `LucionChest` 623,
+[#4191](https://github.com/Project-Resurrected/pd2-resurrected/issues/4191)). The appended PD2R rows in
+`objpreset.txt` are destinations only.
 
-Across 61 layouts this restores 372 usable objects, 10,109 scenery placements and 158 teleport markers.
+Across 62 layouts this restores 392 usable objects, 10,109 scenery placements and 158 teleport markers.
 The HD fog wash reads only the original positive fog IDs. The 3,155 negative fog placements get D2R's
 native particles in HD and classic fog in legacy. The Outer Void effects and Triune chests remain
 plugin-owned. Gold proxies and PD2's event placeholders stay out, and so does `ControlObject`, which

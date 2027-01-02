@@ -706,3 +706,4 @@ Index	Act	ObjectClass	*Notes	*eol
 230	5	SkeletonSpawnHell	PD2R	0
 231	5	SkeletonSpawnHell2	PD2R	0
 232	5	PlaceArcaneThingamajig	PD2R	0
+142	2	LucionChest	PD2R	0

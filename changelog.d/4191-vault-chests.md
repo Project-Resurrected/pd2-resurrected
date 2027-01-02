@@ -1,0 +1,1 @@
+- The Bitter Depths treasure vault has its 20 super chests, as in PD2 (#4191)
