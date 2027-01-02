@@ -1,0 +1,1 @@
+- Fend against a single enemy shows all three of its attacks, not one (#4118, thanks @x49QK2S25Jv)
